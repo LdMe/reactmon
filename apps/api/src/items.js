@@ -131,7 +131,8 @@ export const useItemOutsideBattle = async (user, key, pokemonId) => {
         const evolvesTo = evolutionWithItem(pokemon, key);
         if (!evolvesTo) throw new HttpError(409, `${item.name} no tiene efecto en ${pokemon.name}`);
         const evolved = await pokemonController.evolveTo(pokemon._id, evolvesTo);
-        if (!evolved) throw new HttpError(503, 'No se ha podido completar la evolución');
+        // Si algo falla, el objeto no se gasta
+        if (!evolved || evolved.name !== evolvesTo) throw new HttpError(503, 'No se ha podido completar la evolución');
         event = { type: 'evolve', from: pokemon.name, to: evolved.name, item: key, itemName: item.name };
     } else {
         event = applyHealingItem(pokemon, key);

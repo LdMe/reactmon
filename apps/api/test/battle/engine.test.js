@@ -285,3 +285,28 @@ describe('evolución con objetos', () => {
         expect(evolutionWithItem({ name: 'tauros', evolutions: [] }, 'moon-stone')).toBeNull();
     });
 });
+
+import { evolve } from '../../src/controllers/pokemon/evolutionController.js';
+
+describe('evolución por nivel', () => {
+    const charmander = [
+        { name: 'charmander', level: 0, trigger: 'level-up' },
+        { name: 'charmeleon', level: 16, trigger: 'level-up' },
+        { name: 'charizard', level: 36, trigger: 'level-up' },
+    ];
+    const vulpix = [
+        { name: 'vulpix', level: 0, trigger: 'level-up' },
+        { name: 'ninetales', level: null, trigger: 'use-item', item: { name: 'fire-stone' } },
+    ];
+    test('avanza por nivel, también varias fases', () => {
+        expect(evolve({ name: 'charmander', level: 10, evolutions: charmander })).toBe('charmander');
+        expect(evolve({ name: 'charmander', level: 20, evolutions: charmander })).toBe('charmeleon');
+        expect(evolve({ name: 'charmander', level: 40, evolutions: charmander })).toBe('charizard');
+        expect(evolve({ name: 'charizard', level: 50, evolutions: charmander })).toBe('charizard');
+    });
+    test('nunca retrocede ni evoluciona sola por piedra', () => {
+        expect(evolve({ name: 'ninetales', level: 20, evolutions: vulpix })).toBe('ninetales');
+        expect(evolve({ name: 'vulpix', level: 60, evolutions: vulpix })).toBe('vulpix');
+        expect(evolve({ name: 'tauros', level: 40, evolutions: [] })).toBe('tauros');
+    });
+});

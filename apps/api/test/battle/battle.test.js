@@ -50,6 +50,7 @@ describe('salvaje', () => {
         expect(first.status).toBe(200);
         expect(first.body.battle.enemy.name).toBe('rattata');
         expect(first.body.battle.moves[0]).toMatchObject({ name: 'tackle', ppLeft: 35 });
+        expect(first.body.battle.team[0]).toMatchObject({ xp: 0, xpNext: 75 });
 
         const again = await post('/api/battle/wild');
         expect(again.body.resumed).toBe(true);

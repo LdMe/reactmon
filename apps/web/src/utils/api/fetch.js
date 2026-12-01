@@ -21,7 +21,7 @@ const fetchData = async(route,method,inputData=null)=>{
     }
     try {
         const result = await fetch(url.toString(),fetchOptions);
-        checkStatus(result);
+        await checkStatus(result);
         const data  = await result.json();
         return data;
     } catch (error) {
@@ -30,12 +30,13 @@ const fetchData = async(route,method,inputData=null)=>{
         return ({error:error.message, status: error.status})
     }
 }
-function checkStatus(response) {
+/** En errores usa el mensaje del servidor ({ error }) si lo hay; si no, el texto del estado HTTP. */
+async function checkStatus(response) {
     if (response.status >= 200 && response.status < 300) {
         return response;
     } else {
-
-        const error = new Error(response.statusText);
+        const body = await response.json().catch(() => null);
+        const error = new Error(body?.error || response.statusText);
         error.response = response;
         error.status = response.status;
         throw error;

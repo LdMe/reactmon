@@ -32,6 +32,9 @@ const BattleBag = ({ mode, bag, team, disabled, onCapture, onUseItem, onClose })
         return pokemon.hp > 0 && pokemon.hp < pokemon.maxHp;
     };
 
+    if (Object.keys(catalog).length === 0) {
+        return <section className="move-selector"><p className="move back">Cargando...</p></section>;
+    }
     return (
         <section className="move-selector">
             {available.length === 0 &&

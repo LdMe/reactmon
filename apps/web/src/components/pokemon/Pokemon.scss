@@ -244,6 +244,9 @@
 }
 
 .xp-bar {
+    // dentro de .combat-info (flex): sin esto mide 0 de ancho
+    width: 100%;
+    flex-basis: 100%;
     height: 4px;
     margin-top: 2px;
     background-color: #ddd;

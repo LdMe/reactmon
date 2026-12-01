@@ -30,6 +30,13 @@ const Bag = ({ onFinish }) => {
     };
 
     const owned = Object.entries(bag?.items || {}).filter(([, count]) => count > 0);
+    /** Pokemon sobre los que tendría efecto (las piedras las valida el servidor). */
+    const targetsFor = (item) => misPokemons.filter((p) => {
+        if (item.kind === "heal") return p.hp > 0 && p.hp < p.maxHp;
+        if (item.kind === "cure") return p.hp > 0 && p.status;
+        if (item.kind === "revive") return p.hp === 0;
+        return true;
+    });
     return (
         <section className="game-panel">
             <h1>Mochila</h1>
@@ -50,7 +57,8 @@ const Bag = ({ onFinish }) => {
                             {usable && <button onClick={() => setSelected(selected === key ? null : key)}>Usar</button>}
                             {selected === key &&
                                 <div className="target-list">
-                                    {misPokemons.map((pokemon) => (
+                                    {targetsFor(item).length === 0 && <span>No tendría efecto en ningún pokemon.</span>}
+                                    {targetsFor(item).map((pokemon) => (
                                         <button key={pokemon._id} onClick={() => handleUse(key, pokemon)}>
                                             {pokemon.name} ({pokemon.hp}/{pokemon.maxHp})
                                         </button>

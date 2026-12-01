@@ -1,5 +1,6 @@
 /**
  * Modelo para guardar los datos de los gimnasios
+ * Las medallas se guardan en el usuario (user.badges) al ganar el gimnasio.
  * cada gimnasio tiene un lider (un array de plantillas de pokemons), un campeón (el último jugador que ganó el gimnasio) y un nivel máximo para los pokemons que se pueden usar en el gimnasio
  */
 
@@ -40,10 +41,6 @@ const gymSchema = new Schema({
             ref: "Pokemon",
         },
     ],
-    badge: {
-        type: Schema.Types.ObjectId,
-        ref: "Badge",
-    },
     maxLevel: Number,
     zone: {
         type: Schema.Types.ObjectId,
@@ -53,11 +50,8 @@ const gymSchema = new Schema({
 
 gymSchema.pre("find",  function () {
     this.populate("types");
-    this.populate("badge");
-   
 }).pre("findOne",  async function () {
     this.populate("types");
-    this.populate("badge");
 })
 const Gym = mongoose.model("Gym", gymSchema);
 export default Gym;

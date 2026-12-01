@@ -2,15 +2,8 @@ import speciesController from "./speciesController.js";
 import { fetchData } from "./utils.js";
 import EvolutionTemplate from "../../models/templates/evolutionChain.js";
 
-const isEvolving = (pokemon) => {
-    if (pokemon.evolutions.length === 0) {
-        return false;
-    }
-    const evolution = pokemon.evolutions.find((evolution) => {
-        return evolution.level <= pokemon.level && evolution.trigger === "level-up" && evolution.name !== pokemon.name;
-    });
-    return evolution !== undefined;
-}
+/** ¿Le toca evolucionar por nivel? */
+const isEvolving = (pokemon) => evolve(pokemon) !== pokemon.name;
 
 const getEvolutionChain = async (species) => {
     
@@ -62,43 +55,32 @@ const getEvolutions = async (pokemon) => {
  * @typedef {Object} PokemonObject
  * @property {String} name
  * @property {Number} level
- * @property {Array} evolutions
+ * @property {Array} evolutions  cadena [{ name, level, trigger, item, isBaby }] desde la primera fase
  **/
 /**
- * 
+ * Nombre de la forma que le corresponde por nivel: avanza por la cadena mientras la siguiente
+ * evolución sea por nivel ("level-up" con nivel mínimo) y el pokemon lo tenga.
+ * Nunca retrocede: un pokemon que evoluciona con piedra o intercambio (Ninetales, Alakazam...)
+ * se queda como está. Antes se miraba la cadena entera y estos volvían a su forma anterior.
  * @param {PokemonObject} pokemon
- * @returns 
+ * @returns {String}
  */
 const evolve = (pokemon) => {
-    if (!isEvolving(pokemon)) {
+    const chain = pokemon.evolutions || [];
+    const current = chain.findIndex((evolution) => evolution.name === pokemon.name);
+    if (current === -1) {
         return pokemon.name;
     }
-
-    const currentEvolution = pokemon.evolutions.find((evolution) => {
-        return evolution.name === pokemon.name;
-    });
-    if(currentEvolution?.trigger !=="level-up" && pokemon.level >=35){
-        return pokemon.name;
+    let name = pokemon.name;
+    for (let i = current + 1; i < chain.length; i++) {
+        const next = chain[i];
+        if (next.trigger !== "level-up" || next.level == null || next.level > pokemon.level || next.isBaby) {
+            break;
+        }
+        name = next.name;
     }
-    // ordenar evoluciones por nivel y filtrar las que sean menores o iguales al nivel del pokemon
-    const sortedEvolutions = pokemon.evolutions.sort((a, b) => { return a.level - b.level });
-
-    // Filtrar evoluciones que sean menores o iguales al nivel del Pokémon
-    const lowerEvolutions = sortedEvolutions.filter((evolution) => { return evolution.level <= pokemon.level && !evolution.isBaby });
-
-    // Filtrar las evoluciones que no sean por nivel
-    const levelUpEvolutions = lowerEvolutions.filter((evolution) => { return evolution.trigger === "level-up" });
-
-    /* si no hay evoluciones, devolver el pokemon */
-    if (levelUpEvolutions.length === 0) {
-        return pokemon.name;
-    }
-
-
-    // Tomar la última evolución posible dentro del nivel del Pokémon
-    return levelUpEvolutions[levelUpEvolutions.length - 1].name;
+    return name;
 }
-
 
 export {
     isEvolving,
