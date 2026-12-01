@@ -5,7 +5,11 @@ import PokemonContext from "../context/pokemonContext";
 import { getPc, saveToPc, removeFromPc } from "../utils/fetchPokemons";
 import PokemonCarousel from "../components/pokemon/carousel/PokemonCarousel";
 import pokemonContext from "../context/pokemonContext";
-const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, disabled = false ,isCombat = false}) => {
+/**
+ * onCombatSwap: en combates contra la máquina el cambio de pokemon es una acción del combate
+ * (lo resuelve el servidor), no un cambio de orden del equipo.
+ */
+const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onCombatSwap, disabled = false ,isCombat = false}) => {
     const { getMaxLevel } = useContext(pokemonContext);
     const { misPokemons, swapPokemons, removePokemon, getMisPokemons } = useContext(PokemonContext);
     const [selectedPokemon, setSelectedPokemon] = useState(null);
@@ -43,6 +47,13 @@ const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, disable
         }
 
         setSelectedPokemon(null);
+        if (onCombatSwap) {
+            // Segundo clic en el mismo pokemon: sale a combatir
+            if (selectedPokemon._id === pokemon._id && pokemon.hp > 0) {
+                onCombatSwap(pokemon);
+            }
+            return;
+        }
         setWaitingOrDisabled(true);
         if (!isView) {
             if (selectedPokemon._id === pokemon._id) {

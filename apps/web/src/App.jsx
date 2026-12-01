@@ -4,9 +4,10 @@ import gameStates from './utils/gameStates';
 import PokemonContext from './context/pokemonContext';
 import loggedInContext from './context/loggedInContext';
 import misPokemonsReducer from './reducers/MispokemonsReducer';
-import { healPokemons, addLevel, swapPokemons, removePokemon, getPokemons, getUserData, resetUser } from './utils/fetchPokemons';
+import { healPokemons, swapPokemons, removePokemon, getPokemons, getUserData, resetUser } from './utils/fetchPokemons';
 
 import socket from './utils/socket';
+import { getCurrentBattle } from './utils/api/battle';
 import SocketContext from './context/socketContext';
 
 function App() {
@@ -25,6 +26,12 @@ function App() {
     getMisPokemons();
     handleGetUserData();
     if (isLogged) {
+      // Si se recargó la página en mitad de un combate, se vuelve a él
+      getCurrentBattle().then((data) => {
+        if (data?.battle) {
+          setCurrentGameState(data.battle.kind);
+        }
+      });
       socket.connect();
       socket.emit("login", { username: getUserName() });
     }
@@ -44,6 +51,15 @@ function App() {
   }, [currentGameState, isLoaded]);
 
 
+  /**
+   * Sesión inexistente o caducada. Desde el mapa o el login no se cambia de pantalla
+   * (cada cambio vuelve a pedir los pokemon y daría otro 401 en bucle);
+   * desde cualquier otra pantalla se vuelve al login.
+   */
+  const handleUnauthorized = () => {
+    setIsLogged(false);
+    setCurrentGameState((state) => (["map", "login", "logout"].includes(state) ? state : "login"));
+  };
   const handleGetUserData = async () => {
     const data = await getUserData(getUserName());
     setUser(data);
@@ -54,8 +70,7 @@ function App() {
       if (pokemons.error) {
         setError(pokemons.error);
         if (pokemons.status === 401) {
-          setCurrentGameState("logout");
-          setIsLogged(false);
+          handleUnauthorized();
           return [];
         }
         return [];
@@ -106,8 +121,7 @@ function App() {
     if (pokemons.error) {
       setError(pokemons.error);
       if (pokemons.status === 401) {
-        setCurrentGameState("logout");
-        setIsLogged(false);
+        handleUnauthorized();
         return null;
       }
       return null;
@@ -121,15 +135,6 @@ function App() {
     return newPokemon;
   }
 
-
-  const handleAddLevel = async (pokemon) => {
-    const response = await addLevel(pokemon);
-    if (!response || response.error) {
-      return null;
-    }
-    dispatch({ type: "update", payload: response });
-    return response;
-  }
 
   const handleSwapPokemons = async (id1, id2) => {
     if (id1 === id2) {
@@ -202,7 +207,6 @@ function App() {
     addPokemon: handleAddPokemon,
     removePokemon: handleRemovePokemon,
     updatePokemon: handleUpdatePokemon,
-    addLevel: handleAddLevel,
     swapPokemons: handleSwapPokemons,
     healPokemons: handleHealPokemons,
     getMisPokemons,

@@ -1,7 +1,7 @@
 
 import Pokemon from '../pokemon/PokemonComponent';
 import './Combat.css';
-const Combat = ({ playerPokemon, enemyPokemon, onAttack, onFinish, canExit = true, isPlayerTurn = true, buttons = [] }) => {
+const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [] }) => {
     /* const style = {
         backgroundImage: "url(/forest.jpg)"
     } */
@@ -17,11 +17,11 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onFinish, canExit = tru
             <Pokemon data={playerPokemon} isFront={false} isCombat={true}/>
             <section className="button-footer">
                 <section className={"action-buttons" + (!canExit && buttons.length === 0 ? " center" : "")}>
-                    {canExit && <img onClick={() => onFinish("map")} className={"pokeball-button " + (isPlayerTurn ? "yellow" : "disabled")} src="/running.png" alt="run" />}
+                    {canExit && <img onClick={() => isPlayerTurn && onRun?.()} className={"pokeball-button " + (isPlayerTurn ? "yellow" : "disabled")} src="/running.png" alt="run" />}
                     <img onClick={handleAttack} className={"pokeball-button " + (isPlayerTurn ? "" : "disabled")} src="/swords.svg" alt="attack" />
                     <>
                         {buttons.map((button) => {
-                            return <img className={"pokeball-button"+(isPlayerTurn ? "" : " disabled")} key={button.name} onClick={() => button.onClick(playerPokemon, enemyPokemon)} src={button.image} alt={button.name} />
+                            return <img className={"pokeball-button"+(isPlayerTurn ? "" : " disabled")} key={button.name} onClick={() => isPlayerTurn && button.onClick(playerPokemon, enemyPokemon)} src={button.image} alt={button.name} />
                         })}
                     </>
                 </section>

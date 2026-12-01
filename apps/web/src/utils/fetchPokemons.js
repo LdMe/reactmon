@@ -17,18 +17,6 @@ const getStarters = async () => {
     return data;
 }
 
-const getPokemon = async (id = null, level = 5, trainer = false,save=false) => {
-    id = id || "random";
-    const data = {
-        level: level,
-        trainer: trainer,
-        save:save,
-    }
-
-    const result = await fetchData(`/api/pokemon/fetch/${id}`, "get", data);
-
-    return result;
-}
 
 const getPokemonById = async (id) => {
     const data = await fetchData(`/api/pokemon/fetch/${id}`, "get");
@@ -40,20 +28,12 @@ const removePokemon = async (pokemonToRemove) => {
     return data;
 }
 
-const clearFight = async () => {
-    const data = await fetchData("/api/user/clear", "post");
-    return data;
-}
 
 const healPokemons = async () => {
     const data = await fetchData("/api/user/pokemons/heal", "put");
     return data;
 }
 
-const addLevel = async (pokemon) => {
-    const data = await fetchData("/api/pokemon/level", "put", { pokemon: pokemon._id });
-    return data;
-}
 
 const swapPokemons = async (id1, id2) => {
     const data = await fetchData("/api/user/pokemons/swap", "put", { id1, id2 });
@@ -72,48 +52,7 @@ const getUserData = async (username) => {
     return data;
 }
 
-/** Intento de captura: la probabilidad la calcula el servidor. Devuelve null si el pokemon escapa. */
-const capture = async (pokemon) => {
-    const data = await fetchData("/api/pokemon/capture", "post", { pokemon: pokemon._id });
-    if (data.error) {
-        alert(data.error);
-        return null;
-    }
-    return data.captured ? data : null;
-}
 
-const getWildPokemon = async (maxLevel) => {
-    try {
-        const multiplier = Math.floor(Math.random() * maxLevel) + 1;
-        const pokemonLevel = Math.min(maxLevel, multiplier);
-        //const pokemonLevel = 1;
-        const id = "random";
-        const pokemonData = await getPokemon(id,pokemonLevel,);
-        return pokemonData;
-    } catch (error) {
-        console.error(error);
-        return {error: "No ha habido suerte buscando pokemons salvajes"}
-    }
-}
-const getRandomTrainerPokemons = async (numOfPokemons,maxLevel) => {
-    const pokemons = [];
-    for (let i = 0; i < numOfPokemons; i++) {
-        const randomLevel = Math.max(1, Math.floor(maxLevel * 0.75 + Math.random() * maxLevel * 0.50));
-        pokemons.push(getPokemon(null,randomLevel, true));
-    }
-    return await Promise.all(pokemons);
-
-}
-const getTrainerPokemons = async (pokemons=null,zone,maxQuantity=6,maxLevel=10) => {
-    if (pokemons === null) {
-        const n = Math.min(6, Math.floor(Math.random() * maxQuantity) + 2);
-        return  await getRandomTrainerPokemons(n,maxLevel);
-    }
-    const newPokemons = await Promise.all(pokemons.map(async (pokemon) => {
-        return  await getPokemon(pokemon.id, pokemon.level, true,true);
-    }));
-    return newPokemons;
-}
 const saveToPc = async (pokemon) => {
     const data = await fetchData("/api/user/pokemons/pc", "post", { pokemon: pokemon._id });
     return data;
@@ -172,11 +111,6 @@ const getZone = async (id) => {
     const data = await fetchData("/api/zone/" + id, "get");
     return data;
 }
-/** Gimnasio superado: el servidor sube el nivel máximo y devuelve { maxLevel }. */
-const completeGym = async (gymId) => {
-    const data = await fetchData("/api/user/gym/complete", "put", { gymId });
-    return data;
-}
 const setZone = async (zone) => {
     const data = await fetchData("/api/user/zone", "put", { zone:zone.name });
     return data;
@@ -188,19 +122,13 @@ const resetUser = async () => {
 export {
     getPokemons,
     getStarters,
-    getPokemon,
     getPokemonById,
     addPokemon,
     removePokemon,
     healPokemons,
-    addLevel,
     swapPokemons,
     attack,
     getUserData,
-    clearFight,
-    capture,
-    getWildPokemon,
-    getTrainerPokemons,
     saveToPc,
     getPc,
     removeFromPc,
@@ -214,6 +142,5 @@ export {
     getZones,
     getZone,
     setZone,
-    completeGym,
     resetUser
 }
