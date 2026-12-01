@@ -4,7 +4,7 @@ import gameStates from './utils/gameStates';
 import PokemonContext from './context/pokemonContext';
 import loggedInContext from './context/loggedInContext';
 import misPokemonsReducer from './reducers/MispokemonsReducer';
-import { healPokemons, swapPokemons, removePokemon, getPokemons, getUserData, resetUser } from './utils/fetchPokemons';
+import { healPokemons, swapPokemons, removePokemon, getPokemons, getUserData } from './utils/fetchPokemons';
 
 import socket from './utils/socket';
 import { getCurrentBattle } from './utils/api/battle';
@@ -30,6 +30,8 @@ function App() {
       getCurrentBattle().then((data) => {
         if (data?.battle) {
           setCurrentGameState(data.battle.kind);
+        } else if (data?.pvp) {
+          setCurrentGameState("stadium");
         }
       });
       socket.connect();
@@ -115,27 +117,6 @@ function App() {
     dispatch({ type: "set", payload: data.pokemons });
     return data.pokemons;
   }
-  const handleUpdatePokemon = async (newPokemon) => {
-    dispatch({ type: "update", payload: newPokemon });
-    const pokemons = await getPokemons();
-    if (pokemons.error) {
-      setError(pokemons.error);
-      if (pokemons.status === 401) {
-        handleUnauthorized();
-        return null;
-      }
-      return null;
-    }
-    if (newPokemon.hp === 0) {
-      await handleAlivePokemons(pokemons);
-      return newPokemon;
-    }
-
-
-    return newPokemon;
-  }
-
-
   const handleSwapPokemons = async (id1, id2) => {
     if (id1 === id2) {
       return null;
@@ -156,43 +137,6 @@ function App() {
     return data.pokemons;
   }
 
-  const handleAlivePokemons = async (pokemons) => {
-    const alivePokemons = pokemons.filter((pokemon) => pokemon.hp > 0);
-    if (alivePokemons.length === 0) {
-      return new Promise((resolve) => {
-        setTimeout(async () => {
-
-          alert("Tus pokemons se han desmayado");
-
-          if (user.ironMan) {
-            await resetUser();
-            await handleGetUserData();
-            handleStateChange("choose");
-            return null;
-          }
-          else {
-            //await handleSetPokemons(pokemons);
-            handleStateChange("heal");
-          }
-          resolve(null);
-        }, 1000);
-      });
-    }
-    else {
-      const firstAlivePokemon = alivePokemons[0];
-      const firstPokemon = pokemons[0];
-      if (firstAlivePokemon._id !== firstPokemon._id) {
-        return new Promise((resolve) => {
-          setTimeout(async () => {
-            await handleSwapPokemons(firstAlivePokemon._id, firstPokemon._id);
-            resolve(null);
-          }, 1000);
-        });
-      }
-      return null;
-    }
-
-  }
   const handleSetPokemons = async (pokemons) => {
     dispatch({ type: "set", payload: pokemons });
   }
@@ -206,7 +150,6 @@ function App() {
     misPokemons: misPokemons,
     addPokemon: handleAddPokemon,
     removePokemon: handleRemovePokemon,
-    updatePokemon: handleUpdatePokemon,
     swapPokemons: handleSwapPokemons,
     healPokemons: handleHealPokemons,
     getMisPokemons,

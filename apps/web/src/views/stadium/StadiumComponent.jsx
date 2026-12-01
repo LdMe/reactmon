@@ -1,156 +1,77 @@
 import { useEffect, useState, useContext } from "react";
 import pokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
+import socketContext from "../../context/socketContext";
 import Pokemon from "../../components/pokemon/PokemonComponent";
 import StadiumUserComponent from "./StadiumUserComponent";
-import Combat from "./StadiumCombatComponent";
-import { getUserData,getPokemonById } from "../../utils/fetchPokemons";
+import PvpCombat from "./PvpCombat";
 import "./Stadium.css";
-import socketContext from "../../context/socketContext";
 
-
+/**
+ * Estadio: lista de jugadores conectados, retos y combate PvP.
+ * El combate lo resuelve el servidor (ver PvpCombat).
+ */
 const Stadium = ({ onFinish }) => {
-    const { misPokemons, updatePokemon } = useContext(pokemonContext);
+    const { misPokemons } = useContext(pokemonContext);
     const { getUserName } = useContext(loggedInContext);
-    const [myUsername, setMyUsername] = useState(getUserName());
     const socket = useContext(socketContext);
-    
+    const myUsername = getUserName();
     const [users, setUsers] = useState([]);
-    const [isCombat, setIsCombat] = useState(false);
-    const [rival, SetRival] = useState(null);
+    const [battle, setBattle] = useState(null);
 
-    const setRival = async (username) => {
-        const newRival = await getUserData(username);
-        SetRival(newRival);
-    }
-    const updateRivalPokemon = async (pokemon) => {
-        const newPokemon = await getPokemonById(pokemon);
-        const newPokemons = rival.pokemons;
-        newPokemons[0] = newPokemon;
-        SetRival({ ...rival, pokemons: newPokemons });
-        return newPokemon;
-    }
-    
     useEffect(() => {
-        if (myUsername === null) {
-            setMyUsername(getUserName());
-            return;
-        }
-        const handleConnect = () => {
-
-        }
-        const handleDisconnect = () => {
-
-        }
-        function handleNewMessage(message) {
-
-        }
-        function handleNewUser(user) {
-
-        }
-        function handleUserLeft(username) {
-
-            setUsers(users.filter((u) => u !== username));
-        }
-        function handleUserJoined(username) {
-
-            setUsers(users => [...users, username]);
-        }
-        function handleUserList(users) {
-
-        }
-        const handleUsers = (users) => {
-
-            setUsers(users.filter((user) => user !== myUsername));
-        }
-        const handleAskToFight = async(username) => {
-
-            if (confirm(`El usuario ${username} quiere luchar`)) {
-                socket.emit("accept-fight", { room: "main", username });
-                await setRival(username);
-                setIsCombat(true);
-
+        const handleMembers = (members) => setUsers(members.filter((u) => u !== myUsername));
+        const handleJoin = (username) => {
+            if (username !== myUsername) setUsers((list) => (list.includes(username) ? list : [...list, username]));
+        };
+        const handleLeave = (username) => setUsers((list) => list.filter((u) => u !== username));
+        const handleAskToFight = (username) => {
+            if (confirm(`${username} quiere luchar contigo. ¿Aceptas?`)) {
+                socket.emit("accept-fight", { username }, (res) => {
+                    if (res?.error) alert(res.error);
+                });
+            } else {
+                socket.emit("reject-fight", { username });
             }
-            else {
-                socket.emit("reject-fight", { room: "main", username });
-            }
-        }
-        const handleAcceptFight = async (username) => {
+        };
+        const handleRejectFight = (username) => alert(`${username} ha rechazado el combate`);
+        const handleStart = (view) => setBattle(view);
 
-            alert(`El usuario ${username} ha aceptado luchar`);
-            await setRival(username);
-            setIsCombat(true);
-
-        }
-        const handleRejectFight = (username) => {
-            alert(`El usuario ${username} ha rechazado luchar`);
-        }
-        socket.on("members", handleUsers)
-        socket.on("message", handleNewMessage);
-        socket.on("new-user", handleNewUser);
-        socket.on("leave", handleUserLeft);
-        socket.on("join", handleUserJoined);
-        socket.on("user-list", handleUserList);
-        socket.on("connect", handleConnect);
-        socket.on("disconnect", handleDisconnect);
+        socket.on("members", handleMembers);
+        socket.on("join", handleJoin);
+        socket.on("leave", handleLeave);
         socket.on("ask-to-fight", handleAskToFight);
-        socket.on("accept-fight", handleAcceptFight);
         socket.on("reject-fight", handleRejectFight);
+        socket.on("pvp-start", handleStart);
 
-        
-        socket.emit("join", { room: "main", username:myUsername });
+        socket.emit("join", { room: "main" });
+        // ¿Había un combate a medias (recarga de página, reconexión)?
+        socket.emit("pvp-current", (res) => {
+            if (res?.battle) setBattle(res.battle);
+        });
         return () => {
-            socket.emit("leave", { room: "main", username:myUsername });
-            socket.off("new-message", handleNewMessage);
-            socket.off("new-user", handleNewUser);
-            socket.off("leave", handleUserLeft);
-            socket.off("join", handleUserJoined);
-            socket.off("user-list", handleUserList);
-            socket.off("connect", handleConnect);
-            socket.off("disconnect", handleDisconnect);
-            socket.off("members", handleUsers);
+            socket.emit("leave", { room: "main" });
+            socket.off("members", handleMembers);
+            socket.off("join", handleJoin);
+            socket.off("leave", handleLeave);
             socket.off("ask-to-fight", handleAskToFight);
-            socket.off("accept-fight", handleAcceptFight);
             socket.off("reject-fight", handleRejectFight);
+            socket.off("pvp-start", handleStart);
+        };
+    }, [socket, myUsername]);
 
+    const handleChallenge = (username) => {
+        socket.emit("ask-to-fight", { username });
+        alert(`Has retado a ${username}. Esperando respuesta...`);
+    };
 
-        }
-    }
-        , [myUsername]);
-
-    const hancleUserClick = (username) => {
-        socket.emit("ask-to-fight", { room: "main", username });
-    }
-    
-    const handleMiPokemonChange = async (pokemon) => {
-        return await updatePokemon(pokemon);
-    }
-    const handleRivalPokemonChange = async (pokemon) => {
-        const newPokemon = await updateRivalPokemon(pokemon);
-        return newPokemon;
-    }
-    /* const getUpdatedPokemon = async (pokemon) => {
-        const pokemonData = await getPokemonById(pokemon._id);
-        return pokemonData;
-    } */
-    if (isCombat && rival) {
-        return (
-            <section className="combat">
-                <Combat
-                    socket={socket}
-                    pokemon1={misPokemons[0]}
-                    pokemon2={rival.pokemons[0]}
-                    onChange1={handleMiPokemonChange}
-                    onChange2={handleRivalPokemonChange}
-                    onFinish={() => setIsCombat(false)}
-                    rivalName={rival.username}
-                />
-            </section>
-        )
+    if (battle) {
+        return <PvpCombat key={battle._id} socket={socket} initial={battle} onFinish={() => setBattle(null)} />;
     }
     return (
         <section className="stadium">
-            <h1>Stadium</h1>
+            <h1>Estadio</h1>
+            <p>Los combates son a nivel 50 con la vida llena: tus pokemon no se debilitan ni pierden vida.</p>
             <h2>Mis pokemons</h2>
             <section className="pokemons-container">
                 {misPokemons.map((pokemon) => (
@@ -163,18 +84,19 @@ const Stadium = ({ onFinish }) => {
                 ))}
             </section>
             <h2>Usuarios</h2>
+            {users.length === 0 && <p>No hay nadie más en el estadio.</p>}
             {users.map((user) => (
                 <StadiumUserComponent
                     key={user}
                     username={user}
-                    onClick={() => hancleUserClick(user)}
+                    onClick={(e) => { e.stopPropagation(); handleChallenge(user); }}
                 />
             ))}
             <section className="pokemon-buttons button-footer">
                 <button onClick={() => onFinish("map")}>Volver</button>
             </section>
         </section>
-    )
-}
+    );
+};
 
 export default Stadium;

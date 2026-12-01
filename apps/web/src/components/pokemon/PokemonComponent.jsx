@@ -5,7 +5,7 @@ import Types from "../types/Types";
 import Stats from "../stats/Stats";
 import pokemonContext from "../../context/pokemonContext";
 import './Pokemon.scss';
-const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, isSelected = false, isEnemy = false, showJustLevel = false, children, defaultClassName = "" ,fullInfo = false,showPokeball = false}) => {
+const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, isSelected = false, isEnemy = false, showJustLevel = false, children, defaultClassName = "" ,fullInfo = false,showPokeball = false, markMaxLevel = true}) => {
     const [loaded, setLoaded] = useState(false);
     const {capturedPokemons,getMaxLevel,} = useContext(pokemonContext);
     let className = "pokemon-card " + defaultClassName + (isSelected ? " selected" : "") + (isFront ? " " : " reverse") + (showHp ? " hp" : "no-hp") + (fullInfo ? " full-info" : "") + (isCombat ? " combat" : "") + (isEnemy ? " enemy" : "");
@@ -46,7 +46,7 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
                     <>
                         <div className="combat-info__stats">
                             {!isEnemy && <p>hp: {data.hp}</p>}
-                            <p>nivel: <span className={ data.level >= getMaxLevel() ? "max" : ""}>{data.level}</span></p>
+                            <p>nivel: <span className={ markMaxLevel && data.level >= getMaxLevel() ? "max" : ""}>{data.level}</span></p>
                         </div>
                         <HealthBar key={data._id} maxHp={data.maxHp} hp={data.hp} />
                     </>

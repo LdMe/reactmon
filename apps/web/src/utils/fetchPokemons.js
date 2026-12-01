@@ -18,10 +18,6 @@ const getStarters = async () => {
 }
 
 
-const getPokemonById = async (id) => {
-    const data = await fetchData(`/api/pokemon/fetch/${id}`, "get");
-    return data;
-}
 
 const removePokemon = async (pokemonToRemove) => {
     const data = await fetchData(`/api/user/pokemons/${pokemonToRemove._id}`, "delete");
@@ -40,12 +36,6 @@ const swapPokemons = async (id1, id2) => {
     return data;
 }
 
-const attack = async (pokemon1, pokemon2) => {
-    if (!pokemon1 || !pokemon2) throw new Error("No se puede atacar");
-    if (pokemon1.hp <= 0 || pokemon2.hp <= 0) throw new Error("No se puede atacar");
-    const data = await fetchData("/api/pokemon/attack", "post", { pokemon1: pokemon1._id, pokemon2: pokemon2._id });
-    return data;
-}
 
 const getUserData = async (username) => {
     const data = await fetchData("/api/user/data/" + username, "get");
@@ -122,12 +112,10 @@ const resetUser = async () => {
 export {
     getPokemons,
     getStarters,
-    getPokemonById,
     addPokemon,
     removePokemon,
     healPokemons,
     swapPokemons,
-    attack,
     getUserData,
     saveToPc,
     getPc,

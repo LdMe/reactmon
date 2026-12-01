@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState } from "react";
+import { replayEvents } from "../utils/battleEvents";
+
+/**
+ * Combate PvP. El servidor espera a que los dos jugadores elijan y envía a cada uno
+ * el turno resuelto ('pvp-turn') desde su punto de vista.
+ */
+const usePvpBattle = (socket, initial, { onEnd } = {}) => {
+    const [battle, setBattle] = useState(initial);
+    const [view, setView] = useState({ player: initial.me.active, enemy: initial.rival.active });
+    const [message, setMessage] = useState(`¡${initial.rival.username} saca a ${initial.rival.active.name}!`);
+    const [busy, setBusy] = useState(initial.waitingForRival);
+    const [rivalReady, setRivalReady] = useState(false);
+    const viewRef = useRef(view);
+    viewRef.current = view;
+    const onEndRef = useRef(onEnd);
+    onEndRef.current = onEnd;
+
+    useEffect(() => {
+        const apply = (state) => {
+            setBattle(state);
+            setView({ player: state.me.active, enemy: state.rival.active });
+        };
+        const handleTurn = async ({ events, battle: final }) => {
+            setRivalReady(false);
+            await replayEvents(events, {
+                view: viewRef.current,
+                setView,
+                setMessage,
+                findPokemon: (side, name) =>
+                    (side === "enemy" ? final.rival.team : final.me.team).find((p) => p.name === name),
+            });
+            apply(final);
+            if (final.status !== "active") {
+                onEndRef.current?.(final);
+                return;
+            }
+            setBusy(false);
+        };
+        const handleRivalReady = () => setRivalReady(true);
+        const handleRivalDisconnected = ({ username, graceMs }) =>
+            setMessage(`${username} se ha desconectado. Si no vuelve en ${Math.round(graceMs / 1000)} s, ganas.`);
+        const handleRivalReconnected = (username) => setMessage(`${username} ha vuelto.`);
+
+        socket.on("pvp-turn", handleTurn);
+        socket.on("pvp-rival-ready", handleRivalReady);
+        socket.on("pvp-rival-disconnected", handleRivalDisconnected);
+        socket.on("pvp-rival-reconnected", handleRivalReconnected);
+        return () => {
+            socket.off("pvp-turn", handleTurn);
+            socket.off("pvp-rival-ready", handleRivalReady);
+            socket.off("pvp-rival-disconnected", handleRivalDisconnected);
+            socket.off("pvp-rival-reconnected", handleRivalReconnected);
+        };
+    }, [socket]);
+
+    const act = (action) => {
+        if (busy && action.type !== "surrender") return;
+        setBusy(true);
+        socket.emit("pvp-action", { battleId: battle._id, action }, (res) => {
+            if (res?.error) {
+                setMessage(res.error);
+                setBusy(false);
+                return;
+            }
+            if (res?.waiting) setMessage(`Esperando a ${battle.rival.username}...`);
+        });
+    };
+
+    return {
+        battle,
+        player: view.player,
+        enemy: view.enemy,
+        message,
+        busy,
+        rivalReady,
+        attack: (moveIndex) => act({ type: "move", moveIndex }),
+        swap: (index) => act({ type: "swap", index }),
+        surrender: () => act({ type: "surrender" }),
+    };
+};
+
+export default usePvpBattle;

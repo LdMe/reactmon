@@ -1,7 +1,8 @@
 
 import Pokemon from '../pokemon/PokemonComponent';
 import './Combat.css';
-const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [] }) => {
+/** markMaxLevel: marcar en rojo los niveles en el máximo del jugador (no tiene sentido en PvP, que es a nivel 50). */
+const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true }) => {
     /* const style = {
         backgroundImage: "url(/forest.jpg)"
     } */
@@ -13,8 +14,8 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
     }
     return (
         <section className="combat" >
-            <Pokemon data={enemyPokemon} isEnemy={true} isCombat={true} showPokeball={true}/>
-            <Pokemon data={playerPokemon} isFront={false} isCombat={true}/>
+            <Pokemon data={enemyPokemon} isEnemy={true} isCombat={true} showPokeball={true} markMaxLevel={markMaxLevel}/>
+            <Pokemon data={playerPokemon} isFront={false} isCombat={true} markMaxLevel={markMaxLevel}/>
             <section className="button-footer">
                 <section className={"action-buttons" + (!canExit && buttons.length === 0 ? " center" : "")}>
                     {canExit && <img onClick={() => isPlayerTurn && onRun?.()} className={"pokeball-button " + (isPlayerTurn ? "yellow" : "disabled")} src="/running.png" alt="run" />}

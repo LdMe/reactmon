@@ -1,37 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import PokemonContext from "../context/pokemonContext";
 import { startBattle, sendAction } from "../utils/api/battle";
-
-const EVENT_DELAY = 900;
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Texto de cada evento del servidor. */
-export const describeEvent = (e) => {
-    switch (e.type) {
-        case "move": {
-            let text = `${e.pokemon} usa ${e.move}.`;
-            if (e.missed) return `${text} ¡Pero falla!`;
-            if (e.noEffect) return `${text} No tiene ningún efecto.`;
-            if (e.critical) text += " ¡Golpe crítico!";
-            if (e.effectiveness === 0) text += " No afecta al rival...";
-            else if (e.effectiveness > 1) text += " ¡Es muy eficaz!";
-            else if (e.effectiveness < 1) text += " No es muy eficaz...";
-            return text;
-        }
-        case "faint": return `${e.pokemon} se ha debilitado.`;
-        case "level-up": return `${e.pokemon} sube al nivel ${e.level}.`;
-        case "evolve": return `¡${e.from} ha evolucionado en ${e.to}!`;
-        case "enemy-switch": return `El rival saca a ${e.pokemon}.`;
-        case "next-trainer": return `${e.trainer} saca a ${e.pokemon}.`;
-        case "swap": return `¡Adelante, ${e.pokemon}!`;
-        case "captured": return `¡Has capturado a ${e.pokemon}!`;
-        case "escaped": return `${e.pokemon} se ha escapado.`;
-        case "fled": return "Has huido.";
-        case "won": return "¡Has ganado el combate!";
-        case "lost": return "Tus pokemons se han debilitado.";
-        default: return "";
-    }
-};
+import { replayEvents } from "../utils/battleEvents";
 
 /**
  * Combate contra la máquina. El servidor resuelve cada turno y devuelve una lista de eventos;
@@ -74,28 +44,13 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         return () => { cancelled = true; };
     }, [kind, gymId, apply]);
 
-    const replay = async (events, final) => {
-        let current = view;
-        for (const event of events) {
-            if (event.type === "move") {
-                const target = event.side === "player" ? "enemy" : "player";
-                current = { ...current, [target]: { ...current[target], hp: event.targetHp } };
-                setView(current);
-            }
-            if (event.type === "swap" && event.side === "player" && !event.forced) {
-                const next = final.team.find((p) => p.name === event.pokemon);
-                if (next) {
-                    current = { ...current, player: next };
-                    setView(current);
-                }
-            }
-            const text = describeEvent(event);
-            if (text) {
-                setMessage(text);
-                await sleep(EVENT_DELAY);
-            }
-        }
-    };
+    const replay = (events, final) => replayEvents(events, {
+        view,
+        setView,
+        setMessage,
+        // El pokemon del jugador que entra; el siguiente del rival se ve al aplicar el estado final
+        findPokemon: (side, name) => (side === "player" ? final.team.find((p) => p.name === name) : null),
+    });
 
     const act = async (action) => {
         if (busy || !battle || battle.status !== "active") return;
