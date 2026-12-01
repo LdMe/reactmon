@@ -93,7 +93,10 @@ router.get('/starter', async (req, res) => {
     res.json(await pokemonController.getStarterPokemons());
 });
 
-/** Un ataque entre un pokemon del equipo del usuario y uno de sus rivales (en cualquier sentido). */
+/**
+ * Un ataque entre un pokemon del equipo del usuario y uno de sus rivales (en cualquier sentido),
+ * o, en el PvP del estadio, contra el equipo de otro jugador conectado.
+ */
 router.post('/attack', async (req, res) => {
     const { pokemon1, pokemon2 } = req.body;
     const user = await getUserOr404(req.user.username);
@@ -101,7 +104,18 @@ router.post('/attack', async (req, res) => {
 
     const [own, enemy] = inTeam(pokemon1) ? [pokemon1, pokemon2] : [pokemon2, pokemon1];
     if (!inTeam(own)) throw new HttpError(403, "Ninguno de los pokemon es de tu equipo");
-    await getEnemyOfUser(user, enemy);
+
+    const rival = await Pokemon.findById(enemy).populate('owner').catch(() => null);
+    if (rival?.owner) {
+        // PvP del estadio: solo atacando yo, y contra el equipo de otro jugador conectado.
+        // (Provisional: el PvP se resuelve en el servidor en la Fase 3.)
+        const isRivalTeam = rival.owner.pokemons.some((p) => sameId(p, rival._id));
+        if (!sameId(own, pokemon1) || sameId(rival.owner._id, user._id) || !rival.owner.isConnected || !isRivalTeam) {
+            throw new HttpError(403, "No puedes atacar a ese pokemon");
+        }
+    } else {
+        await getEnemyOfUser(user, enemy);
+    }
 
     const result = await pokemonController.attack(pokemon1, pokemon2);
     if (!result || result.error) throw new HttpError(404, result?.error || "pokemon no encontrado");

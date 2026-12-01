@@ -43,7 +43,22 @@ describe('pokemon de otros usuarios', () => {
         expect((await Pokemon.findById(garyPokemon._id)).level).toBe(5);
     });
 
-    test('no se puede atacar a un pokemon de otro jugador', async () => {
+    test('PvP: se puede atacar al equipo de otro jugador solo si está conectado', async () => {
+        const [mine] = (await User.findById(ash._id)).pokemons;
+        const send = () => api().post('/api/pokemon/attack').set('Cookie', cookie)
+            .send({ pokemon1: String(mine), pokemon2: String(garyPokemon._id) });
+        expect((await send()).status).toBe(403);
+
+        await User.updateOne({ username: 'gary' }, { isConnected: true });
+        expect((await send()).status).toBe(200);
+
+        // pero no en sentido contrario (atacar con el pokemon del rival)
+        const reves = await api().post('/api/pokemon/attack').set('Cookie', cookie)
+            .send({ pokemon1: String(garyPokemon._id), pokemon2: String(mine) });
+        expect(reves.status).toBe(403);
+    });
+
+    test('no se puede atacar a un pokemon de otro jugador desconectado', async () => {
         const [mine] = (await User.findById(ash._id)).pokemons;
         const res = await api().post('/api/pokemon/attack').set('Cookie', cookie)
             .send({ pokemon1: String(mine), pokemon2: String(garyPokemon._id) });
