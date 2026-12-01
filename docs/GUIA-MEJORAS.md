@@ -20,10 +20,11 @@ Todas las rutas de esta guía son relativas a la raíz del repo.
 
 ## Estado (2026-12-01)
 
-- **Hecho:** monorepo, F0 y F1 (rama `fix/seguridad-servidor`) y F2 (rama `feat/combate-servidor`, que parte de la anterior). 50 tests de la API; F1 probada con una partida completa contra una copia de la base de datos local y F2 probada en Chrome contra esa misma copia.
+- **Hecho:** monorepo, F0 y F1 (rama `fix/seguridad-servidor`), F2 (rama `feat/combate-servidor`) y F3 (rama `feat/pvp-servidor`); cada rama parte de la anterior. 58 tests de la API. F1 probada con una partida completa contra una copia de la base de datos local; F2 y F3 probadas en Chrome contra esa misma copia (la F3 con dos navegadores a la vez).
 - **Decisión tomada en la F1:** se mantiene la regla de experiencia actual. Un rival salvaje derrotado da +1 nivel solo si tenía más nivel; un Pokémon de entrenador da +1 siempre. Cada rival derrotado solo se puede canjear una vez.
 - **Cerrado en la F2:** el cliente ya no decide turnos, subidas de nivel, capturas ni victorias de gimnasio contra la máquina.
-- **Sigue abierto hasta la F3:** el PvP del estadio. `POST /pokemon/attack` queda solo para él, limitado a atacar con un Pokémon propio al equipo de otro jugador conectado.
+- **Cerrado en la F3:** el PvP se resuelve en el servidor con turnos simultáneos. Ya no queda ninguna ruta con la que el cliente decida el resultado de un combate.
+- **Decisión de la F3:** en PvP se lucha con copias del equipo a nivel 50 y con la vida llena; los Pokémon reales no se tocan. Para usar los niveles reales basta con cambiar `PVP_LEVEL` en `apps/api/src/battle/pvp.js` por el nivel de cada Pokémon. Quien se desconecta tiene 30 s para volver (`PVP_GRACE_MS`) o pierde.
 - **Cambios de equilibrio de la F2** (vigilar al jugar): STAB ×1,5, críticos, factor aleatorio 0,85–1, ataques especiales con At. Esp./Def. Esp., precisión y prioridad. Los movimientos de estado ya no hacen daño (antes hacían como mínimo 2) hasta que tengan efectos en la F5. Los entrenadores eligen el movimiento más dañino el 70 % de las veces; los salvajes, al azar.
 
 Problemas encontrados por el camino (ya resueltos o anotados):
@@ -348,6 +349,6 @@ Ordenadas de menor a mayor esfuerzo:
 - [x] F0: tests en verde, lint sin errores
 - [x] F1: ownership, cookie, socket auth, captura en servidor, zona validada, `resetUser`, errores async
 - [x] F2: motor + `Battle` + endpoints + frontend con selector de movimientos; rutas antiguas borradas
-- [ ] F3: PvP en servidor
+- [x] F3: PvP en servidor
 - [ ] F4: Node 22+, Docker de producción, Mongo con auth, CI
 - [ ] F5: …
