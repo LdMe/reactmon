@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import app from '../../src/app.js';
 import User from '../../src/models/user.js';

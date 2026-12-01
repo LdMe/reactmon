@@ -49,7 +49,6 @@ const getGym = async (id) => {
         const gym = await GymModel.findById(id);
 
         const newGym = await getGymData(gym);
-        console.log("newGym",newGym);
 
         return newGym;
     }

@@ -1,0 +1,181 @@
+# Despliegue
+
+Producción se levanta con [`docker-compose.prod.yml`](../docker-compose.prod.yml) desde la raíz del repo:
+
+| Servicio | Qué es | Notas |
+|---|---|---|
+| `mongo` | MongoDB 7 con autenticación | Datos en `MONGO_DATA_DIR`, fuera del repo. Sin puertos publicados. |
+| `api` | API (Node 24, `node src/index.js`, usuario sin privilegios) | Detrás de `nginx-proxy` en `API_HOST`. Healthcheck en `/api/health`. |
+| `web` | Frontend estático con nginx | **Opcional** (`--profile web`). Detrás de `nginx-proxy` en `WEB_HOST`. |
+
+Todo se configura con un único `.env` en la raíz (plantilla: [`.env.prod.example`](../.env.prod.example)).
+Requisito en el servidor: la red externa `nginx-proxy` que ya usa el despliegue actual.
+
+---
+
+## Migrar desde el despliegue antiguo (`nodejsmon`)
+
+El despliegue actual es el repo `nodejsmon` con su `docker-compose.prod.yml`: contenedores `mongo_nodejsmon` y `nodejsmon`, y los datos de Mongo en `nodejsmon/data`. El plan:
+
+1. Copiar los datos a un directorio fuera del repo.
+2. Activar la autenticación de Mongo.
+3. Levantar el monorepo.
+
+El directorio antiguo no se toca, así que volver atrás es inmediato.
+
+Tiempo de corte estimado: 5–10 minutos (pasos 4 a 7).
+
+### 0. Comprobar la versión de Mongo de producción
+
+```bash
+docker exec mongo_nodejsmon mongod --version | head -1
+docker exec mongo_nodejsmon mongosh --quiet --eval 'db.adminCommand({getParameter:1, featureCompatibilityVersion:1}).featureCompatibilityVersion.version'
+```
+
+- Mongo 6.x o 7.x con compatibilidad 6.0 o 7.0 (lo esperable: la copia local está en 6.0): **sigue tal cual**. `mongo:7` abre esos datos.
+- Mongo 8.x con compatibilidad 8.0: cambia `image: mongo:7` por `image: mongo:8` en `docker-compose.prod.yml` antes del paso 6. Mongo no puede volver a una versión anterior.
+
+### 1. Copia de seguridad (sin parar nada)
+
+```bash
+docker exec mongo_nodejsmon mongodump --archive --gzip > ~/reactmon-backup-$(date +%F).gz
+ls -lh ~/reactmon-backup-*.gz   # que no pese 0 bytes
+```
+
+### 2. Clonar el monorepo y preparar el `.env`
+
+```bash
+git clone git@github.com:LdMe/reactmon.git /srv/reactmon/app
+cd /srv/reactmon/app
+cp .env.prod.example .env
+```
+
+Rellenar `.env`:
+- `JWT_SECRET`: el mismo que el `.env` antiguo, para que las sesiones abiertas sigan valiendo. O uno nuevo (`openssl rand -hex 32`), y todo el mundo tendrá que volver a entrar.
+- `MONGO_ROOT_PASSWORD` y `MONGO_APP_PASSWORD`: nuevas, **solo letras y números** (van dentro de la URI de conexión).
+- `DB_NAME`: el `DB_NAME` del `.env` antiguo (normalmente `nodejsmon`).
+- `API_HOST`, `FRONTEND_URL`, `LETSENCRYPT_EMAIL`: los mismos valores que hoy.
+
+### 3. Construir las imágenes (sin parar nada)
+
+```bash
+docker compose -f docker-compose.prod.yml build
+```
+
+### 4. Parar el despliegue antiguo (empieza el corte)
+
+```bash
+cd /ruta/a/nodejsmon
+docker compose -f docker-compose.prod.yml down
+```
+
+### 5. Copiar los datos de Mongo fuera del repo
+
+```bash
+sudo mkdir -p /srv/reactmon
+sudo cp -a /ruta/a/nodejsmon/data /srv/reactmon/mongo   # = MONGO_DATA_DIR
+```
+
+Se copian, no se mueven: `nodejsmon/data` queda intacto para volver atrás.
+
+### 6. Crear los usuarios de Mongo y arrancar
+
+```bash
+cd /srv/reactmon/app
+sh deploy/mongo-create-users.sh        # crea root y el usuario de la app (idempotente)
+docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml ps   # mongo y api "healthy"
+```
+
+### 7. Comprobar
+
+```bash
+curl -s https://$API_HOST/api/health        # {"ok":true,"db":true}
+docker compose -f docker-compose.prod.yml logs --tail 50 api
+```
+
+Después, entrar en el juego con una cuenta existente y jugar un combate.
+
+### 8. Frontend
+
+La URL de la API se fija al compilar. Hay dos opciones:
+
+- **En este mismo servidor**, con el contenedor `web`. Rellena `WEB_HOST` en el `.env`; si el frontend ya se sirve desde aquí con otro contenedor, páralo antes.
+  ```bash
+  docker compose -f docker-compose.prod.yml --profile web up -d --build
+  ```
+- **Donde se aloja ahora**: compilar y subir `apps/web/dist` como hasta ahora.
+  ```bash
+  cd apps/web && npm ci && VITE_BACKEND_HOST=https://$API_HOST npm run build
+  ```
+
+### Volver atrás
+
+```bash
+cd /srv/reactmon/app && docker compose -f docker-compose.prod.yml --profile web down
+cd /ruta/a/nodejsmon && docker compose -f docker-compose.prod.yml up -d
+```
+
+Lo que se haya jugado con el despliegue nuevo se pierde, porque el antiguo sigue usando su `data/`. Si hace falta conservarlo, restaura un `mongodump` del nuevo.
+
+### Cuando todo funcione (unos días después)
+
+- Archivar el repo `LdMe/nodejsmon` en GitHub. Antes, revisar la rama `feature/gym`, que no se importó.
+- Borrar `/ruta/a/nodejsmon/data` y los `.tar.gz` y dumps viejos.
+
+---
+
+## Actualizar
+
+```bash
+cd /srv/reactmon/app
+git pull
+docker compose -f docker-compose.prod.yml up -d --build   # añadir --profile web si se usa
+```
+
+## Copias de seguridad
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T mongo \
+  sh -c 'mongodump -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip' \
+  > /srv/reactmon/backups/reactmon-$(date +%F).gz
+```
+
+Restaurar: lo mismo con `mongorestore --archive --gzip --drop` y el fichero por la entrada estándar.
+
+## Instalación nueva (sin datos)
+
+Con `MONGO_DATA_DIR` apuntando a un directorio vacío, Mongo crea solo los dos usuarios (`deploy/mongo-init/`). Después hay que descargar los datos de PokeAPI y crear las zonas, que tarda unos minutos:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml exec api npm run seed
+```
+
+Los gimnasios se crean desde la vista de administración. Para que un usuario sea administrador, hay que darle `role: "admin"` en la base de datos.
+
+---
+
+## Pasar de Mongo 7 a Mongo 8
+
+Es opcional y conviene hacerlo **en un paso aparte**, no junto con la migración. Probado sobre una copia de los datos reales; el orden importa:
+
+- `mongo:8` ya es la 8.3, que solo abre datos que estén en compatibilidad 8.0.
+- Por eso hay que pasar antes por `mongo:8.0`.
+
+```bash
+C="docker compose -f docker-compose.prod.yml"
+ROOT='-u root -p <MONGO_ROOT_PASSWORD> --authenticationDatabase admin'
+
+# 0. copia de seguridad (ver arriba)
+# 1. con mongo:7 en marcha: compatibilidad 7.0
+$C exec mongo mongosh --quiet $ROOT --eval 'db.adminCommand({ setFeatureCompatibilityVersion: "7.0", confirm: true })'
+# 2. image: mongo:8.0 en docker-compose.prod.yml, y arrancar
+$C up -d mongo
+# 3. compatibilidad 8.0
+$C exec mongo mongosh --quiet $ROOT --eval 'db.adminCommand({ setFeatureCompatibilityVersion: "8.0", confirm: true })'
+# 4. image: mongo:8 (o la 8.x que toque) y arrancar todo
+$C up -d
+```
+
+Una vez en compatibilidad 8.0 no se puede volver a Mongo 7 con esos datos; para eso está la copia del paso 0.

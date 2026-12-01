@@ -1,0 +1,79 @@
+# Producción: Mongo (con autenticación) + API, detrás de nginx-proxy + Let's Encrypt.
+# El frontend es opcional: perfil "web" (docker compose --profile web ...).
+#
+#   cp .env.prod.example .env   # y rellenarlo
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Guía completa (incluida la migración desde el despliegue antiguo): docs/DESPLIEGUE.md
+name: reactmon
+
+services:
+  mongo:
+    image: mongo:7  # datos en featureCompatibilityVersion 6.0: ver docs/DESPLIEGUE.md antes de pasar a mongo:8
+    restart: unless-stopped
+    command: ["mongod", "--auth"]
+    environment:
+      # Solo se usan al iniciar un directorio de datos VACÍO (instalación nueva).
+      # Con datos existentes, los usuarios se crean con deploy/mongo-create-users.sh
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?falta MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?falta MONGO_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: ${DB_NAME:-nodejsmon}
+      DB_NAME: ${DB_NAME:-nodejsmon}
+      MONGO_APP_USER: ${MONGO_APP_USER:?falta MONGO_APP_USER}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?falta MONGO_APP_PASSWORD}
+    volumes:
+      - ${MONGO_DATA_DIR:?falta MONGO_DATA_DIR}:/data/db
+      - ./deploy/mongo-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  api:
+    build:
+      context: apps/api
+      target: prod
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://${MONGO_APP_USER}:${MONGO_APP_PASSWORD}@mongo:27017/${DB_NAME:-nodejsmon}?authSource=${DB_NAME:-nodejsmon}
+      JWT_SECRET: ${JWT_SECRET:?falta JWT_SECRET}
+      FRONTEND_URL: ${FRONTEND_URL:?falta FRONTEND_URL}
+      FRONTEND_TEST_URL: ${FRONTEND_TEST_URL:-}
+      MAX_POKEMON: ${MAX_POKEMON:-151}
+      VIRTUAL_HOST: ${API_HOST:?falta API_HOST}
+      VIRTUAL_PORT: "3000"
+      LETSENCRYPT_HOST: ${API_HOST}
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
+    expose:
+      - "3000"
+    networks:
+      - internal
+      - nginx-proxy
+
+  web:
+    profiles: ["web"]
+    build:
+      context: apps/web
+      args:
+        VITE_BACKEND_HOST: https://${API_HOST}
+    restart: unless-stopped
+    environment:
+      VIRTUAL_HOST: ${WEB_HOST:-}
+      LETSENCRYPT_HOST: ${WEB_HOST:-}
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
+    expose:
+      - "80"
+    networks:
+      - nginx-proxy
+
+networks:
+  internal: {}
+  nginx-proxy:
+    external: true

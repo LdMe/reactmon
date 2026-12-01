@@ -67,11 +67,11 @@ const fetchHabitats = async () => {
 const saveHabitats = async () => {
     try {
         const habitats = await fetchHabitats();
-        habitats.forEach(async (habitat) => {
+        await Promise.all(habitats.map((habitat) => {
             const newHabitat = new Habitat(habitat);
             newHabitat.pokemon_species = filterByMaxPokemon(newHabitat.pokemon_species, MAX_POKEMON);
-            await newHabitat.save();
-        });
+            return newHabitat.save();
+        }));
     } catch (error) {
         return error;
     }
@@ -84,10 +84,11 @@ const filterByMaxPokemon = (pokemon_species, maxPokemon) => {
 }
 export default {
     getHabitats,
-    getHabitatFromDB 
-    ,
+    getHabitatFromDB,
+    saveHabitats,
 }
 export {
     getHabitats,
-    getHabitatFromDB 
+    getHabitatFromDB,
+    saveHabitats,
 }

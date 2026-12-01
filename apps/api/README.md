@@ -20,43 +20,36 @@ Nodejsmon is the backend service for the Reactmon game, providing a robust API b
 
 ## 🏗️ Setup
 
-1. Clone this repository
-2. Copy the `.env.example` file to `.env`:
-   ```
-   cp .env.example .env
-   ```
-3. Fill in the `.env` file with your specific details. Here's an example:
-   ```
-   DB_PORT=32964
-   DB_NAME=nodejsmon
-   DB_HOST=mongo_nodejsmon
-   APP_PORT=3006
-   JWT_SECRET=your_secret_key_here
-   FRONTEND_URL=http://localhost:5173
-   FRONTEND_TEST_URL=http://localhost:5173
-   MAX_POKEMON=151
-   ```
-4. Build and run the Docker containers:
-   ```
-   docker-compose up --build
-   ```
+Forma parte del monorepo `reactmon`: ver el [README de la raíz](../../README.md) para el entorno de desarrollo
+y [docs/DESPLIEGUE.md](../../docs/DESPLIEGUE.md) para producción.
 
-The API should now be running and accessible at `http://localhost:3006` (or whichever port you specified in `APP_PORT`).
+```bash
+npm test        # tests (Mongo en memoria, sin red)
+npm run dev     # nodemon
+npm start       # node src/index.js
+npm run seed    # descarga PokeAPI y crea hábitats y zonas (idempotente)
+```
 
-## 🌐 API Endpoints
+## 🌐 API
 
-For a complete list of available API endpoints, please check the `routes` directory in the project repository. This directory contains all the defined routes and their corresponding handlers.
+- REST bajo `/api` (rutas en `src/routes`). Combates contra la máquina: `/api/battle`.
+- Socket.io (autenticado con la cookie de sesión) para el estadio PvP: ver `src/socket.js`.
+- Motor de combate puro en `src/battle/engine.js`.
+- `GET /api/health` para el healthcheck.
 
-## 🔐 Environment Variables
+## 🔐 Variables de entorno
 
-- `DB_PORT`: The port for the MongoDB container
-- `DB_NAME`: The name of the MongoDB database
-- `DB_HOST`: The hostname for the MongoDB container
-- `APP_PORT`: The port on which the Node.js app will run
-- `JWT_SECRET`: Secret key for JWT token generation
-- `FRONTEND_URL`: URL of the frontend application
-- `FRONTEND_TEST_URL`: URL for frontend testing
-- `MAX_POKEMON`: Maximum number of Pokémon in the game
+| Variable | Para qué |
+|---|---|
+| `MONGO_URI` | URI completa de Mongo. Si no está, se construye con `DB_HOST` y `DB_NAME`. |
+| `DB_HOST`, `DB_NAME` | Host y base de datos (desarrollo con docker-compose). |
+| `DB_PORT`, `APP_PORT` | Puertos publicados en el host por el compose de desarrollo. |
+| `JWT_SECRET` | Obligatoria. Firma las sesiones. |
+| `FRONTEND_URL`, `FRONTEND_TEST_URL` | Orígenes permitidos por CORS. |
+| `NODE_ENV` | `production` activa cookies `secure` + `sameSite=none`. |
+| `PORT` | Puerto interno (3000 por defecto). |
+| `MAX_POKEMON` | Pokémon disponibles (151 por defecto). |
+| `PVP_GRACE_MS` | Margen para volver a un PvP tras desconectarse (30000 por defecto). |
 
 ## 🤝 Contributing
 
@@ -72,7 +65,6 @@ If you have any questions about the project or would like to connect, feel free 
 
 - LinkedIn: https://www.linkedin.com/in/danel-lafuente/
 - Portfolio: https://lafuentedanel.com
-- Reactmon GitHub: https://github.com/LdMe/reactmon
 ---
 
 Happy coding and may your servers always be up! 🎉

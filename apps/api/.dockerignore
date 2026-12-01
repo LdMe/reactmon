@@ -1,0 +1,9 @@
+node_modules
+coverage
+data
+dump
+test
+.env
+*.tar.gz
+*.dump
+.vscode

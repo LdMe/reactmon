@@ -1,0 +1,40 @@
+name: API
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/api/**', '.github/workflows/api.yml']
+  pull_request:
+    paths: ['apps/api/**', '.github/workflows/api.yml']
+
+defaults:
+  run:
+    working-directory: apps/api
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      # fuera de node_modules, porque npm ci lo borra
+      MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.mongodb-binaries
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      # mongodb-memory-server descarga un mongod la primera vez: se guarda en caché
+      - uses: actions/cache@v4
+        with:
+          path: .mongodb-binaries
+          key: mongodb-memory-server-${{ hashFiles('apps/api/package-lock.json') }}
+      - run: npm ci
+      - run: npm test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir la imagen de producción
+        run: docker build --target prod -t reactmon-api:ci .

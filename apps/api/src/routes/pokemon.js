@@ -20,6 +20,7 @@ router.get('/templates', async (req, res) => {
 });
 
 // Descarga toda la PokeAPI: tarda mucho y hace cientos de peticiones, solo admins.
+// Mejor usar `npm run seed` (scripts/seed.js), que también crea hábitats y zonas.
 router.get('/fetch/all', isAdmin, async (req, res) => {
     await pokemonController.fetchAllPokemonsFromApi();
     res.json({ message: "pokemons fetched" });

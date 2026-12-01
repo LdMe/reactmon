@@ -35,7 +35,6 @@ const getZone = async (name) => {
         const newZone  = {...zone._doc}
         const habitat = await habitatController.getHabitatFromDB(zone.habitat);
         newZone.gym = await gymController.getGym(newZone.gym);
-        console.log("newZone",newZone,habitat);
         //newZone.habitat = getName(habitat.names,"es");
         if(!species.error){
             newZone.pokemon_species = species;

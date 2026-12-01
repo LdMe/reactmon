@@ -20,16 +20,17 @@ Todas las rutas de esta guía son relativas a la raíz del repo.
 
 ## Estado (2026-12-01)
 
-- **Hecho:** monorepo, F0 y F1 (rama `fix/seguridad-servidor`), F2 (rama `feat/combate-servidor`) y F3 (rama `feat/pvp-servidor`); cada rama parte de la anterior. 58 tests de la API. F1 probada con una partida completa contra una copia de la base de datos local; F2 y F3 probadas en Chrome contra esa misma copia (la F3 con dos navegadores a la vez).
+- **Hecho:** monorepo, F0 y F1 (rama `fix/seguridad-servidor`), F2 (rama `feat/combate-servidor`), F3 (rama `feat/pvp-servidor`) y F4 (rama `chore/infra`); cada rama parte de la anterior. 59 tests de la API. La F4 se ha probado levantando el compose de producción en local con una copia de los datos. F1 probada con una partida completa contra una copia de la base de datos local; F2 y F3 probadas en Chrome contra esa misma copia (la F3 con dos navegadores a la vez).
 - **Decisión tomada en la F1:** se mantiene la regla de experiencia actual. Un rival salvaje derrotado da +1 nivel solo si tenía más nivel; un Pokémon de entrenador da +1 siempre. Cada rival derrotado solo se puede canjear una vez.
 - **Cerrado en la F2:** el cliente ya no decide turnos, subidas de nivel, capturas ni victorias de gimnasio contra la máquina.
 - **Cerrado en la F3:** el PvP se resuelve en el servidor con turnos simultáneos. Ya no queda ninguna ruta con la que el cliente decida el resultado de un combate.
-- **Decisión de la F3:** en PvP se lucha con copias del equipo a nivel 50 y con la vida llena; los Pokémon reales no se tocan. Para usar los niveles reales basta con cambiar `PVP_LEVEL` en `apps/api/src/battle/pvp.js` por el nivel de cada Pokémon. Quien se desconecta tiene 30 s para volver (`PVP_GRACE_MS`) o pierde.
+- **PvP:** se lucha con copias del equipo con la vida llena; los Pokémon reales no se tocan. Quien reta elige el modo: todos a nivel 50 o niveles reales. Quien se desconecta tiene 30 s para volver (`PVP_GRACE_MS`) o pierde.
+- **F4:** `bcrypt` se ha cambiado por `bcryptjs` (mismo formato `$2b$`, comprobado con los hashes reales) para no compilar código nativo en las imágenes. Mongo sigue en `mongo:7`; el paso a Mongo 8 está documentado y probado en `docs/DESPLIEGUE.md`.
 - **Cambios de equilibrio de la F2** (vigilar al jugar): STAB ×1,5, críticos, factor aleatorio 0,85–1, ataques especiales con At. Esp./Def. Esp., precisión y prioridad. Los movimientos de estado ya no hacen daño (antes hacían como mínimo 2) hasta que tengan efectos en la F5. Los entrenadores eligen el movimiento más dañino el 70 % de las veces; los salvajes, al azar.
 
 Problemas encontrados por el camino (ya resueltos o anotados):
 - `jsonwebtoken` no funciona en Node ≥ 25 (`buffer-equal-constant-time` usa `SlowBuffer`). Se ha sustituido por `jose`.
-- La base de datos está en `featureCompatibilityVersion` 6.0: **`mongo:8` no arranca con ella**. Los compose fijan `mongo:7`. Ver la F4 para actualizar.
+- La base de datos está en `featureCompatibilityVersion` 6.0: **`mongo:8` no arranca con ella**. Los compose fijan `mongo:7`. Además, `mongo:8` ya es la 8.3 y exige pasar antes por `mongo:8.0` (procedimiento en `docs/DESPLIEGUE.md`).
 - El modelo `Badge` no existe (el archivo `models/badge.js` solo tiene un comentario). Funciona porque ningún gimnasio tiene medalla; hay que crearlo antes de usar medallas (F5).
 
 ---
@@ -350,5 +351,5 @@ Ordenadas de menor a mayor esfuerzo:
 - [x] F1: ownership, cookie, socket auth, captura en servidor, zona validada, `resetUser`, errores async
 - [x] F2: motor + `Battle` + endpoints + frontend con selector de movimientos; rutas antiguas borradas
 - [x] F3: PvP en servidor
-- [ ] F4: Node 22+, Docker de producción, Mongo con auth, CI
+- [x] F4: Node 24, Docker de producción, Mongo con auth, CI (ver docs/DESPLIEGUE.md)
 - [ ] F5: …

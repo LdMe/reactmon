@@ -8,13 +8,14 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "start": "node src/index.js",
     "coverage": "npm test -- --coverage",
-    "dev": "nodemon src/index.js"
+    "dev": "nodemon src/index.js",
+    "seed": "node scripts/seed.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "bcrypt": "^5.1.1",
+    "bcryptjs": "^3.0.3",
     "cookie": "^2.0.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
@@ -43,5 +44,8 @@
     "testMatch": [
       "**/test/**/*.test.js"
     ]
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

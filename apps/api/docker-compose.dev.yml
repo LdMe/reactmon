@@ -1,21 +1,23 @@
-version: '3'
+# Desarrollo: Mongo + API con recarga automática (el código se monta en el contenedor).
+# Desde la raíz del repo: docker compose up
 services:
   mongo:
-    image: mongo:7  # los datos están en featureCompatibilityVersion 6.0: mongo 8 no arranca con ellos
+    image: mongo:7  # los datos están en featureCompatibilityVersion 6.0: mongo 8 no arranca con ellos (ver docs/DESPLIEGUE.md)
     container_name: mongo_nodejsmon
-    restart: always
+    restart: unless-stopped
     ports:
-      - ${DB_PORT}:27017
+      - 127.0.0.1:${DB_PORT}:27017
     volumes:
       - ./data:/data/db
-    
+
   node:
-    build: .
+    build:
+      context: .
+      target: dev
     container_name: nodejsmon
-    restart: always
+    restart: unless-stopped
     ports:
       - ${APP_PORT}:3000
-    command: npm run dev
     depends_on:
       - mongo
     volumes:

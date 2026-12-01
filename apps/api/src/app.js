@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
+import mongoose from 'mongoose';
 import router from './routes/router.js';
 
 dotenv.config();
@@ -23,6 +24,12 @@ app.use((req, res, next) => { req.body ??= {}; next(); });
 
 app.get('/', (req, res) => {
     res.send('Hello World!');
+});
+
+// Para el healthcheck de Docker: 200 solo si hay conexión con Mongo
+app.get('/api/health', (req, res) => {
+    const db = mongoose.connection.readyState === 1;
+    res.status(db ? 200 : 503).json({ ok: db, db });
 });
 
 app.use('/api', router);
