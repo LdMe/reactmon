@@ -18,6 +18,17 @@ El proyecto es un monorepo (repo `LdMe/reactmon`):
 
 Todas las rutas de esta guía son relativas a la raíz del repo.
 
+## Estado (2026-12-01)
+
+- **Hecho:** monorepo, F0 y F1 (rama `fix/seguridad-servidor`). 23 tests de la API y una partida completa probada contra una copia de la base de datos local.
+- **Decisión tomada en la F1:** se mantiene la regla de experiencia actual. Un rival salvaje derrotado da +1 nivel solo si tenía más nivel; un Pokémon de entrenador da +1 siempre. Cada rival derrotado solo se puede canjear una vez.
+- **Sigue abierto hasta la F2:** el cliente aún decide los turnos (puede atacar varias veces seguidas) y avisa él mismo de que ha ganado un gimnasio. El servidor solo comprueba que el gimnasio sea el de su zona.
+
+Problemas encontrados por el camino (ya resueltos o anotados):
+- `jsonwebtoken` no funciona en Node ≥ 25 (`buffer-equal-constant-time` usa `SlowBuffer`). Se ha sustituido por `jose`.
+- La base de datos está en `featureCompatibilityVersion` 6.0: **`mongo:8` no arranca con ella**. Los compose fijan `mongo:7`. Ver la F4 para actualizar.
+- El modelo `Badge` no existe (el archivo `models/badge.js` solo tiene un comentario). Funciona porque ningún gimnasio tiene medalla; hay que crearlo antes de usar medallas (F5).
+
 ---
 
 ## Fase 0 — Preparación
@@ -297,7 +308,8 @@ Ahora el estadio (`StadiumCombatComponent.jsx`) se coordina entre los dos client
    - multi-stage, `npm ci --omit=dev`, `CMD ["node","src/index.js"]`, usuario sin root;
    - quitar `nodemon` y el volumen `.:/app` de `docker-compose.prod.yml`.
 3. **Mongo**:
-   - fijar la imagen (`mongo:8`), activar la autenticación (`MONGO_INITDB_ROOT_USERNAME/PASSWORD`) y crear un usuario de aplicación;
+   - ya está fijada a `mongo:7`. Para pasar a `mongo:8`: con `mongo:7` arrancado, `db.adminCommand({ setFeatureCompatibilityVersion: "7.0", confirm: true })`, comprobar que todo va bien y entonces cambiar la imagen. Hacerlo antes en una copia de los datos.
+   - activar la autenticación (`MONGO_INITDB_ROOT_USERNAME/PASSWORD`) y crear un usuario de aplicación;
    - en dev no exponer el puerto si no hace falta;
    - backups con `mongodump` fuera del árbol del repo (antes había dumps y `.tar.gz` dentro de `nodejsmon/`; el `.gitignore` de la raíz ya los excluye).
 4. **Frontend en producción**: un contenedor `nginx` con el `dist/`, o el hosting estático que uses hoy.
@@ -331,8 +343,8 @@ Ordenadas de menor a mayor esfuerzo:
 ## Checklist general
 
 - [x] Monorepo (`chore/monorepo`)
-- [ ] F0: tests en verde, lint sin errores
-- [ ] F1: ownership, cookie, socket auth, captura en servidor, zona validada, `resetUser`, errores async
+- [x] F0: tests en verde, lint sin errores
+- [x] F1: ownership, cookie, socket auth, captura en servidor, zona validada, `resetUser`, errores async
 - [ ] F2: motor + `Battle` + endpoints + frontend con selector de movimientos; rutas antiguas borradas
 - [ ] F3: PvP en servidor
 - [ ] F4: Node 22+, Docker de producción, Mongo con auth, CI
