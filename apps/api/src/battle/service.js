@@ -9,6 +9,9 @@ import userController from '../controllers/userController.js';
 import { resolveTurn, chooseEnemyMove, pickPlayerMove } from './engine.js';
 import { toCombatant, loadPokemons, ppKey } from './snapshot.js';
 import { gainXp, xpReward } from './experience.js';
+import {
+    getItem, consume, applyHealingItem, moneyForKo, moneyForGym, statusCaptureBonus,
+} from '../items.js';
 
 const MAX_TEAM = 6;
 const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
@@ -225,9 +228,12 @@ const savePp = (battle, combatant) => {
     }
 };
 
-/** Experiencia por debilitar a un rival para el pokemon que lo ha hecho. */
-const reward = async (battle, active, enemy, events) => {
+/** Experiencia para el pokemon que debilita al rival, y dinero para el jugador. */
+const reward = async (battle, user, active, enemy, events) => {
     await gainXp(active._id, xpReward(enemy.level, active.level, battle.kind), events);
+    const money = moneyForKo(enemy.level, battle.kind);
+    user.money = (user.money || 0) + money;
+    events.push({ type: 'money', amount: money, total: user.money });
 };
 
 const advanceEnemy = async (battle, user, enemies, events) => {
@@ -256,6 +262,13 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         }
         if (gym) {
             user.maxLevel = Math.max(user.maxLevel, (gym.maxLevel || 0) + 10);
+            const bonus = moneyForGym(gym.maxLevel);
+            user.money = (user.money || 0) + bonus;
+            events.push({ type: 'money', amount: bonus, total: user.money, gym: true });
+            if (!user.badges.some((b) => sameId(b.gym, gym._id))) {
+                user.badges.push({ gym: gym._id, name: gym.name, zone: user.zone });
+                events.push({ type: 'badge', gym: gym.name });
+            }
         }
     }
     await finish(battle, 'won');
@@ -295,20 +308,36 @@ export const act = async (username, battleId, action = {}) => {
         case 'capture': {
             if (battle.kind !== 'wild') throw new HttpError(403, 'Solo se pueden capturar pokemon salvajes');
             if (user.pokemons.length >= MAX_TEAM) throw new HttpError(409, 'No puedes tener más de 6 pokemons');
-            const probability = 1.05 - enemy.hp / enemy.maxHp;
+            const ballKey = action.ball || 'poke-ball';
+            const ball = getItem(ballKey);
+            if (ball.kind !== 'ball') throw new HttpError(400, `${ball.name} no sirve para capturar`);
+            consume(user, ballKey);
+            const probability = Math.min(1,
+                (1.05 - enemy.hp / enemy.maxHp) * ball.multiplier * statusCaptureBonus(enemy.status));
+            events.push({ type: 'throw', ball: ballKey, ballName: ball.name });
             if (rng() < probability) {
                 enemy.owner = user._id;
                 enemy.origin = undefined;
+                enemy.xp = 0;
                 await enemy.save();
                 user.pokemons.push(enemy._id);
                 user.capturedPokemons = [...new Set([...user.capturedPokemons, enemy.id])];
                 battle.status = 'captured';
                 events.push({ type: 'captured', pokemon: enemy.name });
             } else {
-                // Como antes: si falla la captura el pokemon se escapa
-                await finish(battle, 'fled');
-                events.push({ type: 'escaped', pokemon: enemy.name });
+                // Se escapa de la ball, pero sigue el combate: el rival aprovecha el turno
+                events.push({ type: 'break-free', pokemon: enemy.name });
             }
+            break;
+        }
+        case 'item': {
+            // Objeto de curación sobre un pokemon del equipo; gasta el turno
+            const target = team.find((p) => sameId(p._id, action.pokemonId || active._id));
+            if (!target) throw new HttpError(400, 'Ese pokemon no está en tu equipo');
+            const event = applyHealingItem(target, action.item);
+            consume(user, action.item);
+            await target.save();
+            events.push({ ...event, side: 'player', active: sameId(target._id, active._id) });
             break;
         }
         case 'swap': {
@@ -352,7 +381,7 @@ export const act = async (username, battleId, action = {}) => {
 
         if (enemy.hp === 0) {
             resetStages(battle, enemy._id);
-            await reward(battle, active, enemy, events);
+            await reward(battle, user, active, enemy, events);
             await advanceEnemy(battle, user, enemies, events);
         }
         if (active.hp === 0 && battle.status === 'active') {

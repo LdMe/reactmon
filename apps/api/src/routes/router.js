@@ -6,6 +6,7 @@ import AdminRouter from './admin.js';
 import GymRouter from './gym.js';
 import ZoneRouter from './zone.js';
 import BattleRouter from './battle.js';
+import { shopRouter, bagRouter } from './shop.js';
 
 import {isAuth,isAdmin} from '../middleware/authMiddleware.js';
 
@@ -19,6 +20,8 @@ router.use('/admin', isAdmin,AdminRouter);
 router.use('/gyms', isAuth,GymRouter);
 router.use('/zone', isAuth,ZoneRouter);
 router.use('/battle', isAuth, BattleRouter);
+router.use('/shop', isAuth, shopRouter);
+router.use('/bag', isAuth, bagRouter);
 
 export default router;
 

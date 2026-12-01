@@ -2,6 +2,7 @@ import User from "../models/user.js";
 import Pokemon from "../models/pokemon.js";
 import pokemonController, { getNewPokemon } from "./pokemon/pokemonController.js";
 import HttpError from "../utils/httpError.js";
+import { STARTING_ITEMS, STARTING_MONEY } from "../items.js";
 import { getMoveData } from "./pokemon/moveController.js";
 const STARTER_IDS = [1, 4, 7];
 
@@ -308,6 +309,9 @@ const resetUser = async (username) => {
     user.savedPokemons = [];
     user.enemies = [];
     user.maxLevel = 10;
+    user.money = STARTING_MONEY;
+    user.items = { ...STARTING_ITEMS };
+    user.badges = [];
     user.seenPokemons = [];
     user.capturedPokemons = [];
     user.zone = null; // el hook pre-save la devuelve a la zona inicial

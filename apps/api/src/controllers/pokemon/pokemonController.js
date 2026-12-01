@@ -199,6 +199,21 @@ const updatePokemon = async (pokemon) => {
 }
 
 
+/**
+ * Convierte un pokemon guardado en su evolución `evolvedName`, conservando nivel,
+ * multiplicadores de estadísticas, movimientos, vida, shiny, experiencia y dueño.
+ */
+const evolveTo = async (pokemonId, evolvedName) => {
+    const dbPokemon = await Pokemon.findById(pokemonId);
+    if (!dbPokemon) return null;
+    const evolvedPokemon = await getNewPokemon(evolvedName, { level: dbPokemon.level, stats: dbPokemon.stats, activeMoves: dbPokemon.activeMoves });
+    if (!evolvedPokemon) return null;
+    evolvedPokemon._id = dbPokemon._id;
+    evolvedPokemon.hp = dbPokemon.hp;
+    evolvedPokemon.shiny = dbPokemon.shiny;
+    return updatePokemon(evolvedPokemon);
+}
+
 const addLevel = async (pokemonId) => {
     try {
 
@@ -217,11 +232,7 @@ const addLevel = async (pokemonId) => {
 
         const evolvedPokemonName = await evolutionController.evolve(dbPokemon);
         if (evolvedPokemonName && evolvedPokemonName !== dbPokemon.name) {
-            const evolvedPokemon = await getNewPokemon(evolvedPokemonName, { level: dbPokemon.level, stats: dbPokemon.stats, activeMoves: dbPokemon.activeMoves });
-            evolvedPokemon._id = dbPokemon._id;
-            evolvedPokemon.hp = dbPokemon.hp;
-            evolvedPokemon.shiny = dbPokemon.shiny;
-            dbPokemon = await updatePokemon(evolvedPokemon);
+            dbPokemon = (await evolveTo(dbPokemon._id, evolvedPokemonName)) || dbPokemon;
         }
 
         const availableMoves = filterMovesByLevel(dbPokemon.moves, dbPokemon.level);
@@ -387,6 +398,7 @@ const getReducedPokemonData = (pokemon, short = false) => {
     return newPokemon;
 }
 export default {
+    evolveTo,
     getNewPokemon,
     addLevel,
     getNewRandomPokemon,

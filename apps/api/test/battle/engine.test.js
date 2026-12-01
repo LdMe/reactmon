@@ -272,3 +272,16 @@ describe('estados alterados', () => {
         expect(events).toHaveLength(0);
     });
 });
+
+import { evolutionWithItem } from '../../src/items.js';
+
+describe('evolución con objetos', () => {
+    const chain = (current, next) => ({ name: current, evolutions: [{ name: current, trigger: 'level-up' }, next] });
+    test('piedras y cable de enlace', () => {
+        expect(evolutionWithItem(chain('vulpix', { name: 'ninetales', trigger: 'use-item', item: { name: 'fire-stone' } }), 'fire-stone')).toBe('ninetales');
+        expect(evolutionWithItem(chain('vulpix', { name: 'ninetales', trigger: 'use-item', item: { name: 'fire-stone' } }), 'water-stone')).toBeNull();
+        expect(evolutionWithItem(chain('kadabra', { name: 'alakazam', trigger: 'trade' }), 'link-cable')).toBe('alakazam');
+        expect(evolutionWithItem(chain('charmander', { name: 'charmeleon', trigger: 'level-up', level: 16 }), 'link-cable')).toBeNull();
+        expect(evolutionWithItem({ name: 'tauros', evolutions: [] }, 'moon-stone')).toBeNull();
+    });
+});

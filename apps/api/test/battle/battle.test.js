@@ -104,14 +104,16 @@ describe('salvaje', () => {
         expect(String((await Pokemon.findById(user.pokemons[1])).owner)).toBe(String(ash._id));
     });
 
-    test('captura fallida: el pokemon escapa', async () => {
+    test('captura fallida: se escapa de la ball y el combate sigue', async () => {
         await team({});
         const { body } = await post('/api/battle/wild');
         setRandom(() => 0.99);
         const res = await act(body.battle._id, { type: 'capture' });
-        expect(res.body.events[0].type).toBe('escaped');
-        expect(res.body.battle.status).toBe('fled');
-        expect((await User.findById(ash._id)).pokemons).toHaveLength(1);
+        expect(res.body.events.map((e) => e.type).slice(0, 3)).toEqual(['throw', 'break-free', 'move']);
+        expect(res.body.battle.status).toBe('active');
+        const user = await User.findById(ash._id);
+        expect(user.pokemons).toHaveLength(1);
+        expect(user.items.get('poke-ball')).toBe(4);
     });
 
     test('huir', async () => {
@@ -304,5 +306,80 @@ describe('experiencia', () => {
         const gary = await userWithSession({ username: 'gary' });
         const ajeno = await api().post(`/api/user/pokemons/${mine._id}/learn`).set('Cookie', gary.cookie).send({ move: 'bite' });
         expect(ajeno.status).toBe(404);
+    });
+});
+
+describe('objetos, dinero y medallas', () => {
+    test('sin balls no se puede capturar; la Ultra Ball captura mejor', async () => {
+        await team({});
+        await User.updateOne({ _id: ash._id }, { items: { 'poke-ball': 0, 'ultra-ball': 1 } });
+        const { body } = await post('/api/battle/wild');
+        expect((await act(body.battle._id, { type: 'capture' })).status).toBe(409);
+        expect((await act(body.battle._id, { type: 'capture', ball: 'potion' })).status).toBe(400);
+        // vida llena: 0,05 con Poké Ball; con Ultra Ball 0,1 -> 0,07 captura
+        setRandom(() => 0.07);
+        const res = await act(body.battle._id, { type: 'capture', ball: 'ultra-ball' });
+        expect(res.body.battle.status).toBe('captured');
+    });
+
+    test('poción en combate: cura y gasta el turno', async () => {
+        const [mine] = await team({ hp: 5 });
+        enemySpec = [{ name: 'rattata', level: 3, baseStat: 200 }];
+        const { body } = await post('/api/battle/wild');
+        const res = await act(body.battle._id, { type: 'item', item: 'potion' });
+        // pikachu de prueba a nivel 5: 23 PS máximos, así que la poción solo cura 18
+        expect(res.body.events[0]).toMatchObject({ type: 'item', item: 'potion', amount: 18, hp: 23 });
+        expect(res.body.events[1]).toMatchObject({ type: 'move', side: 'enemy' });
+        expect((await User.findById(ash._id)).items.get('potion')).toBe(2);
+        expect((await Pokemon.findById(mine._id)).hp).toBeLessThan(23);
+        expect((await act(body.battle._id, { type: 'item', item: 'revive' })).status).toBe(409);
+    });
+
+    test('ganar da dinero; el gimnasio da medalla (una sola vez) y bonus', async () => {
+        await team({ level: 9 });
+        enemySpec = [{ hp: 1, level: 5 }];
+        const gym = await Gym.create({ name: 'Pradera', maxLevel: 10, trainers: [{ name: 'Toni', pokemons: [{ id: '19', level: 5 }] }] });
+        await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', gym: gym._id });
+        for (let i = 0; i < 2; i++) {
+            const { body } = await post(`/api/battle/gym/${gym._id}`);
+            const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+            const types = res.body.events.map((e) => e.type);
+            expect(types).toContain('money');
+            expect(types.includes('badge')).toBe(i === 0);
+            await api().put('/api/user/pokemons/heal').set('Cookie', cookie);
+        }
+        const user = await User.findById(ash._id);
+        expect(user.badges).toHaveLength(1);
+        expect(user.badges[0]).toMatchObject({ name: 'Pradera', zone: 'Llanuras Doradas' });
+        expect(user.money).toBe(1000 + 2 * (5 * 30 + 10 * 100));
+    });
+
+    test('tienda: comprar con dinero suficiente', async () => {
+        const shop = await api().get('/api/shop').set('Cookie', cookie);
+        expect(shop.body.find((i) => i.key === 'great-ball')).toMatchObject({ price: 600, kind: 'ball' });
+        const ok = await post('/api/shop/buy', { item: 'great-ball', quantity: 1 });
+        expect(ok.body).toMatchObject({ money: 400, items: { 'great-ball': 1, 'poke-ball': 5 } });
+        expect((await post('/api/shop/buy', { item: 'great-ball', quantity: 1 })).status).toBe(409);
+        expect((await post('/api/shop/buy', { item: 'master-ball', quantity: 1 })).status).toBe(400);
+        expect((await post('/api/shop/buy', { item: 'potion', quantity: -3 })).status).toBe(400);
+    });
+
+    test('mochila fuera de combate: curar, y piedras solo donde tienen efecto', async () => {
+        const [mine] = await team({ hp: 1 });
+        await Pokemon.updateOne({ _id: mine._id }, { status: 'poison', evolutions: [{ name: 'pikachu' }, { name: 'raichu', trigger: 'use-item', item: { name: 'thunder-stone' } }] });
+        await User.updateOne({ _id: ash._id }, { money: 5000 });
+        const use = (item) => post('/api/bag/use', { item, pokemonId: String(mine._id) });
+
+        const potion = await use('potion');
+        expect(potion.body.event).toMatchObject({ amount: 20, hp: 21 });
+        expect(potion.body.bag.items.potion).toBe(2);
+        expect((await use('full-heal')).status).toBe(409); // no tiene
+        await post('/api/shop/buy', { item: 'full-heal', quantity: 1 });
+        expect((await use('full-heal')).body.pokemon.status).toBeNull();
+
+        await post('/api/shop/buy', { item: 'fire-stone', quantity: 1 });
+        const fire = await use('fire-stone');
+        expect(fire.status).toBe(409);
+        expect(fire.body.error).toMatch('no tiene efecto');
     });
 });

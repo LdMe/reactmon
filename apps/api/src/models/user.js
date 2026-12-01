@@ -66,6 +66,23 @@ const userSchema = new Schema({
         type: String,
         default: 'Llanuras Doradas'
     },
+    money: {
+        type: Number,
+        default: 1000,
+    },
+    /** Mochila: clave del objeto (ver src/items.js) -> cantidad */
+    items: {
+        type: Map,
+        of: Number,
+        default: () => ({ 'poke-ball': 5, 'potion': 3 }),
+    },
+    /** Medallas: un gimnasio ganado por primera vez */
+    badges: [{
+        gym: { type: Schema.Types.ObjectId, ref: "Gym" },
+        name: String,
+        zone: String,
+        date: { type: Date, default: Date.now },
+    }],
     ironMan: {
         type: Boolean,
         default: false
