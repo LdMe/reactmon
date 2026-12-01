@@ -3,7 +3,7 @@ import { parseCookie } from 'cookie';
 import { verifyToken } from './utils/jwt.js';
 import userController from './controllers/userController.js';
 import {
-    createPvpBattle, submitPvpAction, getActivePvp, viewFor, eventsFor, forfeitPvp,
+    createPvpBattle, submitPvpAction, getActivePvp, viewFor, eventsFor, forfeitPvp, PVP_MODES,
 } from './battle/pvp.js';
 
 const CHALLENGE_TTL_MS = 60 * 1000;
@@ -14,7 +14,8 @@ const CHALLENGE_TTL_MS = 60 * 1000;
  * `data.username` solo indica el destinatario.
  *
  * Estadio (PvP):
- *   ask-to-fight {username}  -> el rival recibe 'ask-to-fight' (quien reta)
+ *   ask-to-fight {username, mode} -> el rival recibe 'ask-to-fight' { from, mode }
+ *                               mode: 'level50' (todos a nivel 50) o 'real' (niveles reales)
  *   reject-fight {username}  -> quien retó recibe 'reject-fight'
  *   accept-fight {username}  -> el servidor crea el combate y los dos reciben 'pvp-start' (su vista)
  *   pvp-action {battleId, action}, ack -> cuando han elegido los dos, ambos reciben 'pvp-turn'
@@ -26,7 +27,7 @@ export default function createSocketServer(httpServer, corsOptions, { graceMs = 
     const MAIN_ROOM = 'main';
     /** username -> { socketId, room } */
     const members = new Map();
-    /** `${from}->${to}` -> fecha del reto */
+    /** `${from}->${to}` -> { at, mode } */
     const challenges = new Map();
     /** battleId -> timeout de la desconexión */
     const forfeitTimers = new Map();
@@ -110,8 +111,9 @@ export default function createSocketServer(httpServer, corsOptions, { graceMs = 
 
         socket.on('ask-to-fight', safe((data = {}) => {
             if (!members.has(data.username) || data.username === me) return;
-            challenges.set(`${me}->${data.username}`, Date.now());
-            emitTo(data.username, 'ask-to-fight', me);
+            const mode = PVP_MODES.includes(data.mode) ? data.mode : 'level50';
+            challenges.set(`${me}->${data.username}`, { at: Date.now(), mode });
+            emitTo(data.username, 'ask-to-fight', { from: me, mode });
         }));
 
         socket.on('reject-fight', safe((data = {}) => {
@@ -122,13 +124,14 @@ export default function createSocketServer(httpServer, corsOptions, { graceMs = 
 
         socket.on('accept-fight', safe(async (data = {}, ack) => {
             const key = `${data.username}->${me}`;
-            const sentAt = challenges.get(key);
+            const challenge = challenges.get(key);
             challenges.delete(key);
-            if (!sentAt || Date.now() - sentAt > CHALLENGE_TTL_MS) {
+            if (!challenge || Date.now() - challenge.at > CHALLENGE_TTL_MS) {
                 ack?.({ error: 'El reto ha caducado' });
                 return;
             }
-            const battle = await createPvpBattle(data.username, me);
+            // El modo es el del reto, no el que diga quien acepta
+            const battle = await createPvpBattle(data.username, me, { mode: challenge.mode });
             for (const player of battle.players) {
                 emitTo(player.username, 'pvp-start', viewFor(battle, player.username));
             }

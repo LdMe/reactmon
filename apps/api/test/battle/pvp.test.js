@@ -36,6 +36,19 @@ describe('PvP en el servidor', () => {
         expect(after.level).toBe(7);
     });
 
+    test('modo niveles reales: cada copia con su nivel y la vida llena', async () => {
+        await createPokemon({ owner: ash, level: 7, hp: 3 });
+        await createPokemon({ owner: gary, level: 60 });
+        const battle = await createPvpBattle('ash', 'gary', { mode: 'real' });
+        const view = viewFor(battle, 'ash');
+        expect(view.mode).toBe('real');
+        expect(view.me.active.level).toBe(7);
+        expect(view.rival.active.level).toBe(60);
+        expect(view.me.active.hp).toBe(view.me.active.maxHp);
+        expect(view.rival.active.maxHp).toBeGreaterThan(view.me.active.maxHp);
+        await expect(createPvpBattle('ash', 'gary', { mode: 'trampa' })).rejects.toThrow('Modo');
+    });
+
     test('turnos simultáneos: hasta que eligen los dos no pasa nada', async () => {
         await createPokemon({ owner: ash, baseStat: 80 });
         await createPokemon({ owner: gary });

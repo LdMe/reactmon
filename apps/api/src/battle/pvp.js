@@ -8,14 +8,16 @@ import { toCombatant, loadPokemons } from './snapshot.js';
 /**
  * PvP del estadio, resuelto en el servidor con el mismo motor que los combates contra la máquina.
  *
- * - Cada jugador lucha con COPIAS de su equipo al nivel PVP_LEVEL y con la vida llena:
- *   los pokemon reales no se tocan y el combate es justo aunque los equipos tengan niveles distintos.
+ * - Cada jugador lucha con COPIAS de su equipo con la vida llena: los pokemon reales no se tocan.
+ *   Quien reta elige el modo: 'level50' (todos a PVP_LEVEL, justo aunque los equipos tengan
+ *   niveles distintos) o 'real' (cada pokemon con su nivel).
  * - Turnos simultáneos: cada jugador envía su acción; cuando están las dos se resuelve el turno.
  * - Los eventos se guardan con el índice del jugador (0 = quien retó) y se traducen a
  *   'player'/'enemy' según quién los mire.
  */
 
 export const PVP_LEVEL = 50;
+export const PVP_MODES = ['level50', 'real'];
 
 let rng = Math.random;
 export const setPvpRandom = (fn) => { rng = fn || Math.random; };
@@ -23,9 +25,10 @@ export const setPvpRandom = (fn) => { rng = fn || Math.random; };
 const other = (index) => 1 - index;
 
 /** Copia de un pokemon para el PvP: datos para mostrarlo + combatiente del motor. */
-const toPvpCopy = (pokemon) => {
-    const maxHp = getMaxHp({ stats: JSON.parse(JSON.stringify(pokemon.stats)), level: PVP_LEVEL });
-    const combatant = { ...toCombatant(pokemon, null), level: PVP_LEVEL, hp: maxHp, maxHp };
+const toPvpCopy = (pokemon, mode) => {
+    const level = mode === 'real' ? pokemon.level : PVP_LEVEL;
+    const maxHp = getMaxHp({ stats: JSON.parse(JSON.stringify(pokemon.stats)), level });
+    const combatant = { ...toCombatant(pokemon, null), level, hp: maxHp, maxHp };
     return {
         display: {
             name: pokemon.name,
@@ -38,17 +41,18 @@ const toPvpCopy = (pokemon) => {
     };
 };
 
-const buildTeam = async (user) => {
+const buildTeam = async (user, mode) => {
     const team = await loadPokemons(user.pokemons);
     if (team.length === 0) throw new HttpError(409, `${user.username} no tiene pokemons`);
-    return team.map(toPvpCopy);
+    return team.map((pokemon) => toPvpCopy(pokemon, mode));
 };
 
 export const getActivePvp = (username) =>
     Battle.findOne({ kind: 'pvp', status: 'active', 'players.username': username });
 
 /** Empieza un PvP entre quien retó (índice 0) y quien aceptó (índice 1). */
-export const createPvpBattle = async (challengerName, accepterName) => {
+export const createPvpBattle = async (challengerName, accepterName, { mode = 'level50' } = {}) => {
+    if (!PVP_MODES.includes(mode)) throw new HttpError(400, 'Modo de combate no válido');
     if (challengerName === accepterName) throw new HttpError(400, 'No puedes luchar contra ti mismo');
     const [challenger, accepter] = await Promise.all([
         User.findOne({ username: challengerName }),
@@ -61,11 +65,11 @@ export const createPvpBattle = async (challengerName, accepterName) => {
     const players = await Promise.all([challenger, accepter].map(async (user) => ({
         user: user._id,
         username: user.username,
-        team: await buildTeam(user),
+        team: await buildTeam(user, mode),
         active: 0,
         pending: null,
     })));
-    return Battle.create({ user: challenger._id, kind: 'pvp', players });
+    return Battle.create({ user: challenger._id, kind: 'pvp', pvpMode: mode, players });
 };
 
 const playerIndex = (battle, username) => {
@@ -100,6 +104,7 @@ export const viewFor = (battle, username) => {
     return {
         _id: battle._id,
         kind: 'pvp',
+        mode: battle.pvpMode || 'level50',
         status: battle.status,
         winner: battle.winner || null,
         turn: battle.turn,

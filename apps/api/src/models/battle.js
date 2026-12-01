@@ -27,6 +27,8 @@ const battleSchema = new Schema({
     /** PvP: [{ user, username, team: [...], active, pending }] */
     players: { type: [Schema.Types.Mixed], default: undefined },
     winner: String,
+    /** PvP: 'level50' (todos a nivel 50) o 'real' (niveles reales) */
+    pvpMode: { type: String, enum: ['level50', 'real'] },
     turn: { type: Number, default: 0 },
     log: { type: [Schema.Types.Mixed], default: [] },
     /** Pasada esta fecha el combate se da por abandonado. */

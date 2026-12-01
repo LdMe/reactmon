@@ -28,6 +28,7 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
         <section className="combat-section">
             <section className="pokeballs-section">
                 <strong>{battle.rival.username}</strong>
+                <small>{battle.mode === "real" ? "niveles reales" : "nivel 50"}</small>
                 {battle.rival.team.map((pokemon) => (
                     <img key={pokemon._id} className={"pokeball-button " + (pokemon.hp === 0 ? "disabled" : "")} src="/pokeball.svg" alt="pokemon" />
                 ))}

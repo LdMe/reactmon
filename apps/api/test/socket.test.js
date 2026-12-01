@@ -48,7 +48,7 @@ describe('socket.io', () => {
         // ash intenta hacerse pasar por "red"
         ash.emit('login', { username: 'red' });
         ash.emit('ask-to-fight', { username: 'gary', from: 'red' });
-        expect(await recibido).toBe('ash');
+        expect((await recibido).from).toBe('ash');
     });
 
     test('PvP: reto, aceptación, turno simultáneo y desconexión', async () => {
@@ -67,14 +67,15 @@ describe('socket.io', () => {
         expect(await call(b, 'accept-fight', { username: 'red' })).toEqual({ error: 'El reto ha caducado' });
 
         const reto = once(b, 'ask-to-fight');
-        r.emit('ask-to-fight', { username: 'blue' });
-        expect(await reto).toBe('red');
+        r.emit('ask-to-fight', { username: 'blue', mode: 'real' });
+        expect(await reto).toEqual({ from: 'red', mode: 'real' });
 
         const startR = once(r, 'pvp-start');
         const startB = once(b, 'pvp-start');
         expect(await call(b, 'accept-fight', { username: 'red' })).toEqual({ ok: true });
         const [viewR, viewB] = await Promise.all([startR, startB]);
         expect(viewR.rival.username).toBe('blue');
+        expect(viewR.mode).toBe('real');
         expect(viewB.rival.username).toBe('red');
 
         const ready = once(b, 'pvp-rival-ready');

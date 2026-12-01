@@ -7,6 +7,11 @@ import StadiumUserComponent from "./StadiumUserComponent";
 import PvpCombat from "./PvpCombat";
 import "./Stadium.css";
 
+const MODES = {
+    level50: "Todos a nivel 50",
+    real: "Niveles reales",
+};
+
 /**
  * Estadio: lista de jugadores conectados, retos y combate PvP.
  * El combate lo resuelve el servidor (ver PvpCombat).
@@ -18,6 +23,7 @@ const Stadium = ({ onFinish }) => {
     const myUsername = getUserName();
     const [users, setUsers] = useState([]);
     const [battle, setBattle] = useState(null);
+    const [mode, setMode] = useState("level50");
 
     useEffect(() => {
         const handleMembers = (members) => setUsers(members.filter((u) => u !== myUsername));
@@ -25,8 +31,8 @@ const Stadium = ({ onFinish }) => {
             if (username !== myUsername) setUsers((list) => (list.includes(username) ? list : [...list, username]));
         };
         const handleLeave = (username) => setUsers((list) => list.filter((u) => u !== username));
-        const handleAskToFight = (username) => {
-            if (confirm(`${username} quiere luchar contigo. ¿Aceptas?`)) {
+        const handleAskToFight = ({ from: username, mode }) => {
+            if (confirm(`${username} quiere luchar contigo (${MODES[mode]}). ¿Aceptas?`)) {
                 socket.emit("accept-fight", { username }, (res) => {
                     if (res?.error) alert(res.error);
                 });
@@ -61,8 +67,8 @@ const Stadium = ({ onFinish }) => {
     }, [socket, myUsername]);
 
     const handleChallenge = (username) => {
-        socket.emit("ask-to-fight", { username });
-        alert(`Has retado a ${username}. Esperando respuesta...`);
+        socket.emit("ask-to-fight", { username, mode });
+        alert(`Has retado a ${username} (${MODES[mode]}). Esperando respuesta...`);
     };
 
     if (battle) {
@@ -71,7 +77,16 @@ const Stadium = ({ onFinish }) => {
     return (
         <section className="stadium">
             <h1>Estadio</h1>
-            <p>Los combates son a nivel 50 con la vida llena: tus pokemon no se debilitan ni pierden vida.</p>
+            <p>En el estadio se lucha con la vida llena y tus pokemon no pierden vida ni se debilitan.</p>
+            <fieldset className="pvp-mode">
+                <legend>Modo de los combates que propongas</legend>
+                {Object.entries(MODES).map(([value, label]) => (
+                    <label key={value}>
+                        <input type="radio" name="pvp-mode" value={value} checked={mode === value} onChange={() => setMode(value)} />
+                        {label}
+                    </label>
+                ))}
+            </fieldset>
             <h2>Mis pokemons</h2>
             <section className="pokemons-container">
                 {misPokemons.map((pokemon) => (
