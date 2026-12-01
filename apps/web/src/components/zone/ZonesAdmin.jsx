@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect } from 'react';
 import { getZones, setZone } from '../../utils/fetchPokemons';
 import Zone from './Zone';
 import ZoneCard from './ZoneCard';

@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useCallback } from 'react';
+import { useState, useEffect, useContext } from 'react';
 
 import { getTemplatePokemons } from '../../utils/fetchPokemons';
 import pokemonContext from '../../context/pokemonContext';
@@ -13,7 +13,7 @@ const Pokedex = ({ onFinish }) => {
     const [selectedPokemon, setSelectedPokemon] = useState(null);
     const [filterTypes, setFilterTypes] = useState([]);
     const [loaded, setLoaded] = useState(false);
-    const { seenPokemons,capturedPokemons } = useContext(pokemonContext);
+    const { seenPokemons } = useContext(pokemonContext);
     useEffect(() => {
         getPokemons();
     }, []);

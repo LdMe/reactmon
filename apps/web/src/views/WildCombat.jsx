@@ -1,4 +1,4 @@
-import { useEffect, useState, useContext, useRef } from "react";
+import { useEffect, useState, useContext } from "react";
 import PokemonContext from "../context/pokemonContext";
 import MisPokemons from "./MisPokemons";
 import { clearFight, attack, capture,getWildPokemon as getWildPkmn } from "../utils/fetchPokemons";
@@ -7,7 +7,7 @@ import Combat from "../components/combat/CombatComponent";
 
 const WildCombat = ({ onFinish }) => {
     const [wildPokemon, setWildPokemon] = useState(null);
-    const { misPokemons, updatePokemon, addPokemon, addLevel, getMisPokemons,zone} = useContext(PokemonContext);
+    const { misPokemons, updatePokemon, addPokemon, addLevel } = useContext(PokemonContext);
     const [isEnded, setIsEnded] = useState(false);
     const [isPlayerTurn, setIsPlayerTurn] = useState(true);
     const [isWaiting, setIsWaiting] = useState(false);
@@ -62,7 +62,7 @@ const WildCombat = ({ onFinish }) => {
         if (wildPokemon !== null && wildPokemon.hp === 0) {
             await clearFight();
             if (wildPokemon.level > misPokemons[0].level) {
-                const result = await addLevel(misPokemons[0]);
+                await addLevel(misPokemons[0]);
             }
             setIsEnded(true);
             setTimeout(() => {

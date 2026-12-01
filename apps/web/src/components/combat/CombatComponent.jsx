@@ -11,12 +11,6 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onFinish, canExit = tru
         }
         onAttack();
     }
-    const handleFinish = () => {
-        if (isPlayerTurn) {
-            onFinish("map");
-            return;
-        }
-    }
     return (
         <section className="combat" >
             <Pokemon data={enemyPokemon} isEnemy={true} isCombat={true} showPokeball={true}/>

@@ -26,7 +26,8 @@ const fetchData = async(route,method,inputData=null)=>{
         return data;
     } catch (error) {
         console.error("error",error);
-        return ({error:error.message})
+        // status permite distinguir sesión caducada (401) del resto de errores
+        return ({error:error.message, status: error.status})
     }
 }
 function checkStatus(response) {

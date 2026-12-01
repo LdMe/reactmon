@@ -2,7 +2,6 @@
 import { useContext, useEffect, useState } from "react";
 
 import PokemonContext from "../context/pokemonContext";
-import Pokemon from "../components/pokemon/PokemonComponent";
 import { getPc, saveToPc, removeFromPc } from "../utils/fetchPokemons";
 import PokemonCarousel from "../components/pokemon/carousel/PokemonCarousel";
 import pokemonContext from "../context/pokemonContext";
@@ -142,9 +141,10 @@ const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, disable
                 isView={isView}
                 fullInfo={isView}
                 isCombat={isCombat}
-                children={getPokemonManagementButtons}
                 className={"pokemon-container" + (isCombat ? " combat" : "")}
-            />
+            >
+                {getPokemonManagementButtons}
+            </PokemonCarousel>
             
             {isView &&
                 <section className="pc-pokemons">

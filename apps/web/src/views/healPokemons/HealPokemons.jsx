@@ -1,4 +1,4 @@
-import { useState, useContext, useEffect } from 'react'
+import { useState, useContext } from 'react'
 import pokemonContext from '../../context/pokemonContext';
 import './HealPokemons.css';
 const HealPokemons = ({ onFinish }) => {

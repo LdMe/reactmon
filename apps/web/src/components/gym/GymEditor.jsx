@@ -1,12 +1,12 @@
-import { useState, useEffect, useContext, useRef } from 'react';
+import { useState, useEffect } from 'react';
 
 import Trainers from '../trainer/Trainers';
 import TrainerCreator from '../trainer/TrainerCreator';
 import TypeSelector from '../types/TypeSelector';
-import { getGyms, createGym, updateGym } from '../../utils/fetchPokemons';
+import { createGym, updateGym } from '../../utils/fetchPokemons';
 import "./Gym.css";
 
-const GymEditor = ({ onFinish, onCreate=null,originalGym = null , zone=null}) => {
+const GymEditor = ({ onFinish, originalGym = null , zone=null}) => {
     const [gymId, setGymId] = useState(originalGym ? originalGym._id : null);
     const [gymName, setGymName] = useState(originalGym ? originalGym.name : "");
     const [maxLevel, setMaxLevel] = useState(originalGym ? originalGym.maxLevel : 5);
@@ -60,7 +60,6 @@ const GymEditor = ({ onFinish, onCreate=null,originalGym = null , zone=null}) =>
     }
     const handleAddTrainer = (trainer) => {
         if(selectedTrainer) {
-            const oldTrainer = trainers.find(t => t._id === selectedTrainer._id);
             const filteredTrainers = trainers.filter(t => t !== selectedTrainer);
             setSelectedTrainer(null);
             setTrainers([...filteredTrainers, trainer]);

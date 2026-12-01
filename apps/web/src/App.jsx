@@ -3,16 +3,15 @@ import './App.scss'
 import gameStates from './utils/gameStates';
 import PokemonContext from './context/pokemonContext';
 import loggedInContext from './context/loggedInContext';
-import dialogContext from './context/dialogContext';
 import misPokemonsReducer from './reducers/MispokemonsReducer';
-import { addPokemon, healPokemons, addLevel, swapPokemons, removePokemon, getPokemons, getUserData, resetUser } from './utils/fetchPokemons';
+import { healPokemons, addLevel, swapPokemons, removePokemon, getPokemons, getUserData, resetUser } from './utils/fetchPokemons';
 
 import socket from './utils/socket';
 import SocketContext from './context/socketContext';
 
 function App() {
 
-  const [error, setError] = useState("");
+  const [, setError] = useState("");
   const [currentGameState, setCurrentGameState] = useState("map");
   const [isLoaded, setIsLoaded] = useState(false);
   const [isLogged, setIsLogged] = useState(false);
@@ -52,10 +51,9 @@ function App() {
   const getMisPokemons = async () => {
     try {
       const pokemons = await getPokemons();
-      const error = pokemons.error;
-      if (error) {
-        setError(message);
-        if (error.status === 401) {
+      if (pokemons.error) {
+        setError(pokemons.error);
+        if (pokemons.status === 401) {
           setCurrentGameState("logout");
           setIsLogged(false);
           return [];
@@ -105,10 +103,9 @@ function App() {
   const handleUpdatePokemon = async (newPokemon) => {
     dispatch({ type: "update", payload: newPokemon });
     const pokemons = await getPokemons();
-    const error = pokemons.error;
-    if (error) {
-      setError(error.message);
-      if (error.status === 401) {
+    if (pokemons.error) {
+      setError(pokemons.error);
+      if (pokemons.status === 401) {
         setCurrentGameState("logout");
         setIsLogged(false);
         return null;

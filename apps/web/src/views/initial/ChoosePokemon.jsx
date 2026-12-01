@@ -1,5 +1,4 @@
 import { useState, useEffect, useContext } from "react";
-import Pokemon from "../../components/pokemon/PokemonComponent";
 import PokemonContext from "../../context/pokemonContext";
 import { addPokemon as addPokemonToUser, getStarters} from "../../utils/fetchPokemons";
 import "./ChoosePokemon.scss";
@@ -7,7 +6,7 @@ import PokemonCarousel from "../../components/pokemon/carousel/PokemonCarousel";
 
 const ChoosePokemon = ({ onFinish }) => {
     const [pokemonList, setPokemonList] = useState([]);
-    const [error, setError] = useState(null);
+    const [, setError] = useState(null);
     const [selectedPokemon, setSelectedPokemon] = useState(null);
     const { misPokemons, addPokemon } = useContext(PokemonContext);
     useEffect(() => {
@@ -54,15 +53,6 @@ const ChoosePokemon = ({ onFinish }) => {
         onFinish("map");
     }
 
-    const pokemonComponents = pokemonList.map((pokemon) => {
-        return <Pokemon
-            key={pokemon.id}
-            data={pokemon}
-            onClick={() => handleSelectPokemon(pokemon)}
-            isCombat={false}
-            showHp={false}
-        />
-    })
 
     return (
         <section className="choose-pokemon">

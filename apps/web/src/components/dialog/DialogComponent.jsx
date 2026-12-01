@@ -4,6 +4,5 @@ El mensaje lo saca del contexto
 El dialogo puede ser de tipo "alert" o "confirm"
 */
 
-import {useEffect, useContext } from "react";
 
 

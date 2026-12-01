@@ -84,7 +84,6 @@ const capture = async (pokemon) => {
 
 const getWildPokemon = async (maxLevel) => {
     try {
-        const level = Math.max(maxLevel, 10);
         const multiplier = Math.floor(Math.random() * maxLevel) + 1;
         const pokemonLevel = Math.min(maxLevel, multiplier);
         //const pokemonLevel = 1;
@@ -96,7 +95,7 @@ const getWildPokemon = async (maxLevel) => {
         return {error: "No ha habido suerte buscando pokemons salvajes"}
     }
 }
-const getRandomTrainerPokemons = async (numOfPokemons,maxLevel,zone) => {
+const getRandomTrainerPokemons = async (numOfPokemons,maxLevel) => {
     const pokemons = [];
     for (let i = 0; i < numOfPokemons; i++) {
         const randomLevel = Math.max(1, Math.floor(maxLevel * 0.75 + Math.random() * maxLevel * 0.50));
@@ -108,7 +107,7 @@ const getRandomTrainerPokemons = async (numOfPokemons,maxLevel,zone) => {
 const getTrainerPokemons = async (pokemons=null,zone,maxQuantity=6,maxLevel=10) => {
     if (pokemons === null) {
         const n = Math.min(6, Math.floor(Math.random() * maxQuantity) + 2);
-        return  await getRandomTrainerPokemons(n,maxLevel,zone);
+        return  await getRandomTrainerPokemons(n,maxLevel);
     }
     const newPokemons = await Promise.all(pokemons.map(async (pokemon) => {
         return  await getPokemon(pokemon.id, pokemon.level, true,true);

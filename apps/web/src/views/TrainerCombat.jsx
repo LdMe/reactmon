@@ -1,7 +1,7 @@
-import { useEffect, useState, useContext, useRef, useLayoutEffect } from "react";
+import { useEffect, useState, useContext } from "react";
 import PokemonContext from "../context/pokemonContext";
 import MisPokemons from "./MisPokemons";
-import { attack, getPokemon, clearFight,getTrainerPokemons as getTrainerPkmns } from "../utils/fetchPokemons";
+import { attack, clearFight,getTrainerPokemons as getTrainerPkmns } from "../utils/fetchPokemons";
 import Combat from "../components/combat/CombatComponent";
 
 

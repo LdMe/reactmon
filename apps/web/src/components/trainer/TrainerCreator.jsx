@@ -5,7 +5,7 @@ import PokemonComponent from '../pokemon/PokemonComponent';
 
 import './Trainer.css';
 
-const trainerCreator = ({ onFinish,types,onClose=null,oldTrainer = null }) => {
+const TrainerCreator = ({ onFinish,types,onClose=null,oldTrainer = null }) => {
     const [name, setName] = useState(oldTrainer?.name || "");
     const [pokemons, setPokemons] = useState(oldTrainer?.pokemons || []);
     const [isOpen, setIsOpen] = useState(false);
@@ -107,4 +107,4 @@ const trainerCreator = ({ onFinish,types,onClose=null,oldTrainer = null }) => {
     )
 }
 
-export default trainerCreator
+export default TrainerCreator

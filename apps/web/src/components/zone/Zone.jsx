@@ -15,10 +15,6 @@ const Zone = ({ name, onFinish }) => {
             setZone(data);
         })
     }, [name])
-    const handleChangeName = (e) => {
-
-        setZone({ ...zone, name: e.target.value });
-    }
     if(!zone){
         return <p>Cargando...</p>
     }
@@ -33,7 +29,7 @@ const Zone = ({ name, onFinish }) => {
                 <>
                     <h3>Pokemons:</h3>
                     {zone?.pokemon_species?.map((pokemon) => (
-                        <p>{pokemon}</p>
+                        <p key={pokemon}>{pokemon}</p>
                     ))}
                 </>
             </Modal>

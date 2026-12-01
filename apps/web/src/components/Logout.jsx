@@ -11,7 +11,7 @@ const Logout = ({onFinish,auto=true}) => {
     }, []);
     const handleLogout = async() => {
         const VITE_BACKEND_HOST = import.meta.env.VITE_BACKEND_HOST;
-        const response = await fetch(VITE_BACKEND_HOST+"/api/user/logout",{
+        await fetch(VITE_BACKEND_HOST+"/api/user/logout",{
             method:"POST",
             credentials:"include"
         });

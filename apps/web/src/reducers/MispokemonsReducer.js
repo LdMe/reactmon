@@ -1,17 +1,5 @@
 
 
-const swapPokemons = (misPokemons, pokemon1, pokemon2) => {
-    const index1 = misPokemons.indexOf(pokemon1);
-    const index2 = misPokemons.indexOf(pokemon2);
-    const newMisPokemons = [...misPokemons];
-    newMisPokemons[index1] = pokemon2;
-    newMisPokemons[index2] = pokemon1;
-    return newMisPokemons;
-}
-
-const getAlive = (misPokemons) => {
-    return misPokemons.filter((pokemon) => pokemon.hp > 0);
-}
 
 
 

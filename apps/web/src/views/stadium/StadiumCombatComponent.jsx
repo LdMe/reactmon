@@ -14,7 +14,7 @@ const StadiumCombat = ({ socket, pokemon1, pokemon2, rivalName, onChange1, onCha
     const [isAttacking, setIsAttacking] = useState(false);
     const isWinner = useRef(false);
     const footerRef = useRef(null);
-    const { addLevel, misPokemons } = useContext(PokemonContext);
+    const { misPokemons } = useContext(PokemonContext);
     useEffect(() => {
         setTimeout(() => {
             if (footerRef.current === null) {
@@ -86,7 +86,6 @@ const StadiumCombat = ({ socket, pokemon1, pokemon2, rivalName, onChange1, onCha
             onFinish("map");
             return defender;
         }
-        const newAttacker = data.attacker;
         const newDefender = data.defender;
         return newDefender;
     }

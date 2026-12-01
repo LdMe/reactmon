@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { getGyms, getGymByZone } from "../../utils/fetchPokemons"
+import { getGymByZone } from "../../utils/fetchPokemons"
 import Type from "../types/Type";
 
 import './Gym.css';

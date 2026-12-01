@@ -70,7 +70,6 @@ const Login = ({ onFinish }) => {
             if (response.status === 409) {
                 throw new Error("El usuario ya existe");
             }
-            const data = await response.json();
             setIsRegister(false);
         }
         catch (e) {
