@@ -4,6 +4,34 @@
  */
 
 export const EVENT_DELAY = 900;
+
+export const STATUS_NAMES = {
+    burn: { label: "quemado", short: "QUE" },
+    poison: { label: "envenenado", short: "ENV" },
+    paralysis: { label: "paralizado", short: "PAR" },
+    sleep: { label: "dormido", short: "DOR" },
+    freeze: { label: "congelado", short: "CON" },
+};
+const STAT_NAMES = {
+    attack: "ataque",
+    defense: "defensa",
+    spAttack: "ataque especial",
+    spDefense: "defensa especial",
+    speed: "velocidad",
+    accuracy: "precisión",
+    evasion: "evasión",
+};
+const CANT_MOVE = {
+    sleep: "está dormido",
+    freeze: "está congelado",
+    paralysis: "está paralizado y no se puede mover",
+};
+const describeStat = ({ pokemon, stat, change }) => {
+    const name = STAT_NAMES[stat] || stat;
+    if (change === 0) return `La ${name} de ${pokemon} no puede cambiar más.`;
+    const amount = Math.abs(change) > 1 ? " mucho" : "";
+    return `La ${name} de ${pokemon} ${change > 0 ? "sube" : "baja"}${amount}.`;
+};
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const describeEvent = (e) => {
@@ -19,6 +47,14 @@ export const describeEvent = (e) => {
             return text;
         }
         case "faint": return `${e.pokemon} se ha debilitado.`;
+        case "status": return `¡${e.pokemon} está ${STATUS_NAMES[e.status]?.label || e.status}!`;
+        case "stat": return describeStat(e);
+        case "cant-move": return `${e.pokemon} ${CANT_MOVE[e.reason] || "no se puede mover"}.`;
+        case "wake": return `${e.pokemon} se ha despertado.`;
+        case "thaw": return `${e.pokemon} se ha descongelado.`;
+        case "residual": return `${e.pokemon} sufre por estar ${STATUS_NAMES[e.status]?.label || e.status}.`;
+        case "heal": return `${e.pokemon} recupera ${e.amount} PS.`;
+        case "recoil": return `${e.pokemon} se hace daño con el retroceso.`;
         case "level-up": return `${e.pokemon} sube al nivel ${e.level}.`;
         case "evolve": return `¡${e.from} ha evolucionado en ${e.to}!`;
         case "enemy-switch": return `El rival saca a ${e.pokemon}.`;
@@ -52,6 +88,19 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
         if (event.type === "move") {
             const target = event.side === "player" ? "enemy" : "player";
             current = { ...current, [target]: { ...current[target], hp: event.targetHp } };
+            setView(current);
+        }
+        // Eventos que cambian la vida o el estado del propio pokemon afectado
+        if (["residual", "heal", "recoil"].includes(event.type)) {
+            current = { ...current, [event.side]: { ...current[event.side], hp: event.hp } };
+            setView(current);
+        }
+        if (event.type === "status") {
+            current = { ...current, [event.side]: { ...current[event.side], status: event.status } };
+            setView(current);
+        }
+        if (event.type === "wake" || event.type === "thaw") {
+            current = { ...current, [event.side]: { ...current[event.side], status: null } };
             setView(current);
         }
         if (event.type === "swap") {

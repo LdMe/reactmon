@@ -1,6 +1,7 @@
 /**
  * Prepara una base de datos vacía: descarga de PokeAPI los pokemon (hasta MAX_POKEMON),
  * sus tipos, especies, evoluciones y hábitats, y crea las zonas de zones.json.
+ * En una base de datos existente completa lo que falte (p. ej. los efectos de los movimientos).
  * Es idempotente: lo que ya existe no se vuelve a descargar ni a crear.
  *
  *   npm run seed                          (con el .env de apps/api)
@@ -25,6 +26,15 @@ await pokemonController.fetchAllPokemonsFromApi();
 if (await Habitat.countDocuments() === 0) {
     console.log('Hábitats...');
     await saveHabitats();
+}
+
+// Movimientos guardados antes de que existieran los efectos secundarios (meta)
+const MoveTemplate = (await import('../src/models/templates/move.js')).default;
+const { backfillMeta } = await import('../src/controllers/pokemon/moveController.js');
+const withoutMeta = await MoveTemplate.find({ meta: { $exists: false } });
+if (withoutMeta.length > 0) {
+    console.log(`Efectos de ${withoutMeta.length} movimientos...`);
+    for (const move of withoutMeta) await backfillMeta(move);
 }
 
 const zones = JSON.parse(await readFile(new URL('../zones.json', import.meta.url)));

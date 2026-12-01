@@ -95,12 +95,25 @@ const changeBadMoveForGoodMove = async (oldActiveMoves,moves,level) => {
     return activeMoves;
 }
 
+/** Completa `meta` (efectos secundarios) de un movimiento guardado sin él. Sin red no hace nada. */
+const backfillMeta = async (moveDoc) => {
+    const [error, data] = await fetchData(`${moveUrl}/${moveDoc.name}`);
+    if (error || !data) return false;
+    moveDoc.meta = data.meta || null;
+    await moveDoc.save();
+    return true;
+};
+
 const getMoveData = async(move,reduced=false) =>{
     try {
         if(!move){
             return null;
         }
         const existingMove = await MoveTemplate.findOne({name:move.name});
+        if (existingMove && existingMove.meta === undefined) {
+            // Movimientos guardados antes de que el esquema tuviera `meta`: se completa una vez
+            await backfillMeta(existingMove);
+        }
         if(existingMove){
             if(reduced){
                 return getReducedMoveData(existingMove);
@@ -200,6 +213,7 @@ const getReducedMoveData = (move) => {
 }
 
 export {
+    backfillMeta,
     filterMovesByLevel,
     getNRandomUniqueMoves,
     getNRandomUniqueMovesForLevel,

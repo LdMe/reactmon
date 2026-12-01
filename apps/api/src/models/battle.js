@@ -24,6 +24,8 @@ const battleSchema = new Schema({
     enemyActive: { type: Number, default: 0 },
     /** `${pokemonId}:${movimiento}` -> PP restantes */
     pp: { type: Map, of: Number, default: {} },
+    /** pokemonId -> etapas de estadísticas (se pierden al cambiar de pokemon) */
+    stages: { type: Schema.Types.Mixed, default: {} },
     /** PvP: [{ user, username, team: [...], active, pending }] */
     players: { type: [Schema.Types.Mixed], default: undefined },
     winner: String,

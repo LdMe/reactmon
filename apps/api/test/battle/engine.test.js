@@ -88,7 +88,6 @@ describe('calcDamage', () => {
 
     test('movimientos de estado no hacen daño', () => {
         const r = calcDamage(mon(), mon(), move({ power: 0, damageClass: 'status' }), NEUTRAL());
-        expect(r.noEffect).toBe(true);
         expect(r.damage).toBe(0);
     });
 
@@ -161,5 +160,115 @@ describe('elección de movimientos', () => {
     test('entrenador elige el más dañino (70 %)', () => {
         const trainer = mon({ types: ['fire'], moves: [move(), ember] });
         expect(chooseEnemyMove(trainer, mon({ types: ['grass'] }), seq(0.1), { smart: true }).name).toBe('ember');
+    });
+});
+
+// ---------------------------------------------------------------------------
+// Fase 5: estados alterados y cambios de estadísticas
+// ---------------------------------------------------------------------------
+import { stageMultiplier, effectiveStat, applyStatus } from '../../src/battle/engine.js';
+
+const growl = move({ name: 'growl', power: 0, damageClass: 'status', target: 'all-opponents',
+    statChanges: [{ stat: 'attack', change: -1 }], statTarget: 'target' });
+const swordsDance = move({ name: 'swords-dance', power: 0, damageClass: 'status', target: 'user',
+    statChanges: [{ stat: 'attack', change: 2 }], statTarget: 'user' });
+const thunderWave = move({ name: 'thunder-wave', power: 0, damageClass: 'status', type: 'electric',
+    ailment: 'paralysis', ailmentChance: 0 });
+const poisonPowder = move({ name: 'poison-powder', power: 0, damageClass: 'status', type: 'poison',
+    ailment: 'poison', ailmentChance: 0 });
+const hypnosis = move({ name: 'hypnosis', power: 0, damageClass: 'status', ailment: 'sleep', ailmentChance: 0 });
+const turn = (player, enemy, playerMove, enemyMove = null, rng = () => 0.5) =>
+    resolveTurn({ player, enemy, playerMove, enemyMove, rng });
+
+describe('etapas de estadísticas', () => {
+    test('multiplicadores', () => {
+        expect(stageMultiplier(0)).toBe(1);
+        expect(stageMultiplier(2)).toBe(2);
+        expect(stageMultiplier(-1)).toBeCloseTo(2 / 3);
+        expect(stageMultiplier(6)).toBe(4);
+    });
+
+    test('Gruñido baja el ataque del rival y su daño', () => {
+        const r = turn(mon({ moves: [growl] }), mon(), growl);
+        expect(r.events).toContainEqual(expect.objectContaining({ type: 'stat', side: 'enemy', stat: 'attack', change: -1 }));
+        expect(r.enemy.stages.attack).toBe(-1);
+        expect(r.events.find((e) => e.type === 'move').noEffect).toBeFalsy();
+        const normal = calcDamage(mon({ types: ['water'] }), mon(), move(), NEUTRAL()).damage;
+        const weakened = calcDamage(mon({ types: ['water'], stages: { attack: -1 } }), mon(), move(), NEUTRAL()).damage;
+        expect(weakened).toBeLessThan(normal);
+    });
+
+    test('Danza Espada sube el ataque propio; con +6 ya no tiene efecto', () => {
+        const r = turn(mon({ moves: [swordsDance] }), mon(), swordsDance);
+        expect(r.player.stages.attack).toBe(2);
+        const maxed = turn(mon({ stages: { attack: 6 }, moves: [swordsDance] }), mon(), swordsDance);
+        expect(maxed.events).toContainEqual(expect.objectContaining({ type: 'stat', change: 0 }));
+        expect(maxed.events.find((e) => e.type === 'move').noEffect).toBe(true);
+    });
+});
+
+describe('estados alterados', () => {
+    test('parálisis: velocidad a la mitad y a veces no se mueve', () => {
+        const r = turn(mon(), mon(), thunderWave);
+        expect(r.enemy.status).toBe('paralysis');
+        expect(effectiveStat(r.enemy, 'speed')).toBe(25);
+        const blocked = turn(mon(), mon({ status: 'paralysis' }), null, move(), seq(0.1));
+        expect(blocked.events[0]).toMatchObject({ type: 'cant-move', side: 'enemy', reason: 'paralysis' });
+    });
+
+    test('inmunidades por tipo y no se acumulan estados', () => {
+        expect(turn(mon(), mon({ types: ['electric'] }), thunderWave).enemy.status).toBeNull();
+        expect(turn(mon(), mon({ types: ['steel'] }), poisonPowder).enemy.status).toBeNull();
+        expect(turn(mon(), mon({ status: 'burn' }), thunderWave).enemy.status).toBe('burn');
+    });
+
+    test('veneno y quemadura quitan vida al final del turno', () => {
+        const poisoned = turn(mon(), mon({ status: 'poison' }), null);
+        expect(poisoned.events.at(-1)).toMatchObject({ type: 'residual', side: 'enemy', damage: 12, hp: 88 });
+        const burned = turn(mon(), mon({ status: 'burn' }), null);
+        expect(burned.events.at(-1)).toMatchObject({ type: 'residual', damage: 6 });
+    });
+
+    test('la quemadura reduce a la mitad el daño físico', () => {
+        const normal = calcDamage(mon({ types: ['water'], stats: { ...mon().stats, attack: 200 } }), mon(), move(), NEUTRAL()).damage;
+        const burned = calcDamage(mon({ types: ['water'], status: 'burn', stats: { ...mon().stats, attack: 200 } }), mon(), move(), NEUTRAL()).damage;
+        expect(burned).toBeLessThan(normal);
+    });
+
+    test('sueño: 1-3 turnos sin moverse y después se despierta', () => {
+        let enemy = turn(mon(), mon(), hypnosis, null, () => 0.99).enemy;
+        expect(enemy).toMatchObject({ status: 'sleep', sleepTurns: 3 });
+        for (let i = 0; i < 3; i++) {
+            const r = turn(mon(), enemy, null, move());
+            expect(r.events[0]).toMatchObject({ type: 'cant-move', reason: 'sleep' });
+            enemy = r.enemy;
+        }
+        const awake = turn(mon(), enemy, null, move());
+        expect(awake.events.map((e) => e.type)).toEqual(['wake', 'move']);
+        expect(awake.enemy.status).toBeNull();
+    });
+
+    test('efecto secundario de un ataque: solo con su probabilidad', () => {
+        const flame = move({ name: 'ember', type: 'fire', damageClass: 'special', ailment: 'burn', ailmentChance: 10 });
+        expect(turn(mon(), mon(), flame, null, () => 0.5).enemy.status).toBeNull();
+        expect(turn(mon(), mon(), flame, null, () => 0.05).enemy.status).toBe('burn');
+    });
+
+    test('drenaje y retroceso', () => {
+        const absorb = move({ name: 'absorb', power: 40, drain: 50 });
+        const r = turn(mon({ types: ['water'], hp: 50 }), mon(), absorb);
+        const heal = r.events.find((e) => e.type === 'heal');
+        expect(heal.side).toBe('player');
+        expect(r.player.hp).toBe(50 + heal.amount);
+        const takeDown = move({ name: 'take-down', power: 90, drain: -25 });
+        const r2 = turn(mon(), mon(), takeDown);
+        expect(r2.events).toContainEqual(expect.objectContaining({ type: 'recoil', side: 'player' }));
+        expect(r2.player.hp).toBeLessThan(100);
+    });
+
+    test('applyStatus no afecta a pokemon debilitados', () => {
+        const events = [];
+        expect(applyStatus(mon({ hp: 0 }), 'poison', 'enemy', () => 0.5, events)).toBe(false);
+        expect(events).toHaveLength(0);
     });
 });

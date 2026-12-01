@@ -28,7 +28,8 @@ const other = (index) => 1 - index;
 const toPvpCopy = (pokemon, mode) => {
     const level = mode === 'real' ? pokemon.level : PVP_LEVEL;
     const maxHp = getMaxHp({ stats: JSON.parse(JSON.stringify(pokemon.stats)), level });
-    const combatant = { ...toCombatant(pokemon, null), level, hp: maxHp, maxHp };
+    // Copia limpia: vida llena, sin estados alterados ni etapas
+    const combatant = { ...toCombatant(pokemon, null), level, hp: maxHp, maxHp, status: null, sleepTurns: 0 };
     return {
         display: {
             name: pokemon.name,
@@ -88,6 +89,7 @@ export const viewFor = (battle, username) => {
         ...copy.display,
         _id: `${battle._id}-${i}-${copy.display.id}`,
         index: i,
+        status: copy.combatant.status || null,
         level: copy.combatant.level,
         hp: copy.combatant.hp,
         maxHp: copy.combatant.maxHp,
@@ -152,6 +154,7 @@ const resolve = (battle) => {
     for (const i of [0, 1]) {
         const player = battle.players[i];
         if (player.pending.type === 'swap') {
+            activeOf(player).combatant.stages = {};
             player.active = player.pending.index;
             events.push({ type: 'swap', player: i, pokemon: activeOf(player).display.name, username: player.username });
         }

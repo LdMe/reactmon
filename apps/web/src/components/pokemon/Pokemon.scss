@@ -226,3 +226,19 @@
     font-size: 0.8em;
   }
 } */
+
+.status-badge {
+    display: inline-block;
+    margin-left: 0.4em;
+    padding: 0 0.4em;
+    border-radius: 4px;
+    font-size: 0.7em;
+    vertical-align: middle;
+    color: #fff;
+
+    &.burn { background-color: #e25822; }
+    &.poison { background-color: #a040a0; }
+    &.paralysis { background-color: #c8a800; }
+    &.sleep { background-color: #7a7a7a; }
+    &.freeze { background-color: #5ab4d6; }
+}

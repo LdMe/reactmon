@@ -4,6 +4,7 @@ import Moves from "../moves/Moves";
 import Types from "../types/Types";
 import Stats from "../stats/Stats";
 import pokemonContext from "../../context/pokemonContext";
+import { STATUS_NAMES } from "../../utils/battleEvents";
 import './Pokemon.scss';
 const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, isSelected = false, isEnemy = false, showJustLevel = false, children, defaultClassName = "" ,fullInfo = false,showPokeball = false, markMaxLevel = true}) => {
     const [loaded, setLoaded] = useState(false);
@@ -40,7 +41,11 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
     return (
         <article className={className + (loaded ? "" : " hidden")} onClick={onClick} >
             <section className="combat-info">
-                <h3>{data.name} {showPokeball && getPokeball(data)}</h3>
+                <h3>
+                    {data.name} {showPokeball && getPokeball(data)}
+                    {data.status && STATUS_NAMES[data.status] &&
+                        <span className={"status-badge " + data.status} title={STATUS_NAMES[data.status].label}>{STATUS_NAMES[data.status].short}</span>}
+                </h3>
                 
                 {showHp &&
                     <>

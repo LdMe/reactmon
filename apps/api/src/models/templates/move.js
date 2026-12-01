@@ -69,6 +69,8 @@ const moveSchema = new Schema({
         name: String,
     }],
     power: Number,
+    // Efectos secundarios de PokeAPI: ailment, ailment_chance, category, drain, healing, stat_chance...
+    meta: Schema.Types.Mixed,
     pp: Number,
     priority: Number,
     stat_changes: [{

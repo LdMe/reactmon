@@ -1,4 +1,16 @@
 import Pokemon from '../models/pokemon.js';
+import { emptyStages } from './engine.js';
+
+const STAT_KEYS = {
+    attack: 'attack',
+    defense: 'defense',
+    'special-attack': 'spAttack',
+    'special-defense': 'spDefense',
+    speed: 'speed',
+    accuracy: 'accuracy',
+    evasion: 'evasion',
+};
+const SELF_CATEGORIES = ['net-good-stats', 'damage+raise'];
 
 const names = (list = []) => list.map((t) => t?.name ?? t).filter(Boolean);
 const statValue = (stats, index) => {
@@ -12,6 +24,13 @@ export const ppKey = (pokemonId, moveName) => `${pokemonId}:${moveName}`;
 export const toEngineMove = (move, ppLeft) => {
     const rel = move.type?.damage_relations || {};
     const pp = move.pp || 10;
+    const meta = move.meta || null;
+    const damageClass = move.damage_class?.name || 'physical';
+    const ailment = meta?.ailment?.name;
+    const statChanges = (move.stat_changes || [])
+        .map((c) => ({ stat: STAT_KEYS[c.stat?.name], change: c.change }))
+        .filter((c) => c.stat && c.change);
+    const toUser = SELF_CATEGORIES.includes(meta?.category?.name) || move.target?.name === 'user';
     return {
         name: move.name,
         power: move.power || 0,
@@ -20,7 +39,16 @@ export const toEngineMove = (move, ppLeft) => {
         pp,
         ppLeft: ppLeft ?? pp,
         type: move.type?.name || 'normal',
-        damageClass: move.damage_class?.name || 'physical',
+        damageClass,
+        target: move.target?.name || 'selected-pokemon',
+        ailment: ailment && ailment !== 'none' ? ailment : null,
+        ailmentChance: meta?.ailment_chance || 0,
+        statChanges,
+        // Sin meta (movimientos antiguos) se usa effect_chance para los de daño
+        statChance: meta ? (meta.stat_chance || 0) : (damageClass === 'status' ? 0 : (move.effect_chance || 0)),
+        statTarget: toUser ? 'user' : 'target',
+        drain: meta?.drain || 0,
+        healing: meta?.healing || 0,
         relations: {
             double: names(rel.double_damage_to),
             half: names(rel.half_damage_to),
@@ -31,9 +59,9 @@ export const toEngineMove = (move, ppLeft) => {
 
 /**
  * Documento Pokemon (con activeMoves.type poblado) -> combatiente del motor.
- * `pp` es el Map del combate con los PP gastados.
+ * `pp` es el Map del combate con los PP gastados; `stages`, las etapas de estadísticas del combate.
  */
-export const toCombatant = (pokemon, pp) => {
+export const toCombatant = (pokemon, pp, stages) => {
     const id = String(pokemon._id);
     return {
         id,
@@ -49,6 +77,9 @@ export const toCombatant = (pokemon, pp) => {
             spDefense: statValue(pokemon.stats, 4),
             speed: statValue(pokemon.stats, 5),
         },
+        status: pokemon.status || null,
+        sleepTurns: pokemon.sleepTurns || 0,
+        stages: { ...emptyStages(), ...stages },
         moves: (pokemon.activeMoves || []).filter(Boolean).map((m) => toEngineMove(m, pp?.get(ppKey(id, m.name)))),
     };
 };

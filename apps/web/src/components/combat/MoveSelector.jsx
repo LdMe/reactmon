@@ -18,7 +18,7 @@ const MoveSelector = ({ moves, disabled, onSelect, onClose }) => {
                         className="move"
                         disabled={disabled || move.ppLeft <= 0}
                         onClick={() => onSelect(index)}
-                        title={move.damageClass === "status" ? "Movimiento de estado (todavía sin efecto)" : `Potencia ${move.power}`}
+                        title={move.damageClass === "status" ? "Movimiento de estado" : `Potencia ${move.power}`}
                     >
                         <strong>{move.name}</strong>
                         <Type type={{ name: move.type }} />

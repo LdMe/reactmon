@@ -139,6 +139,8 @@ const healPokemons = async (username) => {
     const pokemons = user.pokemons;
     const healedPokemons = await Promise.all(pokemons.map(async (pokemon) => {
         pokemon.hp = pokemon.maxHp;
+        pokemon.status = null;
+        pokemon.sleepTurns = 0;
         await pokemon.save();
         return pokemon;
     }));

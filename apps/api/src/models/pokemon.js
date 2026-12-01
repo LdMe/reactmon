@@ -41,6 +41,13 @@ const pokemonSchema = new Schema({
         type: Schema.Types.ObjectId,
         ref: "User",
     },
+    // Estado alterado (se mantiene entre combates hasta curarlo)
+    status: {
+        type: String,
+        enum: [null, "burn", "poison", "paralysis", "sleep", "freeze"],
+        default: null,
+    },
+    sleepTurns: { type: Number, default: 0 },
     // Solo para enemigos: de dónde sale. Solo los salvajes se pueden capturar,
     // y la regla de subida de nivel depende del origen.
     origin: {

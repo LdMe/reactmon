@@ -199,6 +199,25 @@ const swapTeam = (user, i, j) => {
     user.pokemons = pokemons;
 };
 
+const stagesOf = (battle, pokemonId) => battle.stages?.[String(pokemonId)];
+/** Las etapas de estadísticas se pierden al salir del combate (cambio o debilitado). */
+const resetStages = (battle, pokemonId) => {
+    if (battle.stages?.[String(pokemonId)]) {
+        delete battle.stages[String(pokemonId)];
+        battle.markModified('stages');
+    }
+};
+const saveStages = (battle, combatant) => {
+    battle.stages = { ...battle.stages, [combatant.id]: combatant.stages };
+    battle.markModified('stages');
+};
+/** Vida, estado y turnos de sueño del combatiente al documento. */
+const applyCombatant = (doc, combatant) => {
+    doc.hp = combatant.hp;
+    doc.status = combatant.status;
+    doc.sleepTurns = combatant.sleepTurns;
+};
+
 const savePp = (battle, combatant) => {
     for (const m of combatant.moves) {
         if (Number.isFinite(m.ppLeft)) battle.pp.set(ppKey(combatant.id, m.name), m.ppLeft);
@@ -303,6 +322,7 @@ export const act = async (username, battleId, action = {}) => {
             const index = team.findIndex((p) => sameId(p._id, action.pokemonId));
             if (index <= 0) throw new HttpError(400, 'Ese pokemon no está en tu equipo o ya está luchando');
             if (team[index].hp <= 0) throw new HttpError(409, 'Ese pokemon está debilitado');
+            resetStages(battle, active._id);
             swapTeam(user, 0, index);
             [team[0], team[index]] = [team[index], team[0]];
             active = team[0];
@@ -323,23 +343,27 @@ export const act = async (username, battleId, action = {}) => {
 
     // Turno (ataque del jugador, si lo hay, y del rival). Huir y capturar terminan el combate.
     if (battle.status === 'active') {
-        const player = toCombatant(active, battle.pp);
-        const foe = toCombatant(enemy, battle.pp);
+        const player = toCombatant(active, battle.pp, stagesOf(battle, active._id));
+        const foe = toCombatant(enemy, battle.pp, stagesOf(battle, enemy._id));
         const enemyMove = chooseEnemyMove(foe, player, rng, { smart: battle.kind !== 'wild' });
         const result = resolveTurn({ player, enemy: foe, playerMove, enemyMove, rng });
         events.push(...result.events);
         savePp(battle, result.player);
         savePp(battle, result.enemy);
+        saveStages(battle, result.player);
+        saveStages(battle, result.enemy);
 
-        active.hp = result.player.hp;
-        enemy.hp = result.enemy.hp;
+        applyCombatant(active, result.player);
+        applyCombatant(enemy, result.enemy);
         await Promise.all([active.save(), enemy.save()]);
 
         if (enemy.hp === 0) {
+            resetStages(battle, enemy._id);
             await reward(battle, active, enemy, events);
             await advanceEnemy(battle, user, enemies, events);
         }
         if (active.hp === 0 && battle.status === 'active') {
+            resetStages(battle, active._id);
             const next = team.findIndex((p) => p.hp > 0);
             if (next !== -1) {
                 swapTeam(user, 0, next);
