@@ -6,6 +6,7 @@ import {
 import Pokemon from '../../src/models/pokemon.js';
 import { api } from '../helpers/factories.js';
 import { login } from '../helpers/factories.js';
+import User from '../../src/models/user.js';
 
 let ash, gary;
 
@@ -141,5 +142,22 @@ describe('PvP en el servidor', () => {
     test('/pokemon/attack ya no existe', async () => {
         const res = await api().post('/api/pokemon/attack').set('Cookie', await login('ash')).send({});
         expect(res.status).toBe(404);
+    });
+});
+
+describe('clasificación', () => {
+    test('ordena por medallas, capturas y victorias PvP, sin datos privados', async () => {
+        await createPokemon({ owner: ash });
+        await createPokemon({ owner: gary });
+        await User.updateOne({ username: 'gary' }, { badges: [{ name: 'Pradera' }], capturedPokemons: [1, 4] });
+        await User.updateOne({ username: 'ash' }, { capturedPokemons: [1, 4, 7] });
+        const battle = await createPvpBattle('ash', 'gary');
+        await submitPvpAction('gary', battle._id, { type: 'surrender' });
+
+        const res = await api().get('/api/leaderboard').set('Cookie', await login('ash'));
+        expect(res.body.map((r) => r.username)).toEqual(['gary', 'ash']);
+        expect(res.body[1]).toMatchObject({ position: 2, badges: 0, captured: 3, pvpWins: 1 });
+        expect(res.body[0].password).toBeUndefined();
+        expect(Object.keys(res.body[0]).sort()).toEqual(['badges', 'captured', 'ironMan', 'maxLevel', 'position', 'pvpWins', 'username']);
     });
 });
