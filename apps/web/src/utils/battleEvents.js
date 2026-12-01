@@ -65,7 +65,15 @@ export const describeEvent = (e) => {
             return e.side === "enemy"
                 ? `${e.username || "El rival"} saca a ${e.pokemon}.`
                 : `¡Adelante, ${e.pokemon}!`;
+        case "throw": return `¡Lanzas una ${e.ballName}!`;
+        case "break-free": return `¡${e.pokemon} se ha escapado de la ball!`;
         case "captured": return `¡Has capturado a ${e.pokemon}!`;
+        case "item":
+            if (e.revived) return `Usas ${e.itemName}: ${e.pokemon} vuelve a estar en pie.`;
+            if (e.cured) return `Usas ${e.itemName}: ${e.pokemon} ya no tiene ningún estado alterado.`;
+            return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS.`;
+        case "money": return e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
+        case "badge": return `¡Has conseguido la medalla del gimnasio ${e.gym}!`;
         case "escaped": return `${e.pokemon} se ha escapado.`;
         case "fled": return "Has huido.";
         case "surrender": return e.side === "player" ? "Te has rendido." : `${e.username} se ha rendido.`;
@@ -95,6 +103,13 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
         // Eventos que cambian la vida o el estado del propio pokemon afectado
         if (["residual", "heal", "recoil"].includes(event.type)) {
             current = { ...current, [event.side]: { ...current[event.side], hp: event.hp } };
+            setView(current);
+        }
+        // Objeto usado sobre el pokemon que está luchando
+        if (event.type === "item" && event.active) {
+            const changes = event.cured || event.revived ? { status: null } : {};
+            if (event.hp !== undefined) changes.hp = event.hp;
+            current = { ...current, player: { ...current.player, ...changes } };
             setView(current);
         }
         if (event.type === "status") {

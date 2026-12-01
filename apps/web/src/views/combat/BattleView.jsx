@@ -4,6 +4,7 @@ import loggedInContext from "../../context/loggedInContext";
 import useBattle from "../../hooks/useBattle";
 import Combat from "../../components/combat/CombatComponent";
 import MoveSelector from "../../components/combat/MoveSelector";
+import BattleBag from "../../components/combat/BattleBag";
 import MisPokemons from "../MisPokemons";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -15,7 +16,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const BattleView = ({ kind, gymId = null, onFinish }) => {
     const { getMisPokemons } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
-    const [showMoves, setShowMoves] = useState(false);
+    // Panel abierto: "moves" | "items" | "balls" | null
+    const [panel, setPanel] = useState(null);
 
     const handleEnd = async (battle, events) => {
         await sleep(800);
@@ -54,8 +56,9 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
 
     const state = battle.battle;
     const buttons = kind === "wild"
-        ? [{ name: "Capturar", onClick: battle.capture, image: "/pokeball.svg" }]
+        ? [{ name: "Capturar", onClick: () => setPanel("balls"), image: "/pokeball.svg" }]
         : [];
+    const closeAnd = (fn) => (...args) => { setPanel(null); fn(...args); };
 
     return (
         <section className="combat-section">
@@ -73,16 +76,32 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                 isPlayerTurn={!battle.busy}
                 canExit={kind === "wild"}
                 onRun={battle.run}
-                onAttack={() => setShowMoves(true)}
+                onAttack={() => setPanel("moves")}
                 buttons={buttons}
             />
             <p className="battle-message">{battle.message}</p>
-            {showMoves && !battle.busy &&
+            {!battle.busy && panel === null &&
+                <section className="pokemon-buttons">
+                    <button onClick={() => setPanel("items")}>Objetos</button>
+                </section>
+            }
+            {panel === "moves" && !battle.busy &&
                 <MoveSelector
                     moves={state.moves}
                     disabled={battle.busy}
-                    onSelect={(index) => { setShowMoves(false); battle.attack(index); }}
-                    onClose={() => setShowMoves(false)}
+                    onSelect={closeAnd(battle.attack)}
+                    onClose={() => setPanel(null)}
+                />
+            }
+            {(panel === "items" || panel === "balls") && !battle.busy &&
+                <BattleBag
+                    mode={panel}
+                    bag={state.bag}
+                    team={state.team}
+                    disabled={battle.busy}
+                    onCapture={closeAnd(battle.capture)}
+                    onUseItem={closeAnd(battle.applyItem)}
+                    onClose={() => setPanel(null)}
                 />
             }
             <MisPokemons

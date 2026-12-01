@@ -134,6 +134,7 @@ const serialize = async (battle, user) => {
         moves: active ? toCombatant(active, battle.pp).moves.map(({ name, type, power, accuracy, pp, ppLeft, damageClass }) =>
             ({ name, type, power, accuracy, pp, ppLeft, damageClass })) : [],
         maxLevel: user.maxLevel,
+        bag: { money: user.money, items: Object.fromEntries(user.items || []) },
     };
 };
 

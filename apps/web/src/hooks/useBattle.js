@@ -79,7 +79,8 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         error,
         attack: (moveIndex) => act({ type: "move", moveIndex }),
         swap: (pokemonId) => act({ type: "swap", pokemonId }),
-        capture: () => act({ type: "capture" }),
+        capture: (ball = "poke-ball") => act({ type: "capture", ball }),
+        applyItem: (item, pokemonId) => act({ type: "item", item, pokemonId }),
         run: () => act({ type: "run" }),
     };
 };

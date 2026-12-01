@@ -11,6 +11,10 @@ import GymsView from "../views/GymsView";
 import AdminView from "../views/admin/Admin";
 import Pokedex from "../components/pokedex/Pokedex";
 import Zones from "../components/zone/Zones";
+import Shop from "../views/game/Shop";
+import Bag from "../views/game/Bag";
+import Badges from "../views/game/Badges";
+import Leaderboard from "../views/game/Leaderboard";
 
 const gameStates = {
     "choose": {
@@ -51,6 +55,18 @@ const gameStates = {
     },
     "zone": {
         component: Zones
+    },
+    "shop": {
+        component: Shop
+    },
+    "bag": {
+        component: Bag
+    },
+    "badges": {
+        component: Badges
+    },
+    "leaderboard": {
+        component: Leaderboard
     }
 }
 

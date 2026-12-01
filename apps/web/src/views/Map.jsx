@@ -21,7 +21,11 @@ const Map = ({ onFinish }) => {
                         <button onClick={() => onFinish("trainer")}>Busca un entrenador</button>
                         <button onClick={() => onFinish("gym")}>Ir al gimnasio</button>
                         <button onClick={() => onFinish("heal")}>Curar pokemons</button>
+                        <button onClick={() => onFinish("bag")}>Mochila</button>
+                        <button onClick={() => onFinish("shop")}>Tienda</button>
                         <button onClick={() => onFinish("pokedex")}>Pokedex</button>
+                        <button onClick={() => onFinish("badges")}>Medallas</button>
+                        <button onClick={() => onFinish("leaderboard")}>Clasificación</button>
                         <button onClick={() => onFinish("zone")}>Zonas</button>
                         <button onClick={() => onFinish("stadium")}>Estadio Pokemon</button>
                         {/* <button                                    >Gimnasio </button> */}
