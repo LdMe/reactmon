@@ -60,10 +60,10 @@ const WildCombat = ({ onFinish }) => {
             return;
         }
         if (wildPokemon !== null && wildPokemon.hp === 0) {
-            await clearFight();
             if (wildPokemon.level > misPokemons[0].level) {
                 await addLevel(misPokemons[0]);
             }
+            await clearFight();
             setIsEnded(true);
             setTimeout(() => {
                 alert("Has ganado la pelea");

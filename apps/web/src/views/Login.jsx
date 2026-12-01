@@ -26,11 +26,11 @@ const Login = ({ onFinish }) => {
             if (response.status === 401 || response.status === 400) {
                 throw new Error("Usuario o contraseña incorrectos");
             }
+            if (response.status === 429) {
+                throw new Error("Demasiados intentos, prueba más tarde");
+            }
             if (response.status === 500) {
                 throw new Error("Error al conectar con el servidor");
-            }
-            if (response.status === 404) {
-                throw new Error("El usuario no existe");
             }
             const data = await response.json();
             if (data.error) {
@@ -63,6 +63,11 @@ const Login = ({ onFinish }) => {
             });
             if (response.status === 401) {
                 throw new Error("La contraseña no coincide");
+            }
+            if (response.status === 400 || response.status === 429) {
+                // validación de usuario/contraseña o demasiados intentos: el servidor explica el motivo
+                const { error } = await response.json();
+                throw new Error(error);
             }
             if (response.status === 500) {
                 throw new Error("Error al conectar con el servidor");

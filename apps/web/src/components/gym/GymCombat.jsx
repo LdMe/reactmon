@@ -1,6 +1,6 @@
 import TrainerCombat from "../../views/TrainerCombat";
 import {  useEffect, useState,useContext } from "react";
-import { setMaxLevel as setMaxLevelApi } from "../../utils/fetchPokemons"; 
+import { completeGym } from "../../utils/fetchPokemons";
 import pokemonContext from "../../context/pokemonContext";
 const GymCombat = ({gym,onFinish}) => {
     const [trainerIndex, setTrainerIndex] = useState(0);
@@ -12,12 +12,14 @@ const GymCombat = ({gym,onFinish}) => {
             return;
         }
     }, [trainerIndex]);
-    const handleChangeTurn = () => {
+    const handleChangeTurn = async () => {
 
         if(trainerIndex === gym.trainers.length - 1) {
             alert(`Has superado el gimnasio ${gym.name}!`);
-            setMaxLevelApi(gym.maxLevel + 10);
-            setMaxLevel(gym.maxLevel + 10);
+            const data = await completeGym(gym._id);
+            if (data.maxLevel) {
+                setMaxLevel(data.maxLevel);
+            }
             onFinish("map");
             return;
         }

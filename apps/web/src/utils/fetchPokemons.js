@@ -1,7 +1,8 @@
 
 import fetchData from "./api/fetch";
+/** Elegir pokemon inicial (pokemon.id es el número de especie). */
 const addPokemon = async (pokemon) => {
-    const data = await fetchData("/api/user/pokemons", "post", { pokemon: pokemon._id || pokemon.id });
+    const data = await fetchData("/api/user/pokemons", "post", { pokemon: pokemon.id });
     return data;
 }
 
@@ -71,15 +72,14 @@ const getUserData = async (username) => {
     return data;
 }
 
+/** Intento de captura: la probabilidad la calcula el servidor. Devuelve null si el pokemon escapa. */
 const capture = async (pokemon) => {
-    const probability = 1.05 - pokemon.hp / pokemon.maxHp;
-    if (Math.random() < probability) {
-        const data = await addPokemon(pokemon);
-        return data;
-    }
-    else {
+    const data = await fetchData("/api/pokemon/capture", "post", { pokemon: pokemon._id });
+    if (data.error) {
+        alert(data.error);
         return null;
     }
+    return data.captured ? data : null;
 }
 
 const getWildPokemon = async (maxLevel) => {
@@ -172,9 +172,9 @@ const getZone = async (id) => {
     const data = await fetchData("/api/zone/" + id, "get");
     return data;
 }
-const setMaxLevel = async (maxLevel) => {
-
-    const data = await fetchData("/api/user/maxlevel", "put", { maxLevel });
+/** Gimnasio superado: el servidor sube el nivel máximo y devuelve { maxLevel }. */
+const completeGym = async (gymId) => {
+    const data = await fetchData("/api/user/gym/complete", "put", { gymId });
     return data;
 }
 const setZone = async (zone) => {
@@ -214,6 +214,6 @@ export {
     getZones,
     getZone,
     setZone,
-    setMaxLevel,
+    completeGym,
     resetUser
 }

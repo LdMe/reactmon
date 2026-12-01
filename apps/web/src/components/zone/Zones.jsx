@@ -18,7 +18,11 @@ const Zones = ({ onFinish }) => {
             alert(`Nivel maximo de ${zone.gym.name} es ${zone.gym.maxLevel}, el tuyo es ${getMaxLevel()}`);
             return;
         }
-        await setZone(zone);
+        const data = await setZone(zone);
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
         refreshUserData();
         onFinish("map");
     }

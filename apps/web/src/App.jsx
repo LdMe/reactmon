@@ -124,7 +124,7 @@ function App() {
 
   const handleAddLevel = async (pokemon) => {
     const response = await addLevel(pokemon);
-    if (!response) {
+    if (!response || response.error) {
       return null;
     }
     dispatch({ type: "update", payload: response });
