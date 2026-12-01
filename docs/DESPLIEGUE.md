@@ -94,6 +94,12 @@ curl -s https://$API_HOST/api/health        # {"ok":true,"db":true}
 docker compose -f docker-compose.prod.yml logs --tail 50 api
 ```
 
+Completar los datos que faltan (efectos de los movimientos guardados antes de la Fase 5). Solo hace falta una vez y tarda unos segundos:
+
+```bash
+docker compose -f docker-compose.prod.yml exec api npm run seed
+```
+
 Después, entrar en el juego con una cuenta existente y jugar un combate.
 
 ### 8. Frontend
@@ -132,6 +138,8 @@ cd /srv/reactmon/app
 git pull
 docker compose -f docker-compose.prod.yml up -d --build   # añadir --profile web si se usa
 ```
+
+`npm run seed` es idempotente: se puede volver a ejecutar tras actualizar si alguna versión nueva necesita completar datos.
 
 ## Copias de seguridad
 

@@ -20,7 +20,7 @@ Todas las rutas de esta guía son relativas a la raíz del repo.
 
 ## Estado (2026-12-01)
 
-- **Hecho:** monorepo, F0 y F1 (rama `fix/seguridad-servidor`), F2 (rama `feat/combate-servidor`), F3 (rama `feat/pvp-servidor`) y F4 (rama `chore/infra`); cada rama parte de la anterior. 59 tests de la API. La F4 se ha probado levantando el compose de producción en local con una copia de los datos. F1 probada con una partida completa contra una copia de la base de datos local; F2 y F3 probadas en Chrome contra esa misma copia (la F3 con dos navegadores a la vez).
+- **Hecho:** monorepo, F0 y F1 (rama `fix/seguridad-servidor`), F2 (rama `feat/combate-servidor`), F3 (rama `feat/pvp-servidor`), F4 (rama `chore/infra`) y F5 salvo React Router (rama `feat/jugabilidad`); cada rama parte de la anterior. 84 tests de la API. La F4 se ha probado levantando el compose de producción en local con una copia de los datos. F1 probada con una partida completa contra una copia de la base de datos local; F2 y F3 probadas en Chrome contra esa misma copia (la F3 con dos navegadores a la vez).
 - **Decisión tomada en la F1:** se mantiene la regla de experiencia actual. Un rival salvaje derrotado da +1 nivel solo si tenía más nivel; un Pokémon de entrenador da +1 siempre. Cada rival derrotado solo se puede canjear una vez.
 - **Cerrado en la F2:** el cliente ya no decide turnos, subidas de nivel, capturas ni victorias de gimnasio contra la máquina.
 - **Cerrado en la F3:** el PvP se resuelve en el servidor con turnos simultáneos. Ya no queda ninguna ruta con la que el cliente decida el resultado de un combate.
@@ -329,7 +329,21 @@ Ahora el estadio (`StadiumCombatComponent.jsx`) se coordina entre los dos client
 
 ---
 
-## Fase 5 — Ideas de jugabilidad (después de la F2)
+## Fase 5 — Jugabilidad
+
+**Estado:** hecho todo menos React Router. Resumen de lo implementado:
+- Estados alterados (quemadura, veneno, parálisis, sueño, congelación) con inmunidades por tipo, etapas de estadísticas (-6..+6, también precisión y evasión), drenaje, retroceso y curación propia. Los movimientos guardan `meta` de PokeAPI; **tras desplegar hay que ejecutar `npm run seed` una vez** para completar los movimientos antiguos (sin ello los efectos de estado de los movimientos antiguos no se aplican, aunque los cambios de estadísticas sí).
+- Experiencia: L²+10·L para subir; 12·nivel del rival × diferencia de nivel (0,5–2) × 1,5 contra entrenadores. `apps/api/src/battle/experience.js`.
+- Al aprender un quinto movimiento el jugador elige cuál olvidar (aviso en el mapa).
+- Dinero, tienda y mochila (`apps/api/src/items.js`): pociones, cura total, revivir, tres balls, cinco piedras y cable de enlace. Capturar gasta una ball y, si falla, el combate sigue.
+- Medallas (en `user.badges`) y clasificación (medallas, capturas, victorias PvP).
+- Arreglado de paso: `evolve()` devolvía a su forma anterior a los pokemon que evolucionan con piedra o intercambio.
+
+**Limitación conocida:** la cadena evolutiva guardada solo tiene la primera rama, así que Eevee solo evoluciona con Piedra agua (Vaporeon), y Gloom con Piedra hoja.
+
+**Pendiente — React Router:** hoy la navegación es un estado (`gameStates`) sin URLs. Pasar a rutas toca todas las vistas y el flujo de `App.jsx`; aporta el botón "atrás" y enlaces directos, pero no cambia la jugabilidad. Se puede hacer de forma incremental: primero `/`, `/combate`, `/estadio`, `/tienda`... con un `<Routes>` que renderice los mismos componentes, y después quitar `gameStates`.
+
+Ideas originales de esta fase, para referencia:
 
 Ordenadas de menor a mayor esfuerzo:
 
@@ -352,4 +366,5 @@ Ordenadas de menor a mayor esfuerzo:
 - [x] F2: motor + `Battle` + endpoints + frontend con selector de movimientos; rutas antiguas borradas
 - [x] F3: PvP en servidor
 - [x] F4: Node 24, Docker de producción, Mongo con auth, CI (ver docs/DESPLIEGUE.md)
-- [ ] F5: …
+- [x] F5: estados alterados y etapas, experiencia, elegir movimiento a olvidar, objetos/dinero/tienda, medallas, clasificación, piedras y cable de enlace
+- [ ] F5.7: React Router (pendiente, ver abajo)
