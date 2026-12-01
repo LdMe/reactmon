@@ -54,6 +54,11 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
                             <p>nivel: <span className={ markMaxLevel && data.level >= getMaxLevel() ? "max" : ""}>{data.level}</span></p>
                         </div>
                         <HealthBar key={data._id} maxHp={data.maxHp} hp={data.hp} />
+                        {!isEnemy && data.xpNext > 0 &&
+                            <div className="xp-bar" title={`Experiencia: ${data.xp || 0} / ${data.xpNext}`}>
+                                <div className="xp-bar__fill" style={{ width: `${Math.min(100, 100 * (data.xp || 0) / data.xpNext)}%` }} />
+                            </div>
+                        }
                     </>
                 }
                 {showJustLevel && <p>nivel: <span className={!isEnemy && (data.level >= getMaxLevel() ? "max" : "")}>{data.level}</span></p>}

@@ -105,6 +105,11 @@ const setZone = async (zone) => {
     const data = await fetchData("/api/user/zone", "put", { zone:zone.name });
     return data;
 }
+/** forget: movimiento que se olvida para aprender `move`, o null para no aprenderlo. */
+const learnMove = async (pokemonId, move, forget) => {
+    const data = await fetchData(`/api/user/pokemons/${pokemonId}/learn`, "post", { move, forget });
+    return data;
+}
 const resetUser = async () => {
     const data = await fetchData("/api/user/reset", "put");
     return data;
@@ -130,5 +135,6 @@ export {
     getZones,
     getZone,
     setZone,
-    resetUser
+    resetUser,
+    learnMove
 }

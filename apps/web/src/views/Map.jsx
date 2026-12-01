@@ -2,6 +2,7 @@ import Logout from "../components/Logout";
 import { useContext,useEffect } from "react";
 import loggedInContext from "../context/loggedInContext";
 import pokemonContext from "../context/pokemonContext";
+import PendingMoves from "../components/pokemon/PendingMoves";
 const Map = ({ onFinish }) => {
     const { isLogged,getUserRole,refreshUserData } = useContext(loggedInContext);
     const {zone} = useContext(pokemonContext);
@@ -12,6 +13,7 @@ const Map = ({ onFinish }) => {
     return (
         <section className="map">
             {zone &&<h2>Zona: {zone}</h2>}
+            {isLogged && <PendingMoves />}
             <section className={"pokemon-buttons " + (isLogged ? "" : "button-footer")}>
                 {isLogged ?
                     <>

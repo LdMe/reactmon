@@ -19,6 +19,9 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
+// Misma fórmula que battle/experience.js (aquí sin importarlo para evitar dependencias circulares)
+const xpToNext = (level) => level * level + 10 * level;
+
 const pokemonSchema = new Schema({
     baseHp: Number,
     name: String,
@@ -48,12 +51,26 @@ const pokemonSchema = new Schema({
         default: null,
     },
     sleepTurns: { type: Number, default: 0 },
+    // Experiencia acumulada hacia el siguiente nivel (ver battle/experience.js)
+    xp: { type: Number, default: 0 },
+    // Movimientos que quiere aprender pero ya tiene cuatro: el jugador elige cuál olvidar
+    pendingMoves: { type: [String], default: [] },
     // Solo para enemigos: de dónde sale. Solo los salvajes se pueden capturar,
     // y la regla de subida de nivel depende del origen.
     origin: {
         type: String,
         enum: ["wild", "trainer"],
     },
+}, {
+    // `id` es el número de especie, no el alias de _id que crea Mongoose
+    id: false,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
+});
+
+/** Experiencia necesaria para el siguiente nivel (la usa el cliente para la barra). */
+pokemonSchema.virtual('xpNext').get(function () {
+    return this.level ? xpToNext(this.level) : null;
 });
 
 pokemonSchema.pre("find",  function () {

@@ -55,7 +55,9 @@ export const describeEvent = (e) => {
         case "residual": return `${e.pokemon} sufre por estar ${STATUS_NAMES[e.status]?.label || e.status}.`;
         case "heal": return `${e.pokemon} recupera ${e.amount} PS.`;
         case "recoil": return `${e.pokemon} se hace daño con el retroceso.`;
+        case "xp": return `${e.pokemon} gana ${e.amount} puntos de experiencia.`;
         case "level-up": return `${e.pokemon} sube al nivel ${e.level}.`;
+        case "learn-move": return `${e.pokemon} quiere aprender ${e.move}. Decide en el mapa qué movimiento olvidar.`;
         case "evolve": return `¡${e.from} ha evolucionado en ${e.to}!`;
         case "enemy-switch": return `El rival saca a ${e.pokemon}.`;
         case "next-trainer": return `${e.trainer} saca a ${e.pokemon}.`;

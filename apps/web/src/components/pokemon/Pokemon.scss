@@ -242,3 +242,17 @@
     &.sleep { background-color: #7a7a7a; }
     &.freeze { background-color: #5ab4d6; }
 }
+
+.xp-bar {
+    height: 4px;
+    margin-top: 2px;
+    background-color: #ddd;
+    border-radius: 2px;
+    overflow: hidden;
+
+    .xp-bar__fill {
+        height: 100%;
+        background-color: #3b82f6;
+        transition: width 0.6s ease;
+    }
+}

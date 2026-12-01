@@ -2,6 +2,7 @@ import User from "../models/user.js";
 import Pokemon from "../models/pokemon.js";
 import pokemonController, { getNewPokemon } from "./pokemon/pokemonController.js";
 import HttpError from "../utils/httpError.js";
+import { getMoveData } from "./pokemon/moveController.js";
 const STARTER_IDS = [1, 4, 7];
 
 const addOwnedPokemon = async (user, pokemon) => {
@@ -134,6 +135,33 @@ const getUserPokemons = async (username) => {
     const updatedPokemons = await updatePokemonsVersion(user.pokemons);
     return updatedPokemons;
 }
+/**
+ * Decide sobre un movimiento pendiente: `forget` es el movimiento activo que se olvida para
+ * aprender `move`, o null para no aprenderlo.
+ */
+const learnMove = async (username, pokemonId, move, forget) => {
+    const user = await User.findOne({ username });
+    const pokemon = await Pokemon.findById(pokemonId).catch(() => null);
+    if (!user || !pokemon || String(pokemon.owner) !== String(user._id)) {
+        throw new HttpError(404, "Pokemon no encontrado");
+    }
+    if (!pokemon.pendingMoves.includes(move)) {
+        throw new HttpError(400, "Ese movimiento no está pendiente");
+    }
+    if (forget) {
+        const index = pokemon.activeMoves.findIndex((m) => m.name === forget);
+        if (index === -1) throw new HttpError(400, "Ese movimiento no lo conoce");
+        const moveData = await getMoveData({ name: move });
+        if (!moveData) throw new HttpError(503, "No se ha podido cargar el movimiento");
+        const ids = pokemon.activeMoves.map((m) => m._id);
+        ids[index] = moveData._id;
+        pokemon.activeMoves = ids;
+    }
+    pokemon.pendingMoves = pokemon.pendingMoves.filter((m) => m !== move);
+    await pokemon.save();
+    return Pokemon.findById(pokemon._id);
+}
+
 const healPokemons = async (username) => {
     const user = await User.findOne({ username }).populate("pokemons");
     const pokemons = user.pokemons;
@@ -338,6 +366,7 @@ const updateUser = async (user) => {
     return newUser;
 }
 export default {
+    learnMove,
     addStarter,
     captureEnemy,
     getUserPokemons,

@@ -5,6 +5,7 @@ import PokemonContext from "../context/pokemonContext";
 import { getPc, saveToPc, removeFromPc } from "../utils/fetchPokemons";
 import PokemonCarousel from "../components/pokemon/carousel/PokemonCarousel";
 import pokemonContext from "../context/pokemonContext";
+import PendingMoves from "../components/pokemon/PendingMoves";
 /**
  * onCombatSwap: en combates contra la máquina el cambio de pokemon es una acción del combate
  * (lo resuelve el servidor), no un cambio de orden del equipo.
@@ -137,6 +138,7 @@ const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onComba
    
     return (
         <div className={"mis-pokemons" + (isView ? " view" : "")}>
+            {isView && <PendingMoves />}
             {misPokemons.length !== 1 &&
                 <section className="pokemons--title">
                     <h2>Mis pokemons</h2>

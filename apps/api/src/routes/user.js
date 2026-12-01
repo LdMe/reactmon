@@ -47,6 +47,13 @@ router.delete("/pokemons/:id", async (req, res) => {
     res.send(await userController.removePokemon(req.user.username, req.params.id));
 });
 
+/** Movimiento pendiente: { move, forget } (forget = movimiento a olvidar, o null para no aprenderlo) */
+router.post("/pokemons/:id/learn", async (req, res) => {
+    await assertNoActiveBattle(req.user.username);
+    const { move, forget = null } = req.body;
+    res.json(await userController.learnMove(req.user.username, req.params.id, move, forget));
+});
+
 router.get("/data/:username", async (req, res) => {
     const user = await userController.getUser(req.params.username);
     if (!user) throw new HttpError(404, "usuario no encontrado");

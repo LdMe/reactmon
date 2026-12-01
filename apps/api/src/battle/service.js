@@ -8,6 +8,7 @@ import zoneController from '../controllers/pokemon/zoneController.js';
 import userController from '../controllers/userController.js';
 import { resolveTurn, chooseEnemyMove, pickPlayerMove } from './engine.js';
 import { toCombatant, loadPokemons, ppKey } from './snapshot.js';
+import { gainXp, xpReward } from './experience.js';
 
 const MAX_TEAM = 6;
 const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
@@ -224,17 +225,9 @@ const savePp = (battle, combatant) => {
     }
 };
 
-/** Recompensa por debilitar a un rival: misma regla que antes (salvaje solo si tenía más nivel). */
+/** Experiencia por debilitar a un rival para el pokemon que lo ha hecho. */
 const reward = async (battle, active, enemy, events) => {
-    if (battle.kind === 'wild' && !(enemy.level > active.level)) return;
-    const before = { name: active.name, level: active.level };
-    const updated = await pokemonController.addLevel(active._id);
-    if (updated && updated.level !== before.level) {
-        events.push({ type: 'level-up', pokemon: before.name, level: updated.level });
-        if (updated.name !== before.name) {
-            events.push({ type: 'evolve', from: before.name, to: updated.name });
-        }
-    }
+    await gainXp(active._id, xpReward(enemy.level, active.level, battle.kind), events);
 };
 
 const advanceEnemy = async (battle, user, enemies, events) => {

@@ -6,6 +6,8 @@ import User from '../../src/models/user.js';
 import Zone from '../../src/models/templates/zone.js';
 import Gym from '../../src/models/gym.js';
 import Battle from '../../src/models/battle.js';
+import { createMove } from '../helpers/factories.js';
+import { xpToNext, xpReward } from '../../src/battle/experience.js';
 
 /**
  * Rivales de prueba: sin PokeAPI. `enemySpec` decide cómo son los siguientes rivales
@@ -184,16 +186,17 @@ describe('equipo durante el combate', () => {
 });
 
 describe('entrenadores y gimnasio', () => {
-    test('entrenador: no se puede huir; cada pokemon derrotado da nivel y sale el siguiente', async () => {
+    test('entrenador: no se puede huir; cada pokemon derrotado da experiencia y sale el siguiente', async () => {
         const [mine] = await team({});
-        enemySpec = [{ name: 'pidgey', level: 2, hp: 1 }];
+        enemySpec = [{ name: 'pidgey', level: 5, hp: 1 }];
         const { body } = await post('/api/battle/trainer');
         expect(body.battle.enemyTeam.length).toBeGreaterThanOrEqual(2);
         expect((await act(body.battle._id, { type: 'run' })).status).toBe(403);
 
         const r1 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
         const types = r1.body.events.map((e) => e.type);
-        expect(types).toContain('level-up'); // de entrenador: aunque tenga menos nivel
+        expect(types).toContain('xp');
+        expect(types).toContain('level-up'); // 5·12·1,5 = 90 >= 75
         expect(types).toContain('enemy-switch');
         expect((await Pokemon.findById(mine._id)).level).toBe(6);
     });
@@ -227,5 +230,79 @@ describe('entrenadores y gimnasio', () => {
         const r2 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
         expect(r2.body.events.at(-1)).toMatchObject({ type: 'won', maxLevel: 20 });
         expect((await User.findById(ash._id)).maxLevel).toBe(20);
+    });
+});
+
+describe('experiencia', () => {
+    test('fórmulas', () => {
+        expect(xpToNext(5)).toBe(75);
+        expect(xpToNext(50)).toBe(3000);
+        expect(xpReward(5, 5, 'wild')).toBe(60);
+        expect(xpReward(5, 5, 'trainer')).toBe(90);
+        expect(xpReward(2, 10, 'wild')).toBe(12);   // ratio mínimo 0,5
+        expect(xpReward(30, 5, 'wild')).toBe(720);  // ratio máximo 2
+    });
+
+    test('la experiencia sobrante se guarda; varios niveles de golpe', async () => {
+        const [mine] = await team({});
+        enemySpec = [{ name: 'raticate', level: 20, hp: 1 }];   // 20·12·2 = 480 -> 75+96+119+144 = 434: de nivel 5 a 9 y sobran 46
+        const { body } = await post('/api/battle/wild');
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.events.filter((e) => e.type === 'level-up').map((e) => e.level)).toEqual([6, 7, 8, 9]);
+        const after = await Pokemon.findById(mine._id);
+        expect(after.level).toBe(9);
+        expect(after.xp).toBe(46);
+        expect(after.toJSON().xpNext).toBe(171);
+    });
+
+    test('no se pasa del nivel máximo del entrenador', async () => {
+        const [mine] = await team({ level: 10 });
+        enemySpec = [{ name: 'raticate', level: 30, hp: 1 }];
+        const { body } = await post('/api/battle/wild');
+        await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        const after = await Pokemon.findById(mine._id);
+        expect(after.level).toBe(10); // maxLevel por defecto
+        expect(after.xp).toBe(xpToNext(10));
+    });
+
+    test('con cuatro movimientos, el nuevo queda pendiente para elegir', async () => {
+        const moves = [];
+        for (const name of ['tackle', 'growl', 'tail-whip', 'scratch']) moves.push(await createMove({ name }));
+        await createMove({ name: 'quick-attack', power: 40 });
+        const [mine] = await team({ moves });
+        await Pokemon.updateOne({ _id: mine._id }, { moves: [{ name: 'quick-attack', level: 6, method: 'level-up' }] });
+        enemySpec = [{ name: 'raticate', level: 8, hp: 1 }];
+        const { body } = await post('/api/battle/wild');
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'learn-move', move: 'quick-attack' }));
+        const after = await Pokemon.findById(mine._id);
+        expect(after.pendingMoves).toEqual(['quick-attack']);
+        expect(after.activeMoves).toHaveLength(4);
+    });
+
+    test('elegir qué olvidar o no aprenderlo', async () => {
+        const moves = [];
+        for (const name of ['tackle', 'growl', 'tail-whip', 'scratch']) moves.push(await createMove({ name }));
+        await createMove({ name: 'quick-attack', power: 40 });
+        await createMove({ name: 'bite', power: 60 });
+        const [mine] = await team({ moves });
+        await Pokemon.updateOne({ _id: mine._id }, { pendingMoves: ['quick-attack', 'bite'] });
+        const learn = (body) => post(`/api/user/pokemons/${mine._id}/learn`, body);
+
+        expect((await learn({ move: 'hyper-beam', forget: 'growl' })).status).toBe(400);
+        expect((await learn({ move: 'quick-attack', forget: 'surf' })).status).toBe(400);
+
+        const ok = await learn({ move: 'quick-attack', forget: 'growl' });
+        expect(ok.status).toBe(200);
+        expect(ok.body.activeMoves.map((m) => m.name)).toEqual(['tackle', 'quick-attack', 'tail-whip', 'scratch']);
+        expect(ok.body.pendingMoves).toEqual(['bite']);
+
+        const skip = await learn({ move: 'bite', forget: null });
+        expect(skip.body.pendingMoves).toEqual([]);
+        expect(skip.body.activeMoves).toHaveLength(4);
+
+        const gary = await userWithSession({ username: 'gary' });
+        const ajeno = await api().post(`/api/user/pokemons/${mine._id}/learn`).set('Cookie', gary.cookie).send({ move: 'bite' });
+        expect(ajeno.status).toBe(404);
     });
 });

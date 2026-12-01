@@ -140,47 +140,30 @@ const getMoveData = async(move,reduced=false) =>{
     
 }
 
+/**
+ * El pokemon aprende un movimiento nuevo (al subir de nivel).
+ * Con menos de cuatro, se añade. Con cuatro, queda pendiente en `pendingMoves`
+ * y el jugador decide cuál olvidar (POST /api/user/pokemons/:id/learn).
+ */
 const addMove = async(pokemon,move)=>{
-    
-    if(pokemon.activeMoves.find((activeMove)=>{return activeMove.name === move.name})){
+    const name = move.name;
+    if(pokemon.activeMoves.find((activeMove)=>{return activeMove.name === name})){
         return pokemon;
     }
     const moveData = await getMoveData(move);
-    const newPokemon =  await Pokemon.findById(pokemon._id);
-    newPokemon.activeMoves.push(moveData);
-    if(newPokemon.activeMoves.length > 4){
-        let originalOrder = pokemon.activeMoves.map((move)=>{return move.name});
-        originalOrder = new Set(originalOrder);
-        originalOrder = [...originalOrder];
-        const activeMovesSet =new Set([...newPokemon.activeMoves]);
-        const activeMoves = [...activeMovesSet];
-        activeMoves.sort((a,b)=>{return b.power - a.power});
-        while(activeMoves.length > 4){
-            activeMoves.pop();
-        }
-        const newActiveMoves = [];
-        for(const move of originalOrder){
-            const moveData = activeMoves.find((activeMove)=>{return activeMove.name === move});
-            if(moveData){
-                newActiveMoves.push(moveData);
-            }
-        }
-        /* meter los que no estan en el orden original */
-        for(const move of activeMoves){
-            if(!newActiveMoves.includes(move)){
-                newActiveMoves.push(move);
-            }
-        }
-
-        /* order as original */
-        newPokemon.activeMoves = newActiveMoves;
-        
-        
+    if (!moveData) {
+        return pokemon;
     }
-
+    const newPokemon = await Pokemon.findById(pokemon._id);
+    if (newPokemon.activeMoves.length < 4) {
+        newPokemon.activeMoves.push(moveData._id);
+    } else if (!newPokemon.pendingMoves.includes(name)) {
+        newPokemon.pendingMoves.push(name);
+    }
     await newPokemon.save();
-    return newPokemon;
+    return Pokemon.findById(pokemon._id);
 }
+
 const getReducedMoveDataFromDb = async (name) => {
     try {
         const move = await MoveTemplate.findOne({name});

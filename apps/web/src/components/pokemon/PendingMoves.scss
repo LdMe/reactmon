@@ -1,0 +1,32 @@
+.pending-moves {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+    margin: 0.5em auto;
+    max-width: 600px;
+
+    > button {
+        padding: 0.6em;
+        border: 2px solid #c8a800;
+        border-radius: 8px;
+        background-color: #fff8d6;
+        font-weight: bold;
+        cursor: pointer;
+    }
+}
+
+.pending-moves__options {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5em;
+
+    button {
+        padding: 0.5em;
+        text-transform: capitalize;
+    }
+
+    .skip {
+        grid-column: 1 / -1;
+        text-transform: none;
+    }
+}

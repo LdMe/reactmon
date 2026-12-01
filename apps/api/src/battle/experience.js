@@ -1,0 +1,55 @@
+import Pokemon from '../models/pokemon.js';
+import pokemonController from '../controllers/pokemon/pokemonController.js';
+
+/**
+ * Experiencia.
+ * - Para pasar del nivel L al L+1 hacen falta L² + 10·L puntos (75 a nivel 5, 3000 a nivel 50).
+ * - Debilitar a un rival da 12 · nivel del rival, multiplicado por la diferencia de nivel
+ *   (entre ×0,5 y ×2) y por 1,5 si es de entrenador o gimnasio.
+ * Solo gana experiencia el pokemon que lo debilita.
+ */
+export const xpToNext = (level) => level * level + 10 * level;
+
+export const xpReward = (enemyLevel, ownLevel, kind) => {
+    const ratio = Math.min(2, Math.max(0.5, enemyLevel / Math.max(1, ownLevel)));
+    const multiplier = kind === 'wild' ? 1 : 1.5;
+    return Math.max(1, Math.floor(enemyLevel * 12 * ratio * multiplier));
+};
+
+/**
+ * Suma experiencia y sube los niveles que toque (con evoluciones y movimientos nuevos).
+ * Con el nivel máximo del entrenador alcanzado, la experiencia se queda en la barra llena.
+ * Añade a `events`: xp, level-up, evolve, learn-move (lo que corresponda).
+ */
+export const gainXp = async (pokemonId, amount, events) => {
+    const pokemon = await Pokemon.findById(pokemonId).populate('owner');
+    if (!pokemon) return null;
+    const cap = Math.min(100, pokemon.owner?.maxLevel ?? 100);
+    events.push({ type: 'xp', pokemon: pokemon.name, amount });
+
+    let xp = (pokemon.xp || 0) + amount;
+    let levels = 0;
+    let level = pokemon.level;
+    while (level < cap && xp >= xpToNext(level)) {
+        xp -= xpToNext(level);
+        level += 1;
+        levels += 1;
+    }
+    if (level >= cap) xp = Math.min(xp, xpToNext(level));
+    await Pokemon.updateOne({ _id: pokemon._id }, { xp });
+
+    let updated = pokemon;
+    for (let i = 0; i < levels; i++) {
+        const before = { name: updated.name, pending: updated.pendingMoves?.length || 0 };
+        updated = await pokemonController.addLevel(pokemon._id);
+        if (!updated) break;
+        events.push({ type: 'level-up', pokemon: before.name, level: updated.level });
+        if (updated.name !== before.name) {
+            events.push({ type: 'evolve', from: before.name, to: updated.name });
+        }
+        for (const move of (updated.pendingMoves || []).slice(before.pending)) {
+            events.push({ type: 'learn-move', pokemon: updated.name, move });
+        }
+    }
+    return updated;
+};
