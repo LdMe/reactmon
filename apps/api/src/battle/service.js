@@ -1,0 +1,370 @@
+import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
+import Pokemon from '../models/pokemon.js';
+import User from '../models/user.js';
+import Gym from '../models/gym.js';
+import HttpError from '../utils/httpError.js';
+import pokemonController from '../controllers/pokemon/pokemonController.js';
+import zoneController from '../controllers/pokemon/zoneController.js';
+import userController from '../controllers/userController.js';
+import { resolveTurn, chooseEnemyMove, pickPlayerMove } from './engine.js';
+import { toCombatant, loadPokemons, ppKey } from './snapshot.js';
+
+const MAX_TEAM = 6;
+const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
+
+let rng = Math.random;
+/** Solo para tests: fija la aleatoriedad del servicio. */
+export const setRandom = (fn) => { rng = fn || Math.random; };
+
+/** Cómo se crean los rivales (documentos Pokemon guardados). Sustituible en tests, que no tienen PokeAPI. */
+const defaultGenerators = {
+    random: (level, trainer, zone) => pokemonController.getNewRandomPokemon(level, trainer, zone),
+    bySpecies: (id, level) => pokemonController.getNewPokemon(id, { level, save: true, trainer: true }),
+};
+let generators = defaultGenerators;
+export const setGenerators = (g) => { generators = g ? { ...defaultGenerators, ...g } : defaultGenerators; };
+
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+
+const getUser = async (username) => {
+    const user = await User.findOne({ username });
+    if (!user) throw new HttpError(404, 'Usuario no encontrado');
+    return user;
+};
+
+const teamMaxLevel = (team) => Math.max(1, ...team.map((p) => p.level || 1));
+
+/** Borra los pokemon rivales (sin dueño) de un combate. */
+const deleteEnemies = (battle) =>
+    Pokemon.deleteMany({ _id: { $in: battle.enemyTeam }, owner: null });
+
+const finish = async (battle, status) => {
+    battle.status = status;
+    await deleteEnemies(battle);
+};
+
+/** Combate activo del usuario. Los caducados se cierran como abandonados. */
+export const getActiveBattle = async (userId) => {
+    const battle = await Battle.findOne({ user: userId, status: 'active' });
+    if (!battle) return null;
+    if (battle.expiresAt < new Date()) {
+        await finish(battle, 'abandoned');
+        await battle.save();
+        return null;
+    }
+    return battle;
+};
+
+/** Para las rutas que cambian el equipo (curar, PC, cambiar orden, liberar). */
+export const assertNoActiveBattle = async (username) => {
+    const user = await getUser(username);
+    if (await getActiveBattle(user._id)) {
+        throw new HttpError(409, 'No puedes hacer eso en mitad de un combate');
+    }
+};
+
+const markSeen = (user, pokemons) => {
+    user.seenPokemons = [...new Set([...user.seenPokemons, ...pokemons.map((p) => p.id)])];
+};
+
+// ---------------------------------------------------------------------------
+// Generación de rivales (la lógica de niveles es la que antes tenía el cliente)
+// ---------------------------------------------------------------------------
+
+const generateWild = async (user, team) => {
+    const max = teamMaxLevel(team);
+    const level = Math.min(max, Math.floor(rng() * max) + 1);
+    const pokemon = await generators.random(level, false, user.zone);
+    return pokemon ? [pokemon] : [];
+};
+
+const generateTrainer = async (user, team) => {
+    const max = teamMaxLevel(team);
+    const count = Math.min(MAX_TEAM, Math.floor(rng() * team.length) + 2);
+    const levels = Array.from({ length: count }, () =>
+        Math.max(1, Math.floor(max * 0.75 + rng() * max * 0.5)));
+    const pokemons = await Promise.all(levels.map((level) => generators.random(level, true, user.zone)));
+    return pokemons.filter(Boolean);
+};
+
+const generateGymTrainer = async (gym, index) => {
+    const trainer = gym.trainers[index];
+    const pokemons = await Promise.all((trainer?.pokemons || []).map((p) => generators.bySpecies(p.id, p.level)));
+    return pokemons.filter(Boolean);
+};
+
+const tagEnemies = async (pokemons, origin) => {
+    await Promise.all(pokemons.map((p) => {
+        p.origin = origin;
+        p.owner = null;
+        return p.save();
+    }));
+    return pokemons.map((p) => p._id);
+};
+
+// ---------------------------------------------------------------------------
+// Estado que ve el cliente
+// ---------------------------------------------------------------------------
+
+const serialize = async (battle, user) => {
+    const [team, enemies] = await Promise.all([loadPokemons(user.pokemons), loadPokemons(battle.enemyTeam)]);
+    const active = team[0];
+    const enemy = enemies[battle.enemyActive] || null;
+    let gym = null;
+    if (battle.kind === 'gym') {
+        const gymDoc = await Gym.findById(battle.gym);
+        gym = { _id: battle.gym, name: gymDoc?.name, trainers: gymDoc?.trainers?.length || 0 };
+    }
+    return {
+        _id: battle._id,
+        kind: battle.kind,
+        status: battle.status,
+        turn: battle.turn,
+        trainer: battle.kind === 'wild' ? null : { name: battle.trainerName, index: battle.trainerIndex },
+        gym,
+        enemy,
+        enemyTeam: enemies.map((p) => ({ _id: p._id, hp: p.hp, maxHp: p.maxHp })),
+        team,
+        moves: active ? toCombatant(active, battle.pp).moves.map(({ name, type, power, accuracy, pp, ppLeft, damageClass }) =>
+            ({ name, type, power, accuracy, pp, ppLeft, damageClass })) : [],
+        maxLevel: user.maxLevel,
+    };
+};
+
+// ---------------------------------------------------------------------------
+// Empezar
+// ---------------------------------------------------------------------------
+
+/**
+ * Empieza un combate o devuelve el que ya está en marcha.
+ * Un salvaje en curso se abandona si se pide otra cosa (equivale a huir);
+ * un combate de entrenador o gimnasio no: hay que terminarlo.
+ */
+export const startBattle = async (username, kind, { gymId } = {}) => {
+    const user = await getUser(username);
+    const existing = await getActiveBattle(user._id);
+    if (existing) {
+        const sameGym = kind !== 'gym' || sameId(existing.gym, gymId);
+        if (existing.kind === kind && sameGym) {
+            return { battle: await serialize(existing, user), events: [], resumed: true };
+        }
+        if (existing.kind !== 'wild') {
+            throw new HttpError(409, 'Tienes un combate sin terminar');
+        }
+        await finish(existing, 'abandoned');
+        await existing.save();
+    }
+
+    const team = await loadPokemons(user.pokemons);
+    if (team.length === 0) throw new HttpError(409, 'No tienes pokemons');
+    if (!team.some((p) => p.hp > 0)) throw new HttpError(409, 'Tus pokemons están debilitados');
+
+    const battle = new Battle({ user: user._id, kind });
+    let enemies = [];
+    if (kind === 'wild') {
+        enemies = await generateWild(user, team);
+    } else if (kind === 'trainer') {
+        enemies = await generateTrainer(user, team);
+        battle.trainerName = 'Entrenador';
+    } else if (kind === 'gym') {
+        const gym = await zoneController.getGymByZone(user.zone);
+        if (!gym || gym.error || !sameId(gym._id, gymId)) {
+            throw new HttpError(403, 'Ese gimnasio no es el de tu zona');
+        }
+        if (!gym.trainers?.length) throw new HttpError(409, 'El gimnasio no tiene entrenadores');
+        battle.gym = gym._id;
+        battle.trainerName = gym.trainers[0].name || 'Entrenador';
+        enemies = await generateGymTrainer(gym, 0);
+    }
+    if (enemies.length === 0) throw new HttpError(503, 'No se ha podido generar el rival');
+
+    battle.enemyTeam = await tagEnemies(enemies, kind === 'wild' ? 'wild' : 'trainer');
+    // Si el primero del equipo está debilitado, sale el primero que pueda luchar
+    const firstAlive = team.findIndex((p) => p.hp > 0);
+    if (firstAlive > 0) swapTeam(user, 0, firstAlive);
+    markSeen(user, enemies.slice(0, 1));
+    await Promise.all([battle.save(), user.save()]);
+    return { battle: await serialize(battle, user), events: [], resumed: false };
+};
+
+// ---------------------------------------------------------------------------
+// Acciones
+// ---------------------------------------------------------------------------
+
+const swapTeam = (user, i, j) => {
+    const pokemons = [...user.pokemons];
+    [pokemons[i], pokemons[j]] = [pokemons[j], pokemons[i]];
+    user.pokemons = pokemons;
+};
+
+const savePp = (battle, combatant) => {
+    for (const m of combatant.moves) {
+        if (Number.isFinite(m.ppLeft)) battle.pp.set(ppKey(combatant.id, m.name), m.ppLeft);
+    }
+};
+
+/** Recompensa por debilitar a un rival: misma regla que antes (salvaje solo si tenía más nivel). */
+const reward = async (battle, active, enemy, events) => {
+    if (battle.kind === 'wild' && !(enemy.level > active.level)) return;
+    const before = { name: active.name, level: active.level };
+    const updated = await pokemonController.addLevel(active._id);
+    if (updated && updated.level !== before.level) {
+        events.push({ type: 'level-up', pokemon: before.name, level: updated.level });
+        if (updated.name !== before.name) {
+            events.push({ type: 'evolve', from: before.name, to: updated.name });
+        }
+    }
+};
+
+const advanceEnemy = async (battle, user, enemies, events) => {
+    const next = enemies.findIndex((p, i) => i > battle.enemyActive && p.hp > 0);
+    if (next !== -1) {
+        battle.enemyActive = next;
+        markSeen(user, [enemies[next]]);
+        events.push({ type: 'enemy-switch', pokemon: enemies[next].name });
+        return;
+    }
+    if (battle.kind === 'gym') {
+        const gym = await Gym.findById(battle.gym);
+        const nextTrainer = battle.trainerIndex + 1;
+        if (gym && nextTrainer < gym.trainers.length) {
+            await deleteEnemies(battle);
+            const team = await generateGymTrainer(gym, nextTrainer);
+            if (team.length > 0) {
+                battle.trainerIndex = nextTrainer;
+                battle.trainerName = gym.trainers[nextTrainer].name || 'Entrenador';
+                battle.enemyTeam = await tagEnemies(team, 'trainer');
+                battle.enemyActive = 0;
+                markSeen(user, team.slice(0, 1));
+                events.push({ type: 'next-trainer', trainer: battle.trainerName, pokemon: team[0].name });
+                return;
+            }
+        }
+        if (gym) {
+            user.maxLevel = Math.max(user.maxLevel, (gym.maxLevel || 0) + 10);
+        }
+    }
+    await finish(battle, 'won');
+    events.push({ type: 'won', maxLevel: user.maxLevel });
+};
+
+/**
+ * Resuelve una acción del jugador y el turno completo del rival.
+ * action: { type: 'move', moveIndex } | { type: 'swap', pokemonId } | { type: 'capture' } | { type: 'run' }
+ */
+export const act = async (username, battleId, action = {}) => {
+    const user = await getUser(username);
+    const battle = await Battle.findById(battleId).catch(() => null);
+    if (!battle || !sameId(battle.user, user._id)) throw new HttpError(404, 'Combate no encontrado');
+    if (battle.status !== 'active') throw new HttpError(409, 'El combate ya ha terminado');
+    if (battle.expiresAt < new Date()) {
+        await finish(battle, 'abandoned');
+        await battle.save();
+        throw new HttpError(409, 'El combate ha caducado');
+    }
+
+    const [team, enemies] = await Promise.all([loadPokemons(user.pokemons), loadPokemons(battle.enemyTeam)]);
+    let active = team[0];
+    const enemy = enemies[battle.enemyActive];
+    if (!active || !enemy) throw new HttpError(409, 'Combate en un estado no válido');
+
+    const events = [];
+    let playerMove = null;
+
+    switch (action.type) {
+        case 'run': {
+            if (battle.kind !== 'wild') throw new HttpError(403, 'No puedes huir de este combate');
+            await finish(battle, 'fled');
+            events.push({ type: 'fled' });
+            break;
+        }
+        case 'capture': {
+            if (battle.kind !== 'wild') throw new HttpError(403, 'Solo se pueden capturar pokemon salvajes');
+            if (user.pokemons.length >= MAX_TEAM) throw new HttpError(409, 'No puedes tener más de 6 pokemons');
+            const probability = 1.05 - enemy.hp / enemy.maxHp;
+            if (rng() < probability) {
+                enemy.owner = user._id;
+                enemy.origin = undefined;
+                await enemy.save();
+                user.pokemons.push(enemy._id);
+                user.capturedPokemons = [...new Set([...user.capturedPokemons, enemy.id])];
+                battle.status = 'captured';
+                events.push({ type: 'captured', pokemon: enemy.name });
+            } else {
+                // Como antes: si falla la captura el pokemon se escapa
+                await finish(battle, 'fled');
+                events.push({ type: 'escaped', pokemon: enemy.name });
+            }
+            break;
+        }
+        case 'swap': {
+            const index = team.findIndex((p) => sameId(p._id, action.pokemonId));
+            if (index <= 0) throw new HttpError(400, 'Ese pokemon no está en tu equipo o ya está luchando');
+            if (team[index].hp <= 0) throw new HttpError(409, 'Ese pokemon está debilitado');
+            swapTeam(user, 0, index);
+            [team[0], team[index]] = [team[index], team[0]];
+            active = team[0];
+            events.push({ type: 'swap', side: 'player', pokemon: active.name });
+            break;
+        }
+        case 'move': {
+            try {
+                playerMove = pickPlayerMove(toCombatant(active, battle.pp), Number(action.moveIndex));
+            } catch (e) {
+                throw new HttpError(400, e.message);
+            }
+            break;
+        }
+        default:
+            throw new HttpError(400, 'Acción no válida');
+    }
+
+    // Turno (ataque del jugador, si lo hay, y del rival). Huir y capturar terminan el combate.
+    if (battle.status === 'active') {
+        const player = toCombatant(active, battle.pp);
+        const foe = toCombatant(enemy, battle.pp);
+        const enemyMove = chooseEnemyMove(foe, player, rng, { smart: battle.kind !== 'wild' });
+        const result = resolveTurn({ player, enemy: foe, playerMove, enemyMove, rng });
+        events.push(...result.events);
+        savePp(battle, result.player);
+        savePp(battle, result.enemy);
+
+        active.hp = result.player.hp;
+        enemy.hp = result.enemy.hp;
+        await Promise.all([active.save(), enemy.save()]);
+
+        if (enemy.hp === 0) {
+            await reward(battle, active, enemy, events);
+            await advanceEnemy(battle, user, enemies, events);
+        }
+        if (active.hp === 0 && battle.status === 'active') {
+            const next = team.findIndex((p) => p.hp > 0);
+            if (next !== -1) {
+                swapTeam(user, 0, next);
+                events.push({ type: 'swap', side: 'player', pokemon: team[next].name, forced: true });
+            } else {
+                await finish(battle, 'lost');
+                events.push({ type: 'lost', ironMan: user.ironMan });
+            }
+        }
+    }
+
+    battle.turn += 1;
+    battle.expiresAt = new Date(Date.now() + BATTLE_TTL_MS);
+    battle.log.push({ turn: battle.turn, action, events });
+    await Promise.all([battle.save(), user.save()]);
+
+    if (battle.status === 'lost' && user.ironMan) {
+        await userController.resetUser(user.username);
+    }
+    const fresh = await User.findById(user._id);
+    return { battle: await serialize(battle, fresh), events };
+};
+
+export const getCurrent = async (username) => {
+    const user = await getUser(username);
+    const battle = await getActiveBattle(user._id);
+    return battle ? serialize(battle, user) : null;
+};
