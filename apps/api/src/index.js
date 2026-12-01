@@ -1,28 +1,11 @@
-import express from 'express';
 import dotenv from 'dotenv';
-import db from './config/db.js';
-import router from './routes/router.js';
-import cors from 'cors';
+import './config/db.js';
+import app, { corsOptions } from './app.js';
 import { createServer } from 'http';
 import { Server as SocketIo } from 'socket.io';
 import userController from './controllers/userController.js';
 
 dotenv.config();
-const app = express();
-
-const corsOptions = {
-    origin: [process.env.FRONTEND_URL, process.env.FRONTEND_TEST_URL],
-    credentials: true,
-}
-app.use(cors(corsOptions));
-
-app.use(express.json({ limit: '50mb' }));
-
-app.get('/', (req, res) => {
-    res.send('Hello World!');
-});
-
-app.use('/api', router);
 
 const httpServer = createServer(app);
 const socketIo = new SocketIo(httpServer, {
@@ -237,6 +220,8 @@ socketIo.on('connection', (socket) => {
 
 });
 
-httpServer.listen(3000, () => {
-    console.log('Server is listening on port ' + process.env.APP_PORT);
+// Dentro del contenedor la app escucha siempre en 3000; APP_PORT es el puerto publicado por Docker.
+const PORT = process.env.PORT || 3000;
+httpServer.listen(PORT, () => {
+    console.log('Server is listening on port ' + PORT);
 });

@@ -15,6 +15,7 @@ services:
     restart: always
     ports:
       - ${APP_PORT}:3000
+    command: npm run dev
     depends_on:
       - mongo
     volumes:

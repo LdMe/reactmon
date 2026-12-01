@@ -1,4 +1,4 @@
-import Jwt from "jsonwebtoken";
+import { signToken } from "../utils/jwt.js";
 import User from "../models/user.js";
 import bcrypt from "bcrypt";
 import dotenv from "dotenv";
@@ -43,7 +43,7 @@ const login = async (req, res) => {
         res.status(400).json({error:"Invalid credentials"});
         return;
     }
-    const token = Jwt.sign({ username: oldUser.username, id: oldUser._id,role:oldUser.role }, process.env.JWT_SECRET, { expiresIn: "1h" });
+    const token = await signToken({ username: oldUser.username, id: String(oldUser._id), role: oldUser.role });
     /* send token in a cookie */
     res.cookie("token", token, { 
         httpOnly: true,

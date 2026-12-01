@@ -1,9 +1,9 @@
-import  Jwt  from "jsonwebtoken";
+import { verifyToken } from "../utils/jwt.js";
 import dotenv from "dotenv";
 
 dotenv.config();
 
-const isAuth = (req, res, next) => {
+const isAuth = async (req, res, next) => {
     const cookie = req.headers.cookie;
     if(!cookie){
         res.status(401).json({error:"Unauthorized: No cookie provided"});
@@ -14,17 +14,16 @@ const isAuth = (req, res, next) => {
         res.status(401).json({error:"Unauthorized: No token provided"});
         return;
     }
-    try {
-        const decoded = Jwt.verify(token, process.env.JWT_SECRET);
-        req.user = decoded;
-        next();
-    } catch (error) {
+    const decoded = await verifyToken(token);
+    if (!decoded) {
         res.status(401).json({error:"Unauthorized: Invalid token"});
         return;
     }
+    req.user = decoded;
+    next();
 }
 // check if is auth and admin
-const isAdmin = (req, res, next) => {
+const isAdmin = async (req, res, next) => {
     const cookie = req.headers.cookie;
     if(!cookie){
         res.status(401).json({error:"Unauthorized: No cookie provided"});
@@ -35,18 +34,17 @@ const isAdmin = (req, res, next) => {
         res.status(401).json({error:"Unauthorized: No token provided"});
         return;
     }
-    try {
-        const decoded = Jwt.verify(token, process.env.JWT_SECRET);
-        if(decoded.role !== "admin"){
-            res.status(401).json({error:"Unauthorized: User is not admin"});
-            return;
-        }
-        req.user = decoded;
-        next();
-    } catch (error) {
+    const decoded = await verifyToken(token);
+    if (!decoded) {
         res.status(401).json({error:"Unauthorized: Invalid token"});
         return;
     }
+    if(decoded.role !== "admin"){
+        res.status(401).json({error:"Unauthorized: User is not admin"});
+        return;
+    }
+    req.user = decoded;
+    next();
 }
 
 export {
