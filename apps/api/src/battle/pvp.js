@@ -1,0 +1,252 @@
+import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
+import User from '../models/user.js';
+import HttpError from '../utils/httpError.js';
+import { getMaxHp } from '../controllers/pokemon/statsController.js';
+import { resolveTurn, pickPlayerMove } from './engine.js';
+import { toCombatant, loadPokemons } from './snapshot.js';
+
+/**
+ * PvP del estadio, resuelto en el servidor con el mismo motor que los combates contra la máquina.
+ *
+ * - Cada jugador lucha con COPIAS de su equipo al nivel PVP_LEVEL y con la vida llena:
+ *   los pokemon reales no se tocan y el combate es justo aunque los equipos tengan niveles distintos.
+ * - Turnos simultáneos: cada jugador envía su acción; cuando están las dos se resuelve el turno.
+ * - Los eventos se guardan con el índice del jugador (0 = quien retó) y se traducen a
+ *   'player'/'enemy' según quién los mire.
+ */
+
+export const PVP_LEVEL = 50;
+
+let rng = Math.random;
+export const setPvpRandom = (fn) => { rng = fn || Math.random; };
+
+const other = (index) => 1 - index;
+
+/** Copia de un pokemon para el PvP: datos para mostrarlo + combatiente del motor. */
+const toPvpCopy = (pokemon) => {
+    const maxHp = getMaxHp({ stats: JSON.parse(JSON.stringify(pokemon.stats)), level: PVP_LEVEL });
+    const combatant = { ...toCombatant(pokemon, null), level: PVP_LEVEL, hp: maxHp, maxHp };
+    return {
+        display: {
+            name: pokemon.name,
+            id: pokemon.id,
+            sprites: pokemon.sprites,
+            shiny: pokemon.shiny,
+            types: pokemon.types,
+        },
+        combatant,
+    };
+};
+
+const buildTeam = async (user) => {
+    const team = await loadPokemons(user.pokemons);
+    if (team.length === 0) throw new HttpError(409, `${user.username} no tiene pokemons`);
+    return team.map(toPvpCopy);
+};
+
+export const getActivePvp = (username) =>
+    Battle.findOne({ kind: 'pvp', status: 'active', 'players.username': username });
+
+/** Empieza un PvP entre quien retó (índice 0) y quien aceptó (índice 1). */
+export const createPvpBattle = async (challengerName, accepterName) => {
+    if (challengerName === accepterName) throw new HttpError(400, 'No puedes luchar contra ti mismo');
+    const [challenger, accepter] = await Promise.all([
+        User.findOne({ username: challengerName }),
+        User.findOne({ username: accepterName }),
+    ]);
+    if (!challenger || !accepter) throw new HttpError(404, 'Usuario no encontrado');
+    for (const name of [challengerName, accepterName]) {
+        if (await getActivePvp(name)) throw new HttpError(409, `${name} ya está en un combate`);
+    }
+    const players = await Promise.all([challenger, accepter].map(async (user) => ({
+        user: user._id,
+        username: user.username,
+        team: await buildTeam(user),
+        active: 0,
+        pending: null,
+    })));
+    return Battle.create({ user: challenger._id, kind: 'pvp', players });
+};
+
+const playerIndex = (battle, username) => {
+    const index = battle.players.findIndex((p) => p.username === username);
+    if (index === -1) throw new HttpError(404, 'Combate no encontrado');
+    return index;
+};
+
+const activeOf = (player) => player.team[player.active];
+const firstAlive = (player) => player.team.findIndex((p) => p.combatant.hp > 0);
+
+/** Lo que ve `username`: su equipo completo con movimientos y PP; del rival, solo lo visible. */
+export const viewFor = (battle, username) => {
+    const me = playerIndex(battle, username);
+    const show = (player, i, copy) => ({
+        ...copy.display,
+        _id: `${battle._id}-${i}-${copy.display.id}`,
+        index: i,
+        level: copy.combatant.level,
+        hp: copy.combatant.hp,
+        maxHp: copy.combatant.maxHp,
+    });
+    const side = (index) => {
+        const player = battle.players[index];
+        return {
+            username: player.username,
+            active: show(player, player.active, activeOf(player)),
+            team: player.team.map((copy, i) => show(player, i, copy)),
+        };
+    };
+    const mine = battle.players[me];
+    return {
+        _id: battle._id,
+        kind: 'pvp',
+        status: battle.status,
+        winner: battle.winner || null,
+        turn: battle.turn,
+        me: side(me),
+        rival: side(other(me)),
+        moves: activeOf(mine).combatant.moves.map(({ name, type, power, accuracy, pp, ppLeft, damageClass }) =>
+            ({ name, type, power, accuracy, pp, ppLeft, damageClass })),
+        waitingForRival: Boolean(mine.pending) && !battle.players[other(me)].pending,
+    };
+};
+
+/** Traduce los eventos (con índice de jugador) al punto de vista de `username`. */
+export const eventsFor = (battle, username, events) => {
+    const me = playerIndex(battle, username);
+    return events.map(({ player, ...event }) => {
+        const out = { ...event };
+        if (player !== undefined) out.side = player === me ? 'player' : 'enemy';
+        if (event.type === 'end') {
+            return { type: battle.winner === username ? 'won' : 'lost', reason: event.reason, rival: battle.players[other(me)].username };
+        }
+        return out;
+    });
+};
+
+const end = (battle, winnerIndex, reason, events) => {
+    battle.status = 'won';
+    battle.winner = battle.players[winnerIndex].username;
+    events.push({ type: 'end', reason });
+};
+
+/** Resuelve el turno cuando los dos jugadores han elegido. Devuelve los eventos (con índice de jugador). */
+const resolve = (battle) => {
+    const events = [];
+    const [a, b] = battle.players;
+
+    // 1. Rendiciones
+    for (const i of [0, 1]) {
+        if (battle.players[i].pending.type === 'surrender') {
+            events.push({ type: 'surrender', player: i, username: battle.players[i].username });
+            end(battle, other(i), 'surrender', events);
+            return events;
+        }
+    }
+    // 2. Cambios (antes de los ataques)
+    for (const i of [0, 1]) {
+        const player = battle.players[i];
+        if (player.pending.type === 'swap') {
+            player.active = player.pending.index;
+            events.push({ type: 'swap', player: i, pokemon: activeOf(player).display.name, username: player.username });
+        }
+    }
+    // 3. Ataques, con el motor: "player" = jugador 0, "enemy" = jugador 1
+    const moveOf = (player) => (player.pending.type === 'move'
+        ? pickPlayerMove(activeOf(player).combatant, player.pending.moveIndex)
+        : null);
+    const result = resolveTurn({
+        player: activeOf(a).combatant,
+        enemy: activeOf(b).combatant,
+        playerMove: moveOf(a),
+        enemyMove: moveOf(b),
+        rng,
+    });
+    activeOf(a).combatant = result.player;
+    activeOf(b).combatant = result.enemy;
+    // En 'move' side es quien ataca; en 'faint', quien cae. En los dos casos 'player' = jugador 0.
+    for (const { side, ...e } of result.events) {
+        events.push({ ...e, player: side === 'player' ? 0 : 1 });
+    }
+    // 4. Pokemon debilitados: sale el siguiente; si no queda ninguno, pierde
+    for (const i of [0, 1]) {
+        const player = battle.players[i];
+        if (activeOf(player).combatant.hp > 0) continue;
+        const next = firstAlive(player);
+        if (next === -1) {
+            end(battle, other(i), 'fainted', events);
+            return events;
+        }
+        player.active = next;
+        events.push({ type: 'swap', player: i, pokemon: activeOf(player).display.name, username: player.username, forced: true });
+    }
+    return events;
+};
+
+/**
+ * Acción de un jugador: { type: 'move', moveIndex } | { type: 'swap', index } | { type: 'surrender' }.
+ * Devuelve { resolved: false } si falta la del rival, o { resolved: true, events } con el turno resuelto.
+ */
+export const submitPvpAction = async (username, battleId, action = {}) => {
+    const battle = await Battle.findById(battleId).catch(() => null);
+    if (!battle || battle.kind !== 'pvp') throw new HttpError(404, 'Combate no encontrado');
+    const me = playerIndex(battle, username);
+    if (battle.status !== 'active') throw new HttpError(409, 'El combate ya ha terminado');
+    const player = battle.players[me];
+    if (player.pending && action.type !== 'surrender') throw new HttpError(409, 'Ya has elegido; espera al rival');
+
+    switch (action.type) {
+        case 'move':
+            try {
+                pickPlayerMove(activeOf(player).combatant, Number(action.moveIndex));
+            } catch (e) {
+                throw new HttpError(400, e.message);
+            }
+            player.pending = { type: 'move', moveIndex: Number(action.moveIndex) };
+            break;
+        case 'swap': {
+            const index = Number(action.index);
+            const target = player.team[index];
+            if (!target || index === player.active) throw new HttpError(400, 'Cambio no válido');
+            if (target.combatant.hp <= 0) throw new HttpError(409, 'Ese pokemon está debilitado');
+            player.pending = { type: 'swap', index };
+            break;
+        }
+        case 'surrender':
+            player.pending = { type: 'surrender' };
+            break;
+        default:
+            throw new HttpError(400, 'Acción no válida');
+    }
+
+    const rivalReady = battle.players[other(me)].pending;
+    let events = null;
+    if (action.type === 'surrender' || rivalReady) {
+        if (action.type === 'surrender') {
+            // Rendirse no espera al rival
+            battle.players[other(me)].pending = battle.players[other(me)].pending || { type: 'wait' };
+        }
+        events = resolve(battle);
+        battle.players.forEach((p) => { p.pending = null; });
+        battle.turn += 1;
+        battle.log.push({ turn: battle.turn, events });
+    }
+    battle.expiresAt = new Date(Date.now() + BATTLE_TTL_MS);
+    battle.markModified('players');
+    await battle.save();
+    return events ? { resolved: true, events, battle } : { resolved: false, battle };
+};
+
+/** El jugador no ha vuelto a tiempo tras desconectarse: pierde. */
+export const forfeitPvp = async (username, battleId) => {
+    const battle = await Battle.findById(battleId);
+    if (!battle || battle.status !== 'active') return null;
+    const me = playerIndex(battle, username);
+    const events = [{ type: 'disconnected', player: me, username }];
+    end(battle, other(me), 'disconnected', events);
+    battle.players.forEach((p) => { p.pending = null; });
+    battle.log.push({ turn: battle.turn, events });
+    battle.markModified('players');
+    await battle.save();
+    return { battle, events };
+};

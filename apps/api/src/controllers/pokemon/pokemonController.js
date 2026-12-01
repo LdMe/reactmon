@@ -308,96 +308,7 @@ const getPokemonTemplateFromDb = async (id) => {
     }
 }
 
-const getDamage = async (attacker, defender, moveName) => {
-    const move = await getMoveData(moveName);
-    if (move.power === null) {
-        move.power = 0;
-        await move.save();
-    }
-    await move.populate("type");
-    if (!attacker.stats[1].multiplier) {
-        attacker.stats[1].multiplier = 1;
-    }
-    if (!defender.stats[2].multiplier) {
-        defender.stats[2].multiplier = 1;
-    }
-    const attack = Math.round(attacker.stats[1].base_stat * attacker.stats[1].multiplier);
-    const defense = Math.round(defender.stats[2].base_stat * defender.stats[2].multiplier);
 
-    let damage = (((2 * attacker.level / 5) + 2) * (move.power * attack / defense) / 50) + 2;
-    let typeMultiplier = 1;
-    move.type.damage_relations.double_damage_to.forEach((type) => {
-        if (defender.types.find((pokemonType) => { return pokemonType.name === type.name })) {
-            typeMultiplier *= 2;
-        }
-    });
-    move.type.damage_relations.half_damage_to.forEach((type) => {
-        if (defender.types.find((pokemonType) => { return pokemonType.name === type.name })) {
-            typeMultiplier *= 0.5;
-        }
-    });
-    move.type.damage_relations.no_damage_to.forEach((type) => {
-        if (defender.types.find((pokemonType) => { return pokemonType.name === type.name })) {
-            typeMultiplier *= 0;
-        }
-    });
-    damage *= typeMultiplier;
-    damage = Math.round(damage);
-    return { damage, typeMultiplier };
-}
-
-const attack = async (attackerId, defenderId) => {
-    try {
-
-        let attacker = await getPokemonByIdFromDb(attackerId);
-        let defender = await getPokemonByIdFromDb(defenderId);
-        if (!attacker || !defender) {
-            return { error: "Pokemon no encontrado" }
-        }
-        if (attacker.hp <= 0 || defender.hp <= 0) {
-            return { attacker, defender, damage: 0, typeMultiplier: 1, move: null };
-        }
-        const randomIndex = Math.floor(Math.random() * attacker.activeMoves.length);
-        const move = attacker.activeMoves[randomIndex];
-
-        //let damage = move.power * attacker.level;
-        let { damage, typeMultiplier } = await getDamage(attacker, defender, move);
-        if (damage < 0) {
-            damage = 0;
-        }
-        defender.hp -= damage;
-
-        defender.hp = Math.round(defender.hp);
-        if (defender.hp < 0) {
-            defender.hp = 0;
-        }
-        // por ahora no guardamos cambios en el atacante
-        /* if (attacker._id) {
-            const attackerDb = await Pokemon.findById(attacker._id);
-            attackerDb.hp = attacker.hp;
-            await attackerDb.save();
-
-        } */
-        if (defender._id) {
-
-            const defenderDb = await Pokemon.findById(defender._id);
-            defenderDb.hp = defender.hp;
-            await defenderDb.save();
-        }
-
-        return {
-            attacker,
-            defender,
-            damage,
-            typeMultiplier,
-            move
-        };
-    }
-    catch (error) {
-        console.error(error);
-        return null;
-    }
-}
 
 const deletePokemon = async (pokemonId) => {
     try {
@@ -480,7 +391,6 @@ export default {
     addLevel,
     getNewRandomPokemon,
     getStarterPokemons,
-    attack,
     getPokemonsFromDb,
     getPokemonByIdFromDb,
     getPokemonTemplatesFromDb,
@@ -498,7 +408,6 @@ export {
     addLevel,
     getNewRandomPokemon,
     getStarterPokemons,
-    attack,
     getPokemonsFromDb,
     getPokemonByIdFromDb,
     getPokemonTemplatesFromDb,

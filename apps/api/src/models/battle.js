@@ -3,12 +3,14 @@ import mongoose, { Schema } from 'mongoose';
 export const BATTLE_TTL_MS = 60 * 60 * 1000;
 
 /**
- * Combate contra la máquina (salvaje, entrenador o gimnasio).
- * El Pokémon activo del jugador es siempre user.pokemons[0].
+ * Combate contra la máquina (salvaje, entrenador o gimnasio) o PvP.
+ * Contra la máquina, el Pokémon activo del jugador es siempre user.pokemons[0].
+ * En PvP cada jugador lucha con copias de su equipo guardadas en `players` (ver battle/pvp.js);
+ * `user` es quien lanzó el reto.
  */
 const battleSchema = new Schema({
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    kind: { type: String, enum: ['wild', 'trainer', 'gym'], required: true },
+    kind: { type: String, enum: ['wild', 'trainer', 'gym', 'pvp'], required: true },
     status: {
         type: String,
         enum: ['active', 'won', 'lost', 'fled', 'captured', 'abandoned'],
@@ -22,6 +24,9 @@ const battleSchema = new Schema({
     enemyActive: { type: Number, default: 0 },
     /** `${pokemonId}:${movimiento}` -> PP restantes */
     pp: { type: Map, of: Number, default: {} },
+    /** PvP: [{ user, username, team: [...], active, pending }] */
+    players: { type: [Schema.Types.Mixed], default: undefined },
+    winner: String,
     turn: { type: Number, default: 0 },
     log: { type: [Schema.Types.Mixed], default: [] },
     /** Pasada esta fecha el combate se da por abandonado. */

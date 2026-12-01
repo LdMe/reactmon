@@ -229,15 +229,3 @@ describe('entrenadores y gimnasio', () => {
         expect((await User.findById(ash._id)).maxLevel).toBe(20);
     });
 });
-
-describe('PvP provisional (/pokemon/attack)', () => {
-    test('solo contra el equipo de otro jugador conectado', async () => {
-        const [mine] = await team({});
-        const gary = await createUser({ username: 'gary' });
-        const garyPokemon = await createPokemon({ owner: gary });
-        const send = () => post('/api/pokemon/attack', { pokemon1: String(mine._id), pokemon2: String(garyPokemon._id) });
-        expect((await send()).status).toBe(403);
-        await User.updateOne({ _id: gary._id }, { isConnected: true });
-        expect((await send()).status).toBe(200);
-    });
-});

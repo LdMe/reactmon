@@ -45,9 +45,9 @@ const finish = async (battle, status) => {
     await deleteEnemies(battle);
 };
 
-/** Combate activo del usuario. Los caducados se cierran como abandonados. */
+/** Combate activo del usuario contra la máquina. Los caducados se cierran como abandonados. */
 export const getActiveBattle = async (userId) => {
-    const battle = await Battle.findOne({ user: userId, status: 'active' });
+    const battle = await Battle.findOne({ user: userId, status: 'active', kind: { $ne: 'pvp' } });
     if (!battle) return null;
     if (battle.expiresAt < new Date()) {
         await finish(battle, 'abandoned');

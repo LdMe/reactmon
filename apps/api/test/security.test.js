@@ -43,13 +43,6 @@ describe('pokemon de otros usuarios', () => {
         expect((await Pokemon.findById(garyPokemon._id)).level).toBe(5);
     });
 
-    test('no se puede atacar a un pokemon de otro jugador desconectado', async () => {
-        const [mine] = (await User.findById(ash._id)).pokemons;
-        const res = await api().post('/api/pokemon/attack').set('Cookie', cookie)
-            .send({ pokemon1: String(mine), pokemon2: String(garyPokemon._id) });
-        expect(res.status).toBe(403);
-    });
-
 });
 
 describe('inicial', () => {

@@ -1,11 +1,16 @@
 import { Router } from 'express';
 import { startBattle, act, getCurrent } from '../battle/service.js';
+import { getActivePvp, viewFor } from '../battle/pvp.js';
 
 const router = Router();
 
-/** Combate activo (para retomarlo al recargar la página). */
+/** Combate activo contra la máquina y PvP en curso (para retomarlos al recargar la página). */
 router.get('/current', async (req, res) => {
-    res.json({ battle: await getCurrent(req.user.username) });
+    const pvp = await getActivePvp(req.user.username);
+    res.json({
+        battle: await getCurrent(req.user.username),
+        pvp: pvp ? viewFor(pvp, req.user.username) : null,
+    });
 });
 
 router.post('/wild', async (req, res) => {
