@@ -2,144 +2,157 @@ import { Router } from 'express';
 import pokemonController from '../controllers/pokemon/pokemonController.js';
 import habitatController from '../controllers/pokemon/habitatController.js';
 import typeController from '../controllers/pokemon/typeController.js';
-import User from '../models/user.js';
 import userController from '../controllers/userController.js';
 import zoneController from '../controllers/pokemon/zoneController.js';
+import { isAdmin } from '../middleware/authMiddleware.js';
+import { getUserOr404, getOwnedPokemon, getEnemyOfUser, getTeamMaxLevel, sameId } from '../controllers/guards.js';
+import HttpError from '../utils/httpError.js';
+import Pokemon from '../models/pokemon.js';
+
 const router = Router();
+
+const MAX_LEVEL = 100;
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const parseLevel = (value) => parseInt(value, 10) || 5;
 
 router.get('/', (req, res) => {
     res.send('Hello World!');
 });
+
 router.get('/types', async (req, res) => {
-    try {
-        const types = await typeController.getTypesFromDB();
-        res.json(types);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "error al buscar pokemon" });
-    }
-})
+    res.json(await typeController.getTypesFromDB());
+});
+
 router.get('/templates', async (req, res) => {
-    try {
-        const ids = req.query.ids === "null" ? null : req.query.ids;
-        const pokemon = await pokemonController.getPokemonTemplatesFromDb(ids);
-        res.json(pokemon);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "error al buscar pokemon" });
-    }
-})
-router.get('/fetch/all', async (req, res) => {
-    try {
-        await pokemonController.fetchAllPokemonsFromApi();
-        res.json({ message: "pokemons fetched" });
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "error al buscar pokemon" });
-    }
+    const ids = req.query.ids === "null" ? null : req.query.ids;
+    res.json(await pokemonController.getPokemonTemplatesFromDb(ids));
 });
+
+// Descarga toda la PokeAPI: tarda mucho y hace cientos de peticiones, solo admins.
+router.get('/fetch/all', isAdmin, async (req, res) => {
+    await pokemonController.fetchAllPokemonsFromApi();
+    res.json({ message: "pokemons fetched" });
+});
+
+/**
+ * Rival aleatorio de la zona del usuario.
+ * El nivel lo pide el cliente, pero el servidor lo limita según el equipo:
+ * salvajes hasta el nivel máximo del equipo, entrenadores hasta un 25 % más.
+ */
 router.get('/fetch/random', async (req, res) => {
-    try {
-        const level = req.query.level || 5;
-        const trainer = req.query.trainer || false;
-        const user = await userController.getUser(req.user.username);
+    const user = await getUserOr404(req.user.username);
+    const trainer = req.query.trainer === 'true';
+    const teamMax = await getTeamMaxLevel(user);
+    const cap = trainer ? Math.ceil(teamMax * 1.25) : teamMax;
+    const level = clamp(parseLevel(req.query.level), 1, Math.min(cap, MAX_LEVEL));
 
-        const zone = user.zone;
+    const pokemon = await pokemonController.getNewRandomPokemon(level, trainer, user.zone);
+    if (!pokemon) throw new HttpError(503, "No se ha podido generar el pokemon");
+    pokemon.origin = trainer ? 'trainer' : 'wild';
+    await pokemon.save();
 
-        const pokemon = await pokemonController.getNewRandomPokemon(level, trainer, zone);
-        user.enemies.push(pokemon._id);
-        const seenPokemonsSet = new Set([...user.seenPokemons, pokemon.id]);
-        user.seenPokemons = [...seenPokemonsSet];
-        await userController.updateUser(user);
-        res.json(pokemon);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "error al buscar pokemon" });
-    }
+    user.enemies.push(pokemon._id);
+    user.seenPokemons = [...new Set([...user.seenPokemons, pokemon.id])];
+    await user.save();
+    res.json(pokemon);
 });
+
 router.get('/fetch/:id', async (req, res) => {
-    try {
+    const id = req.params.id;
 
-        const id = req.params.id;
-        const save = req.query.save;
-        const trainer = req.query.trainer || false;
-
-        // if id is a number, it is the id of the generic pokemon, if it is a string, it is the _id of the pokemon in the database
-        if (isNaN(id)) {
-            const pokemon = await pokemonController.getPokemonByIdFromDb(id);
-            res.json(pokemon);
-            return;
-        }
-
-        const level = req.query.level || 5;
-
-        const pokemon = await pokemonController.getNewPokemon(id, { level, save, trainer });
-
-
-        const user = req.user;
-        if (user.username) {
-            const userDb = await User.findOne({ username: user.username });
-            userDb.enemies.push(pokemon._id);
-
-            await userDb.save();
-        }
+    // Con un _id de Mongo: lectura de un pokemon existente (el estadio PvP lo usa para ver al rival).
+    if (isNaN(id)) {
+        const pokemon = await pokemonController.getPokemonByIdFromDb(id);
+        if (!pokemon) throw new HttpError(404, "pokemon no encontrado");
         res.json(pokemon);
-    } catch (error) {
-        res.status(404).json({ error: "pokemon no encontrado" });
+        return;
     }
+
+    // Con un número: solo para los entrenadores del gimnasio de la zona actual.
+    // La especie y el nivel tienen que coincidir con la definición del gimnasio.
+    const user = await getUserOr404(req.user.username);
+    const gym = await zoneController.getGymByZone(user.zone);
+    const level = parseLevel(req.query.level);
+    const gymPokemon = (gym?.trainers || [])
+        .flatMap((trainer) => trainer?.pokemons || [])
+        .find((p) => String(p.id) === String(id) && p.level === level);
+    if (!gymPokemon) {
+        throw new HttpError(403, "Ese pokemon no está en el gimnasio de tu zona");
+    }
+
+    const pokemon = await pokemonController.getNewPokemon(id, { level, save: true, trainer: true });
+    if (!pokemon) throw new HttpError(404, "pokemon no encontrado");
+    pokemon.origin = 'trainer';
+    await pokemon.save();
+    user.enemies.push(pokemon._id);
+    await user.save();
+    res.json(pokemon);
 });
+
 router.get('/starter', async (req, res) => {
-    try {
-        const pokemon = await pokemonController.getStarterPokemons();
-        res.json(pokemon);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "error al buscar pokemon" });
-    }
+    res.json(await pokemonController.getStarterPokemons());
 });
 
+/** Un ataque entre un pokemon del equipo del usuario y uno de sus rivales (en cualquier sentido). */
 router.post('/attack', async (req, res) => {
-    try {
-        const pokemon1 = req.body.pokemon1;
-        const pokemon2 = req.body.pokemon2;
-        const result = await pokemonController.attack(pokemon1, pokemon2);
-        res.json(result);
-    } catch (error) {
-        console.error(error)
-        res.status(404).json({ error: "pokemon no encontrado" });
-    }
+    const { pokemon1, pokemon2 } = req.body;
+    const user = await getUserOr404(req.user.username);
+    const inTeam = (id) => user.pokemons.some((p) => sameId(p, id));
+
+    const [own, enemy] = inTeam(pokemon1) ? [pokemon1, pokemon2] : [pokemon2, pokemon1];
+    if (!inTeam(own)) throw new HttpError(403, "Ninguno de los pokemon es de tu equipo");
+    await getEnemyOfUser(user, enemy);
+
+    const result = await pokemonController.attack(pokemon1, pokemon2);
+    if (!result || result.error) throw new HttpError(404, result?.error || "pokemon no encontrado");
+    res.json(result);
 });
 
+/**
+ * Sube un nivel a un pokemon del equipo a cambio de un rival derrotado.
+ * Salvajes: solo si el rival tenía más nivel. Entrenadores: siempre.
+ * (Mismas reglas que aplicaba antes el cliente. El rival se consume.)
+ */
 router.put('/level', async (req, res) => {
-    try {
-        const pokemon = req.body.pokemon;
-        const result = await pokemonController.addLevel(pokemon);
-        res.json(result);
-    } catch (error) {
-        console.error(error);
-        res.status(404).json({ error: "pokemon no encontrado" });
+    const user = await getUserOr404(req.user.username);
+    const pokemon = await getOwnedPokemon(user, req.body.pokemon);
+
+    const defeated = await Pokemon.find({ _id: { $in: user.enemies }, owner: null, hp: 0 });
+    const reward = defeated.find((enemy) =>
+        enemy.origin === 'trainer' || enemy.level > pokemon.level);
+    if (!reward) {
+        throw new HttpError(409, "No has derrotado a ningún rival que te dé experiencia");
     }
+    await Pokemon.deleteOne({ _id: reward._id });
+    user.enemies = user.enemies.filter((id) => !sameId(id, reward._id));
+    await user.save();
+
+    const result = await pokemonController.addLevel(pokemon._id);
+    if (!result) throw new HttpError(500, "No se ha podido subir de nivel");
+    res.json(result);
 });
 
-router.delete('/saved/:id', async (req, res) => {
-    try {
-        const id = req.params.id;
+/** Intento de captura de un rival salvaje. La probabilidad se calcula con la vida guardada en la BD. */
+router.post('/capture', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const enemy = await getEnemyOfUser(user, req.body.pokemon);
+    if (enemy.origin !== 'wild') throw new HttpError(403, "Solo se pueden capturar pokemon salvajes");
+    if (enemy.hp <= 0) throw new HttpError(409, "El pokemon está debilitado");
+    if (user.pokemons.length >= 6) throw new HttpError(409, "No puedes tener más de 6 pokemons");
 
-        const pokemon = await pokemonController.deletePokemon(id);
-        res.json(pokemon);
-    } catch (error) {
-        console.error(error);
-        res.status(404).json({ error: "pokemon no encontrado" });
+    const probability = 1.05 - enemy.hp / enemy.maxHp;
+    if (Math.random() >= probability) {
+        res.json({ captured: false });
+        return;
     }
+    const data = await userController.captureEnemy(user, enemy);
+    res.json({ captured: true, ...data });
 });
+
 router.get("/habitats", habitatController.getHabitats);
+
 router.get("/legendary", async (req, res) => {
-    const pokemons = await pokemonController.getLegendaryPokemons();
-    res.json(pokemons);
+    res.json(await pokemonController.getLegendaryPokemons());
 });
+
 export default router;

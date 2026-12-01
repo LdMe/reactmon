@@ -1,51 +1,43 @@
 import User from "../models/user.js";
 import Pokemon from "../models/pokemon.js";
-import pokemonController, { getNewPokemon, getReducedPokemonData } from "./pokemon/pokemonController.js";
-const addPokemonToUser = async (username, pokemonId) => {
+import pokemonController, { getNewPokemon } from "./pokemon/pokemonController.js";
+import HttpError from "../utils/httpError.js";
+const STARTER_IDS = [1, 4, 7];
 
-    const user = await User.findOne({ username }).populate("pokemons");
-
-    if (user.pokemons.length >= 6) {
-        throw new Error("No puedes tener más de 6 pokemons");
-    }
-    if (user.pokemons.find((pokemon) => { return pokemon._id.toString() === pokemonId.toString() })) {
-        throw new Error("Ya tienes este pokemon");
-    }
-    let pokemon = null;
-    try {
-        // if pokemonId is a valid id, we search for it in the db
-        if (pokemonId.length === 24) {
-            pokemon = await Pokemon.findById(pokemonId);
-        }
-        // if pokemonId is a valid name, we search for it in the db
-        else {
-            pokemon = await getNewPokemon(pokemonId, { level: 5 });
-        }
-
-    } catch (error) {
-
-        throw new Error("No se ha encontrado el pokemon");
-    }
-    if (!pokemon._id) {
-        pokemon = new Pokemon(pokemon);
-    }
+const addOwnedPokemon = async (user, pokemon) => {
     pokemon.owner = user._id;
+    pokemon.origin = undefined;
     await pokemon.save();
-    user.pokemons.push(pokemon);
-    const pokemonsSet = new Set(user.pokemons);
-    user.pokemons = [...pokemonsSet];
-    const capturedPokemonsSet = new Set([...user.capturedPokemons, pokemon.id]);
-    user.capturedPokemons = [...capturedPokemonsSet];
-    const seenPokemonsSet = new Set([...user.seenPokemons, pokemon.id]);
-    user.seenPokemons = [...seenPokemonsSet];
-
+    user.pokemons.push(pokemon._id);
+    user.capturedPokemons = [...new Set([...user.capturedPokemons, pokemon.id])];
+    user.seenPokemons = [...new Set([...user.seenPokemons, pokemon.id])];
     await user.save();
-    await user.populate("pokemons")
-
+    await user.populate("pokemons");
     return {
         username: user.username,
         pokemons: user.pokemons,
+    };
+}
+
+/** Pokémon inicial: solo uno de los tres iniciales y solo si el usuario no tiene ningún pokemon. */
+const addStarter = async (username, speciesId) => {
+    const user = await User.findOne({ username });
+    if (!user) throw new HttpError(404, "Usuario no encontrado");
+    if (user.pokemons.length > 0 || user.savedPokemons.length > 0) {
+        throw new HttpError(409, "Ya tienes pokemons");
     }
+    if (!STARTER_IDS.includes(Number(speciesId))) {
+        throw new HttpError(400, "Ese pokemon no es un inicial");
+    }
+    const data = await getNewPokemon(Number(speciesId), { level: 5 });
+    if (!data) throw new HttpError(503, "No se ha podido crear el pokemon");
+    return addOwnedPokemon(user, new Pokemon(data));
+}
+
+/** Añade al equipo un rival salvaje capturado (las comprobaciones se hacen en la ruta). */
+const captureEnemy = async (user, enemy) => {
+    user.enemies = user.enemies.filter((id) => String(id) !== String(enemy._id));
+    return addOwnedPokemon(user, enemy);
 }
 const savePokemonToPc = async (username, pokemonId) => {
     try {
@@ -142,34 +134,6 @@ const getUserPokemons = async (username) => {
     const updatedPokemons = await updatePokemonsVersion(user.pokemons);
     return updatedPokemons;
 }
-/*
-cambiamos los pokemons del usuario por los que se introducen, si no existen los creamos, si existen los actualizamos, tanto de contenido como de orden
-*/
-const setUserPokemons = async (username, pokemons) => {
-    const user = await User.findOne({ username }).populate("pokemons");
-    const newPokemons = await Promise.all(pokemons.map(async (pokemon) => {
-        if (pokemon._id) {
-            const oldPokemon = await Pokemon.findById(pokemon._id);
-            oldPokemon.name = pokemon.name;
-            oldPokemon.level = pokemon.level;
-            oldPokemon.moves = pokemon.moves;
-            await oldPokemon.save();
-            return oldPokemon;
-        }
-        else {
-            const newPokemon = new Pokemon(pokemon);
-            await newPokemon.save();
-            return newPokemon;
-        }
-    }));
-    user.pokemons = newPokemons;
-    await user.save();
-    return {
-        username: user.username,
-        pokemons: newPokemons,
-    }
-}
-
 const healPokemons = async (username) => {
     const user = await User.findOne({ username }).populate("pokemons");
     const pokemons = user.pokemons;
@@ -243,19 +207,23 @@ const removePokemon = async (username, id, saved = false) => {
         const user = await User.findOne({ username }).populate("pokemons");
         await user.populate("savedPokemons");
         const pokemons = saved ? user.savedPokemons : user.pokemons;
-        console.log("removePokemon", pokemons, id);
         const index = pokemons.findIndex((pokemon) => {
-            console.log("pokemon._id.toString()", pokemon._id.toString(), "id.toString()", id.toString());
             return pokemon._id.toString() === id.toString()
         });
-        console.log("username", username, "id", id, "index", index);
         if (index === -1) {
             return { error: "No se ha encontrado el pokemon" };
+        }
+        if (!saved && pokemons.length === 1) {
+            return { error: "No puedes liberar a tu último pokemon" };
         }
         const pokemon = pokemons[index];
         await Pokemon.findByIdAndDelete(pokemon._id);
         pokemons.splice(index, 1);
-        user.pokemons = pokemons;
+        if (saved) {
+            user.savedPokemons = pokemons;
+        } else {
+            user.pokemons = pokemons;
+        }
         await user.save();
         return {
             username: user.username,
@@ -276,12 +244,6 @@ const getUser = async (username) => {
     const userData = { ...user._doc };
     delete userData.password;
     return userData;
-}
-const setMaxLevel = async (username, maxLevel) => {
-    const user = await User.findOne({ username });
-    user.maxLevel = Math.max(user.maxLevel, maxLevel);
-    await user.save();
-    return user;
 }
 const clearFight = async (username) => {
     try {
@@ -310,19 +272,15 @@ const clearFight = async (username) => {
 
 const resetUser = async (username) => {
     const user = await User.findOne({ username });
-    console.log("user", user);
-    user.pokemons.forEach(async (pokemon) => {
-        await removePokemon(username, pokemon);
-    })
-    user.savedPokemons.forEach(async (pokemon) => {
-        await removePokemon(username, pokemon, true);
-    })
+    if (!user) throw new HttpError(404, "Usuario no encontrado");
+    await Pokemon.deleteMany({ _id: { $in: [...user.pokemons, ...user.savedPokemons, ...user.enemies] } });
     user.pokemons = [];
     user.savedPokemons = [];
+    user.enemies = [];
     user.maxLevel = 10;
     user.seenPokemons = [];
     user.capturedPokemons = [];
-    user.zone = null;
+    user.zone = null; // el hook pre-save la devuelve a la zona inicial
     await user.save();
     return user;
 }
@@ -330,7 +288,7 @@ const resetUser = async (username) => {
 get all users
 */
 const getAllUsers = async () => {
-    const users = await User.find({})
+    const users = await User.find({}, { password: 0 })
     return users;
 }
 
@@ -338,7 +296,7 @@ const getAllUsers = async () => {
 get all users with pokemons
 */
 const getConnectedUsers = async () => {
-    const users = await User.find({ isConnected: true })
+    const users = await User.find({ isConnected: true }, { password: 0 })
     return users;
 }
 const connectUser = async (username) => {
@@ -378,9 +336,9 @@ const updateUser = async (user) => {
     return newUser;
 }
 export default {
-    addPokemonToUser,
+    addStarter,
+    captureEnemy,
     getUserPokemons,
-    setUserPokemons,
     healPokemons,
     swapPokemons,
     removePokemon,
@@ -393,7 +351,6 @@ export default {
     getConnectedUsers,
     connectUser,
     disconnectUser,
-    setMaxLevel,
     setZone,
     updateUser,
     resetUser

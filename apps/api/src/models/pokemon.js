@@ -41,6 +41,12 @@ const pokemonSchema = new Schema({
         type: Schema.Types.ObjectId,
         ref: "User",
     },
+    // Solo para enemigos: de dónde sale. Solo los salvajes se pueden capturar,
+    // y la regla de subida de nivel depende del origen.
+    origin: {
+        type: String,
+        enum: ["wild", "trainer"],
+    },
 });
 
 pokemonSchema.pre("find",  function () {

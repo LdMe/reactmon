@@ -1,81 +1,70 @@
-import { signToken } from "../utils/jwt.js";
 import User from "../models/user.js";
 import bcrypt from "bcrypt";
 import dotenv from "dotenv";
 import userController from "./userController.js";
+import { signToken } from "../utils/jwt.js";
 
 dotenv.config();
 
+const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
+const MIN_PASSWORD = 8;
+const SESSION_MS = 60 * 60 * 1000;
+
+// En local (http://localhost) una cookie `secure` + `sameSite: none` no se guarda.
+const cookieOptions = () => {
+    const isProd = process.env.NODE_ENV === "production";
+    return {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: isProd ? "none" : "lax",
+        maxAge: SESSION_MS,
+    };
+};
 
 const register = async (req, res) => {
-    try{
-        const { username, password, passwordConfirm, ironMan} = req.body;
-        const oldUser =await User.findOne({ username });
-        if (oldUser) {
-            res.status(409).json({error:"User already exists"});
-            return;
-        }
-        if (password !== passwordConfirm) {
-            res.status(401).json({error:"Passwords do not match"});
-            return;
-        }
-        const hashedPassword = await bcrypt.hash(password, 10);
-        const user = new User({ username, password: hashedPassword, ironMan });
-        await user.save();
-        res.json(user);
+    const { username, password, passwordConfirm, ironMan } = req.body;
+    if (typeof username !== "string" || !USERNAME_RE.test(username)) {
+        return res.status(400).json({ error: "El usuario debe tener entre 3 y 20 letras, números o _" });
     }
-    catch (e) {
-        console.error(e);
-        res.status(500).json({error:"Error registering user"});
+    if (typeof password !== "string" || password.length < MIN_PASSWORD) {
+        return res.status(400).json({ error: `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres` });
     }
-}
+    if (password !== passwordConfirm) {
+        return res.status(401).json({ error: "Passwords do not match" });
+    }
+    if (await User.exists({ username })) {
+        return res.status(409).json({ error: "User already exists" });
+    }
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = await User.create({ username, password: hashedPassword, ironMan: Boolean(ironMan) });
+    res.json({ username: user.username, ironMan: user.ironMan });
+};
 
 const login = async (req, res) => {
-    try {
-        const { username, password } = req.body;
-    const oldUser = await User.findOne({ username });
-    if (!oldUser) {
-        res.status(404).json({error:"User does not exist"});
-        return;
+    const { username, password } = req.body;
+    const user = typeof username === "string" ? await User.findOne({ username }) : null;
+    // Mismo error si el usuario no existe o la contraseña es incorrecta: no se revela qué usuarios existen.
+    const valid = user && typeof password === "string" && await bcrypt.compare(password, user.password);
+    if (!valid) {
+        return res.status(401).json({ error: "Invalid credentials" });
     }
-    const isPasswordCorrect = await bcrypt.compare(password, oldUser.password);
-    if (!isPasswordCorrect) {
-        res.status(400).json({error:"Invalid credentials"});
-        return;
-    }
-    const token = await signToken({ username: oldUser.username, id: String(oldUser._id), role: oldUser.role });
-    /* send token in a cookie */
-    res.cookie("token", token, { 
-        httpOnly: true,
-        secure: true,
-        sameSite: 'none',
-        maxAge: 3600000
-
-     });
-
+    const token = await signToken({ username: user.username, id: String(user._id), role: user.role });
+    res.cookie("token", token, cookieOptions());
     res.status(200).json({
-        user:
-        {
-            username: oldUser.username,
-            id: oldUser._id,
-            role: oldUser.role,
-            maxLevel: oldUser.maxLevel
+        user: {
+            username: user.username,
+            id: user._id,
+            role: user.role,
+            maxLevel: user.maxLevel,
         },
-        token
     });
-    }
-    catch (e) {
-        console.error(e);
-        res.status(500).json({error:"Error loggin user"})
-    }
-    
-}
+};
 
 const logout = async (req, res) => {
-    userController.disconnectUser(req.user.username);
-    res.clearCookie("token");
-    res.status(200).json({error:"Logged out"});
-}
+    await userController.disconnectUser(req.user.username);
+    const { maxAge, ...options } = cookieOptions();
+    res.clearCookie("token", options);
+    res.status(200).json({ message: "Logged out" });
+};
 
-
-export default { register, login,logout };
+export default { register, login, logout };

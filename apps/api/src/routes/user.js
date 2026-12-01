@@ -1,184 +1,88 @@
 import userController from "../controllers/userController.js";
+import zoneController from "../controllers/pokemon/zoneController.js";
+import { getUserOr404, sameId } from "../controllers/guards.js";
+import HttpError from "../utils/httpError.js";
+import Zone from "../models/templates/zone.js";
 import { Router } from "express";
-
 
 const router = Router();
 
-
-router.get("/pokemons", async(req, res) => {
-    try {
-        const username = req.user.username;
-        const user = await userController.getUserPokemons(username);
-        res.send(user);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(404).json({error:"usuario no encontrado"});
-    }
+router.get("/pokemons", async (req, res) => {
+    res.send(await userController.getUserPokemons(req.user.username));
 });
 
-router.post("/pokemons", async(req, res) => {
-    try {
-        const username = req.user.username;
-        const pokemon = req.body.pokemon;
-        const user = await userController.addPokemonToUser(username, pokemon);
-        res.send(user);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(404).json({error:"usuario no encontrado"});
-    }
+/** Elegir pokemon inicial. Las capturas van por POST /api/pokemon/capture. */
+router.post("/pokemons", async (req, res) => {
+    res.send(await userController.addStarter(req.user.username, req.body.pokemon));
 });
 
-router.put("/pokemons", async(req, res) => {
-    try {
-        const username = req.user.username;
-        const pokemons = req.body;
-        const data = await userController.setUserPokemons(username, pokemons);
-        res.send(data);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(404).json({error:"usuario no encontrado"});
-    }
+router.get("/pokemons/pc", async (req, res) => {
+    res.send(await userController.getSavedPokemons(req.user.username));
 });
 
-router.get("/pokemons/pc", async(req, res) => {
-    try {
-        const username = req.user.username;
-        const user = await userController.getSavedPokemons(username);
-        res.send(user);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({error:"usuario no encontrado"});
-    }
-});
-router.post("/pokemons/pc", async(req, res) => {
-    try {
-        const username = req.user.username;
-        const pokemon = req.body.pokemon;
-        const user = await userController.savePokemonToPc(username, pokemon);
-        res.send(user);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({error:"usuario no encontrado"});
-    }
-});
-router.delete("/pokemons/pc/:id", async(req, res) => {
-    try {
-        const username = req.user.username;
-        const id = req.params.id;
-        const data = await userController.removePokemonFromPc(username, id);
-        res.send(data);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(404).json({error:"usuario no encontrado"});
-    }
-})
-router.put("/pokemons/heal", async(req, res) => {
-    try {
-        const username = req.user.username;
-        const data = await userController.healPokemons(username);
-        res.send(data);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(404).json({error:"usuario no encontrado"});
-    }
+router.post("/pokemons/pc", async (req, res) => {
+    res.send(await userController.savePokemonToPc(req.user.username, req.body.pokemon));
 });
 
-router.put("/pokemons/swap", async(req, res) => {
-    try {
-        const username = req.user.username;
-        const pokemon1 = req.body.id1;
-        const pokemon2 = req.body.id2;
-        const data = await userController.swapPokemons(username, pokemon1, pokemon2);
-        res.send(data);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(404).json({error:"usuario no encontrado"});
-    }
-});
-router.delete("/pokemons/:id", async(req, res) => {
-    try {
-        const username = req.user.username;
-        const id = req.params.id;
-        const data = await userController.removePokemon(username, id);
-        res.send(data);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(404).json({error:"usuario no encontrado"});
-    }
-});
-router.get("/data/:username", async(req, res) => {
-    try {
-        const username = req.params.username;
-        const user = await userController.getUser(username);
-        if (!user) {
-            res.status(404).json({error:"usuario no encontrado"});
-            return;
-        }
-        res.send(user);
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({error:"Error interno"});
-    }
-}
-);
-router.post("/clear", (req, res) => {
-    try {
-        const username = req.user.username;
-        userController.clearFight(username);
-        res.json({message:"ok"});
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({error:"Error interno"});
-    }
-});
-router.put("/maxlevel", (req, res) => {
-    try {
-        const username = req.user.username;
-        const maxLevel = req.body.maxLevel;
-        userController.setMaxLevel(username, maxLevel);
-        res.json({message:"ok"});
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({error:"Error interno"});
-    }
+router.delete("/pokemons/pc/:id", async (req, res) => {
+    res.send(await userController.removePokemonFromPc(req.user.username, req.params.id));
 });
 
-router.put("/zone", (req, res) => {
-    try {
-        const username = req.user.username;
-        const zone = req.body.zone;
-        userController.setZone(username, zone);
-        res.json({message:"ok"});
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({error:"Error interno"});
-    }
+router.put("/pokemons/heal", async (req, res) => {
+    res.send(await userController.healPokemons(req.user.username));
 });
 
-router.put("/reset", (req, res) => {
-    try {
-        const username = req.user.username;
-        userController.resetUser(username);
-        res.json({message:"ok"});
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({error:"Error interno"});
-    }
+router.put("/pokemons/swap", async (req, res) => {
+    const { id1, id2 } = req.body;
+    res.send(await userController.swapPokemons(req.user.username, id1, id2));
 });
 
+router.delete("/pokemons/:id", async (req, res) => {
+    res.send(await userController.removePokemon(req.user.username, req.params.id));
+});
+
+router.get("/data/:username", async (req, res) => {
+    const user = await userController.getUser(req.params.username);
+    if (!user) throw new HttpError(404, "usuario no encontrado");
+    res.send(user);
+});
+
+router.post("/clear", async (req, res) => {
+    await userController.clearFight(req.user.username);
+    res.json({ message: "ok" });
+});
+
+/**
+ * Gimnasio superado: sube el nivel máximo del usuario.
+ * Solo vale el gimnasio de la zona actual. Que el combate se haya ganado de verdad
+ * no se puede comprobar hasta que los combates se resuelvan en el servidor (Fase 2).
+ */
+router.put("/gym/complete", async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const gym = await zoneController.getGymByZone(user.zone);
+    if (!gym || gym.error || !sameId(gym._id, req.body.gymId)) {
+        throw new HttpError(403, "Ese gimnasio no es el de tu zona");
+    }
+    user.maxLevel = Math.max(user.maxLevel, (gym.maxLevel || 0) + 10);
+    await user.save();
+    res.json({ maxLevel: user.maxLevel });
+});
+
+/** Cambio de zona: bloqueado si el gimnasio de la zona exige más nivel del que tiene el usuario. */
+router.put("/zone", async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const zone = await Zone.findOne({ name: req.body.zone }).populate("gym");
+    if (!zone) throw new HttpError(404, "Zona no encontrada");
+    if (zone.gym && zone.gym.maxLevel > user.maxLevel) {
+        throw new HttpError(403, `Necesitas nivel máximo ${zone.gym.maxLevel} para entrar en ${zone.name}`);
+    }
+    await userController.setZone(user.username, zone.name);
+    res.json({ message: "ok" });
+});
+
+router.put("/reset", async (req, res) => {
+    await userController.resetUser(req.user.username);
+    res.json({ message: "ok" });
+});
 
 export default router;
