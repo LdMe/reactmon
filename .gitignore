@@ -1,0 +1,21 @@
+# Dependencias y builds
+node_modules/
+dist/
+coverage/
+
+# Entorno y secretos
+.env
+*.local
+
+# Datos y backups de Mongo (nunca al repo)
+data/
+dump/
+*.tar.gz
+*.dump
+
+# Editor / SO
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.log

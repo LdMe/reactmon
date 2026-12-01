@@ -1,0 +1,7 @@
+# Entorno de desarrollo: Mongo + API.
+# El frontend se lanza aparte con `npm run dev` en apps/web.
+# Las rutas del archivo incluido (./data, build: .) se resuelven respecto a apps/api,
+# y las variables se leen de apps/api/.env.
+include:
+  - path: apps/api/docker-compose.dev.yml
+    env_file: apps/api/.env
