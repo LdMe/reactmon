@@ -266,9 +266,21 @@ const savePp = (battle, combatant) => {
     }
 };
 
-/** Experiencia para el pokemon que debilita al rival, y dinero para el jugador. */
-const reward = async (battle, user, active, enemy, events) => {
-    await gainXp(active._id, xpReward(enemy.level, active.level, battle.kind), events);
+/** Apunta que un pokemon del jugador ha salido contra el rival actual. */
+const addParticipant = (battle, pokemon) => {
+    if (pokemon && !battle.participants.some((id) => sameId(id, pokemon._id))) battle.participants.push(pokemon._id);
+};
+
+/**
+ * Experiencia del rival debilitado, a partes iguales entre los pokemon del jugador que han luchado
+ * contra él y siguen en pie (como en los juegos originales), y dinero para el jugador.
+ */
+const reward = async (battle, user, team, enemy, events) => {
+    const fighters = team.filter((p) => p.hp > 0 && battle.participants.some((id) => sameId(id, p._id)));
+    for (const pokemon of fighters) {
+        const amount = Math.max(1, Math.floor(xpReward(enemy.level, pokemon.level, battle.kind) / fighters.length));
+        await gainXp(pokemon._id, amount, events);
+    }
     const money = moneyForKo(enemy.level, battle.kind);
     user.money = (user.money || 0) + money;
     events.push({ type: 'money', amount: money, total: user.money });
@@ -276,6 +288,8 @@ const reward = async (battle, user, active, enemy, events) => {
 
 const advanceEnemy = async (battle, user, enemies, events) => {
     const next = enemies.findIndex((p, i) => i > battle.enemyActive && p.hp > 0);
+    // El siguiente rival empieza con una lista de participantes nueva
+    battle.participants = [];
     if (next !== -1) {
         battle.enemyActive = next;
         markSeen(user, [enemies[next]]);
@@ -336,6 +350,7 @@ export const act = async (username, battleId, action = {}) => {
 
     const events = [];
     let playerMove = null;
+    addParticipant(battle, active);
 
     switch (action.type) {
         case 'run': {
@@ -389,6 +404,7 @@ export const act = async (username, battleId, action = {}) => {
             swapTeam(user, 0, index);
             [team[0], team[index]] = [team[index], team[0]];
             active = team[0];
+            addParticipant(battle, active);
             events.push({ type: 'swap', side: 'player', pokemon: active.name });
             break;
         }
@@ -422,14 +438,16 @@ export const act = async (username, battleId, action = {}) => {
 
         if (enemy.hp === 0) {
             resetStages(battle, enemy._id);
-            await reward(battle, user, active, enemy, events);
+            await reward(battle, user, team, enemy, events);
             await advanceEnemy(battle, user, enemies, events);
+            if (active.hp > 0) addParticipant(battle, active);
         }
         if (active.hp === 0 && battle.status === 'active') {
             resetStages(battle, active._id);
             const next = team.findIndex((p) => p.hp > 0);
             if (next !== -1) {
                 swapTeam(user, 0, next);
+                addParticipant(battle, team[next]);
                 events.push({ type: 'swap', side: 'player', pokemon: team[next].name, forced: true });
             } else {
                 await finish(battle, 'lost');

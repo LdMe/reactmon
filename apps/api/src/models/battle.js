@@ -22,6 +22,8 @@ const battleSchema = new Schema({
     trainerName: String,
     enemyTeam: [{ type: Schema.Types.ObjectId, ref: 'Pokemon' }],
     enemyActive: { type: Number, default: 0 },
+    /** Pokemon del jugador que han salido contra el rival actual: se reparten su experiencia. */
+    participants: { type: [Schema.Types.ObjectId], default: [] },
     /** `${pokemonId}:${movimiento}` -> PP restantes */
     pp: { type: Map, of: Number, default: {} },
     /** pokemonId -> etapas de estadísticas (se pierden al cambiar de pokemon) */

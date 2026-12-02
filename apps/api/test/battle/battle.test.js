@@ -220,6 +220,21 @@ describe('entrenadores y gimnasio', () => {
         expect(body.battle.trainer.name).toMatch(/^[A-ZÁÉÍÓÚ][a-záéíóúñ]+ [A-ZÁÉÍÓÚ]/);
     });
 
+    test('la experiencia se reparte entre los que han luchado contra el rival', async () => {
+        const [first, second, bench] = await team({}, { name: 'eevee', id: 133 }, { name: 'ditto', id: 132 });
+        enemySpec = [{ name: 'pidgey', level: 5, hp: 1, baseStat: 10 }];
+        const { body } = await post('/api/battle/wild');
+        // sale el segundo (el rival ataca, pero no le hace caer) y luego debilita al rival
+        await act(body.battle._id, { type: 'swap', pokemonId: String(second._id) });
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        const xp = res.body.events.filter((e) => e.type === 'xp');
+        // 5·12·1 = 60 para cada uno a su nivel, dividido entre los dos
+        expect(xp.map((e) => [e.pokemon, e.amount]).sort()).toEqual([['eevee', 30], ['pikachu', 30]]);
+        expect(xp.some((e) => e.pokemon === 'ditto')).toBe(false);
+        expect((await Pokemon.findById(bench._id)).xp).toBe(0);
+        expect((await Pokemon.findById(first._id)).xp).toBe(30);
+    });
+
     test('mientras hay un combate de entrenador no se puede empezar otro', async () => {
         await team({});
         await post('/api/battle/trainer');
