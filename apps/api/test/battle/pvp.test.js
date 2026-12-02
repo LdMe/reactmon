@@ -158,6 +158,6 @@ describe('clasificación', () => {
         expect(res.body.map((r) => r.username)).toEqual(['gary', 'ash']);
         expect(res.body[1]).toMatchObject({ position: 2, badges: 0, captured: 3, pvpWins: 1 });
         expect(res.body[0].password).toBeUndefined();
-        expect(Object.keys(res.body[0]).sort()).toEqual(['badges', 'captured', 'ironMan', 'maxLevel', 'position', 'pvpWins', 'username']);
+        expect(Object.keys(res.body[0]).sort()).toEqual(['badges', 'captured', 'championships', 'ironMan', 'maxLevel', 'position', 'pvpWins', 'towerRecord', 'username']);
     });
 });
