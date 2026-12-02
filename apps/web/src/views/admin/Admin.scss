@@ -1389,3 +1389,7 @@
     min-width: 0;
   }
 }
+
+.wide-check {
+  grid-column: 1 / -1;
+}

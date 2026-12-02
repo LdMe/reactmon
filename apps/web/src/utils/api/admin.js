@@ -40,6 +40,11 @@ const adminApi = {
     updateGym: (id, data) => put(`/gyms/${id}`, data),
     deleteGym: (id) => del(`/gyms/${id}`),
 
+    events: () => get("/events"),
+    createEvent: (data) => post("/events", data),
+    updateEvent: (id, data) => put(`/events/${id}`, data),
+    deleteEvent: (id) => del(`/events/${id}`),
+
     settings: () => get("/settings"),
     saveSettings: (data) => put("/settings", data),
 };

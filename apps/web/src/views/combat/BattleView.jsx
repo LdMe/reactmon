@@ -67,6 +67,8 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
             {kind !== "wild" &&
                 <section className="pokeballs-section">
                     {state.trainer?.name && <strong>{state.trainer.name}</strong>}
+                    {state.gym?.rematch && <span className="chip">Revancha</span>}
+                    {state.tower && <span className="chip">Racha {state.tower.streak} · récord {state.tower.record}</span>}
                     {state.enemyTeam.map((pokemon) => (
                         <img key={pokemon._id} className={"pokeball-button " + (pokemon.hp === 0 ? "disabled" : "")} src="/pokeball.svg" alt="pokemon" />
                     ))}

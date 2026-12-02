@@ -1,6 +1,6 @@
 import fetchData from "./fetch";
 
-/** Empieza (o retoma) un combate. kind: "wild" | "trainer" | "gym" */
+/** Empieza (o retoma) un combate. kind: "wild" | "trainer" | "gym" | "league" | "tower" */
 export const startBattle = (kind, gymId = null) =>
     fetchData(kind === "gym" ? `/api/battle/gym/${gymId}` : `/api/battle/${kind}`, "post");
 

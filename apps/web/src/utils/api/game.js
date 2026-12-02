@@ -5,3 +5,28 @@ export const buyItem = (item, quantity) => fetchData("/api/shop/buy", "post", { 
 export const getBag = () => fetchData("/api/bag", "get");
 export const applyItem = (item, pokemonId) => fetchData("/api/bag/use", "post", { item, pokemonId });
 export const getLeaderboard = () => fetchData("/api/leaderboard", "get");
+
+// Misiones diarias
+export const getMissions = () => fetchData("/api/missions", "get");
+export const claimMission = (id) => fetchData(`/api/missions/${id}/claim`, "post");
+
+// Premios de la Pokédex y eventos
+export const getPokedexRewards = () => fetchData("/api/game/pokedex-rewards", "get");
+export const claimPokedexReward = (count) => fetchData(`/api/game/pokedex-rewards/${count}/claim`, "post");
+export const getEvents = () => fetchData("/api/game/events", "get");
+
+// Liga y Torre
+export const getLeague = () => fetchData("/api/battle/league", "get");
+
+// Intercambios
+export const getTrades = () => fetchData("/api/trades", "get");
+export const offerTrade = (to, pokemonId) => fetchData("/api/trades", "post", { to, pokemonId });
+export const answerTrade = (id, pokemonId) => fetchData(`/api/trades/${id}/answer`, "post", { pokemonId });
+export const confirmTrade = (id) => fetchData(`/api/trades/${id}/confirm`, "post");
+export const closeTrade = (id) => fetchData(`/api/trades/${id}/close`, "post");
+
+// Guardería
+export const getDaycare = () => fetchData("/api/daycare", "get");
+export const depositDaycare = (pokemonId) => fetchData("/api/daycare/deposit", "post", { pokemonId });
+export const withdrawDaycare = () => fetchData("/api/daycare/withdraw", "post");
+export const collectEgg = () => fetchData("/api/daycare/egg", "post");

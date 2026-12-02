@@ -6,6 +6,7 @@ import PokemonCarousel from '../pokemon/carousel/PokemonCarousel';
 import TypeSelector from '../types/TypeSelector';
 import Pokemon from '../pokemon/PokemonComponent';
 import Modal from '../modal/Modal';
+import PokedexRewards from '../../views/game/PokedexRewards';
 
 import "./Pokedex.scss";
 const Pokedex = ({ onFinish }) => {
@@ -51,6 +52,7 @@ const Pokedex = ({ onFinish }) => {
                 </header>
                 <TypeSelector onChange={handleChangeFilterTypes} selectedTypes={filterTypes} />
             </section>
+            <PokedexRewards />
             <section className="panel">
                 {!loaded
                     ? <div className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></div>

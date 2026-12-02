@@ -21,6 +21,11 @@
   color: var(--text-inverse);
   box-shadow: var(--shadow-sm);
 
+  .chip {
+    background: rgba(255, 255, 255, 0.18);
+    color: var(--text-inverse);
+  }
+
   .pokeball-button {
     width: 1.3rem;
     height: 1.3rem;

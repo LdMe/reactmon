@@ -7,7 +7,7 @@ import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./
 import SpeciesPicker from "./SpeciesPicker";
 
 const MAX_TEAM = 6;
-const EMPTY_GYM = { name: "", maxLevel: 10, types: [], zone: null, trainers: [] };
+const EMPTY_GYM = { name: "", maxLevel: 10, types: [], zone: null, trainers: [], league: false };
 
 const TrainerCard = ({ trainer, index, total, isLeader, speciesById, onChange, onMove, onRemove, onAddPokemon }) => {
     const setPokemon = (i, changes) => onChange({ ...trainer, pokemons: trainer.pokemons.map((p, j) => (j === i ? { ...p, ...changes } : p)) });
@@ -82,7 +82,7 @@ const GymForm = ({ gym, onSaved, onDeleted }) => {
 
     const save = async () => {
         const body = {
-            name: form.name, maxLevel: form.maxLevel, types: form.types, zone: form.zone || null,
+            name: form.name, maxLevel: form.maxLevel, types: form.types, zone: form.league ? null : form.zone || null, league: form.league,
             trainers: form.trainers.map((t) => ({ name: t.name, pokemons: t.pokemons.map(({ id, level }) => ({ id, level })) })),
         };
         const gyms = await run(gym ? adminApi.updateGym(gym._id, body) : adminApi.createGym(body), gym ? "Gimnasio guardado" : "Gimnasio creado");
@@ -107,8 +107,8 @@ const GymForm = ({ gym, onSaved, onDeleted }) => {
                     <Field label="Nombre">
                         <input type="text" value={form.name} onChange={(e) => set("name")(e.target.value)} required maxLength={60} />
                     </Field>
-                    <Field label="Zona">
-                        <select value={form.zone || ""} onChange={(e) => set("zone")(e.target.value || null)}>
+                    <Field label="Zona" hint={form.league ? "La Liga no está en ninguna zona" : undefined}>
+                        <select value={form.league ? "" : form.zone || ""} onChange={(e) => set("zone")(e.target.value || null)} disabled={form.league}>
                             <option value="">Sin zona (no se puede jugar)</option>
                             {zones.map((z) => {
                                 const taken = z.gym && z.gym._id !== gym?._id;
@@ -116,6 +116,10 @@ const GymForm = ({ gym, onSaved, onDeleted }) => {
                             })}
                         </select>
                     </Field>
+                    <label className="check-row wide-check">
+                        <input type="checkbox" checked={form.league} onChange={(e) => set("league")(e.target.checked)} />
+                        Es la Liga Pokémon (Alto Mando y campeón: se entra con las medallas)
+                    </label>
                     <Field label="Nivel del gimnasio" wide
                         hint={`Hace falta este nivel máximo para entrar en su zona (si la zona no pide otro). Al ganarlo, el nivel máximo del jugador sube a ${(Number(form.maxLevel) || 0) + bonus}.`}>
                         <NumberInput value={form.maxLevel} onChange={set("maxLevel")} min={1} max={100} />
@@ -192,7 +196,7 @@ const AdminGyms = ({ focusId }) => {
                 {gyms.map((gym) => {
                     const leader = gym.trainers.at(-1);
                     const ace = leader?.pokemons.at(-1);
-                    const playable = gym.zone && gym.trainers.length > 0;
+                    const playable = (gym.zone || gym.league) && gym.trainers.length > 0;
                     return (
                         <li key={gym._id} className={"admin-row" + (gym._id === selectedId ? " active" : "") + (playable ? "" : " warn")}>
                             <button type="button" className="admin-row__main" onClick={() => { setSelectedId(gym._id); setCreating(false); }}>
@@ -200,7 +204,7 @@ const AdminGyms = ({ focusId }) => {
                                     ? <img className="admin-row__thumb sprite" src={speciesById.get(ace.id).sprite} alt="" loading="lazy" />
                                     : <span className="admin-row__thumb icon"><Shield size={20} aria-hidden="true" /></span>}
                                 <span className="admin-row__text">
-                                    <strong>{gym.name}</strong>
+                                    <strong>{gym.name} {gym.league && <span className="chip">Liga</span>}</strong>
                                     <small>
                                         Nivel {gym.maxLevel} · {gym.trainers.length} entrenador{gym.trainers.length === 1 ? "" : "es"}
                                         {" · "}<MapPin size={12} aria-hidden="true" /> {gym.zone?.name || "sin zona"}

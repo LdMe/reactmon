@@ -17,6 +17,9 @@ import Shop from "../views/game/Shop";
 import Bag from "../views/game/Bag";
 import Badges from "../views/game/Badges";
 import Leaderboard from "../views/game/Leaderboard";
+import { LeagueView, TowerView } from "../views/game/ChallengeView";
+import Trades from "../views/game/Trades";
+import Daycare from "../views/game/Daycare";
 
 const gameStates = {
     "choose": {
@@ -69,6 +72,18 @@ const gameStates = {
     },
     "leaderboard": {
         component: Leaderboard
+    },
+    "league": {
+        component: LeagueView
+    },
+    "tower": {
+        component: TowerView
+    },
+    "trades": {
+        component: Trades
+    },
+    "daycare": {
+        component: Daycare
     }
 }
 

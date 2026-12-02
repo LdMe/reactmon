@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutDashboard, Users, Map as MapIcon, Shield, Settings, ShieldCheck } from "lucide-react";
+import { LayoutDashboard, Users, Map as MapIcon, Shield, Settings, ShieldCheck, PartyPopper } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
 import adminApi from "../../utils/api/admin";
 import { AdminContext } from "./adminUtils";
@@ -9,6 +9,7 @@ import AdminUsers from "./AdminUsers";
 import AdminZones from "./AdminZones";
 import AdminGyms from "./AdminGyms";
 import AdminSettings from "./AdminSettings";
+import AdminEvents from "./AdminEvents";
 import "./Admin.scss";
 
 const TABS = [
@@ -16,6 +17,7 @@ const TABS = [
     { key: "users", label: "Jugadores", icon: Users },
     { key: "zones", label: "Zonas", icon: MapIcon },
     { key: "gyms", label: "Gimnasios", icon: Shield },
+    { key: "events", label: "Eventos", icon: PartyPopper },
     { key: "settings", label: "Ajustes", icon: Settings },
 ];
 
@@ -104,6 +106,7 @@ const AdminView = ({ onFinish }) => {
                 {tab === "users" && <AdminUsers focusId={focusId} />}
                 {tab === "zones" && <AdminZones focusId={focusId} />}
                 {tab === "gyms" && <AdminGyms focusId={focusId} />}
+                {tab === "events" && <AdminEvents />}
                 {tab === "settings" && <AdminSettings />}
 
                 <Toast toast={toast} />

@@ -71,6 +71,9 @@ const AdminSettings = () => {
             <section className="panel admin-form">
                 <h2><Gauge size={20} aria-hidden="true" /> Progresión</h2>
                 <div className="form-grid">
+                    <Field label="Medallas para la Liga" hint="0 = una por cada zona con gimnasio">
+                        <NumberInput value={form.leagueBadges ?? 0} onChange={set("leagueBadges")} min={0} max={50} />
+                    </Field>
                     <Field label="Niveles por gimnasio" hint={`Al ganar un gimnasio de nivel N, el nivel máximo del jugador pasa a N + ${form.gymLevelBonus || 0}`}>
                         <NumberInput value={form.gymLevelBonus} onChange={set("gymLevelBonus")} min={0} max={100} />
                     </Field>

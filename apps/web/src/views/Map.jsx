@@ -1,8 +1,10 @@
 import { useContext, useEffect } from "react";
 import {
     Trees, Swords, Shield, HeartPulse, Users, Backpack, Store, BookOpen, Map as MapIcon,
-    Trophy, Award, Settings, LogIn, Zap,
+    Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Home,
 } from "lucide-react";
+import MissionsPanel from "./game/MissionsPanel";
+import EventsBanner from "./game/EventsBanner";
 import Logout from "../components/Logout";
 import loggedInContext from "../context/loggedInContext";
 import pokemonContext from "../context/pokemonContext";
@@ -23,6 +25,10 @@ const MORE_ACTIONS = [
     { state: "pokedex", label: "Pokédex", icon: BookOpen },
     { state: "zone", label: "Zonas", icon: MapIcon },
     { state: "stadium", label: "Estadio", icon: Zap },
+    { state: "league", label: "Liga", icon: Crown },
+    { state: "tower", label: "Torre", icon: Castle },
+    { state: "trades", label: "Intercambios", icon: ArrowLeftRight },
+    { state: "daycare", label: "Guardería", icon: Home },
     { state: "badges", label: "Medallas", icon: Award },
     { state: "leaderboard", label: "Clasificación", icon: Trophy },
 ];
@@ -71,6 +77,7 @@ const Map = ({ onFinish }) => {
     return (
         <section className="page map-page">
             <PendingMoves />
+            <EventsBanner />
 
             <article className="panel trainer-card">
                 <div className="trainer-card__head">
@@ -100,6 +107,8 @@ const Map = ({ onFinish }) => {
                     </button>
                 ))}
             </nav>
+
+            <MissionsPanel />
 
             <nav className="panel more-grid" aria-label="Más opciones">
                 {MORE_ACTIONS.map(({ state, label, icon: Icon }) => (

@@ -287,3 +287,385 @@
   &.p2 { background: #d9dde6; }
   &.p3 { background: #f0b27a; }
 }
+
+/* --- Misiones ------------------------------------------------------------------- */
+.missions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+}
+
+.missions__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+}
+
+.mission {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+
+  &.done {
+    background: #fff4c2;
+  }
+
+  &.claimed {
+    opacity: 0.6;
+  }
+}
+
+.mission__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  small {
+    color: var(--text-muted);
+    font-weight: 600;
+
+    svg {
+      vertical-align: -2px;
+      color: var(--yellow-dark);
+    }
+  }
+}
+
+.mission__bar {
+  display: block;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(20, 33, 61, 0.12);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--green), #4ade80);
+    transition: width 0.4s ease;
+  }
+}
+
+.mission__state {
+  flex-shrink: 0;
+  font-weight: 800;
+  color: var(--green);
+}
+
+/* --- Eventos ------------------------------------------------------------------- */
+.events-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.event-card {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: rgba(20, 33, 61, 0.82);
+  color: #fff;
+  box-shadow: var(--shadow);
+
+  &.active {
+    background: linear-gradient(135deg, #7c3aed, #db2777);
+  }
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  p {
+    margin: 2px 0;
+  }
+
+  small {
+    opacity: 0.85;
+  }
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+}
+
+/* --- Liga y Torre --------------------------------------------------------------- */
+.challenge-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+
+  h1 {
+    margin: 0;
+  }
+
+  .chip-row {
+    justify-content: center;
+  }
+}
+
+.challenge-card__icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, var(--yellow-dark), #b45309);
+  box-shadow: var(--shadow);
+
+  .tower & {
+    background: linear-gradient(135deg, #475569, var(--navy));
+  }
+}
+
+.challenge-card__enter {
+  min-width: 220px;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip.gold {
+  background: #ffd84d;
+  color: #7a5a00;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+/* --- Intercambios --------------------------------------------------------------- */
+.trade-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.trade-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+
+.trade-row__pair {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+.trade-row__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  flex: 1 1 320px;
+
+  .trade-chooser {
+    align-self: stretch;
+  }
+}
+
+.trade-mon {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  img {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+
+  > span {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &.empty {
+    width: 48px;
+    height: 48px;
+    justify-content: center;
+    border-radius: 50%;
+    border: 2px dashed var(--border);
+    color: var(--text-muted);
+    font-weight: 800;
+  }
+}
+
+.trade-to {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 360px;
+  margin-bottom: var(--space-3);
+}
+
+.trade-chooser {
+  margin-bottom: var(--space-3);
+}
+
+.target.selected {
+  outline: 3px solid var(--yellow);
+  background: #fff4c2;
+}
+
+/* --- Guardería y huevos -------------------------------------------------------- */
+.daycare__slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+
+  img {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-1);
+    text-transform: capitalize;
+  }
+}
+
+.egg-list {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    background: var(--surface-muted);
+
+    > span:last-child {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+  }
+}
+
+.egg {
+  flex-shrink: 0;
+  width: 34px;
+  height: 44px;
+  border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+  background:
+    radial-gradient(circle at 30% 60%, #86efac 0 5px, transparent 6px),
+    radial-gradient(circle at 70% 40%, #86efac 0 4px, transparent 5px),
+    #fffbeb;
+  border: 2px solid #e7dcc1;
+  animation: wobble 2.4s ease-in-out infinite;
+}
+
+@keyframes wobble {
+  0%, 80%, 100% { transform: rotate(0); }
+  85% { transform: rotate(-8deg); }
+  90% { transform: rotate(8deg); }
+  95% { transform: rotate(-4deg); }
+}
+
+/* --- Premios de la Pokédex ----------------------------------------------------- */
+.dex-rewards__list {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-2);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    background: var(--surface-muted);
+
+    > strong {
+      display: grid;
+      place-items: center;
+      min-width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: #fff;
+    }
+
+    small {
+      flex: 1;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    &.ready {
+      background: #fff4c2;
+    }
+
+    &.claimed {
+      opacity: 0.6;
+    }
+
+    &.locked > strong {
+      background: #94a3b8;
+    }
+  }
+}

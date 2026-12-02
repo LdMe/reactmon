@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import { useContext, useEffect, useState } from "react"
+import loggedInContext from "../../context/loggedInContext";
 import { Shield, Users, ChevronRight } from "lucide-react";
 import { getGymByZone } from "../../utils/fetchPokemons"
 import Type from "../types/Type";
@@ -8,6 +9,7 @@ import './Gym.css';
 /** Gimnasio de la zona actual. */
 const Gyms = ({ onSelect }) => {
     const [gym, setGym] = useState(undefined);
+    const { user } = useContext(loggedInContext);
     useEffect(() => {
         getGymByZone().then((data) => setGym(data && !data.error ? data : null));
     }, []);
@@ -34,7 +36,9 @@ const Gyms = ({ onSelect }) => {
             </div>
             {gym.types?.length > 0 &&
                 <div className="types">{gym.types.map((t) => <Type key={t.name} type={t} />)}</div>}
-            <p className="muted">Lucharás contra todos los entrenadores seguidos, sin pasar por el Centro Pokémon. Si ganas, consigues la medalla y subes tu nivel máximo.</p>
+            {user?.badges?.some((b) => String(b.gym) === String(gym._id))
+                ? <p className="muted">Ya tienes esta medalla: es una <strong>revancha</strong>. Los rivales suben hasta tu nivel máximo ({user.maxLevel}) y el premio es mayor.</p>
+                : <p className="muted">Lucharás contra todos los entrenadores seguidos, sin pasar por el Centro Pokémon. Si ganas, consigues la medalla y subes tu nivel máximo.</p>}
             <button className="btn-primary gym-card__enter" onClick={() => onSelect(gym)}>
                 Entrar al gimnasio <ChevronRight size={20} aria-hidden="true" />
             </button>

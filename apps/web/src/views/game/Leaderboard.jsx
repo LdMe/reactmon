@@ -17,7 +17,7 @@ const Leaderboard = ({ onFinish }) => {
             <header className="panel game-head">
                 <div>
                     <h1>Clasificación</h1>
-                    <p className="muted">Por medallas, después por pokemon capturados y victorias en el estadio.</p>
+                    <p className="muted">Por Ligas ganadas, medallas, pokemon capturados y victorias en el estadio. También el récord de la Torre.</p>
                 </div>
                 <Trophy size={32} className="game-head__icon" aria-hidden="true" />
             </header>
@@ -29,9 +29,11 @@ const Leaderboard = ({ onFinish }) => {
                             <tr>
                                 <th>#</th>
                                 <th>Entrenador</th>
+                                <th title="Ligas ganadas">Ligas</th>
                                 <th title="Medallas">Medallas</th>
                                 <th title="Pokemon distintos capturados">Capturas</th>
                                 <th title="Victorias en el estadio">PvP</th>
+                                <th title="Mejor racha en la Torre de combate">Torre</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -39,9 +41,11 @@ const Leaderboard = ({ onFinish }) => {
                                 <tr key={row.username} className={row.username === me ? "me" : ""}>
                                     <td><span className={"position p" + row.position}>{row.position}</span></td>
                                     <td className="leaderboard__name">{row.username}{row.ironMan && <span className="chip" title="Modo Iron Man">Iron Man</span>}</td>
+                                    <td>{row.championships ? <strong>{row.championships}</strong> : 0}</td>
                                     <td>{row.badges}</td>
                                     <td>{row.captured}</td>
                                     <td>{row.pvpWins}</td>
+                                    <td>{row.towerRecord}</td>
                                 </tr>
                             ))}
                         </tbody>

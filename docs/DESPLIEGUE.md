@@ -141,6 +141,17 @@ docker compose -f docker-compose.prod.yml up -d --build   # añadir --profile we
 
 `npm run seed` es idempotente: se puede volver a ejecutar tras actualizar si alguna versión nueva necesita completar datos.
 
+### Tres generaciones (MAX_POKEMON=386)
+
+Desde esta versión el juego tiene las especies 1-386. Si el `.env` del servidor tiene `MAX_POKEMON=151`, cámbialo a `386` (o quita la línea: es el valor por defecto) y, tras actualizar, descarga las especies nuevas y actualiza los hábitats (tarda unos minutos):
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml exec api npm run seed
+```
+
+Las zonas que ya existen siguen solo con la 1ª generación. Para que salgan pokemon de otras generaciones, márcalas en *Admin > Zonas > Generaciones*, o crea zonas nuevas.
+
 ## Copias de seguridad
 
 ```bash
