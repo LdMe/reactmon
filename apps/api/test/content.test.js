@@ -13,7 +13,7 @@ const quiet = () => {};
 beforeEach(async () => {
     // Plantillas mínimas de todas las especies que usa el contenido
     const names = new Set([
-        ...GEN1_ZONES.flatMap((z) => z.gym.trainers.flatMap((t) => t.pokemons.map((p) => p.name))),
+        ...GEN1_ZONES.filter((z) => z.gym).flatMap((z) => z.gym.trainers.flatMap((t) => t.pokemons.map((p) => p.name))),
         ...GEN1_LEAGUE.trainers.flatMap((t) => t.pokemons.map((p) => p.name)),
     ]);
     let id = 1;
@@ -25,7 +25,9 @@ describe('contenido de la 1ª generación', () => {
     test('los datos son coherentes: objetos que existen, niveles en orden, solo especies de la 1ª generación', () => {
         const items = allItems();
         let level = 0;
-        for (const z of GEN1_ZONES) {
+        const withGym = GEN1_ZONES.filter((z) => z.gym);
+        expect(withGym).toHaveLength(8);
+        for (const z of withGym) {
             expect(z.gym.maxLevel).toBeGreaterThan(level);
             level = z.gym.maxLevel;
             for (const r of z.gym.rewards.items) expect(items[r.item]).toBeDefined();
@@ -33,7 +35,7 @@ describe('contenido de la 1ª generación', () => {
         for (const r of GEN1_LEAGUE.rewards.items) expect(items[r.item]).toBeDefined();
         // Con nivel inicial 10 y lo que sube cada gimnasio, se llega justo a cada uno y a la Liga
         let max = 10;
-        for (const z of GEN1_ZONES) {
+        for (const z of withGym) {
             expect(max).toBeGreaterThanOrEqual(z.gym.maxLevel);
             max = z.gym.maxLevel + z.gym.rewards.levelBonus;
         }
@@ -43,7 +45,7 @@ describe('contenido de la 1ª generación', () => {
     test('crea zonas, gimnasios y Liga; si se repite no duplica ni pisa lo editado', async () => {
         await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', description: 'Mi descripción' });
         const first = await applyContent({ zones: GEN1_ZONES, league: GEN1_LEAGUE }, quiet);
-        expect(first).toMatchObject({ zonesCreated: 8, zonesFilled: 1, gymsCreated: 9, league: true });
+        expect(first).toMatchObject({ zonesCreated: 8, zonesFilled: 1, gymsCreated: 8, league: true });
 
         const llanuras = await Zone.findOne({ name: 'Llanuras Doradas' }).populate('gym');
         expect(llanuras.description).toBe('Mi descripción');
@@ -54,7 +56,12 @@ describe('contenido de la 1ª generación', () => {
 
         const again = await applyContent({ zones: GEN1_ZONES, league: GEN1_LEAGUE }, quiet);
         expect(again).toMatchObject({ zonesCreated: 0, zonesFilled: 0, gymsCreated: 0, league: false });
-        expect(await Gym.countDocuments()).toBe(10);
+        expect(await Gym.countDocuments()).toBe(9);
+        // El Santuario es post-juego: sin gimnasio y solo para campeones
+        const santuario = await Zone.findOne({ name: 'Santuario Arcano' });
+        expect(santuario.gym).toBeFalsy();
+        expect(santuario.requiredChampion).toBe(true);
+        expect(santuario.pokemon_species).toContain('mewtwo');
     });
 
     test('no toca la zona que ya tiene gimnasio', async () => {

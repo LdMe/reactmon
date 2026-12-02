@@ -3,9 +3,10 @@
  * Lo aplica `npm run seed` sin pisar nada: solo rellena lo que esté vacío y crea los gimnasios
  * de las zonas que no tengan uno (ver scripts/seed.js).
  *
- * Progresión: se empieza con nivel máximo 10 y cada gimnasio lo sube 5 (el último, 10), así que
- * los gimnasios van de 10 a 50 y la Liga pide 60. Ganar la Liga sube el nivel máximo a 70 y abre
- * las zonas que piden ser campeón (las de la generación siguiente).
+ * Progresión: se empieza con nivel máximo 10 y cada gimnasio lo sube 5 (el último, 15), así que
+ * los 8 gimnasios van de 10 a 45 y la Liga pide 60. Ganar la Liga sube el nivel máximo a 70 y abre
+ * las zonas que piden ser campeón: el Santuario Arcano (post-juego, con los legendarios) y, más
+ * adelante, las de la generación siguiente.
  *
  * Las zonas salen de dos formas: por hábitat de PokeAPI (spawn: null) o por una lista de especies
  * elegida por tipos (spawn: [...]). Solo especies de la 1ª generación (1-151).
@@ -179,38 +180,27 @@ export const GEN1_ZONES = [
             name: 'Gimnasio Cumbre', leader: 'Cima', types: ['dragon', 'flying'], maxLevel: 45,
             dialogue: {
                 before: 'Desde aquí arriba todo se ve pequeño. Veamos si tú también lo eres.',
-                after: 'Hacía años que nadie me bajaba de las nubes. Ahora tú también podrás volar.',
+                after: 'Hacía años que nadie me bajaba de las nubes. Ahora tú también podrás volar... hasta la Liga.',
             },
             trainers: [
                 t('Montañera Alba', [p('fearow', 43), p('dodrio', 44)]),
                 t('Domador Elio', [p('dragonair', 44), p('pidgeot', 44)]),
                 t('Líder Cima', [p('pidgeot', 45), p('aerodactyl', 46), p('dragonair', 46), p('gyarados', 47), p('dragonite', 48)]),
             ],
-            rewards: { levelBonus: 5, items: [{ item: 'hm-fly', quantity: 1 }, { item: 'tm-aerial-ace', quantity: 1 }, { item: 'ultra-ball', quantity: 5 }] },
+            // El último gimnasio sube el nivel máximo 15 (a 60) para llegar a la Liga
+            rewards: { levelBonus: 15, items: [{ item: 'hm-fly', quantity: 1 }, { item: 'tm-psychic', quantity: 1 }, { item: 'ultra-ball', quantity: 5 }] },
         },
     },
     {
-        name: 'Santuario Arcano', order: 9, requiredBadges: 8,
-        description: 'Ruinas antiguas donde el aire vibra. Pokemon psíquicos y fantasmas vigilan un secreto que nadie ha descubierto.',
-        spawn: ['abra', 'kadabra', 'drowzee', 'hypno', 'gastly', 'haunter', 'slowpoke', 'mr-mime', 'jynx', 'exeggcute', 'clefairy', 'jigglypuff'],
+        // Post-juego: solo para campeones. Sin gimnasio; aquí duermen los legendarios.
+        name: 'Santuario Arcano', order: 9, requiredBadges: 8, requiredChampion: true,
+        description: 'Ruinas antiguas donde el aire vibra. Solo los campeones pueden entrar: dicen que aquí duermen pokemon de leyenda.',
+        spawn: ['abra', 'kadabra', 'drowzee', 'hypno', 'gastly', 'haunter', 'slowpoke', 'mr-mime', 'jynx', 'exeggcute', 'porygon', 'ditto',
+            'articuno', 'zapdos', 'moltres', 'mewtwo', 'mew'],
         trainers: [
-            { title: 'Médium', name: 'Luna', species: ['gastly', 'haunter', 'drowzee', 'mr-mime'] },
-            { title: 'Psíquico', name: 'Teo', species: ['abra', 'kadabra', 'slowpoke', 'exeggcute'] },
+            { title: 'Médium', name: 'Luna', species: ['haunter', 'gengar', 'hypno', 'mr-mime'] },
+            { title: 'Psíquico', name: 'Teo', species: ['kadabra', 'alakazam', 'slowbro', 'exeggutor'] },
         ],
-        gym: {
-            name: 'Gimnasio Arcano', leader: 'Arcana', types: ['psychic', 'ghost'], maxLevel: 50,
-            dialogue: {
-                before: 'Ya sabía que vendrías. Lo que no sé es si saldrás de aquí con la medalla.',
-                after: 'El futuro que vi era distinto... Ve a la Liga. Te están esperando.',
-            },
-            trainers: [
-                t('Médium Luna', [p('gastly', 48), p('haunter', 49)]),
-                t('Psíquico Teo', [p('kadabra', 49), p('hypno', 49)]),
-                t('Líder Arcana', [p('hypno', 50), p('slowbro', 51), p('gengar', 52), p('alakazam', 53)]),
-            ],
-            // El último gimnasio sube el nivel máximo 10 (a 60) para llegar a la Liga
-            rewards: { levelBonus: 10, items: [{ item: 'tm-psychic', quantity: 1 }, { item: 'tm-shadow-ball', quantity: 1 }] },
-        },
     },
 ];
 
@@ -218,7 +208,7 @@ export const GEN1_ZONES = [
 export const GEN1_LEAGUE = {
     name: 'Liga Cumbre Dorada', leader: 'Campeona Aurora', types: [], maxLevel: 60,
     dialogue: {
-        before: 'Has llegado hasta aquí venciendo a nueve líderes. Ahora, cinco combates seguidos, sin descanso.',
+        before: 'Has llegado hasta aquí venciendo a ocho líderes. Ahora, cinco combates seguidos, sin descanso.',
         after: 'Eres el nuevo campeón. Más allá de estas montañas hay tierras que nadie de aquí ha pisado... Te están esperando.',
     },
     trainers: [
