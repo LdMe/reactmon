@@ -1,4 +1,5 @@
 import Pokemon from '../models/pokemon.js';
+import { backfillMeta } from '../controllers/pokemon/moveController.js';
 import { emptyStages } from './engine.js';
 
 const STAT_KEYS = {
@@ -10,13 +11,20 @@ const STAT_KEYS = {
     accuracy: 'accuracy',
     evasion: 'evasion',
 };
-const SELF_CATEGORIES = ['net-good-stats', 'damage+raise'];
+// Movimientos cuyos cambios de estadísticas son para quien los usa. Ojo: 'net-good-stats' NO es uno
+// de ellos (Gruñido o Malicioso lo son: bajan las del rival y eso es "bueno" para quien lo usa).
+const USER_TARGETS = ['user', 'users-field', 'user-and-allies', 'user-or-ally', 'all-allies', 'ally'];
+const RAISE_CATEGORIES = ['damage-raise', 'damage+raise'];
 
 const names = (list = []) => list.map((t) => t?.name ?? t).filter(Boolean);
-const statValue = (stats, index) => {
-    const stat = stats?.[index];
-    return stat ? Math.round(stat.base_stat * (stat.multiplier || 1)) : 1;
-};
+/**
+ * Estadística a un nivel, con la fórmula de los juegos: base · 2 · nivel / 100 + 5
+ * (la base lleva el multiplicador individual de cada pokemon, entre 0,75 y 1,25).
+ */
+export const statAtLevel = (stat, level) => (stat
+    ? Math.floor(2 * stat.base_stat * (stat.multiplier || 1) * (level || 1) / 100) + 5
+    : 5);
+const statValue = (stats, index, level) => statAtLevel(stats?.[index], level);
 
 /** Nombre del movimiento en castellano (PokeAPI), o el interno si no lo tiene. */
 export const moveLabel = (move) =>
@@ -34,7 +42,7 @@ export const toEngineMove = (move, ppLeft) => {
     const statChanges = (move.stat_changes || [])
         .map((c) => ({ stat: STAT_KEYS[c.stat?.name], change: c.change }))
         .filter((c) => c.stat && c.change);
-    const toUser = SELF_CATEGORIES.includes(meta?.category?.name) || move.target?.name === 'user';
+    const toUser = USER_TARGETS.includes(move.target?.name) || RAISE_CATEGORIES.includes(meta?.category?.name);
     return {
         name: move.name,
         label: moveLabel(move),
@@ -84,11 +92,11 @@ export const toCombatant = (pokemon, pp, stages, volatile) => {
         maxHp: pokemon.maxHp,
         types: names(pokemon.types),
         stats: {
-            attack: statValue(pokemon.stats, 1),
-            defense: statValue(pokemon.stats, 2),
-            spAttack: statValue(pokemon.stats, 3),
-            spDefense: statValue(pokemon.stats, 4),
-            speed: statValue(pokemon.stats, 5),
+            attack: statValue(pokemon.stats, 1, pokemon.level),
+            defense: statValue(pokemon.stats, 2, pokemon.level),
+            spAttack: statValue(pokemon.stats, 3, pokemon.level),
+            spDefense: statValue(pokemon.stats, 4, pokemon.level),
+            speed: statValue(pokemon.stats, 5, pokemon.level),
         },
         status: pokemon.status || null,
         sleepTurns: pokemon.sleepTurns || 0,
@@ -103,6 +111,19 @@ export const toCombatant = (pokemon, pp, stages, volatile) => {
 export const loadPokemons = async (ids) => {
     const docs = await Pokemon.find({ _id: { $in: ids } })
         .populate({ path: 'activeMoves', populate: { path: 'type' } });
+    // Movimientos guardados antes de que existiera `meta` (sin él no envenenan, duermen, confunden...):
+    // se completan una vez desde PokeAPI y quedan guardados
+    const missing = [...new Map(docs.flatMap((d) => d.activeMoves || [])
+        .filter((m) => m && m.meta === undefined).map((m) => [m.name, m])).values()];
+    if (missing.length) {
+        await Promise.all(missing.map((m) => backfillMeta(m).catch(() => false)));
+        for (const doc of docs) {
+            for (const m of doc.activeMoves || []) {
+                const filled = missing.find((x) => x.name === m?.name);
+                if (filled && m.meta === undefined) m.meta = filled.meta;
+            }
+        }
+    }
     const byId = new Map(docs.map((d) => [String(d._id), d]));
     return ids.map((id) => byId.get(String(id))).filter(Boolean);
 };

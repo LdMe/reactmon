@@ -1,4 +1,35 @@
-.stat__row td:last-child {
-  text-align: right;
-  font-weight: 800;
+.stats-table {
+  caption {
+    caption-side: bottom;
+    padding-top: 6px;
+    text-align: left;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+
+    .worse { color: var(--danger); font-weight: 700; }
+    .better { color: var(--green); font-weight: 700; }
+  }
+
+  .stat__row td:first-child {
+    white-space: nowrap;
+    width: 1%;
+  }
+
+  .stat__row td:last-child {
+    text-align: right;
+    font-weight: 800;
+    width: 1%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat__bar {
+    width: 100%;
+
+    span {
+      display: block;
+      height: 6px;
+      border-radius: 6px;
+      min-width: 4px;
+    }
+  }
 }

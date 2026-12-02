@@ -1,4 +1,5 @@
 import Type from "../types/Type";
+import { damageClassLabel } from "../../utils/utils";
 import "./MoveSelector.css";
 
 /** Los cuatro movimientos del pokemon activo con su tipo y PP. */
@@ -19,12 +20,13 @@ const MoveSelector = ({ moves, disabled, onSelect, onClose }) => {
                         data-type={move.type}
                         disabled={disabled || move.ppLeft <= 0}
                         onClick={() => onSelect(index)}
-                        title={move.damageClass === "status" ? "Movimiento de estado" : `Potencia ${move.power}`}
+                        title={move.damageClass === "status" ? "Movimiento de estado"
+                            : `${damageClassLabel(move.damageClass)}: usa ${move.damageClass === "special" ? "el ataque especial contra la defensa especial" : "el ataque contra la defensa"} · potencia ${move.power}`}
                     >
                         <strong>{move.label || move.name}</strong>
                         <Type type={{ name: move.type }} />
                         <small>
-                            {move.damageClass === "status" ? "estado" : `pot. ${move.power}`} · PP {move.ppLeft}/{move.pp}
+                            {move.damageClass === "status" ? "Estado" : `${damageClassLabel(move.damageClass)} · pot. ${move.power}`} · PP {move.ppLeft}/{move.pp}
                         </small>
                     </button>
                 ))

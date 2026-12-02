@@ -58,7 +58,7 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
                         <HealthBar key={data._id} maxHp={data.maxHp} hp={data.hp} />
                         {!isEnemy && <span className="pokemon-card__hp">{data.hp}/{data.maxHp} PS</span>}
                         {!isEnemy && data.xpNext > 0 &&
-                            <div className="xp-bar" title={`Experiencia: ${data.xp || 0} / ${data.xpNext}`}>
+                            <div key={data.level} className="xp-bar" title={`Experiencia: ${data.xp || 0} / ${data.xpNext}`}>
                                 <div className="xp-bar__fill" style={{ width: `${Math.min(100, 100 * (data.xp || 0) / data.xpNext)}%` }} />
                             </div>
                         }
@@ -69,7 +69,7 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
                 <section className="pokemon-card__details">
                     {data.types?.length > 0 && <Types types={handleTypes(data.types)} />}
                     {data.activeMoves?.length > 0 && <Moves moves={data.activeMoves} />}
-                    {data.stats && <Stats stats={data.stats} />}
+                    {data.stats && <Stats stats={data.stats} level={data.level} maxHp={data.maxHp} />}
                 </section>
             }
             {children}

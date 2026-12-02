@@ -294,10 +294,16 @@ describe('experiencia', () => {
 
     test('la experiencia sobrante se guarda; varios niveles de golpe', async () => {
         const [mine] = await team({});
-        enemySpec = [{ name: 'raticate', level: 20, hp: 1 }];   // 20·12·2 = 480 -> 75+96+119+144 = 434: de nivel 5 a 9 y sobran 46
+        enemySpec = [{ name: 'raticate', level: 20, hp: 1, baseStat: 5 }];   // lento para que ataque yo primero · 20·12·2 = 480 -> 75+96+119+144 = 434: de nivel 5 a 9 y sobran 46
         const { body } = await post('/api/battle/wild');
         const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
         expect(res.body.events.filter((e) => e.type === 'level-up').map((e) => e.level)).toEqual([6, 7, 8, 9]);
+        // La barra se anima tramo a tramo: se llena en cada nivel y al final queda en 46/171
+        expect(res.body.events.find((e) => e.type === 'xp').bar).toEqual([
+            { level: 5, from: 0, to: 75, next: 75 }, { level: 6, from: 0, to: 96, next: 96 },
+            { level: 7, from: 0, to: 119, next: 119 }, { level: 8, from: 0, to: 144, next: 144 },
+            { level: 9, from: 0, to: 46, next: 171 },
+        ]);
         const after = await Pokemon.findById(mine._id);
         expect(after.level).toBe(9);
         expect(after.xp).toBe(46);
@@ -306,7 +312,7 @@ describe('experiencia', () => {
 
     test('no se pasa del nivel máximo del entrenador', async () => {
         const [mine] = await team({ level: 10 });
-        enemySpec = [{ name: 'raticate', level: 30, hp: 1 }];
+        enemySpec = [{ name: 'raticate', level: 30, hp: 1, baseStat: 5 }];
         const { body } = await post('/api/battle/wild');
         await act(body.battle._id, { type: 'move', moveIndex: 0 });
         const after = await Pokemon.findById(mine._id);

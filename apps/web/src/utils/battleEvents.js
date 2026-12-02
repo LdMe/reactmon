@@ -68,6 +68,10 @@ const describeVolatile = (e) => {
     }
 };
 
+const XP_SEGMENT_DELAY = 700; // lo que tarda en llenarse cada tramo de la barra (ver .xp-bar en Pokemon.scss)
+/** ¿El evento es del pokemon que se ve en el campo? */
+const isActive = (pokemon, event) => Boolean(pokemon) && (event.id ? String(pokemon._id) === event.id : pokemon.name === event.pokemon);
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** "charmander" -> "Charmander" (los nombres de PokeAPI van en minúsculas y con guiones). */
@@ -223,6 +227,21 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
             update({ capture: { ...current.capture, phase } });
             setMessage(describeEvent(event));
             await sleep(phase === "caught" ? CAUGHT_DELAY : EVENT_DELAY);
+            continue;
+        }
+
+        // Experiencia del pokemon que está en el campo: la barra se llena tramo a tramo (uno por nivel)
+        if (event.type === "xp" && event.bar?.length && isActive(current.player, event)) {
+            setMessage(describeEvent(event));
+            update({ fx: null });
+            const started = Date.now();
+            for (const segment of event.bar) {
+                setSide("player", { level: segment.level, xpNext: segment.next, xp: segment.from });
+                await sleep(60);
+                setSide("player", { xp: segment.to });
+                await sleep(XP_SEGMENT_DELAY);
+            }
+            await sleep(Math.max(0, EVENT_DELAY - (Date.now() - started)));
             continue;
         }
 

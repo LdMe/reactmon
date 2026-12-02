@@ -1,4 +1,4 @@
-import { getName } from "../../utils/utils"
+import { damageClassLabel, getName } from "../../utils/utils"
 import Type from "../types/Type"
 
 const Moves = ({ moves }) => {
@@ -6,6 +6,7 @@ const Moves = ({ moves }) => {
     for (let i = moves.length; i < 4; i++) {
         movesPad.push(
             <tr key={"pad" + i}>
+                <td></td>
                 <td></td>
                 <td></td>
                 <td></td>
@@ -17,6 +18,7 @@ const Moves = ({ moves }) => {
             <thead>
                 <tr>
                     <th>movimiento</th>
+                    <th>clase</th>
                     <th>potencia</th>
                     <th>tipo</th>
                 </tr>
@@ -26,7 +28,8 @@ const Moves = ({ moves }) => {
                     return (
                         <tr key={move.name}>
                             <td>{getName(move, "es")}</td>
-                            <td>{move.power}</td>
+                            <td>{damageClassLabel(move.damage_class)}</td>
+                            <td>{move.power || "—"}</td>
                             <td><Type type={move.type} /></td>
                         </tr>
                     )

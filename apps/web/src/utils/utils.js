@@ -9,24 +9,29 @@ const pendingMoveLabel = (pokemon) => {
     const data = pokemon.pendingMoveData?.find((move) => move.name === name);
     return data ? getName(data) : name;
 }
-const getMultiplierColor = (multiplier) => {
-    if(!multiplier) return "black";
-    // multiplier goes from 0.75 to 1.25
-    if (multiplier > 1) {
-        // return color between black and green
-        const green = (multiplier - 1) / 0.25 * 255;
-        return "rgb(0," + green + ",0)";
-
-    }
-    if (multiplier < 1) {
-        // return color between black and red .
-        const red = (1 - multiplier) / 0.25 * 255;
-        return "rgb(" + red + ",0,0)";
-
-    }
-    return "black";
+/**
+ * Color según el multiplicador individual (de 0,75 a 1,25): rojo si es peor, verde si es mejor.
+ * `bar`: colores más vivos para barras (el neutro es azul en vez de negro).
+ */
+const getMultiplierColor = (multiplier, bar = false) => {
+    const m = multiplier || 1;
+    if (m > 1.05) return bar ? "var(--green)" : "rgb(0," + Math.round((m - 1) / 0.25 * 160) + ",0)";
+    if (m < 0.95) return bar ? "var(--danger)" : "rgb(" + Math.round((1 - m) / 0.25 * 220) + ",0,0)";
+    return bar ? "var(--blue)" : "inherit";
 }
 const getStatWithMultiplier = (stat) => {
     return Math.round(stat.base_stat * (stat.multiplier || 1));
 }
-export { getName, pendingMoveLabel, getMultiplierColor, getStatWithMultiplier }
+/**
+ * Estadística a un nivel, igual que en el servidor (battle/snapshot.js y statsController.js):
+ * base · 2 · nivel / 100 + 5, o para los PS base · 2 · nivel / 100 + nivel + 10.
+ */
+const statAtLevel = (stat, level = 1, hp = false) => {
+    const base = stat.base_stat * (stat.multiplier || 1);
+    if (hp) return Math.floor(0.01 * 2 * Math.floor(base) * level) + 10 + level;
+    return Math.floor(2 * base * level / 100) + 5;
+}
+/** Clase de daño de un movimiento: físico (ataque/defensa), especial (at./def. esp.) o de estado. */
+const DAMAGE_CLASSES = { physical: "Físico", special: "Especial", status: "Estado" };
+const damageClassLabel = (damageClass) => DAMAGE_CLASSES[damageClass?.name ?? damageClass] || "";
+export { damageClassLabel, getName, pendingMoveLabel, getMultiplierColor, getStatWithMultiplier, statAtLevel }
