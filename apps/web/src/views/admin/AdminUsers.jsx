@@ -8,6 +8,7 @@ import { STATUS_NAMES } from "../../utils/battleEvents";
 import { useAction, useAdmin, timeAgo, speciesLabel } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput, SearchBox } from "./ui";
 import SpeciesPicker from "./SpeciesPicker";
+import Sprite from "../../components/pokemon/Sprite";
 
 const FILTERS = [
     { key: "all", label: "Todos" },
@@ -24,7 +25,7 @@ const matches = (user, filter) =>
 
 const MiniPokemon = ({ pokemon, onRelease, busy }) => (
     <li className="mini-pokemon">
-        {pokemon.sprite ? <img src={pokemon.sprite} alt="" loading="lazy" /> : <span className="species-option__noimg">?</span>}
+        <Sprite src={pokemon?.sprite || null} id={pokemon?.id} loading="lazy" />
         <span className="mini-pokemon__body">
             <strong>{speciesLabel(pokemon.name)}{pokemon.shiny ? " ✨" : ""}</strong>
             <small>
@@ -154,7 +155,7 @@ const UserDetail = ({ id, me, onChanged, onDeleted }) => {
                 <div className="bag-grid">
                     {catalog.map((item) => (
                         <label key={item.key} className="bag-item">
-                            <span className={"item-icon kind-" + item.kind}><ItemIcon kind={item.kind} size={20} /></span>
+                            <span className={"item-icon kind-" + item.kind}><ItemIcon item={item} size={20} /></span>
                             <span>{item.name}</span>
                             <NumberInput value={items[item.key] || 0} min={0} max={99}
                                 onChange={(n) => setItems((current) => ({ ...current, [item.key]: Math.max(0, Math.min(99, Number(n) || 0)) }))}

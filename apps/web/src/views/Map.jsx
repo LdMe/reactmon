@@ -10,6 +10,7 @@ import loggedInContext from "../context/loggedInContext";
 import pokemonContext from "../context/pokemonContext";
 import PendingMoves from "../components/pokemon/PendingMoves";
 import "./Map.scss";
+import Sprite from "../components/pokemon/Sprite";
 
 const MAIN_ACTIONS = [
     { state: "wild", label: "Buscar salvajes", hint: "Explora la hierba alta", icon: Trees, tone: "green" },
@@ -39,10 +40,9 @@ const TeamStrip = ({ team }) => (
         {team.map((pokemon) => {
             const ratio = pokemon.maxHp ? pokemon.hp / pokemon.maxHp : 0;
             const tone = ratio > 0.5 ? "ok" : ratio > 0.2 ? "warn" : "low";
-            const sprite = pokemon.sprites?.[pokemon.shiny ? "front_shiny" : "front_default"];
             return (
                 <li key={pokemon._id} className={pokemon.hp === 0 ? "fainted" : ""} title={`${pokemon.name} · nivel ${pokemon.level} · ${pokemon.hp}/${pokemon.maxHp} PS`}>
-                    <img src={sprite} alt={pokemon.name} loading="lazy" />
+                    <Sprite pokemon={pokemon} alt={pokemon.name} loading="lazy" />
                     <span className="team-strip__level">{pokemon.level}</span>
                     <span className={`team-strip__hp ${tone}`}><span style={{ width: `${ratio * 100}%` }} /></span>
                 </li>

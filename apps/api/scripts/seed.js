@@ -22,6 +22,9 @@ import { MAX_POKEMON } from '../src/config/pokemon.js';
 await connection;
 
 console.log(`Pokemon 1-${MAX_POKEMON} desde PokeAPI (los que falten)...`);
+if (MAX_POKEMON < 386) {
+    console.log(`  Aviso: MAX_POKEMON=${MAX_POKEMON}. Para la 2ª y la 3ª generación pon MAX_POKEMON=386 en el .env (y reconstruye la API).`);
+}
 const failed = await pokemonController.fetchAllPokemonsFromApi({
     onProgress: (i, total) => { if (i % 25 === 0 || i === total) console.log(`  ${i}/${total}`); },
 });

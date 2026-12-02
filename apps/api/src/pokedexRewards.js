@@ -3,7 +3,7 @@
  * user.pokedexRewards = [10, 25, ...] los ya cobrados.
  */
 import HttpError from './utils/httpError.js';
-import { addItems, ITEMS, MAX_ITEM_STACK, countOf } from './items.js';
+import { addItems, allItems, MAX_ITEM_STACK, countOf } from './items.js';
 import { MAX_POKEMON } from './config/pokemon.js';
 
 export const MILESTONES = [
@@ -29,7 +29,7 @@ export const pokedexRewardsView = (user) => {
         total: MAX_POKEMON,
         milestones: MILESTONES.map((m) => ({
             ...m,
-            itemList: Object.entries(m.items).map(([key, qty]) => ({ key, qty, name: ITEMS[key]?.name || key })),
+            itemList: Object.entries(m.items).map(([key, qty]) => ({ key, qty, name: allItems()[key]?.name || key })),
             reached: captured >= m.count,
             claimed: claimed.includes(m.count),
         })),

@@ -8,14 +8,14 @@ import Pokemon from "../models/pokemon.js";
 import Battle from "../models/battle.js";
 import Gym from "../models/gym.js";
 import Zone, { zoneRequirements, byZoneOrder, zoneGenerations } from "../models/templates/zone.js";
-import { spawnTable, spawnOdds } from "../spawns.js";
+import { spawnTable, spawnOddsByTime, timeOfDay } from "../spawns.js";
 import { GameEvent, clearEventCache } from "../events.js";
-import { RARITIES, availableGenerations, generationOf, MAX_POKEMON } from "../config/pokemon.js";
+import { RARITIES, availableGenerations, generationOf, MAX_POKEMON, GENERATIONS } from "../config/pokemon.js";
 import Habitat from "../models/templates/habitat.js";
 import Type from "../models/templates/type.js";
 import PokemonTemplate from "../models/templates/pokemon.js";
 import HttpError from "../utils/httpError.js";
-import { ITEMS, MAX_ITEM_STACK } from "../items.js";
+import { allItems, MAX_ITEM_STACK } from "../items.js";
 import { getSettings, updateSettings } from "../settings.js";
 import userController from "./userController.js";
 import pokemonController from "./pokemon/pokemonController.js";
@@ -107,6 +107,24 @@ export const getStats = async () => {
         User.aggregate([{ $group: { _id: null, n: { $sum: { $size: { $ifNull: ["$badges", []] } } } } }]),
     ]);
 
+    // Especies descargadas por generación (PokemonTemplate guarda el id como texto)
+    const templateIds = (await PokemonTemplate.find({}, { id: 1 }).lean()).map((t) => Number(t.id)).filter(Number.isFinite);
+    const species = {
+        max: MAX_POKEMON,
+        downloaded: templateIds.filter((id) => id <= MAX_POKEMON).length,
+        generations: GENERATIONS.filter((g) => g.last <= 386).map((g, i, all) => {
+            const first = i === 0 ? 1 : all[i - 1].last + 1;
+            return {
+                number: g.number,
+                label: g.label,
+                total: g.last - first + 1,
+                enabled: first <= MAX_POKEMON,
+                downloaded: templateIds.filter((id) => id >= first && id <= g.last).length,
+                zones: zones.filter((z) => zoneGenerations(z).includes(g.number)).length,
+            };
+        }),
+    };
+
     const battlesBy = (filter) => battles.filter((b) => filter(b._id)).reduce((sum, b) => sum + b.n, 0);
     const habitatSpecies = new Map(habitats.map((h) => [h.name, h.pokemon_species?.length || 0]));
     const { startZone } = getSettings();
@@ -122,6 +140,16 @@ export const getStats = async () => {
         if (zone.wildLevel?.min && zone.wildLevel?.max && zone.wildLevel.min > zone.wildLevel.max) {
             warnings.push({ level: "warn", section: "zones", id: zone._id, text: `${zone.name}: el nivel mínimo de los salvajes es mayor que el máximo.` });
         }
+    }
+    if (MAX_POKEMON < 386) {
+        warnings.push({ level: "warn", section: "species", text: `El servidor solo usa las especies 1-${MAX_POKEMON} (MAX_POKEMON=${MAX_POKEMON} en el .env). Para tener la 2ª y la 3ª generación: pon MAX_POKEMON=386 en el .env del servidor, reconstruye la API y ejecuta npm run seed.` });
+    }
+    if (species.downloaded < MAX_POKEMON) {
+        warnings.push({ level: "error", section: "species", text: `Faltan ${MAX_POKEMON - species.downloaded} especies por descargar de PokeAPI: ejecuta npm run seed en el servidor.` });
+    }
+    const unusedGenerations = species.generations.filter((g) => g.enabled && g.number > 1 && g.downloaded > 0 && g.zones === 0);
+    if (unusedGenerations.length) {
+        warnings.push({ level: "info", section: "zones", text: `Ninguna zona tiene pokemon de la ${unusedGenerations.map((g) => g.label).join(" ni de la ")}: márcalo en Zonas › Generaciones.` });
     }
     for (const gym of gyms) {
         const trainers = (gym.trainers || []).filter((t) => t?.pokemons?.length);
@@ -145,6 +173,7 @@ export const getStats = async () => {
         },
         zones: zones.length,
         gyms: gyms.length,
+        species,
         warnings,
     };
 };
@@ -236,8 +265,8 @@ export const updateUser = async (id, patch, me) => {
     if (patch.items !== undefined) {
         const items = {};
         for (const [key, count] of Object.entries(patch.items || {})) {
-            if (!ITEMS[key]) throw new HttpError(400, `El objeto ${key} no existe`);
-            const n = int(count, ITEMS[key].name, 0, MAX_ITEM_STACK);
+            if (!allItems()[key]) throw new HttpError(400, `El objeto ${key} no existe`);
+            const n = int(count, allItems()[key].name, 0, MAX_ITEM_STACK);
             if (n > 0) items[key] = n;
         }
         user.items = items;
@@ -335,13 +364,29 @@ const zoneView = (zone, habitatSpecies, usersByZone, spawn = []) => ({
     generations: zoneGenerations(zone),
     rarity: zone.rarity || {},
     trainers: zone.trainers || [],
-    // Lo que sale ahora mismo (generaciones, rareza y hora aplicadas) con su probabilidad
-    spawn: spawnOdds(spawn).map(({ name, id, rarity, chance, generation }) => ({ name, id, rarity, chance, generation })),
+    // Lo que sale (generaciones y rareza aplicadas) con su probabilidad de día y de noche
+    spawn: spawnView(spawn),
     habitatSpecies: habitatSpecies.get(zone.habitat) || [],
     gym: zone.gym ? { _id: zone.gym._id, name: zone.gym.name, maxLevel: zone.gym.maxLevel } : null,
     requirements: zoneRequirements(zone),
     players: usersByZone.get(zone.name) || 0,
 });
+
+const spawnView = (table) => spawnOddsByTime(table).map(({ name, id, rarity, day, night, generation }) => ({ name, id, rarity, day, night, generation }));
+
+/**
+ * Vista previa de lo que saldría con estos datos sin guardar (el editor la pide al cambiar
+ * hábitat, lista propia, generaciones o rarezas). Devuelve { now: 'day' | 'night', spawn }.
+ */
+export const previewSpawn = async (body = {}) => {
+    const zone = {
+        habitat: typeof body.habitat === "string" ? body.habitat : "",
+        pokemon_species: Array.isArray(body.species) ? body.species.filter((n) => typeof n === "string").map((name) => ({ name })) : [],
+        generations: Array.isArray(body.generations) ? body.generations.map(Number).filter(Number.isInteger) : [1],
+        rarity: body.rarity && typeof body.rarity === "object" ? Object.fromEntries(Object.entries(body.rarity).filter(([, r]) => RARITIES[r])) : {},
+    };
+    return { now: timeOfDay(), spawn: spawnView(await spawnTable(zone)) };
+};
 
 export const listZones = async () => {
     const [zones, habitats, users] = await Promise.all([
@@ -444,7 +489,7 @@ export const updateZone = async (id, body) => {
         // La zona del usuario se guarda por nombre
         await User.updateMany({ zone: oldName }, { $set: { zone: data.name } });
         if (getSettings().startZone === oldName) {
-            await updateSettings({ startZone: data.name }, { items: ITEMS, zoneExists: (n) => Zone.exists({ name: n }) });
+            await updateSettings({ startZone: data.name }, { items: allItems(), zoneExists: (n) => Zone.exists({ name: n }) });
         }
     }
     return listZones();

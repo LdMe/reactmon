@@ -79,7 +79,7 @@ const Stadium = ({ onFinish }) => {
             <section className="panel stadium__intro">
                 <h1>Estadio</h1>
                 <p className="muted">Reta a otros entrenadores conectados. Se lucha con la vida llena y tus pokemon no pierden vida ni se debilitan.</p>
-                <div className="segmented" role="radiogroup" aria-label="Modo de los combates que propongas">
+                <div className="segmented full" role="radiogroup" aria-label="Modo de los combates que propongas">
                     {Object.entries(MODES).map(([value, label]) => (
                         <label key={value} className={mode === value ? "active" : ""}>
                             <input type="radio" name="pvp-mode" value={value} checked={mode === value} onChange={() => setMode(value)} />

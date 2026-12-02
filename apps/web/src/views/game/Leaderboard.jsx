@@ -29,11 +29,11 @@ const Leaderboard = ({ onFinish }) => {
                             <tr>
                                 <th>#</th>
                                 <th>Entrenador</th>
-                                <th title="Ligas ganadas">Ligas</th>
-                                <th title="Medallas">Medallas</th>
-                                <th title="Pokemon distintos capturados">Capturas</th>
-                                <th title="Victorias en el estadio">PvP</th>
-                                <th title="Mejor racha en la Torre de combate">Torre</th>
+                                <th title="Ligas ganadas"><span className="th-long">Ligas</span><span className="th-short" aria-hidden="true">Liga</span></th>
+                                <th title="Medallas"><span className="th-long">Medallas</span><span className="th-short" aria-hidden="true">Med.</span></th>
+                                <th title="Pokemon distintos capturados"><span className="th-long">Capturas</span><span className="th-short" aria-hidden="true">Capt.</span></th>
+                                <th title="Victorias en el estadio"><span className="th-long">PvP</span><span className="th-short" aria-hidden="true">PvP</span></th>
+                                <th title="Mejor racha en la Torre de combate"><span className="th-long">Torre</span><span className="th-short" aria-hidden="true">Torre</span></th>
                             </tr>
                         </thead>
                         <tbody>

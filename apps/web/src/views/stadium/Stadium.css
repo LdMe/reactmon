@@ -13,38 +13,6 @@
   }
 }
 
-/* Control segmentado (modo de los combates) */
-.segmented {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--radius);
-  background: var(--surface-muted);
-
-  label {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 40px;
-    border-radius: var(--radius-sm);
-    font-size: 0.9rem;
-    cursor: pointer;
-    transition: background-color 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  label.active {
-    background: var(--surface-solid);
-    box-shadow: var(--shadow-sm);
-  }
-
-  input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-
 .user-list {
   display: flex;
   flex-direction: column;

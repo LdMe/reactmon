@@ -4,12 +4,14 @@ import { getSettings } from './settings.js';
 import { eventMultiplierSync } from './events.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
 import evolutionController from './controllers/pokemon/evolutionController.js';
+import { gainXp, xpToNext } from './battle/experience.js';
 
 /**
  * Catálogo de objetos. `kind`:
- *   heal    cura `amount` PS (no a un pokemon debilitado)
+ *   heal    cura `amount` PS (0 = todos; no a un pokemon debilitado); con `cures`, también el estado
  *   cure    quita el estado alterado
- *   revive  revive con la mitad de los PS
+ *   revive  revive con `fraction` de los PS (la mitad si no se indica)
+ *   level   sube `levels` niveles (fuera de combate, sin pasar del nivel máximo del entrenador)
  *   ball    para capturar; `multiplier` sobre la probabilidad
  *   evolve  hace evolucionar a los pokemon que evolucionan con ese objeto. `trigger`:
  *           (ninguno)   piedras: evolución "use-item" con ese objeto
@@ -45,21 +47,107 @@ export const ITEMS = {
 
 export const MAX_ITEM_STACK = 99;
 
+/**
+ * Objetos creados desde el panel (Ajustes > customItems): { clave: { name, kind, ..., icon, price, description } }.
+ * Solo de los tipos que no dependen de datos de PokeAPI.
+ */
+export const CUSTOM_KINDS = ['heal', 'cure', 'revive', 'ball', 'level'];
+/** Iconos que se pueden elegir: sprites de objetos de PokeAPI (sprites/items/<nombre>.png). */
+export const ITEM_ICONS = [
+    'potion', 'super-potion', 'hyper-potion', 'max-potion', 'full-restore', 'fresh-water', 'soda-pop', 'lemonade',
+    'moomoo-milk', 'energy-powder', 'energy-root', 'heal-powder', 'revival-herb', 'berry-juice', 'sweet-heart',
+    'oran-berry', 'sitrus-berry', 'lum-berry', 'pecha-berry', 'cheri-berry', 'chesto-berry', 'rawst-berry', 'aspear-berry',
+    'antidote', 'burn-heal', 'ice-heal', 'awakening', 'paralyze-heal', 'full-heal', 'lava-cookie', 'old-gateau',
+    'revive', 'max-revive', 'rare-candy', 'exp-share', 'lucky-egg', 'soothe-bell',
+    'poke-ball', 'great-ball', 'ultra-ball', 'master-ball', 'safari-ball', 'net-ball', 'dive-ball', 'nest-ball',
+    'repeat-ball', 'timer-ball', 'luxury-ball', 'premier-ball', 'dusk-ball', 'heal-ball', 'quick-ball', 'cherish-ball',
+    'fire-stone', 'water-stone', 'thunder-stone', 'leaf-stone', 'moon-stone', 'sun-stone',
+    'nugget', 'big-pearl', 'star-piece', 'rare-bone',
+];
+
+/** Catálogo completo: el del juego más los creados en el panel. */
+export const allItems = () => ({ ...ITEMS, ...(getSettings().customItems || {}) });
+
+const text = (value, name, max, required = true) => {
+    const v = typeof value === 'string' ? value.trim() : '';
+    if (required && !v) throw new HttpError(400, `${name}: no puede estar vacío`);
+    if (v.length > max) throw new HttpError(400, `${name}: como mucho ${max} caracteres`);
+    return v;
+};
+const num = (value, name, min, max, integer = true) => {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) {
+        throw new HttpError(400, `${name}: tiene que ser un número entre ${min} y ${max}`);
+    }
+    return n;
+};
+
+/** Descripción automática según lo que hace (si no se escribe una). */
+export const describeItem = (item) => {
+    switch (item.kind) {
+        case 'heal': {
+            const hp = item.amount ? `Cura ${item.amount} PS` : 'Cura todos los PS';
+            return item.cures ? `${hp} y cualquier estado alterado.` : `${hp}.`;
+        }
+        case 'cure': return 'Cura cualquier estado alterado.';
+        case 'revive': return (item.fraction || 0.5) >= 1 ? 'Revive a un pokemon debilitado con todos sus PS.' : `Revive a un pokemon debilitado con el ${Math.round((item.fraction || 0.5) * 100)} % de sus PS.`;
+        case 'ball': return `Para capturar pokemon salvajes (×${item.multiplier} sobre una Poké Ball).`;
+        case 'level': return item.levels > 1 ? `Sube ${item.levels} niveles a un pokemon.` : 'Sube un nivel a un pokemon.';
+        default: return '';
+    }
+};
+
+/** Valida un objeto del panel y lo devuelve normalizado. */
+export const normalizeCustomItem = (body = {}) => {
+    const kind = String(body.kind || '');
+    if (!CUSTOM_KINDS.includes(kind)) throw new HttpError(400, 'Tipo de objeto no válido');
+    const icon = String(body.icon || '');
+    if (!ITEM_ICONS.includes(icon)) throw new HttpError(400, 'Icono no válido');
+    const item = { name: text(body.name, 'Nombre', 30), kind, icon, price: num(body.price, 'Precio', 1, 999999) };
+    if (kind === 'heal') {
+        item.amount = num(body.amount ?? 0, 'PS que cura', 0, 999);
+        item.cures = Boolean(body.cures);
+    }
+    if (kind === 'revive') item.fraction = num(body.fraction ?? 0.5, 'PS al revivir', 0.1, 1, false);
+    if (kind === 'ball') item.multiplier = num(body.multiplier ?? 1, 'Multiplicador de captura', 0.5, 255, false);
+    if (kind === 'level') item.levels = num(body.levels ?? 1, 'Niveles', 1, 10);
+    item.description = text(body.description, 'Descripción', 160, false) || describeItem(item);
+    item.custom = true;
+    return item;
+};
+
+/** Clave nueva a partir del nombre ("Bayas Mágicas" -> "custom-bayas-magicas"), sin repetir. */
+export const customItemKey = (name, taken) => {
+    const slug = String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'objeto';
+    let key = `custom-${slug}`;
+    for (let i = 2; taken[key]; i++) key = `custom-${slug}-${i}`;
+    return key;
+};
+
 /** Lo que recibe un usuario nuevo (o al reiniciar): se configura en Ajustes del panel de administración. */
 export const startingItems = () => ({ ...getSettings().startingItems });
 export const startingMoney = () => getSettings().startingMoney;
 
 /** Precio actual y si está a la venta (Ajustes > Tienda; si no, el del catálogo). */
 export const shopEntry = (key) => {
+    // Los creados en el panel guardan su precio en el propio objeto
+    if (getSettings().customItems?.[key]) {
+        const custom = getSettings().shop?.[key];
+        const item = getSettings().customItems[key];
+        return { price: item.price, enabled: custom?.enabled ?? true };
+    }
     const item = getItem(key);
     const custom = getSettings().shop?.[key];
     return { price: custom?.price ?? item.price, enabled: custom?.enabled ?? true };
 };
 
-/** Catálogo de la tienda con los precios actuales (solo lo que está a la venta). */
-export const shopCatalog = () => Object.entries(ITEMS)
-    .map(([key, item]) => ({ key, ...item, ...shopEntry(key) }))
-    .filter((item) => item.enabled);
+/** Todos los objetos con su precio actual, si están a la venta y su icono (mochila, combate, panel). */
+export const itemCatalog = () => Object.entries(allItems())
+    .map(([key, item]) => ({ key, icon: key, ...item, basePrice: item.price, ...shopEntry(key) }));
+
+/** Catálogo de la tienda (solo lo que está a la venta). */
+export const shopCatalog = () => itemCatalog().filter((item) => item.enabled);
 
 /** Dinero por debilitar a un rival y bonus por ganar un gimnasio. */
 const withMoneyMultiplier = (amount) => Math.round(amount * getSettings().multipliers.money * eventMultiplierSync('money'));
@@ -71,7 +159,7 @@ export const statusCaptureBonus = (status) =>
     (['sleep', 'freeze'].includes(status) ? 2 : ['paralysis', 'poison', 'burn'].includes(status) ? 1.5 : 1);
 
 export const getItem = (key) => {
-    const item = ITEMS[key];
+    const item = allItems()[key];
     if (!item) throw new HttpError(400, 'Ese objeto no existe');
     return item;
 };
@@ -117,10 +205,18 @@ export const applyHealingItem = (pokemon, key) => {
     const item = getItem(key);
     if (item.kind === 'heal') {
         if (pokemon.hp <= 0) throw new HttpError(409, `${pokemon.name} está debilitado`);
-        const amount = Math.min(item.amount, pokemon.maxHp - pokemon.hp);
-        if (amount <= 0) throw new HttpError(409, `${pokemon.name} ya tiene todos sus PS`);
+        const missing = pokemon.maxHp - pokemon.hp;
+        const amount = item.amount ? Math.min(item.amount, missing) : missing;
+        const cured = Boolean(item.cures && pokemon.status);
+        if (amount <= 0 && !cured) {
+            throw new HttpError(409, item.cures ? `${pokemon.name} ya está perfectamente` : `${pokemon.name} ya tiene todos sus PS`);
+        }
         pokemon.hp += amount;
-        return { type: 'item', item: key, itemName: item.name, pokemon: pokemon.name, amount, hp: pokemon.hp };
+        if (cured) {
+            pokemon.status = null;
+            pokemon.sleepTurns = 0;
+        }
+        return { type: 'item', item: key, itemName: item.name, pokemon: pokemon.name, amount, hp: pokemon.hp, ...(cured ? { cured: true } : {}) };
     }
     if (item.kind === 'cure') {
         if (pokemon.hp <= 0) throw new HttpError(409, `${pokemon.name} está debilitado`);
@@ -131,7 +227,7 @@ export const applyHealingItem = (pokemon, key) => {
     }
     if (item.kind === 'revive') {
         if (pokemon.hp > 0) throw new HttpError(409, `${pokemon.name} no está debilitado`);
-        pokemon.hp = Math.max(1, Math.floor(pokemon.maxHp / 2));
+        pokemon.hp = Math.max(1, Math.floor(pokemon.maxHp * (item.fraction || 0.5)));
         pokemon.status = null;
         pokemon.sleepTurns = 0;
         return { type: 'item', item: key, itemName: item.name, pokemon: pokemon.name, revived: true, hp: pokemon.hp };
@@ -150,7 +246,16 @@ export const useItemOutsideBattle = async (user, key, pokemonId) => {
     if (!pokemon || String(pokemon.owner) !== String(user._id)) throw new HttpError(404, 'Pokemon no encontrado');
 
     let event;
-    if (item.kind === 'evolve') {
+    if (item.kind === 'level') {
+        // Experiencia justa para subir `levels` niveles (sin pasar del máximo del entrenador)
+        const cap = Math.min(100, user.maxLevel ?? 100);
+        if (pokemon.level >= cap) throw new HttpError(409, `${pokemon.name} ya está en tu nivel máximo`);
+        let amount = -(pokemon.xp || 0);
+        for (let lvl = pokemon.level; lvl < Math.min(cap, pokemon.level + (item.levels || 1)); lvl++) amount += xpToNext(lvl);
+        const events = [];
+        await gainXp(pokemon._id, Math.max(1, amount), events);
+        event = { type: 'level-item', item: key, itemName: item.name, pokemon: pokemon.name, events: events.filter((e) => e.type !== 'xp') };
+    } else if (item.kind === 'evolve') {
         // La cadena se lee de nuevo: las guardadas en pokemon antiguos no tienen las ramas
         const fresh = await evolutionController.getEvolutions(pokemon).catch(() => null);
         if (fresh?.length) pokemon.evolutions = fresh;

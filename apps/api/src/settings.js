@@ -21,6 +21,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     leagueBadges: 0,
     // Por objeto: { price, enabled } (si falta, el precio del catálogo y a la venta)
     shop: {},
+    // Objetos creados en el panel (ver items.js)
+    customItems: {},
 });
 
 const settingsSchema = new Schema({
@@ -38,6 +40,7 @@ const merge = (data = {}) => ({
     multipliers: { ...DEFAULT_SETTINGS.multipliers, ...(data.multipliers || {}) },
     startingItems: data.startingItems ? { ...data.startingItems } : { ...DEFAULT_SETTINGS.startingItems },
     shop: { ...(data.shop || {}) },
+    customItems: { ...(data.customItems || {}) },
 });
 
 export const getSettings = () => current;
@@ -104,6 +107,8 @@ export const updateSettings = async (patch, { items, zoneExists }) => {
         }
         next.shop = shop;
     }
+    // Ya validados por items.js (normalizeCustomItem)
+    if (patch.customItems !== undefined) next.customItems = { ...patch.customItems };
     await SettingsModel.updateOne({ _id: 'game' }, { $set: { data: next } }, { upsert: true });
     current = next;
     return current;

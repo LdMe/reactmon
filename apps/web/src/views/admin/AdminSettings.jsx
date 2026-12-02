@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Coins, Gauge, RotateCcw, Save, Store, UserPlus } from "lucide-react";
+import { Gauge, RotateCcw, Save, UserPlus } from "lucide-react";
 import adminApi from "../../utils/api/admin";
 import ItemIcon from "../game/ItemIcon";
 import { useAction, useAdmin } from "./adminUtils";
@@ -11,7 +11,7 @@ const MULTIPLIERS = [
     { key: "capture", label: "Captura", hint: "Probabilidad de capturar con cualquier ball" },
 ];
 
-/** Ajustes del juego: jugadores nuevos, progresión, multiplicadores y tienda. */
+/** Ajustes del juego: jugadores nuevos, progresión y multiplicadores (la tienda tiene su pestaña). */
 const AdminSettings = () => {
     const { data, reload } = useAdmin();
     const [form, setForm] = useState(null);
@@ -27,15 +27,13 @@ const AdminSettings = () => {
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
     const setMultiplier = (key) => (value) => setForm((f) => ({ ...f, multipliers: { ...f.multipliers, [key]: value } }));
     const setStarting = (key, value) => setForm((f) => ({ ...f, startingItems: { ...f.startingItems, [key]: value } }));
-    const shopOf = (item) => ({ price: item.price, enabled: true, ...(form.shop?.[item.key] || {}) });
-    const setShop = (item, changes) => setForm((f) => ({ ...f, shop: { ...f.shop, [item.key]: { ...shopOf(item), ...changes } } }));
 
     const save = async () => {
-        // Solo se guardan en la tienda los objetos que cambian respecto al catálogo
-        const shop = Object.fromEntries(items
-            .map((item) => [item.key, shopOf(item)])
-            .filter(([key, entry]) => entry.enabled === false || entry.price !== items.find((i) => i.key === key).price));
-        const saved = await run(adminApi.saveSettings({ ...form, shop }), "Ajustes guardados");
+        // La tienda y los objetos propios se guardan en su pestaña
+        const rest = { ...form };
+        delete rest.shop;
+        delete rest.customItems;
+        const saved = await run(adminApi.saveSettings(rest), "Ajustes guardados");
         if (saved) reload("settings");
     };
 
@@ -59,7 +57,7 @@ const AdminSettings = () => {
                 <div className="bag-grid">
                     {items.map((item) => (
                         <label key={item.key} className="bag-item">
-                            <span className={"item-icon kind-" + item.kind}><ItemIcon kind={item.kind} size={20} /></span>
+                            <span className={"item-icon kind-" + item.kind}><ItemIcon item={item} size={20} /></span>
                             <span>{item.name}</span>
                             <NumberInput value={form.startingItems?.[item.key] || 0} min={0} max={99}
                                 onChange={(n) => setStarting(item.key, Math.max(0, Math.min(99, Number(n) || 0)))} aria-label={`${item.name} al empezar`} />
@@ -96,31 +94,6 @@ const AdminSettings = () => {
                 <button type="button" className="btn-ghost" onClick={() => set("multipliers")({ xp: 1, money: 1, capture: 1 })}>
                     <RotateCcw size={16} aria-hidden="true" /> Multiplicadores a ×1
                 </button>
-            </section>
-
-            <section className="panel admin-form">
-                <h2><Store size={20} aria-hidden="true" /> Tienda</h2>
-                <p className="muted small">Precio y si se vende. Los jugadores pueden seguir usando lo que ya tengan.</p>
-                <ul className="shop-admin">
-                    {items.map((item) => {
-                        const entry = shopOf(item);
-                        return (
-                            <li key={item.key} className={entry.enabled ? "" : "off"}>
-                                <span className={"item-icon kind-" + item.kind}><ItemIcon kind={item.kind} size={20} /></span>
-                                <span className="shop-admin__name"><strong>{item.name}</strong><small className="muted">{item.description}</small></span>
-                                <label className="shop-admin__price">
-                                    <Coins size={14} aria-hidden="true" />
-                                    <NumberInput value={entry.price} min={0} max={999999} onChange={(price) => setShop(item, { price: Number(price) || 0 })} aria-label={`Precio de ${item.name}`} />
-                                    {entry.price !== item.price && <small className="muted">antes {item.price}</small>}
-                                </label>
-                                <label className="switch">
-                                    <input type="checkbox" checked={entry.enabled} onChange={(e) => setShop(item, { enabled: e.target.checked })} />
-                                    <span>{entry.enabled ? "A la venta" : "No se vende"}</span>
-                                </label>
-                            </li>
-                        );
-                    })}
-                </ul>
             </section>
 
             <div className="settings-save">

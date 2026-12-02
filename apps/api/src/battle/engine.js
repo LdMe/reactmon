@@ -84,12 +84,12 @@ const HITS_INVULNERABLE = {
     dig: ['earthquake', 'magnitude', 'fissure'],
     dive: ['surf', 'whirlpool'],
 };
-const RECHARGE_MOVES = ['hyper-beam', 'giga-impact', 'blast-burn', 'hydro-cannon', 'frenzy-plant', 'rock-wrecker'];
-const SELF_KO_MOVES = ['self-destruct', 'explosion'];
-const PROTECT_MOVES = ['protect', 'detect'];
-const FLEE_MOVES = ['teleport', 'roar', 'whirlwind'];
-const WEATHER_MOVES = { 'rain-dance': 'rain', 'sunny-day': 'sun', sandstorm: 'sandstorm', hail: 'hail' };
-const SCREEN_MOVES = { reflect: 'reflect', 'light-screen': 'lightScreen', safeguard: 'safeguard', mist: 'mist' };
+export const RECHARGE_MOVES = ['hyper-beam', 'giga-impact', 'blast-burn', 'hydro-cannon', 'frenzy-plant', 'rock-wrecker'];
+export const SELF_KO_MOVES = ['self-destruct', 'explosion'];
+export const PROTECT_MOVES = ['protect', 'detect'];
+export const FLEE_MOVES = ['teleport', 'roar', 'whirlwind'];
+export const WEATHER_MOVES = { 'rain-dance': 'rain', 'sunny-day': 'sun', sandstorm: 'sandstorm', hail: 'hail' };
+export const SCREEN_MOVES = { reflect: 'reflect', 'light-screen': 'lightScreen', safeguard: 'safeguard', mist: 'mist' };
 /** Tipos a los que no daña el clima. */
 const WEATHER_IMMUNE = { sandstorm: ['rock', 'ground', 'steel'], hail: ['ice'] };
 const VOLATILE_AILMENTS = ['confusion', 'trap', 'leech-seed', 'yawn', 'ingrain', 'nightmare', 'perish-song', 'disable', 'no-type-immunity'];

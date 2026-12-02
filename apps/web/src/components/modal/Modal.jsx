@@ -1,8 +1,13 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import "./Modal.css"
 
-/** Ventana modal: se cierra con el botón, al tocar fuera o con Escape. */
+/**
+ * Ventana modal: se cierra con el botón, al tocar fuera o con Escape.
+ * Se pinta en <body> (portal): dentro de un panel con backdrop-filter o transform, `position: fixed`
+ * quedaría relativo a ese panel y la ventana saldría recortada.
+ */
 const Modal = ({ children, onClose }) => {
     useEffect(() => {
         const onKey = (e) => e.key === "Escape" && onClose?.();
@@ -10,7 +15,7 @@ const Modal = ({ children, onClose }) => {
         return () => window.removeEventListener("keydown", onKey);
     }, [onClose]);
 
-    return (
+    return createPortal(
         <div className="modal" onClick={onClose} role="dialog" aria-modal="true">
             <div className="modal-body" onClick={(e) => e.stopPropagation()}>
                 <button onClick={onClose} className="close-button btn-ghost" aria-label="Cerrar">
@@ -18,7 +23,8 @@ const Modal = ({ children, onClose }) => {
                 </button>
                 {children}
             </div>
-        </div>
+        </div>,
+        document.body,
     )
 }
 

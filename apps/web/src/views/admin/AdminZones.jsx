@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Map as MapIcon, Plus, Save, Shield, Trash2, Users, Lock, Leaf, UserPlus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Map as MapIcon, Plus, Save, Shield, Trash2, Users, Lock, Leaf, UserPlus, X, Sun, Moon } from "lucide-react";
 import Modal from "../../components/modal/Modal";
 import adminApi from "../../utils/api/admin";
-import { useAction, useAdmin, zoneImage, speciesLabel } from "./adminUtils";
+import { useAction, useAdmin, zoneImage, speciesLabel, useUnsaved, confirmDiscard } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
 import SpeciesPicker from "./SpeciesPicker";
+import Sprite from "../../components/pokemon/Sprite";
 
 const EMPTY_ZONE = {
     name: "", description: "", image: "", habitat: "", species: [],
@@ -22,25 +23,45 @@ const requirementText = (zone) => {
     return parts.join(" · ") || "Libre";
 };
 
-const ZoneForm = ({ zone, onSaved, onDeleted }) => {
+const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
     const { data, goTo } = useAdmin();
     const allGenerations = useMemo(() => (data.catalog?.generations || []).map((g) => g.number), [data.catalog]);
     const initial = (z) => (z ? { ...EMPTY_ZONE, ...z } : { ...EMPTY_ZONE, generations: allGenerations });
+    const original = useMemo(() => ({ ...initial(zone), ownList: Boolean(zone?.species?.length) }), [zone, allGenerations]); // eslint-disable-line react-hooks/exhaustive-deps
     const [form, setForm] = useState(initial(zone));
     const [ownList, setOwnList] = useState(Boolean(zone?.species?.length));
+    const dirty = useUnsaved({ ...form, ownList }, original, onDraft);
+    // Sin imagen propia, la imagen sale del nombre: al renombrar se conserva la que tenía
+    const imageFor = (f) => f.image || (zone && !zone.image && f.name !== zone.name ? zoneImage(zone) : "");
+    const discard = () => { setForm(initial(zone)); setOwnList(Boolean(zone?.species?.length)); };
     const [trainerPicking, setTrainerPicking] = useState(null);
-    const [dirty, setDirty] = useState(false);
+    // Vista previa de lo que sale con los cambios sin guardar (de día y de noche)
+    const [preview, setPreview] = useState({ now: null, spawn: zone?.spawn || [], loading: false });
+    const [time, setTime] = useState(null);
     const [run, busy] = useAction();
     useEffect(() => {
         setForm(initial(zone));
         setOwnList(Boolean(zone?.species?.length));
-        setDirty(false);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [zone]);
+    const previewKey = JSON.stringify([form.habitat, ownList ? form.species : [], form.generations, form.rarity]);
+    useEffect(() => {
+        let cancelled = false;
+        setPreview((p) => ({ ...p, loading: true }));
+        const timer = setTimeout(async () => {
+            const result = await adminApi.previewZone({
+                habitat: form.habitat, species: ownList ? form.species : [], generations: form.generations, rarity: form.rarity,
+            });
+            if (!cancelled && !result?.error) setPreview({ now: result.now, spawn: result.spawn, loading: false });
+        }, 300);
+        return () => { cancelled = true; clearTimeout(timer); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [previewKey]);
+    const shownTime = time || preview.now || "day";
     const rarities = data.catalog?.rarities || [];
     const rarityLabel = (key) => rarities.find((r) => r.key === key)?.label || key;
 
-    const set = (key) => (value) => { setForm((f) => ({ ...f, [key]: value })); if (["species", "habitat", "generations"].includes(key)) setDirty(true); };
+    const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
     const setWild = (key) => (value) => setForm((f) => ({ ...f, wildLevel: { ...f.wildLevel, [key]: value } }));
     const toggleGeneration = (n) => set("generations")(form.generations.includes(n) ? form.generations.filter((g) => g !== n) : [...form.generations, n].sort());
     const setRarity = (name, tier) => setForm((f) => {
@@ -49,12 +70,11 @@ const ZoneForm = ({ zone, onSaved, onDeleted }) => {
         return { ...f, rarity };
     });
     const setTrainer = (i, changes) => setForm((f) => ({ ...f, trainers: f.trainers.map((t, j) => (j === i ? { ...t, ...changes } : t)) }));
-    const zoneSpeciesNames = (form.spawn || []).map((e) => e.name);
+    const zoneSpeciesNames = preview.spawn.map((e) => e.name);
     const habitats = data.habitats || [];
     const habitat = habitats.find((h) => h.name === form.habitat);
     const speciesByName = useMemo(() => new Map((data.species || []).map((s) => [s.name, s])), [data.species]);
     const toggleSpecies = (s) => {
-        setDirty(true);
         setForm((f) => ({
             ...f,
             species: f.species.includes(s.name) ? f.species.filter((n) => n !== s.name) : [...f.species, s.name],
@@ -63,7 +83,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted }) => {
 
     const save = async () => {
         const body = {
-            name: form.name, description: form.description, image: form.image, habitat: form.habitat,
+            name: form.name, description: form.description, image: imageFor(form), habitat: form.habitat,
             species: ownList ? form.species : [],
             requiredLevel: form.requiredLevel || null, requiredBadges: form.requiredBadges || 0,
             wildLevel: { min: form.wildLevel.min || null, max: form.wildLevel.max || null },
@@ -81,7 +101,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted }) => {
 
     return (
         <form className="panel admin-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
-            <div className="zone-preview" style={{ backgroundImage: `url("${zoneImage({ ...form, name: form.name || "nueva" })}")` }}>
+            <div className="zone-preview" style={{ backgroundImage: `url("${zoneImage({ ...form, image: imageFor(form), name: form.name || "nueva" })}")` }}>
                 <div>
                     <h2>{form.name || "Zona nueva"}</h2>
                     {zone && <span className="chip"><Users size={13} aria-hidden="true" /> {zone.players === 1 ? "1 jugador aquí" : `${zone.players} jugadores aquí`}</span>}
@@ -95,7 +115,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted }) => {
                         <input type="text" value={form.name} onChange={(e) => set("name")(e.target.value)} required maxLength={60} />
                     </Field>
                     <Field label="Imagen" hint="URL o ruta (/mi-zona.png). Vacía: /nombre-de-la-zona.png">
-                        <input type="text" value={form.image} onChange={(e) => set("image")(e.target.value)} placeholder={zoneImage({ name: form.name || "nueva" })} />
+                        <input type="text" value={form.image} onChange={(e) => set("image")(e.target.value)} placeholder={zone && !zone.image ? zoneImage(zone) : zoneImage({ name: form.name || "nueva" })} />
                     </Field>
                     <Field label="Descripción" wide>
                         <textarea rows={2} value={form.description} onChange={(e) => set("description")(e.target.value)} maxLength={300}
@@ -174,7 +194,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted }) => {
                                 const s = speciesByName.get(name);
                                 return (
                                     <span key={name} className="species-chip">
-                                        {s?.sprite && <img src={s.sprite} alt="" loading="lazy" />}
+                                        <Sprite src={s?.sprite || null} id={s?.id} loading="lazy" />
                                         {speciesLabel(name)}
                                         <button type="button" className="btn-ghost" onClick={() => toggleSpecies({ name })} aria-label={`Quitar ${name}`}>×</button>
                                     </span>
@@ -188,26 +208,38 @@ const ZoneForm = ({ zone, onSaved, onDeleted }) => {
                     </>
                 )}
 
-                <div className="spawn-table">
+                <div className={"spawn-table" + (preview.loading ? " loading" : "")}>
                     <div className="admin-section-head">
                         <h3>Qué sale y con qué probabilidad</h3>
-                        <small className="muted">Ahora mismo (cambia de día a noche)</small>
+                        <div className="segmented" role="radiogroup" aria-label="Momento del día">
+                            {[["day", "Día", Sun], ["night", "Noche", Moon]].map(([key, label, Icon]) => (
+                                <button key={key} type="button" role="radio" aria-checked={shownTime === key} className={shownTime === key ? "active" : ""} onClick={() => setTime(key)}>
+                                    <Icon size={15} aria-hidden="true" /> {label}{preview.now === key && <small>ahora</small>}
+                                </button>
+                            ))}
+                        </div>
                     </div>
-                    {dirty && <p className="form-note">Guarda para recalcular la lista con los cambios de especies, hábitat o generaciones.</p>}
-                    {!dirty && (form.spawn || []).length === 0 && <p className="form-note warn">Sin especies: en esta zona no saldrán salvajes.</p>}
+                    <p className="muted small">De 7:00 a 21:00 es de día. De noche salen más fantasma y siniestro; de día, más bicho. Se actualiza al cambiar el hábitat, la lista, las generaciones o las rarezas, sin guardar.</p>
+                    {!preview.loading && preview.spawn.length === 0 && <p className="form-note warn">Sin especies: en esta zona no saldrán salvajes.</p>}
                     <ul>
-                        {(form.spawn || []).slice().sort((x, y) => y.chance - x.chance).map((entry) => {
+                        {preview.spawn.slice().sort((x, y) => y[shownTime] - x[shownTime] || x.id - y.id).map((entry) => {
                             const s = speciesByName.get(entry.name);
                             const custom = form.rarity[entry.name];
+                            const other = shownTime === "day" ? entry.night : entry.day;
+                            const change = entry[shownTime] / (other || 1);
                             return (
                                 <li key={entry.name} className={"spawn-row rarity-" + (custom || entry.rarity)}>
-                                    {s?.sprite ? <img src={s.sprite} alt="" loading="lazy" /> : <span className="species-option__noimg">?</span>}
+                                    <Sprite src={s?.sprite || null} id={s?.id ?? entry.id} loading="lazy" />
                                     <span className="spawn-row__name">{speciesLabel(entry.name)}<small>#{entry.id} · gen. {entry.generation}</small></span>
                                     <select value={custom || ""} onChange={(e) => setRarity(entry.name, e.target.value)} aria-label={`Rareza de ${entry.name}`}>
                                         <option value="">Auto ({rarityLabel(entry.rarity)})</option>
                                         {rarities.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
                                     </select>
-                                    <strong className="spawn-row__chance">{percent(entry.chance)}</strong>
+                                    <strong className="spawn-row__chance" title={`De día ${percent(entry.day)} · de noche ${percent(entry.night)}`}>
+                                        {percent(entry[shownTime])}
+                                        {change > 1.3 && <small className="up">▲</small>}
+                                        {change < 0.77 && <small className="down">▼</small>}
+                                    </strong>
                                 </li>
                             );
                         })}
@@ -234,7 +266,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted }) => {
                                     const s = speciesByName.get(name);
                                     return (
                                         <span key={name} className="species-chip">
-                                            {s?.sprite && <img src={s.sprite} alt="" loading="lazy" />}
+                                            <Sprite src={s?.sprite || null} id={s?.id} loading="lazy" />
                                             {speciesLabel(name)}
                                             <button type="button" className="btn-ghost" onClick={() => setTrainer(i, { species: trainer.species.filter((n) => n !== name) })} aria-label={`Quitar ${name}`}><X size={14} /></button>
                                         </span>
@@ -261,9 +293,11 @@ const ZoneForm = ({ zone, onSaved, onDeleted }) => {
                 )}
             </fieldset>
 
-            <div className="form-actions">
+            <div className={"form-actions" + (dirty ? " dirty" : "")}>
+                {dirty && <span className="form-actions__note">Cambios sin guardar</span>}
                 <button type="submit" className="btn-primary" disabled={busy}><Save size={16} aria-hidden="true" /> {zone ? "Guardar cambios" : "Crear zona"}</button>
-                {zone && (
+                {dirty && zone && <button type="button" className="btn-ghost" onClick={discard}>Descartar</button>}
+                {zone && !dirty && (
                     <ConfirmButton onConfirm={remove} disabled={busy} icon={Trash2}
                         confirmText={zone.players ? `Sus ${zone.players} jugadores irán a la zona inicial. ¿Borrar?` : "¿Borrar la zona?"}>
                         Borrar zona
@@ -283,8 +317,20 @@ const AdminZones = ({ focusId }) => {
     const [creating, setCreating] = useState(false);
     useEffect(() => { if (focusId) setSelectedId(focusId); }, [focusId]);
     const selected = zones.find((z) => z._id === selectedId) || null;
+    // Borrador del formulario abierto: la lista enseña los cambios antes de guardar
+    const [draft, setDraft] = useState(null);
+    const open = (id, isNew = false) => {
+        if (!confirmDiscard(draft)) return;
+        setDraft(null);
+        setSelectedId(id);
+        setCreating(isNew);
+    };
+    const withDraft = (zone) => (draft && zone._id === selectedId && !creating
+        ? { ...zone, name: draft.name || zone.name, image: draft.image || zone.image || zoneImage(zone), unsaved: true }
+        : zone);
 
     const afterSave = (list, name) => {
+        setDraft(null);
         reload("zones", "gyms", "settings");
         const saved = list.find((z) => z.name === name);
         setCreating(false);
@@ -302,18 +348,26 @@ const AdminZones = ({ focusId }) => {
         <div className="panel admin-list">
             <div className="admin-section-head">
                 <h2>Zonas <span className="chip">{zones.length}</span></h2>
-                <button type="button" className="btn-accent" onClick={() => { setCreating(true); setSelectedId(null); }}>
+                <button type="button" className="btn-accent" onClick={() => open(null, true)}>
                     <Plus size={16} aria-hidden="true" /> Nueva
                 </button>
             </div>
             <p className="muted small">El orden es el de la lista de zonas del juego.</p>
             <ul>
-                {zones.map((zone, index) => (
+                {creating && (
+                    <li className="admin-row active">
+                        <span className="admin-row__main">
+                            <span className="admin-row__thumb icon"><Plus size={20} aria-hidden="true" /></span>
+                            <span className="admin-row__text"><strong>{draft?.name || "Zona nueva"}</strong><small>Sin crear todavía</small></span>
+                        </span>
+                    </li>
+                )}
+                {zones.map(withDraft).map((zone, index) => (
                     <li key={zone._id} className={"admin-row" + (zone._id === selectedId ? " active" : "")}>
-                        <button type="button" className="admin-row__main" onClick={() => { setSelectedId(zone._id); setCreating(false); }}>
+                        <button type="button" className="admin-row__main" onClick={() => zone._id !== selectedId && open(zone._id)}>
                             <img className="admin-row__thumb" src={zoneImage(zone)} alt="" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
                             <span className="admin-row__text">
-                                <strong>{zone.name}</strong>
+                                <strong>{zone.name} {zone.unsaved && <span className="unsaved-dot" title="Cambios sin guardar" aria-label="Cambios sin guardar" />}</strong>
                                 <small>
                                     {zone.gym ? <><Shield size={12} aria-hidden="true" /> {zone.gym.name}</> : "Sin gimnasio"}
                                     {" · "}<Lock size={12} aria-hidden="true" /> {requirementText(zone)}
@@ -332,13 +386,13 @@ const AdminZones = ({ focusId }) => {
     );
 
     const detail = creating || selected
-        ? <ZoneForm key={selected?._id || "new"} zone={creating ? null : selected} onSaved={afterSave}
+        ? <ZoneForm key={selected?._id || "new"} zone={creating ? null : selected} onSaved={afterSave} onDraft={setDraft}
             onDeleted={() => { reload("zones", "gyms"); setSelectedId(null); }} />
         : <EmptyDetail icon={MapIcon} title="Elige una zona" text="O crea una nueva: nombre, de dónde salen los salvajes y qué hace falta para entrar." />;
 
     return (
         <MasterDetail list={list} detail={detail} selected={Boolean(creating || selected)}
-            onBack={() => { setSelectedId(null); setCreating(false); }} backLabel="Todas las zonas" />
+            onBack={() => open(null)} backLabel="Todas las zonas" />
     );
 };
 

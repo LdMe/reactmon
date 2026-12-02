@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { getShop } from "../../utils/api/game";
+import { getItems } from "../../utils/api/game";
+import ItemIcon from "../../views/game/ItemIcon";
 
 let catalogCache = null;
 
@@ -14,7 +15,7 @@ const BattleBag = ({ mode, bag, team, disabled, onCapture, onUseItem, onClose })
 
     useEffect(() => {
         if (catalogCache) return;
-        getShop().then((data) => {
+        getItems().then((data) => {
             if (data.error) return;
             catalogCache = Object.fromEntries(data.map((i) => [i.key, i]));
             setCatalog(catalogCache);
@@ -29,6 +30,7 @@ const BattleBag = ({ mode, bag, team, disabled, onCapture, onUseItem, onClose })
         const kind = catalog[item]?.kind;
         if (kind === "revive") return pokemon.hp === 0;
         if (kind === "cure") return pokemon.hp > 0 && pokemon.status;
+        if (catalog[item]?.cures && pokemon.hp > 0 && pokemon.status) return true;
         return pokemon.hp > 0 && pokemon.hp < pokemon.maxHp;
     };
 
@@ -41,9 +43,9 @@ const BattleBag = ({ mode, bag, team, disabled, onCapture, onUseItem, onClose })
                 <p className="move back">{mode === "balls" ? "No te quedan Poké Balls." : "No tienes objetos que usar."}</p>}
             {!item && available.map(([key, count]) => (
                 <button key={key} className="move" disabled={disabled}
-                    onClick={() => (mode === "balls" ? onCapture(key) : setItem(key))}>
-                    <strong>{catalog[key].name}</strong>
-                    <small>× {count}</small>
+                    onClick={() => (mode === "balls" ? onCapture(key) : setItem(key))} title={catalog[key].description}>
+                    <span className="move__item"><ItemIcon item={{ key, ...catalog[key] }} size={18} /><strong>{catalog[key].name}</strong></span>
+                    <small>× {count} · {catalog[key].description}</small>
                 </button>
             ))}
             {item && team.filter(canUseOn).map((pokemon) => (

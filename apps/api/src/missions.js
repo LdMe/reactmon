@@ -5,7 +5,7 @@
  * user.missions = { date: 'AAAA-MM-DD', list: [{ id, kind, type?, goal, progress, reward: { money, items }, claimed }] }
  */
 import HttpError from './utils/httpError.js';
-import { addItems, ITEMS, MAX_ITEM_STACK, countOf } from './items.js';
+import { addItems, allItems, MAX_ITEM_STACK, countOf } from './items.js';
 
 const TIME_ZONE = process.env.GAME_TZ || 'Europe/Madrid';
 export const todayKey = (now = new Date()) =>
@@ -69,7 +69,7 @@ export const missionView = (mission) => ({
     ...mission,
     title: missionTitle(mission),
     done: mission.progress >= mission.goal,
-    rewardItems: Object.entries(mission.reward.items || {}).map(([key, qty]) => ({ key, name: ITEMS[key]?.name || key, qty })),
+    rewardItems: Object.entries(mission.reward.items || {}).map(([key, qty]) => ({ key, name: allItems()[key]?.name || key, qty })),
 });
 
 /**

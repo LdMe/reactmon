@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Crown, Plus, Save, Shield, Trash2, UserPlus, X, MapPin } from "lucide-react";
 import adminApi from "../../utils/api/admin";
 import Modal from "../../components/modal/Modal";
-import { useAction, useAdmin, speciesLabel } from "./adminUtils";
+import { useAction, useAdmin, speciesLabel, useUnsaved, confirmDiscard } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
 import SpeciesPicker from "./SpeciesPicker";
+import Sprite from "../../components/pokemon/Sprite";
 
 const MAX_TEAM = 6;
 const EMPTY_GYM = { name: "", maxLevel: 10, types: [], zone: null, trainers: [], league: false };
@@ -29,7 +30,7 @@ const TrainerCard = ({ trainer, index, total, isLeader, speciesById, onChange, o
                     const s = speciesById.get(p.id);
                     return (
                         <li key={i}>
-                            {s?.sprite ? <img src={s.sprite} alt="" loading="lazy" /> : <span className="species-option__noimg">?</span>}
+                            <Sprite src={s?.sprite || null} id={s?.id} loading="lazy" />
                             <span className="trainer-team__name">{speciesLabel(s?.name || p.name)}</span>
                             <label>
                                 <span>Nv.</span>
@@ -49,12 +50,14 @@ const TrainerCard = ({ trainer, index, total, isLeader, speciesById, onChange, o
     );
 };
 
-const GymForm = ({ gym, onSaved, onDeleted }) => {
+const GymForm = ({ gym, onSaved, onDeleted, onDraft }) => {
     const { data } = useAdmin();
-    const [form, setForm] = useState(gym ? { ...gym, zone: gym.zone?._id || null } : EMPTY_GYM);
+    const original = useMemo(() => (gym ? { ...gym, zone: gym.zone?._id || null } : EMPTY_GYM), [gym]);
+    const [form, setForm] = useState(original);
     const [picking, setPicking] = useState(null); // índice del entrenador al que se añade un pokemon
     const [run, busy] = useAction();
-    useEffect(() => { setForm(gym ? { ...gym, zone: gym.zone?._id || null } : EMPTY_GYM); }, [gym]);
+    useEffect(() => { setForm(original); }, [original]);
+    const dirty = useUnsaved(form, original, onDraft);
 
     const speciesById = useMemo(() => new Map((data.species || []).map((s) => [s.id, s])), [data.species]);
     const zones = data.zones || [];
@@ -151,9 +154,11 @@ const GymForm = ({ gym, onSaved, onDeleted }) => {
                 )}
             </fieldset>
 
-            <div className="form-actions">
+            <div className={"form-actions" + (dirty ? " dirty" : "")}>
+                {dirty && <span className="form-actions__note">Cambios sin guardar</span>}
                 <button type="submit" className="btn-primary" disabled={busy}><Save size={16} aria-hidden="true" /> {gym ? "Guardar cambios" : "Crear gimnasio"}</button>
-                {gym && <ConfirmButton onConfirm={remove} disabled={busy} icon={Trash2} confirmText="¿Borrar el gimnasio?">Borrar gimnasio</ConfirmButton>}
+                {dirty && gym && <button type="button" className="btn-ghost" onClick={() => setForm(original)}>Descartar</button>}
+                {gym && !dirty && <ConfirmButton onConfirm={remove} disabled={busy} icon={Trash2} confirmText="¿Borrar el gimnasio?">Borrar gimnasio</ConfirmButton>}
             </div>
 
             {pickingTrainer && (
@@ -176,8 +181,21 @@ const AdminGyms = ({ focusId }) => {
     useEffect(() => { if (focusId) setSelectedId(focusId); }, [focusId]);
     const selected = gyms.find((g) => g._id === selectedId) || null;
     const speciesById = useMemo(() => new Map((data.species || []).map((s) => [s.id, s])), [data.species]);
+    // Borrador del formulario abierto: la lista enseña los cambios antes de guardar
+    const [draft, setDraft] = useState(null);
+    const open = (id, isNew = false) => {
+        if (!confirmDiscard(draft)) return;
+        setDraft(null);
+        setSelectedId(id);
+        setCreating(isNew);
+    };
+    const withDraft = (gym) => (draft && gym._id === selectedId && !creating
+        ? { ...gym, name: draft.name || gym.name, maxLevel: draft.maxLevel, league: draft.league, trainers: draft.trainers,
+            zone: draft.league ? null : (data.zones || []).find((z) => z._id === draft.zone) || null, unsaved: true }
+        : gym);
 
     const afterSave = (list, name) => {
+        setDraft(null);
         reload("gyms", "zones");
         const saved = list.find((g) => g.name === name);
         setCreating(false);
@@ -188,23 +206,31 @@ const AdminGyms = ({ focusId }) => {
         <div className="panel admin-list">
             <div className="admin-section-head">
                 <h2>Gimnasios <span className="chip">{gyms.length}</span></h2>
-                <button type="button" className="btn-accent" onClick={() => { setCreating(true); setSelectedId(null); }}>
+                <button type="button" className="btn-accent" onClick={() => open(null, true)}>
                     <Plus size={16} aria-hidden="true" /> Nuevo
                 </button>
             </div>
             <ul>
-                {gyms.map((gym) => {
+                {creating && (
+                    <li className="admin-row active">
+                        <span className="admin-row__main">
+                            <span className="admin-row__thumb icon"><Plus size={20} aria-hidden="true" /></span>
+                            <span className="admin-row__text"><strong>{draft?.name || "Gimnasio nuevo"}</strong><small>Sin crear todavía</small></span>
+                        </span>
+                    </li>
+                )}
+                {gyms.map(withDraft).map((gym) => {
                     const leader = gym.trainers.at(-1);
                     const ace = leader?.pokemons.at(-1);
                     const playable = (gym.zone || gym.league) && gym.trainers.length > 0;
                     return (
                         <li key={gym._id} className={"admin-row" + (gym._id === selectedId ? " active" : "") + (playable ? "" : " warn")}>
-                            <button type="button" className="admin-row__main" onClick={() => { setSelectedId(gym._id); setCreating(false); }}>
-                                {ace && speciesById.get(ace.id)?.sprite
-                                    ? <img className="admin-row__thumb sprite" src={speciesById.get(ace.id).sprite} alt="" loading="lazy" />
+                            <button type="button" className="admin-row__main" onClick={() => gym._id !== selectedId && open(gym._id)}>
+                                {ace
+                                    ? <Sprite className="admin-row__thumb sprite" src={speciesById.get(ace.id)?.sprite || null} id={ace.id} loading="lazy" />
                                     : <span className="admin-row__thumb icon"><Shield size={20} aria-hidden="true" /></span>}
                                 <span className="admin-row__text">
-                                    <strong>{gym.name} {gym.league && <span className="chip">Liga</span>}</strong>
+                                    <strong>{gym.name} {gym.league && <span className="chip">Liga</span>} {gym.unsaved && <span className="unsaved-dot" title="Cambios sin guardar" aria-label="Cambios sin guardar" />}</strong>
                                     <small>
                                         Nivel {gym.maxLevel} · {gym.trainers.length} entrenador{gym.trainers.length === 1 ? "" : "es"}
                                         {" · "}<MapPin size={12} aria-hidden="true" /> {gym.zone?.name || "sin zona"}
@@ -219,13 +245,13 @@ const AdminGyms = ({ focusId }) => {
     );
 
     const detail = creating || selected
-        ? <GymForm key={selected?._id || "new"} gym={creating ? null : selected} onSaved={afterSave}
+        ? <GymForm key={selected?._id || "new"} gym={creating ? null : selected} onSaved={afterSave} onDraft={setDraft}
             onDeleted={() => { reload("gyms", "zones"); setSelectedId(null); }} />
         : <EmptyDetail icon={Shield} title="Elige un gimnasio" text="O crea uno nuevo: zona, nivel y los entrenadores con sus pokemon." />;
 
     return (
         <MasterDetail list={list} detail={detail} selected={Boolean(creating || selected)}
-            onBack={() => { setSelectedId(null); setCreating(false); }} backLabel="Todos los gimnasios" />
+            onBack={() => open(null)} backLabel="Todos los gimnasios" />
     );
 };
 

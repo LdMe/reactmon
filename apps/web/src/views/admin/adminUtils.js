@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 /**
  * Piezas comunes del panel de administración.
@@ -43,3 +43,32 @@ export const zoneImage = (zone) => zone.image || `/${zone.name.toLowerCase().rep
 
 /** Nombre bonito de una especie (los de PokeAPI van en minúsculas y con guiones). */
 export const speciesLabel = (name = "") => name.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+
+/**
+ * Cambios sin guardar de un formulario: compara con el original, avisa al padre con el borrador
+ * (para que la lista lo refleje) y pide confirmación al cerrar la pestaña.
+ */
+export const useUnsaved = (form, original, onDraft) => {
+    const json = JSON.stringify(form);
+    const dirty = json !== JSON.stringify(original);
+    // Solo se avisa cuando cambia el contenido (el objeto puede ser nuevo en cada render)
+    const sent = useRef(null);
+    useEffect(() => {
+        const key = dirty ? json : null;
+        if (sent.current === key) return;
+        sent.current = key;
+        onDraft?.(dirty ? form : null);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [json, dirty]);
+    useEffect(() => () => onDraft?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        if (!dirty) return undefined;
+        const warn = (e) => { e.preventDefault(); e.returnValue = ""; };
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, [dirty]);
+    return dirty;
+};
+
+/** Antes de cambiar de elemento con cambios sin guardar. */
+export const confirmDiscard = (draft) => !draft || window.confirm("Tienes cambios sin guardar. ¿Descartarlos?");

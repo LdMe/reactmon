@@ -239,6 +239,10 @@ label {
   color: var(--text-muted);
 }
 
+.small {
+  font-size: 0.85rem;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
@@ -276,6 +280,71 @@ label {
   color: #991b1b;
 }
 
+/* Control segmentado: botones o <label> con radio dentro. `.full` ocupa todo el ancho;
+   `.scroll` se desplaza en horizontal si no cabe (móvil). */
+.segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+}
+
+.segmented.full {
+  display: flex;
+  align-self: stretch;
+}
+
+.segmented.scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.segmented > button,
+.segmented > label {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.segmented > button:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.segmented > .active,
+.segmented > button.active:hover:not(:disabled) {
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+}
+
+.segmented small {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ------------------------------------------------------------------ */
 /* Barras de botones heredadas (se usan en muchas vistas)             */
 /* ------------------------------------------------------------------ */
@@ -300,15 +369,19 @@ label {
   bottom: 0;
   z-index: 20;
   padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
-  background: rgba(20, 33, 61, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  /* Sin backdrop-filter: en móvil (Safari/Chrome) una barra fija con desenfoque a veces no pinta el
+     texto de sus botones hasta tocarlos. Fondo casi opaco y capa propia en su lugar. */
+  background: rgba(20, 33, 61, 0.94);
+  transform: translateZ(0);
   justify-content: center;
 }
 
 .button-footer button {
   flex: 1 1 0;
   max-width: 320px;
+  color: var(--text);
+  background: var(--surface-solid);
+  -webkit-text-fill-color: currentColor;
 }
 
 /* ------------------------------------------------------------------ */
@@ -389,4 +462,49 @@ label {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Botón con aspecto de enlace */
+.link-button {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--blue);
+  font-weight: inherit;
+  text-decoration: underline;
+}
+
+.link-button:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Nombre de un movimiento que abre su ficha */
+.move-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  text-decoration: none;
+  text-align: left;
+}
+
+.move-link svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* Pokemon sin imagen (ver Sprite.jsx) */
+.sprite-missing {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-weight: 800;
 }

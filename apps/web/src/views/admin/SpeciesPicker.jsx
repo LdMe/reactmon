@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { useAdmin, speciesLabel } from "./adminUtils";
 import { SearchBox } from "./ui";
+import Sprite from "../../components/pokemon/Sprite";
 
 /**
  * Buscador de especies con sprite, por nombre, número, tipo o generación.
@@ -62,7 +63,7 @@ const SpeciesPicker = ({ onPick, selected = null, only = null, onlyLabel = "De l
                         onClick={() => onPick(s)} aria-pressed={selected ? isSelected(s) : undefined}
                         title={`#${s.id} ${speciesLabel(s.name)}`}>
                         {isSelected(s) && <Check className="species-option__check" size={14} aria-hidden="true" />}
-                        {s.sprite ? <img src={s.sprite} alt="" loading="lazy" /> : <span className="species-option__noimg">?</span>}
+                        <Sprite src={s?.sprite || null} id={s?.id} loading="lazy" />
                         <small>#{s.id}</small>
                         <span>{speciesLabel(s.name)}</span>
                     </button>

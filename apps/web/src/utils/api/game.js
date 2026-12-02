@@ -1,6 +1,8 @@
 import fetchData from "./fetch";
 
 export const getShop = () => fetchData("/api/shop", "get");
+/** Todos los objetos, también los que no están a la venta (mochila y combate). */
+export const getItems = () => fetchData("/api/shop/items", "get");
 export const buyItem = (item, quantity) => fetchData("/api/shop/buy", "post", { item, quantity });
 export const getBag = () => fetchData("/api/bag", "get");
 export const applyItem = (item, pokemonId) => fetchData("/api/bag/use", "post", { item, pokemonId });
@@ -11,6 +13,7 @@ export const getMissions = () => fetchData("/api/missions", "get");
 export const claimMission = (id) => fetchData(`/api/missions/${id}/claim`, "post");
 
 // Premios de la Pokédex y eventos
+export const getGameConfig = () => fetchData("/api/game/config", "get");
 export const getPokedexRewards = () => fetchData("/api/game/pokedex-rewards", "get");
 export const claimPokedexReward = (count) => fetchData(`/api/game/pokedex-rewards/${count}/claim`, "post");
 export const getEvents = () => fetchData("/api/game/events", "get");
@@ -30,3 +33,4 @@ export const getDaycare = () => fetchData("/api/daycare", "get");
 export const depositDaycare = (pokemonId) => fetchData("/api/daycare/deposit", "post", { pokemonId });
 export const withdrawDaycare = () => fetchData("/api/daycare/withdraw", "post");
 export const collectEgg = () => fetchData("/api/daycare/egg", "post");
+export const getMoveInfo = (name) => fetchData(`/api/game/moves/${encodeURIComponent(name)}`, "get");

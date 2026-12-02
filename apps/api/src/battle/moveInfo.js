@@ -1,0 +1,129 @@
+/**
+ * Ficha de un movimiento para los jugadores: datos, descripción de PokeAPI en castellano y
+ * lo que hace de verdad en este juego (según el motor de combate, engine.js).
+ */
+import Move from '../models/templates/move.js';
+import HttpError from '../utils/httpError.js';
+import { fetchData } from '../controllers/pokemon/utils.js';
+import { toEngineMove } from './snapshot.js';
+import {
+    CHARGE_MOVES, RECHARGE_MOVES, SELF_KO_MOVES, PROTECT_MOVES, FLEE_MOVES, WEATHER_MOVES, SCREEN_MOVES,
+} from './engine.js';
+
+const STATUS = { burn: 'quemar', poison: 'envenenar', paralysis: 'paralizar', sleep: 'dormir', freeze: 'congelar' };
+const STATUS_DOES = { burn: 'Quema', poison: 'Envenena', paralysis: 'Paraliza', sleep: 'Duerme', freeze: 'Congela' };
+const STAT = {
+    attack: 'el ataque', defense: 'la defensa', spAttack: 'el ataque especial', spDefense: 'la defensa especial',
+    speed: 'la velocidad', accuracy: 'la precisión', evasion: 'la evasión',
+};
+const WEATHER = { rain: 'Hace llover 5 turnos: potencia los de agua y debilita los de fuego.', sun: 'Hace sol 5 turnos: potencia los de fuego y debilita los de agua.', sandstorm: 'Tormenta de arena 5 turnos: daña a todos menos a roca, tierra y acero.', hail: 'Granizo 5 turnos: daña a todos menos a los de hielo.' };
+const SCREEN = { reflect: 'Reduce a la mitad el daño físico que recibe tu equipo durante 5 turnos.', lightScreen: 'Reduce a la mitad el daño especial que recibe tu equipo durante 5 turnos.', safeguard: 'Protege a tu equipo de los estados alterados durante 5 turnos.', mist: 'Impide que el rival baje las estadísticas de tu equipo durante 5 turnos.' };
+const FIXED = {
+    'sonic-boom': 'Siempre quita 20 PS.', 'dragon-rage': 'Siempre quita 40 PS.', 'seismic-toss': 'Quita tantos PS como el nivel de quien lo usa.',
+    'night-shade': 'Quita tantos PS como el nivel de quien lo usa.', psywave: 'Quita una cantidad al azar según el nivel.',
+    'super-fang': 'Quita la mitad de los PS que le quedan al rival.', endeavor: 'Deja al rival con los mismos PS que quien lo usa.',
+};
+const SPECIAL = {
+    rest: 'Recupera todos los PS y cura los estados, pero se duerme 2 turnos.',
+    haze: 'Anula los cambios de estadísticas de los dos pokemon.',
+    'focus-energy': 'Aumenta mucho la probabilidad de golpe crítico.',
+    'belly-drum': 'Pierde la mitad de sus PS para subir el ataque al máximo.',
+    'pain-split': 'Reparte los PS a partes iguales entre los dos pokemon.',
+    splash: 'No hace nada.',
+    'perish-song': 'Los dos pokemon se debilitan en 3 turnos si no se cambian.',
+    ingrain: 'Echa raíces: recupera PS cada turno, pero no puede huir.',
+    counter: 'Devuelve el doble del daño físico recibido este turno.',
+    'mirror-coat': 'Devuelve el doble del daño especial recibido este turno.',
+};
+const VOLATILE = {
+    confusion: 'confundir al rival (puede herirse a sí mismo durante unos turnos)',
+    trap: 'atrapar al rival unos turnos: no puede huir y pierde PS cada turno',
+    'leech-seed': 'plantar Drenadoras: cada turno roba PS al rival (no afecta a los planta)',
+    yawn: 'dar sueño al rival: se dormirá al final del turno siguiente',
+    nightmare: 'provocar pesadillas a un rival dormido: pierde PS cada turno',
+    disable: 'anular el último movimiento del rival durante unos turnos',
+    'no-type-immunity': 'identificar al rival: los ataques normal y lucha le dan aunque sea fantasma',
+};
+/** Movimientos que el motor todavía no simula. */
+const NOT_IMPLEMENTED = ['metronome', 'substitute', 'transform', 'mimic', 'mirror-move', 'bide', 'conversion', 'sketch'];
+
+const levels = (n) => (Math.abs(n) === 1 ? '1 nivel' : `${Math.abs(n)} niveles`);
+const chanceText = (chance, always) => (always || !chance || chance >= 100 ? '' : ` (${chance} %)`);
+
+/** Lo que hace el movimiento en el juego, en frases cortas. */
+export const describeEffects = (m) => {
+    const lines = [];
+    const status = m.damageClass === 'status';
+    if (NOT_IMPLEMENTED.includes(m.name)) return ['Todavía no tiene efecto en este juego.'];
+    if (m.priority > 0) lines.push(`Ataca antes que los demás (prioridad +${m.priority}).`);
+    if (m.priority < 0) lines.push(`Ataca después que los demás (prioridad ${m.priority}).`);
+    if (FIXED[m.name]) lines.push(FIXED[m.name]);
+    if (m.category === 'ohko') lines.push('Si acierta, debilita al rival de un golpe (falla contra los de más nivel).');
+    if (m.minHits && m.maxHits) lines.push(m.minHits === m.maxHits ? `Golpea ${m.minHits} veces.` : `Golpea de ${m.minHits} a ${m.maxHits} veces.`);
+    if (CHARGE_MOVES[m.name]) {
+        const c = CHARGE_MOVES[m.name];
+        lines.push(c.invulnerable ? 'Tarda dos turnos: en el primero se esconde y casi nada le alcanza.' : 'Tarda dos turnos: en el primero carga.');
+        if (c.sunSkip) lines.push('Con sol no necesita cargar.');
+        if (c.defenseUp) lines.push('Al cargar sube su defensa.');
+    }
+    if (RECHARGE_MOVES.includes(m.name)) lines.push('Después tiene que descansar un turno.');
+    if (SELF_KO_MOVES.includes(m.name)) lines.push('Quien lo usa se debilita.');
+    if (PROTECT_MOVES.includes(m.name)) lines.push('Se protege de los ataques este turno (falla más si se repite).');
+    if (FLEE_MOVES.includes(m.name)) lines.push('Termina el combate contra salvajes (no sirve contra entrenadores).');
+    if (WEATHER_MOVES[m.name]) lines.push(WEATHER[WEATHER_MOVES[m.name]]);
+    if (SCREEN_MOVES[m.name]) lines.push(SCREEN[SCREEN_MOVES[m.name]]);
+    if (SPECIAL[m.name]) lines.push(SPECIAL[m.name]);
+    if (m.critRate > 0) lines.push('Más probabilidad de golpe crítico.');
+    if (m.flinchChance > 0) lines.push(`Puede hacer retroceder al rival (${m.flinchChance} %): pierde el turno si aún no ha atacado.`);
+    if (m.ailment && STATUS[m.ailment]) {
+        lines.push(status ? `${STATUS_DOES[m.ailment]} al rival.` : `Puede ${STATUS[m.ailment]} al rival${chanceText(m.ailmentChance)}.`);
+    } else if (m.ailment && VOLATILE[m.ailment]) {
+        const text = VOLATILE[m.ailment];
+        lines.push(status || m.ailment === 'trap' ? `Sirve para ${text}.` : `Puede ${text}${chanceText(m.ailmentChance)}.`);
+    }
+    if (m.statChanges?.length) {
+        // Agrupadas por cambio: "Sube el ataque y la defensa de quien lo usa 1 nivel"
+        const who = m.statTarget === 'user' ? 'de quien lo usa' : 'del rival';
+        const byChange = new Map();
+        for (const { stat, change } of m.statChanges) byChange.set(change, [...(byChange.get(change) || []), STAT[stat] || stat]);
+        for (const [change, stats] of byChange) {
+            const list = stats.length > 1 ? `${stats.slice(0, -1).join(', ')} y ${stats.at(-1)}` : stats[0];
+            const chance = status ? '' : chanceText(m.statChance);
+            lines.push(`${change > 0 ? 'Sube' : 'Baja'} ${list} ${who} ${levels(change)}${chance}.`);
+        }
+    }
+    if (m.drain > 0) lines.push(`Recupera el ${m.drain} % del daño que hace.`);
+    if (m.drain < 0) lines.push(`Quien lo usa recibe el ${-m.drain} % del daño que hace.`);
+    if (m.healing > 0) lines.push(`Recupera el ${m.healing} % de sus PS máximos.`);
+    if (lines.length === 0) lines.push(status ? 'No tiene efecto en este juego.' : 'Solo hace daño.');
+    return lines;
+};
+
+/** Descripción de PokeAPI en castellano (la más reciente); se guarda la primera vez. */
+const spanishDescription = async (doc) => {
+    if (typeof doc.description_es === 'string') return doc.description_es;
+    const [error, data] = await fetchData(`https://pokeapi.co/api/v2/move/${doc.name}`);
+    if (error || !data) return '';
+    const entries = (data.flavor_text_entries || []).filter((e) => e.language?.name === 'es');
+    const text = (entries.at(-1)?.flavor_text || '').replace(/\s+/g, ' ').trim();
+    await Move.updateOne({ _id: doc._id }, { $set: { description_es: text, ...(doc.meta === undefined ? { meta: data.meta || null } : {}) } });
+    return text;
+};
+
+export const moveInfo = async (name) => {
+    const doc = await Move.findOne({ name: String(name || '') });
+    if (!doc) throw new HttpError(404, 'Ese movimiento no existe');
+    const m = toEngineMove(doc);
+    return {
+        name: m.name,
+        label: m.label,
+        type: m.type,
+        damageClass: m.damageClass,
+        power: m.power || null,
+        accuracy: m.accuracy,
+        pp: m.pp,
+        priority: m.priority,
+        description: await spanishDescription(doc),
+        effects: describeEffects(m),
+    };
+};

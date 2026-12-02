@@ -6,6 +6,7 @@ import { getPc } from "../../utils/fetchPokemons";
 import { collectEgg, depositDaycare, getDaycare, withdrawDaycare } from "../../utils/api/game";
 import { cap, describeEvent } from "../../utils/battleEvents";
 import "./Game.css";
+import Sprite from "../../components/pokemon/Sprite";
 
 const duration = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);
 
@@ -70,7 +71,7 @@ const Daycare = ({ onFinish }) => {
                         <div className="target-list">
                             {candidates.map((p) => (
                                 <button key={p._id} className="target" onClick={() => run(depositDaycare(p._id), `${cap(p.name)} se queda en la guardería.`)}>
-                                    <img src={p.sprites?.[p.shiny ? "front_shiny" : "front_default"]} alt="" />
+                                    <Sprite pokemon={p} />
                                     {cap(p.name)}
                                     <small>Nv. {p.level}{p.inPc ? " · PC" : ""}</small>
                                 </button>

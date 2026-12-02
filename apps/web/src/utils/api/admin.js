@@ -18,6 +18,10 @@ const adminApi = {
     types: () => get("/types"),
     catalog: () => get("/catalog"),
     items: () => get("/items"),
+    itemOptions: () => get("/items/options"),
+    createItem: (data) => post("/items", data),
+    updateItem: (key, data) => put(`/items/${key}`, data),
+    deleteItem: (key) => del(`/items/${key}`),
 
     users: () => get("/users"),
     user: (id) => get(`/users/${id}`),
@@ -31,6 +35,7 @@ const adminApi = {
 
     zones: () => get("/zones"),
     createZone: (data) => post("/zones", data),
+    previewZone: (data) => post("/zones/preview", data),
     updateZone: (id, data) => put(`/zones/${id}`, data),
     reorderZones: (ids) => put("/zones/order", { ids }),
     deleteZone: (id) => del(`/zones/${id}`),

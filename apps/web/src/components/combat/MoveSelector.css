@@ -43,6 +43,29 @@
   text-transform: none;
 }
 
+/* Movimiento con su botón de información en la esquina */
+.move-slot {
+  position: relative;
+  display: flex;
+  min-width: 0;
+
+  > .move {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-right: 44px;
+  }
+}
+
+.move-info {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-height: 36px;
+  width: 36px;
+  padding: 0;
+  color: var(--text-muted);
+}
+
 /* Color de cada tipo en el borde del movimiento */
 .move[data-type="normal"] { --type: #a8a878; }
 .move[data-type="fire"] { --type: #f08030; }
@@ -62,3 +85,10 @@
 .move[data-type="dark"] { --type: #705848; }
 .move[data-type="steel"] { --type: #b8b8d0; }
 .move[data-type="fairy"] { --type: #ee99ac; }
+
+/* Objeto en el selector de combate: icono y nombre en una línea */
+.move__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

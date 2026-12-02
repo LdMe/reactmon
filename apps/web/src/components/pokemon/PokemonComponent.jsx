@@ -6,6 +6,7 @@ import Stats from "../stats/Stats";
 import pokemonContext from "../../context/pokemonContext";
 import { STATUS_NAMES } from "../../utils/battleEvents";
 import './Pokemon.scss';
+import Sprite from "./Sprite";
 const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, isSelected = false, isEnemy = false, showJustLevel = false, children, defaultClassName = "" ,fullInfo = false,showPokeball = false, markMaxLevel = true}) => {
     const [loaded, setLoaded] = useState(false);
     const {capturedPokemons,getMaxLevel,} = useContext(pokemonContext);
@@ -13,10 +14,6 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
     /* if(!loaded){
         className += " hidden";
     } */
-    let frontOrBack = isFront ? "front_default" : "back_default";
-    if (data.shiny) {
-        frontOrBack = isFront ? "front_shiny" : "back_shiny";
-    }
     const handleTypes = (types) => {
 
         if(types.length > 0){
@@ -28,7 +25,6 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
             return types
         }
     }
-    let image = data.sprites[frontOrBack];
     const isCaptured = (pokemon) => {
         return capturedPokemons.includes(parseInt(pokemon.id));
     }
@@ -43,7 +39,7 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
     return (
         <article className={className + (loaded ? " loaded" : "")} onClick={onClick}>
             <div className="pokemon-card__sprite">
-                <img src={image} alt={`imagen de ${data.name}`} onLoad={() => setLoaded(true)} />
+                <Sprite pokemon={data} back={!isFront} alt={`imagen de ${data.name}`} onLoad={() => setLoaded(true)} />
             </div>
             <div className="pokemon-card__body">
                 <div className="pokemon-card__title">

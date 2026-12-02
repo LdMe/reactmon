@@ -150,6 +150,14 @@ docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml exec api npm run seed
 ```
 
+Para comprobar qué valor usa de verdad la API (si sale `151`, el `.env` sigue sin cambiar o falta reconstruir):
+
+```bash
+docker compose -f docker-compose.prod.yml exec api printenv MAX_POKEMON
+```
+
+*Admin > Resumen > Especies* muestra cuántas hay descargadas de cada generación y en cuántas zonas salen, y avisa si `MAX_POKEMON` es menor que 386 o si faltan especies por descargar.
+
 Las zonas que ya existen siguen solo con la 1ª generación. Para que salgan pokemon de otras generaciones, márcalas en *Admin > Zonas > Generaciones*, o crea zonas nuevas.
 
 ## Copias de seguridad

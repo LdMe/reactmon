@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CircleAlert, Info, Users, Swords, Award, Map as MapIcon, Trash2, RefreshCw, CheckCircle2, Sparkles } from "lucide-react";
+import { AlertTriangle, CircleAlert, Info, Users, Swords, Award, Map as MapIcon, Trash2, RefreshCw, CheckCircle2, Sparkles, BookOpen } from "lucide-react";
 import adminApi from "../../utils/api/admin";
 import { useAction, useAdmin } from "./adminUtils";
 
 const WARNING_ICONS = { error: CircleAlert, warn: AlertTriangle, info: Info };
-const SECTION_LABELS = { zones: "Ver zona", gyms: "Ver gimnasio", settings: "Ir a ajustes" };
+const SECTION_LABELS = { zones: "Ir a zonas", gyms: "Ver gimnasio", settings: "Ir a ajustes" };
 
 const StatTile = ({ icon: Icon, label, value, detail, tone }) => (
     <article className={"panel stat-tile " + (tone || "")}>
@@ -64,6 +64,32 @@ const AdminDashboard = () => {
                     detail={`en curso · ${stats.battles.wild} salvajes, ${stats.battles.trainer} entrenadores, ${stats.battles.gym} gimnasio, ${stats.battles.pvp} PvP`} tone="red" />
                 <StatTile icon={MapIcon} label="Mundo" value={`${stats.zones} zonas`} detail={`${stats.gyms} gimnasios`} tone="navy" />
             </section>
+
+            {stats.species && (
+                <section className="panel">
+                    <div className="admin-section-head">
+                        <h2><BookOpen size={20} aria-hidden="true" /> Especies</h2>
+                        <span className="chip">{stats.species.downloaded} de {stats.species.max} descargadas</span>
+                    </div>
+                    <ul className="generation-list">
+                        {stats.species.generations.map((g) => (
+                            <li key={g.number} className={g.enabled ? "" : "off"}>
+                                <strong>{g.label}</strong>
+                                <span className="generation-list__bar" aria-hidden="true">
+                                    <span style={{ width: `${(100 * g.downloaded) / g.total}%` }} />
+                                </span>
+                                <small className="muted">
+                                    {!g.enabled ? "Desactivada (MAX_POKEMON)"
+                                        : `${g.downloaded}/${g.total} · ${g.zones === 0 ? "en ninguna zona" : g.zones === 1 ? "en 1 zona" : `en ${g.zones} zonas`}`}
+                                </small>
+                            </li>
+                        ))}
+                    </ul>
+                    <p className="muted small">
+                        Las especies salen en las zonas que tengan marcada su generación (Zonas › Generaciones) y en la Pokédex de cada jugador cuando las ve.
+                    </p>
+                </section>
+            )}
 
             <section className="panel">
                 <div className="admin-section-head">

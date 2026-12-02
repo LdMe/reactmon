@@ -17,16 +17,29 @@
 
 .pending-moves__options {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.pending-moves__option {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
-  margin-top: var(--space-3);
 
-  button {
-    text-transform: capitalize;
+  .move-card {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
   }
+}
 
-  .skip {
-    grid-column: 1 / -1;
-    text-transform: none;
-  }
+.pending-moves .skip,
+.modal .skip {
+  width: 100%;
+}
+
+.pending-moves__question {
+  margin: var(--space-4) 0 0;
+  font-weight: 700;
 }

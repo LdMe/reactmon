@@ -27,3 +27,91 @@
   box-shadow: none;
   border: none;
 }
+
+/* Rejilla de la Pokédex: vistos y huecos numerados */
+.pokedex-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: var(--space-2);
+}
+
+.pokedex-slot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 22px 6px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+  font-size: 0.85rem;
+  text-align: center;
+
+  strong {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &.unknown {
+    background: var(--surface-muted);
+    box-shadow: none;
+    color: var(--text-muted);
+  }
+}
+
+.pokedex-slot__number {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pokedex-slot__ball {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 14px;
+  height: 14px;
+}
+
+.pokedex-slot__sprite {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+span.pokedex-slot__sprite {
+  display: grid;
+  place-items: center;
+  font-size: 1.8rem;
+  font-weight: 800;
+  opacity: 0.35;
+}
+
+/* Pestañas de generación: en móvil el nombre y la cuenta en dos líneas para que quepan las tres */
+@media (max-width: 560px) {
+  .gen-tabs > button {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0;
+    padding: 4px 6px;
+    white-space: normal;
+    line-height: 1.15;
+    font-size: 0.8rem;
+  }
+}

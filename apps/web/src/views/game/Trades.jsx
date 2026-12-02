@@ -5,12 +5,13 @@ import { getPc } from "../../utils/fetchPokemons";
 import { answerTrade, closeTrade, confirmTrade, getLeaderboard, getTrades, offerTrade } from "../../utils/api/game";
 import { cap } from "../../utils/battleEvents";
 import "./Game.css";
+import Sprite from "../../components/pokemon/Sprite";
 
 const STATUS = { offered: "Esperando respuesta", answered: "Esperando confirmación", done: "Hecho", rejected: "Rechazado", cancelled: "Cancelado" };
 
 const MiniMon = ({ pokemon }) => (pokemon ? (
     <span className="trade-mon">
-        {pokemon.sprite && <img src={pokemon.sprite} alt="" loading="lazy" />}
+        <Sprite src={pokemon.sprite} id={pokemon.id} shiny={pokemon.shiny} loading="lazy" />
         <span><strong>{cap(pokemon.name)}{pokemon.shiny ? " ✨" : ""}</strong><small>Nv. {pokemon.level}</small></span>
     </span>
 ) : <span className="trade-mon empty">?</span>);
@@ -20,7 +21,7 @@ const PokemonChooser = ({ pokemons, value, onChange }) => (
     <div className="target-list trade-chooser">
         {pokemons.map((p) => (
             <button key={p._id} type="button" className={"target" + (value === p._id ? " selected" : "")} onClick={() => onChange(p._id)}>
-                <img src={p.sprites?.[p.shiny ? "front_shiny" : "front_default"]} alt="" />
+                <Sprite pokemon={p} />
                 {cap(p.name)}
                 <small>Nv. {p.level}{p.inPc ? " · PC" : ""}</small>
             </button>

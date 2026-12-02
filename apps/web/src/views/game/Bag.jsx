@@ -2,14 +2,15 @@ import { useContext, useEffect, useState } from "react";
 import { Coins } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
-import { getBag, getShop, applyItem } from "../../utils/api/game";
-import { describeEvent } from "../../utils/battleEvents";
+import { getBag, getItems, applyItem } from "../../utils/api/game";
+import { describeEvent, cap } from "../../utils/battleEvents";
 import ItemIcon from "./ItemIcon";
 import "./Game.css";
+import Sprite from "../../components/pokemon/Sprite";
 
 /** Mochila: usar objetos fuera de combate (curar, piedras evolutivas...). */
 const Bag = ({ onFinish }) => {
-    const { misPokemons, getMisPokemons } = useContext(PokemonContext);
+    const { misPokemons, getMisPokemons, getMaxLevel } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
     const [bag, setBag] = useState(null);
     const [catalog, setCatalog] = useState({});
@@ -18,7 +19,7 @@ const Bag = ({ onFinish }) => {
 
     useEffect(() => {
         getBag().then((data) => !data.error && setBag(data));
-        getShop().then((data) => !data.error && setCatalog(Object.fromEntries(data.map((i) => [i.key, i]))));
+        getItems().then((data) => !data.error && setCatalog(Object.fromEntries(data.map((i) => [i.key, i]))));
     }, []);
 
     const handleUse = async (key, pokemon) => {
@@ -29,7 +30,11 @@ const Bag = ({ onFinish }) => {
         }
         setBag(data.bag);
         setSelected(null);
-        setMessage({ type: "ok", text: describeEvent(data.event.type === "evolve" ? data.event : { ...data.event, pokemon: pokemon.name }) });
+        const event = data.event;
+        const text = event.type === "level-item"
+            ? event.events.map(describeEvent).filter(Boolean).join(" ") || `${cap(pokemon.name)} sube de nivel.`
+            : describeEvent(event.type === "evolve" ? event : { ...event, pokemon: pokemon.name });
+        setMessage({ type: "ok", text });
         await getMisPokemons();
         refreshUserData();
     };
@@ -37,7 +42,8 @@ const Bag = ({ onFinish }) => {
     const owned = Object.entries(bag?.items || {}).filter(([key, count]) => count > 0 && catalog[key]);
     /** Pokemon sobre los que tendría efecto (las piedras las valida el servidor). */
     const targetsFor = (item) => misPokemons.filter((p) => {
-        if (item.kind === "heal") return p.hp > 0 && p.hp < p.maxHp;
+        if (item.kind === "heal") return p.hp > 0 && (p.hp < p.maxHp || (item.cures && p.status));
+        if (item.kind === "level") return p.level < getMaxLevel();
         if (item.kind === "cure") return p.hp > 0 && p.status;
         if (item.kind === "revive") return p.hp === 0;
         return true;
@@ -62,7 +68,7 @@ const Bag = ({ onFinish }) => {
                     return (
                         <li key={key} className={"item-card" + (selected === key ? " open" : "")}>
                             <div className="item-card__head">
-                                <span className={"item-icon kind-" + item.kind}><ItemIcon kind={item.kind} /></span>
+                                <span className={"item-icon kind-" + item.kind}><ItemIcon item={item} /></span>
                                 <div>
                                     <strong>{item.name}</strong>
                                     <small className="muted">{item.description}</small>
@@ -77,7 +83,7 @@ const Bag = ({ onFinish }) => {
                                     {targets.length === 0 && <span className="muted">No tendría efecto en ningún pokemon.</span>}
                                     {targets.map((pokemon) => (
                                         <button key={pokemon._id} className="target" onClick={() => handleUse(key, pokemon)}>
-                                            <img src={pokemon.sprites?.front_default} alt="" />
+                                            <Sprite pokemon={pokemon} />
                                             <span>{pokemon.name}</span>
                                             <small>{pokemon.hp}/{pokemon.maxHp}</small>
                                         </button>

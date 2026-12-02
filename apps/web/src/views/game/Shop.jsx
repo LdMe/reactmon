@@ -50,7 +50,7 @@ const Shop = ({ onFinish }) => {
                     return (
                         <li key={item.key} className="item-card">
                             <div className="item-card__head">
-                                <span className={"item-icon kind-" + item.kind}><ItemIcon kind={item.kind} /></span>
+                                <span className={"item-icon kind-" + item.kind}><ItemIcon item={item} /></span>
                                 <div>
                                     <strong>{item.name}</strong>
                                     <small className="muted">Tienes {bag?.items?.[item.key] || 0}</small>

@@ -13,6 +13,8 @@ import PokemonTemplate from "./models/templates/pokemon.js";
 import SpeciesTemplate from "./models/templates/species.js";
 import { MAX_POKEMON, RARITIES, TIME_BOOSTS, defaultRarity, generationOf, timeOfDay } from "./config/pokemon.js";
 
+export { timeOfDay };
+
 const rarityOverrides = (zone) => {
     const map = zone?.rarity;
     if (!map) return {};
@@ -63,9 +65,9 @@ export const spawnTable = async (zoneOrName, { extraNames = [], ignoreGeneration
 };
 
 /** Peso de una entrada de la tabla según su rareza, la hora y los multiplicadores de eventos. */
-export const spawnWeight = (entry, { now = new Date(), boosts = {} } = {}) => {
+export const spawnWeight = (entry, { now = new Date(), time: forcedTime = null, boosts = {} } = {}) => {
     const base = RARITIES[entry.rarity]?.weight ?? RARITIES.common.weight;
-    const time = TIME_BOOSTS[timeOfDay(now)] || {};
+    const time = TIME_BOOSTS[forcedTime || timeOfDay(now)] || {};
     const byType = entry.types.reduce((w, type) => w * (time[type] ?? 1), 1);
     return base * byType * (boosts[entry.name] ?? 1);
 };
@@ -83,9 +85,16 @@ export const pickSpawn = (table, { random = Math.random, ...options } = {}) => {
     return table[table.length - 1];
 };
 
-/** Probabilidad de cada especie de la tabla ahora mismo (para el panel). */
+/** Probabilidad de cada especie de la tabla ahora mismo (o a la hora `time`: 'day' | 'night'). */
 export const spawnOdds = (table, options = {}) => {
     const weights = table.map((entry) => spawnWeight(entry, options));
     const total = weights.reduce((a, b) => a + b, 0) || 1;
     return table.map((entry, i) => ({ ...entry, chance: weights[i] / total }));
+};
+
+/** Probabilidades de día y de noche, y cuál toca ahora (para el panel): [{ ...entry, day, night }]. */
+export const spawnOddsByTime = (table, options = {}) => {
+    const day = spawnOdds(table, { ...options, time: 'day' });
+    const night = spawnOdds(table, { ...options, time: 'night' });
+    return table.map((entry, i) => ({ ...entry, day: day[i].chance, night: night[i].chance }));
 };
