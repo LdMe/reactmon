@@ -112,8 +112,8 @@ export const viewFor = (battle, username) => {
         turn: battle.turn,
         me: side(me),
         rival: side(other(me)),
-        moves: activeOf(mine).combatant.moves.map(({ name, type, power, accuracy, pp, ppLeft, damageClass }) =>
-            ({ name, type, power, accuracy, pp, ppLeft, damageClass })),
+        moves: activeOf(mine).combatant.moves.map(({ name, label, type, power, accuracy, pp, ppLeft, damageClass }) =>
+            ({ name, label, type, power, accuracy, pp, ppLeft, damageClass })),
         waitingForRival: Boolean(mine.pending) && !battle.players[other(me)].pending,
     };
 };

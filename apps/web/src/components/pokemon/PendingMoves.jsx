@@ -2,6 +2,7 @@ import { useContext, useState } from "react";
 import PokemonContext from "../../context/pokemonContext";
 import Modal from "../modal/Modal";
 import { learnMove } from "../../utils/fetchPokemons";
+import { getName, pendingMoveLabel } from "../../utils/utils";
 import "./PendingMoves.scss";
 
 /**
@@ -31,21 +32,21 @@ const PendingMoves = () => {
         <section className="pending-moves">
             {pending.map((pokemon) => (
                 <button key={pokemon._id} onClick={() => setSelected(pokemon)}>
-                    ¡{pokemon.name} quiere aprender {pokemon.pendingMoves[0]}!
+                    ¡{pokemon.name} quiere aprender {pendingMoveLabel(pokemon)}!
                 </button>
             ))}
             {selected &&
                 <Modal onClose={() => setSelected(null)}>
-                    <h3>{selected.name} quiere aprender {selected.pendingMoves[0]}</h3>
+                    <h3>{selected.name} quiere aprender {pendingMoveLabel(selected)}</h3>
                     <p>Ya conoce cuatro movimientos. ¿Cuál olvida?</p>
                     <section className="pending-moves__options">
                         {selected.activeMoves.map((move) => (
                             <button key={move.name} disabled={busy} onClick={() => decide(move.name)}>
-                                Olvidar {move.name}
+                                Olvidar {getName(move)}
                             </button>
                         ))}
                         <button className="skip" disabled={busy} onClick={() => decide(null)}>
-                            No aprender {selected.pendingMoves[0]}
+                            No aprender {pendingMoveLabel(selected)}
                         </button>
                     </section>
                 </Modal>

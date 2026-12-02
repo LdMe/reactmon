@@ -75,6 +75,7 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
             <Combat
                 playerPokemon={battle.player}
                 enemyPokemon={battle.enemy}
+                capture={battle.captureFx}
                 isPlayerTurn={!battle.busy}
                 canExit={kind === "wild"}
                 onRun={battle.run}

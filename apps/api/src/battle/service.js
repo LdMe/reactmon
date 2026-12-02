@@ -131,8 +131,8 @@ const serialize = async (battle, user) => {
         enemy,
         enemyTeam: enemies.map((p) => ({ _id: p._id, hp: p.hp, maxHp: p.maxHp })),
         team,
-        moves: active ? toCombatant(active, battle.pp).moves.map(({ name, type, power, accuracy, pp, ppLeft, damageClass }) =>
-            ({ name, type, power, accuracy, pp, ppLeft, damageClass })) : [],
+        moves: active ? toCombatant(active, battle.pp).moves.map(({ name, label, type, power, accuracy, pp, ppLeft, damageClass }) =>
+            ({ name, label, type, power, accuracy, pp, ppLeft, damageClass })) : [],
         maxLevel: user.maxLevel,
         bag: { money: user.money, items: Object.fromEntries(user.items || []) },
     };
@@ -324,10 +324,11 @@ export const act = async (username, battleId, action = {}) => {
                 user.pokemons.push(enemy._id);
                 user.capturedPokemons = [...new Set([...user.capturedPokemons, enemy.id])];
                 battle.status = 'captured';
-                events.push({ type: 'captured', pokemon: enemy.name });
+                events.push({ type: 'captured', pokemon: enemy.name, shakes: 3 });
             } else {
                 // Se escapa de la ball, pero sigue el combate: el rival aprovecha el turno
-                events.push({ type: 'break-free', pokemon: enemy.name });
+                // Balanceos de la ball antes de romperse (para la animación): más cuanto más cerca estuvo
+                events.push({ type: 'break-free', pokemon: enemy.name, shakes: Math.min(2, Math.floor(probability * 3)) });
             }
             break;
         }

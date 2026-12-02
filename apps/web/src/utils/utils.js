@@ -1,8 +1,13 @@
 const getName = (element, lang = "es") => {
-    if (element.names && element.names.length > 0) {
-        return element.names.filter((name) => name.language.name === lang)[0].name;
-    }
-    return element.name;
+    const translated = element?.names?.find((name) => name.language?.name === lang)?.name;
+    return translated || element?.name;
+}
+
+/** Nombre en castellano del primer movimiento pendiente de un pokemon. */
+const pendingMoveLabel = (pokemon) => {
+    const name = pokemon.pendingMoves?.[0];
+    const data = pokemon.pendingMoveData?.find((move) => move.name === name);
+    return data ? getName(data) : name;
 }
 const getMultiplierColor = (multiplier) => {
     if(!multiplier) return "black";
@@ -24,4 +29,4 @@ const getMultiplierColor = (multiplier) => {
 const getStatWithMultiplier = (stat) => {
     return Math.round(stat.base_stat * (stat.multiplier || 1));
 }
-export { getName, getMultiplierColor, getStatWithMultiplier }
+export { getName, pendingMoveLabel, getMultiplierColor, getStatWithMultiplier }

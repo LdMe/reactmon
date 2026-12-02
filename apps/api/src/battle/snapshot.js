@@ -18,6 +18,10 @@ const statValue = (stats, index) => {
     return stat ? Math.round(stat.base_stat * (stat.multiplier || 1)) : 1;
 };
 
+/** Nombre del movimiento en castellano (PokeAPI), o el interno si no lo tiene. */
+export const moveLabel = (move) =>
+    move?.names?.find((n) => n.language?.name === 'es')?.name || move?.name;
+
 export const ppKey = (pokemonId, moveName) => `${pokemonId}:${moveName}`;
 
 /** Movimiento de la BD (con `type` poblado) -> movimiento del motor. */
@@ -33,6 +37,7 @@ export const toEngineMove = (move, ppLeft) => {
     const toUser = SELF_CATEGORIES.includes(meta?.category?.name) || move.target?.name === 'user';
     return {
         name: move.name,
+        label: moveLabel(move),
         power: move.power || 0,
         accuracy: move.accuracy ?? null,
         priority: move.priority || 0,

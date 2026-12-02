@@ -21,7 +21,7 @@ const MoveSelector = ({ moves, disabled, onSelect, onClose }) => {
                         onClick={() => onSelect(index)}
                         title={move.damageClass === "status" ? "Movimiento de estado" : `Potencia ${move.power}`}
                     >
-                        <strong>{move.name}</strong>
+                        <strong>{move.label || move.name}</strong>
                         <Type type={{ name: move.type }} />
                         <small>
                             {move.damageClass === "status" ? "estado" : `pot. ${move.power}`} · PP {move.ppLeft}/{move.pp}

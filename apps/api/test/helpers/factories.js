@@ -17,9 +17,10 @@ export const createType = (name = 'normal', relations = {}) => Type.create({
     },
 });
 
-export const createMove = async ({ name = 'tackle', power = 40, accuracy = 100, type } = {}) => {
+export const createMove = async ({ name = 'tackle', power = 40, accuracy = 100, type, es } = {}) => {
     const moveType = type || await Type.findOne({ name: 'normal' }) || await createType('normal');
-    return Move.create({ name, power, accuracy, pp: 35, priority: 0, damage_class: { name: 'physical' }, type: moveType._id });
+    return Move.create({ name, power, accuracy, pp: 35, priority: 0, damage_class: { name: 'physical' }, type: moveType._id,
+        names: es ? [{ language: { name: 'es' }, name: es }] : [] });
 };
 
 export const createUser = async ({ username = 'ash', password = 'pikachu123', ...rest } = {}) => {

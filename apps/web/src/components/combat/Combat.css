@@ -247,3 +247,180 @@
     margin: 0 var(--space-2) 0 0;
   }
 }
+
+/* --- Captura ------------------------------------------------------------------ */
+/* Capa sobre el sprite del rival (ver CaptureFx.jsx); los tiempos llegan en variables CSS */
+.battle-side.enemy {
+  position: relative;
+}
+
+.capture-fx {
+  --sprite: 120px;
+  --ball: 34px;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--sprite);
+  height: var(--sprite);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.capture-ball {
+  position: absolute;
+  left: calc(50% - var(--ball) / 2);
+  bottom: 10%;
+  width: var(--ball);
+  height: var(--ball);
+  transform-origin: 50% 90%;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35));
+}
+
+.capture-ball.great-ball { filter: hue-rotate(215deg) saturate(1.4) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35)); }
+.capture-ball.ultra-ball { filter: grayscale(1) brightness(0.5) contrast(1.6) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35)); }
+
+.capture-fx.throw .capture-ball {
+  animation:
+    ball-throw var(--throw-ms) cubic-bezier(0.3, 0.6, 0.4, 1) forwards,
+    ball-drop var(--drop-ms) ease-in var(--throw-ms) forwards,
+    ball-wobble var(--shake-ms) ease-in-out calc(var(--throw-ms) + var(--drop-ms)) var(--shakes);
+}
+
+/* Destello cuando la ball absorbe al pokemon (y cuando se rompe) */
+.capture-flash {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: 70%;
+  height: 70%;
+  margin: -35% 0 0 -35%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 230, 230, 0.6) 40%, rgba(255, 255, 255, 0) 70%);
+  opacity: 0;
+}
+
+.capture-fx.throw .capture-flash {
+  animation: capture-flash calc(var(--throw-ms) * 0.5) ease-out calc(var(--throw-ms) * 0.55);
+}
+
+.capture-fx.escape .capture-flash {
+  top: 75%;
+  animation: capture-flash 450ms ease-out;
+}
+
+/* El pokemon entra en la ball... */
+.battle-side.capture-throw .pokemon-card__sprite > img {
+  /* 60 % y 40 % de CAPTURE_TIMING.throw */
+  animation: sprite-absorb 360ms ease-in 540ms forwards;
+  transform-origin: 50% 85%;
+}
+
+.battle-side.capture-caught .pokemon-card__sprite > img {
+  opacity: 0;
+}
+
+/* ...y sale si se escapa */
+.battle-side.capture-escape .pokemon-card__sprite > img {
+  animation: sprite-release 450ms ease-out;
+  transform-origin: 50% 85%;
+}
+
+.capture-fx.escape .capture-ball {
+  animation: ball-pop 350ms ease-out forwards;
+}
+
+.capture-fx.caught .capture-ball {
+  animation: ball-click 300ms ease-out;
+}
+
+/* Estrellas al capturar */
+.capture-stars {
+  position: absolute;
+  left: 50%;
+  bottom: calc(10% + var(--ball) / 2);
+}
+
+.capture-stars i {
+  position: absolute;
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  background: var(--yellow);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 6px rgba(255, 230, 120, 1));
+  opacity: 0;
+  animation: star-burst 1200ms ease-out forwards;
+}
+
+.capture-stars i:nth-child(1) { --dx: -64px; --dy: -36px; }
+.capture-stars i:nth-child(2) { --dx: 0px; --dy: -74px; animation-delay: 60ms; }
+.capture-stars i:nth-child(3) { --dx: 64px; --dy: -36px; animation-delay: 120ms; }
+.capture-stars i:nth-child(4) { --dx: -40px; --dy: -70px; animation-delay: 180ms; }
+.capture-stars i:nth-child(5) { --dx: 40px; --dy: -70px; animation-delay: 240ms; }
+
+@media (min-width: 640px) {
+  .capture-fx {
+    --sprite: 168px;
+    --ball: 42px;
+  }
+}
+
+@keyframes ball-throw {
+  0% { transform: translate(-260px, 180px) rotate(-900deg) scale(0.7); opacity: 0; }
+  10% { opacity: 1; }
+  55% { transform: translate(-90px, -110px) rotate(-300deg) scale(0.95); }
+  100% { transform: translate(0, -60px) rotate(0deg) scale(1); opacity: 1; }
+}
+
+@keyframes ball-drop {
+  0% { transform: translateY(-60px); }
+  65% { transform: translateY(0); }
+  82% { transform: translateY(-10px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes ball-wobble {
+  0% { transform: rotate(0); }
+  18% { transform: rotate(-24deg); }
+  40% { transform: rotate(18deg); }
+  58% { transform: rotate(0); }
+  100% { transform: rotate(0); }
+}
+
+@keyframes ball-pop {
+  0% { transform: scale(1); opacity: 1; }
+  40% { transform: scale(1.35) rotate(-15deg); opacity: 1; }
+  100% { transform: scale(0.4) translateY(10px); opacity: 0; }
+}
+
+@keyframes ball-click {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.88, 1.08); }
+  100% { transform: scale(1); }
+}
+
+@keyframes capture-flash {
+  0% { opacity: 0; transform: scale(0.3); }
+  35% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.4); }
+}
+
+@keyframes sprite-absorb {
+  0% { transform: scale(1); filter: brightness(1); opacity: 1; }
+  40% { filter: brightness(3) saturate(0); opacity: 1; }
+  100% { transform: scale(0.05) translateY(40%); filter: brightness(4) saturate(0); opacity: 0; }
+}
+
+@keyframes sprite-release {
+  0% { transform: scale(0.05); filter: brightness(4) saturate(0); opacity: 0; }
+  60% { transform: scale(1.08); filter: brightness(2) saturate(0.4); opacity: 1; }
+  100% { transform: scale(1); filter: none; opacity: 1; }
+}
+
+@keyframes star-burst {
+  0% { transform: translate(0, 0) scale(0.2) rotate(0); opacity: 0; }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(180deg); opacity: 0; }
+}

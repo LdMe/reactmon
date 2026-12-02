@@ -63,6 +63,11 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         }
         await replay(data.events, data.battle);
         apply(data.battle);
+        // Capturado: la ball se queda en la arena hasta salir del combate
+        if (data.battle.status === "captured") {
+            const ball = data.events.find((e) => e.type === "throw")?.ball;
+            setView((v) => ({ ...v, capture: { phase: "caught", ball, shakes: 3 } }));
+        }
         if (data.battle.status !== "active") {
             onEndRef.current?.(data.battle, data.events);
             return;
@@ -74,6 +79,7 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         battle,
         player: view?.player,
         enemy: view?.enemy,
+        captureFx: view?.capture || null,
         message,
         busy,
         error,

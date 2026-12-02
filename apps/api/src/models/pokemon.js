@@ -73,13 +73,21 @@ pokemonSchema.virtual('xpNext').get(function () {
     return this.level ? xpToNext(this.level) : null;
 });
 
+/** Datos (nombre y traducciones) de los movimientos pendientes, para mostrarlos en castellano. */
+pokemonSchema.virtual('pendingMoveData', {
+    ref: 'Move',
+    localField: 'pendingMoves',
+    foreignField: 'name',
+    options: { select: 'name names' },
+});
+
 pokemonSchema.pre("find",  function () {
-     this.populate("activeMoves");
+     this.populate("activeMoves").populate("pendingMoveData");
     /* for(const move of this.activeMoves){
         await move.populate("type");
     } */
 }).pre("findOne",  function () {
-     this.populate("activeMoves");
+     this.populate("activeMoves").populate("pendingMoveData");
     
 })
 

@@ -5,6 +5,11 @@
 
 export const EVENT_DELAY = 900;
 
+// Animación de captura (ver .capture-fx en Combat.css): vuelo + absorción, caída y un balanceo por `shakes`
+export const CAPTURE_TIMING = { throw: 900, drop: 450, shake: 700 };
+const captureDuration = (shakes) => CAPTURE_TIMING.throw + CAPTURE_TIMING.drop + shakes * CAPTURE_TIMING.shake + 250;
+const CAUGHT_DELAY = 1600;
+
 export const STATUS_NAMES = {
     burn: { label: "quemado", short: "QUE" },
     poison: { label: "envenenado", short: "ENV" },
@@ -37,7 +42,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const describeEvent = (e) => {
     switch (e.type) {
         case "move": {
-            let text = `${e.pokemon} usa ${e.move}.`;
+            let text = `${e.pokemon} usa ${e.moveLabel || e.move}.`;
             if (e.missed) return `${text} ¡Pero falla!`;
             if (e.noEffect) return `${text} No tiene ningún efecto.`;
             if (e.critical) text += " ¡Golpe crítico!";
@@ -57,7 +62,7 @@ export const describeEvent = (e) => {
         case "recoil": return `${e.pokemon} se hace daño con el retroceso.`;
         case "xp": return `${e.pokemon} gana ${e.amount} puntos de experiencia.`;
         case "level-up": return `${e.pokemon} sube al nivel ${e.level}.`;
-        case "learn-move": return `${e.pokemon} quiere aprender ${e.move}. Decide en el mapa qué movimiento olvidar.`;
+        case "learn-move": return `${e.pokemon} quiere aprender ${e.moveLabel || e.move}. Decide en el mapa qué movimiento olvidar.`;
         case "evolve": return `¡${e.from} ha evolucionado en ${e.to}!`;
         case "enemy-switch": return `El rival saca a ${e.pokemon}.`;
         case "next-trainer": return `${e.trainer} saca a ${e.pokemon}.`;
@@ -94,7 +99,30 @@ export const describeEvent = (e) => {
  */
 export const replayEvents = async (events, { view, setView, setMessage, findPokemon }) => {
     let current = view;
-    for (const event of events) {
+    for (const [index, event] of events.entries()) {
+        // La ball rota desaparece en cuanto pasa el siguiente evento
+        if (current.capture?.phase === "escape") {
+            current = { ...current, capture: null };
+            setView(current);
+        }
+        // Captura: lanzar (con los balanceos que vendrán), capturado o escapado
+        if (event.type === "throw") {
+            const result = events[index + 1];
+            const shakes = result?.shakes ?? 0;
+            current = { ...current, capture: { phase: "throw", ball: event.ball, shakes } };
+            setView(current);
+            setMessage(describeEvent(event));
+            await sleep(captureDuration(shakes));
+            continue;
+        }
+        if (event.type === "captured" || event.type === "break-free") {
+            const phase = event.type === "captured" ? "caught" : "escape";
+            current = { ...current, capture: { ...current.capture, phase } };
+            setView(current);
+            setMessage(describeEvent(event));
+            await sleep(phase === "caught" ? CAUGHT_DELAY : EVENT_DELAY);
+            continue;
+        }
         if (event.type === "move") {
             const target = event.side === "player" ? "enemy" : "player";
             current = { ...current, [target]: { ...current[target], hp: event.targetHp } };

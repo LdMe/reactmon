@@ -132,6 +132,7 @@ describe('salvaje', () => {
         // sin PP en ningún movimiento -> Forcejeo
         const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
         expect(res.body.events.find((e) => e.side === 'player').move).toBe('struggle');
+        expect(res.body.events.find((e) => e.side === 'player').moveLabel).toBe('Forcejeo');
     });
 });
 
@@ -271,22 +272,24 @@ describe('experiencia', () => {
     test('con cuatro movimientos, el nuevo queda pendiente para elegir', async () => {
         const moves = [];
         for (const name of ['tackle', 'growl', 'tail-whip', 'scratch']) moves.push(await createMove({ name }));
-        await createMove({ name: 'quick-attack', power: 40 });
+        await createMove({ name: 'quick-attack', power: 40, es: 'Ataque Rápido' });
         const [mine] = await team({ moves });
         await Pokemon.updateOne({ _id: mine._id }, { moves: [{ name: 'quick-attack', level: 6, method: 'level-up' }] });
         enemySpec = [{ name: 'raticate', level: 8, hp: 1 }];
         const { body } = await post('/api/battle/wild');
         const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
-        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'learn-move', move: 'quick-attack' }));
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'learn-move', move: 'quick-attack', moveLabel: 'Ataque Rápido' }));
         const after = await Pokemon.findById(mine._id);
         expect(after.pendingMoves).toEqual(['quick-attack']);
         expect(after.activeMoves).toHaveLength(4);
+        // el equipo trae los datos del movimiento pendiente para mostrarlo en castellano
+        expect(after.toJSON().pendingMoveData[0].names[0].name).toBe('Ataque Rápido');
     });
 
     test('elegir qué olvidar o no aprenderlo', async () => {
         const moves = [];
         for (const name of ['tackle', 'growl', 'tail-whip', 'scratch']) moves.push(await createMove({ name }));
-        await createMove({ name: 'quick-attack', power: 40 });
+        await createMove({ name: 'quick-attack', power: 40, es: 'Ataque Rápido' });
         await createMove({ name: 'bite', power: 60 });
         const [mine] = await team({ moves });
         await Pokemon.updateOne({ _id: mine._id }, { pendingMoves: ['quick-attack', 'bite'] });

@@ -1,5 +1,14 @@
 import Pokemon from '../models/pokemon.js';
+import Move from '../models/templates/move.js';
+import { moveLabel } from './snapshot.js';
 import pokemonController from '../controllers/pokemon/pokemonController.js';
+
+/** { nombreInterno: nombre en castellano } de una lista de movimientos. */
+const moveLabels = async (names) => {
+    if (names.length === 0) return {};
+    const docs = await Move.find({ name: { $in: names } }, { name: 1, names: 1 });
+    return Object.fromEntries(docs.map((d) => [d.name, moveLabel(d)]));
+};
 
 /**
  * Experiencia.
@@ -47,8 +56,10 @@ export const gainXp = async (pokemonId, amount, events) => {
         if (updated.name !== before.name) {
             events.push({ type: 'evolve', from: before.name, to: updated.name });
         }
-        for (const move of (updated.pendingMoves || []).slice(before.pending)) {
-            events.push({ type: 'learn-move', pokemon: updated.name, move });
+        const newMoves = (updated.pendingMoves || []).slice(before.pending);
+        const labels = await moveLabels(newMoves);
+        for (const move of newMoves) {
+            events.push({ type: 'learn-move', pokemon: updated.name, move, moveLabel: labels[move] || move });
         }
     }
     return updated;

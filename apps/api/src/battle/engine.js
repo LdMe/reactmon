@@ -47,6 +47,7 @@ const STATUS_IMMUNITY = {
 /** Movimiento de emergencia cuando no quedan PP en ningún movimiento. */
 export const STRUGGLE = Object.freeze({
     name: 'struggle',
+    label: 'Forcejeo',
     power: 50,
     accuracy: null,
     priority: 0,
@@ -252,7 +253,7 @@ const useMove = (attacker, defender, move, side, rng, events) => {
     if (own) own.ppLeft -= 1;
     const hit = calcDamage(attacker, defender, move, rng);
     defender.hp = Math.max(0, defender.hp - hit.damage);
-    const moveEvent = { type: 'move', side, pokemon: attacker.name, move: move.name, ...hit, targetHp: defender.hp };
+    const moveEvent = { type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name, ...hit, targetHp: defender.hp };
     events.push(moveEvent);
     if (hit.missed) return;
 
