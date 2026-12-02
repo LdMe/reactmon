@@ -51,6 +51,10 @@ services:
       VIRTUAL_PORT: "3000"
       LETSENCRYPT_HOST: ${API_HOST}
       LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
+      UPLOAD_DIR: /app/uploads
+    # Imágenes subidas desde el panel (zonas de día y de noche): fuera del contenedor para no perderlas
+    volumes:
+      - uploads:/app/uploads
     expose:
       - "3000"
     networks:
@@ -72,6 +76,9 @@ services:
       - "80"
     networks:
       - nginx-proxy
+
+volumes:
+  uploads: {}
 
 networks:
   internal: {}

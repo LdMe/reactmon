@@ -5,6 +5,7 @@ import { eventMultiplierSync } from './events.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
 import evolutionController from './controllers/pokemon/evolutionController.js';
 import { gainXp, xpToNext } from './battle/experience.js';
+import { trackMissions, happeningsFromEvents } from './missions.js';
 
 /**
  * Catálogo de objetos. `kind`:
@@ -270,6 +271,7 @@ export const useItemOutsideBattle = async (user, key, pokemonId) => {
         await pokemon.save();
     }
     consume(user, key);
+    trackMissions(user, [{ what: 'item' }, ...happeningsFromEvents(event.events || [event])]);
     await user.save();
     return { event, pokemon: await Pokemon.findById(pokemon._id) };
 };

@@ -20,6 +20,8 @@ const zoneSchema = new Schema({
     habitat: String,
     description: { type: String, default: "" },
     image: { type: String, default: "" },
+    // Imagen de noche (de 21:00 a 7:00); sin ella, el juego oscurece la de día
+    nightImage: { type: String, default: "" },
     order: { type: Number, default: 0 },
     requiredLevel: { type: Number, default: null },
     requiredBadges: { type: Number, default: 0 },

@@ -1,14 +1,51 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Map as MapIcon, Plus, Save, Shield, Trash2, Users, Lock, Leaf, UserPlus, X, Sun, Moon } from "lucide-react";
+import { ArrowDown, ArrowUp, Map as MapIcon, Plus, Save, Shield, Trash2, Users, Lock, Leaf, UserPlus, X, Sun, Moon, Upload } from "lucide-react";
 import Modal from "../../components/modal/Modal";
 import adminApi from "../../utils/api/admin";
 import { useAction, useAdmin, zoneImage, speciesLabel, useUnsaved, confirmDiscard } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
 import SpeciesPicker from "./SpeciesPicker";
 import Sprite from "../../components/pokemon/Sprite";
+import ZoneBackdrop from "../../components/zone/ZoneBackdrop";
+import { prepareImage } from "../../utils/imageUpload";
+
+/** Campo de imagen: URL o ruta escrita a mano, o subir un archivo (se reduce y se pasa a WebP). */
+const ImageField = ({ label, hint, value, onChange, placeholder }) => {
+    const { notify } = useAdmin();
+    const [uploading, setUploading] = useState(false);
+    const upload = async (file) => {
+        if (!file) return;
+        setUploading(true);
+        try {
+            const result = await adminApi.uploadImage(await prepareImage(file));
+            if (result.error) notify(result.error, "error");
+            else {
+                onChange(result.url);
+                notify("Imagen subida: guarda la zona para usarla");
+            }
+        } catch (e) {
+            notify(e.message || "No se ha podido preparar la imagen", "error");
+        } finally {
+            setUploading(false);
+        }
+    };
+    return (
+        <Field label={label} hint={hint}>
+            <div className="image-field">
+                <input type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+                <label className={"btn image-field__upload" + (uploading ? " busy" : "")}>
+                    <Upload size={16} aria-hidden="true" /> {uploading ? "Subiendo..." : "Subir"}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploading}
+                        onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
+                </label>
+                {value && <button type="button" className="btn-ghost" onClick={() => onChange("")} aria-label={`Quitar ${label.toLowerCase()}`}><X size={16} /></button>}
+            </div>
+        </Field>
+    );
+};
 
 const EMPTY_ZONE = {
-    name: "", description: "", image: "", habitat: "", species: [],
+    name: "", description: "", image: "", nightImage: "", habitat: "", species: [],
     requiredLevel: null, requiredBadges: 0, wildLevel: { min: null, max: null },
     generations: null, rarity: {}, trainers: [], spawn: [],
 };
@@ -83,7 +120,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
 
     const save = async () => {
         const body = {
-            name: form.name, description: form.description, image: imageFor(form), habitat: form.habitat,
+            name: form.name, description: form.description, image: imageFor(form), nightImage: form.nightImage, habitat: form.habitat,
             species: ownList ? form.species : [],
             requiredLevel: form.requiredLevel || null, requiredBadges: form.requiredBadges || 0,
             wildLevel: { min: form.wildLevel.min || null, max: form.wildLevel.max || null },
@@ -101,10 +138,19 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
 
     return (
         <form className="panel admin-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
-            <div className="zone-preview" style={{ backgroundImage: `url("${zoneImage({ ...form, image: imageFor(form), name: form.name || "nueva" })}")` }}>
-                <div>
+            <div className="zone-preview">
+                <ZoneBackdrop zone={{ ...form, image: imageFor(form), name: form.name || "nueva" }} night={shownTime === "night"} />
+                <div className="segmented zone-preview__time" role="radiogroup" aria-label="Ver la zona de día o de noche">
+                    {[["day", "Día", Sun], ["night", "Noche", Moon]].map(([key, label, Icon]) => (
+                        <button key={key} type="button" role="radio" aria-checked={shownTime === key} className={shownTime === key ? "active" : ""} onClick={() => setTime(key)}>
+                            <Icon size={14} aria-hidden="true" /> {label}
+                        </button>
+                    ))}
+                </div>
+                <div className="zone-preview__text">
                     <h2>{form.name || "Zona nueva"}</h2>
                     {zone && <span className="chip"><Users size={13} aria-hidden="true" /> {zone.players === 1 ? "1 jugador aquí" : `${zone.players} jugadores aquí`}</span>}
+                    {shownTime === "night" && !form.nightImage && <span className="chip">Sin imagen de noche: se oscurece la de día</span>}
                 </div>
             </div>
 
@@ -114,9 +160,11 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
                     <Field label="Nombre">
                         <input type="text" value={form.name} onChange={(e) => set("name")(e.target.value)} required maxLength={60} />
                     </Field>
-                    <Field label="Imagen" hint="URL o ruta (/mi-zona.png). Vacía: /nombre-de-la-zona.png">
-                        <input type="text" value={form.image} onChange={(e) => set("image")(e.target.value)} placeholder={zone && !zone.image ? zoneImage(zone) : zoneImage({ name: form.name || "nueva" })} />
-                    </Field>
+                    <ImageField label="Imagen de día" hint="Sube una o escribe una URL o ruta (/mi-zona.png). Vacía: /nombre-de-la-zona.png"
+                        value={form.image} onChange={(v) => { set("image")(v); setTime("day"); }}
+                        placeholder={zone && !zone.image ? zoneImage(zone) : zoneImage({ name: form.name || "nueva" })} />
+                    <ImageField label="Imagen de noche" hint="De 21:00 a 7:00. Vacía: la de día oscurecida con estrellas"
+                        value={form.nightImage} onChange={(v) => { set("nightImage")(v); setTime("night"); }} placeholder="Sin imagen de noche" />
                     <Field label="Descripción" wide>
                         <textarea rows={2} value={form.description} onChange={(e) => set("description")(e.target.value)} maxLength={300}
                             placeholder="Se muestra a los jugadores en la lista de zonas" />

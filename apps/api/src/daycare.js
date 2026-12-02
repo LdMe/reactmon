@@ -17,6 +17,7 @@ import pokemonController from './controllers/pokemon/pokemonController.js';
 import evolutionController from './controllers/pokemon/evolutionController.js';
 import { getSettings } from './settings.js';
 import { defaultRarity, MAX_POKEMON } from './config/pokemon.js';
+import { trackMissions, happeningsFromEvents } from './missions.js';
 
 export const XP_PER_MINUTE = 2;
 export const EGG_HOURS = 4;
@@ -112,6 +113,7 @@ export const withdraw = async (username, now = new Date()) => {
     else user.savedPokemons.push(pokemonId);
     user.daycare = null;
     user.markModified('daycare');
+    trackMissions(user, happeningsFromEvents(events));
     await user.save();
     return { events, cost: view.cost, pokemon: await Pokemon.findById(pokemonId) };
 };

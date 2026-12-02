@@ -356,6 +356,7 @@ const zoneView = (zone, habitatSpecies, usersByZone, spawn = []) => ({
     habitat: zone.habitat,
     description: zone.description || "",
     image: zone.image || "",
+    nightImage: zone.nightImage || "",
     order: zone.order || 0,
     requiredLevel: zone.requiredLevel ?? null,
     requiredBadges: zone.requiredBadges || 0,
@@ -448,14 +449,20 @@ const zoneData = async (body, current = null) => {
         return { title: text(t.title, "El tipo de entrenador", { max: 30 }), name: text(t.name, "El nombre del entrenador", { required: true, max: 30 }), species };
     });
 
-    const image = text(body.image ?? current?.image, "La imagen", { max: 300 });
-    if (image && !/^(https?:\/\/|\/)/.test(image)) throw new HttpError(400, "La imagen tiene que ser una URL (https://...) o una ruta (/imagen.png)");
+    const imageField = (value, name) => {
+        const v = text(value, name, { max: 300 });
+        if (v && !/^(https?:\/\/|\/)/.test(v)) throw new HttpError(400, `${name} tiene que ser una URL (https://...) o una ruta (/imagen.png)`);
+        return v;
+    };
+    const image = imageField(body.image ?? current?.image, "La imagen");
+    const nightImage = imageField(body.nightImage ?? current?.nightImage, "La imagen de noche");
 
     return {
         name,
         habitat,
         description: text(body.description ?? current?.description, "La descripción", { max: 300 }),
         image,
+        nightImage,
         order: int(body.order ?? current?.order ?? 0, "El orden", 0, 999),
         requiredLevel: optionalInt(body.requiredLevel !== undefined ? body.requiredLevel : current?.requiredLevel, "Nivel necesario", 1, 100),
         requiredBadges: int(body.requiredBadges ?? current?.requiredBadges ?? 0, "Medallas necesarias", 0, 50),

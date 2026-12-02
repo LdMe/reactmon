@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import router from './routes/router.js';
+import { UPLOAD_DIR } from './uploads.js';
 
 dotenv.config();
 
@@ -32,16 +33,24 @@ app.get('/api/health', (req, res) => {
     res.status(db ? 200 : 503).json({ ok: db, db });
 });
 
+// Imágenes subidas desde el panel (nombres al azar: se pueden guardar en caché mucho tiempo)
+app.use('/api/uploads', express.static(UPLOAD_DIR, {
+    index: false, dotfiles: 'deny', immutable: true, maxAge: '365d', fallthrough: false,
+    setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+}));
+
 app.use('/api', router);
 
 // Express 5 pasa aquí también los errores de las rutas async.
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-    const status = err.status || 500;
+    const status = err.status || err.statusCode || 500;
     if (status >= 500) {
         console.error(err);
     }
-    res.status(status).json({ error: status >= 500 ? 'Error interno' : err.message });
+    const message = err.type === 'entity.too.large' ? 'Demasiado grande'
+        : status === 404 && err.code === 'ENOENT' ? 'No existe' : err.message;
+    res.status(status).json({ error: status >= 500 ? 'Error interno' : message });
 });
 
 export default app;

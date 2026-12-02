@@ -141,6 +141,20 @@ docker compose -f docker-compose.prod.yml up -d --build   # añadir --profile we
 
 `npm run seed` es idempotente: se puede volver a ejecutar tras actualizar si alguna versión nueva necesita completar datos.
 
+### Imágenes subidas desde el panel (zonas de día y de noche)
+
+Las imágenes que se suben en *Admin > Zonas* se guardan en el volumen de Docker `uploads` (`/app/uploads` dentro de la API) y se sirven en `https://<API_HOST>/api/uploads/...`. El volumen se crea solo al hacer `up -d --build`; no se borra al reconstruir, solo con `docker compose down -v` (no uses `-v`).
+
+El navegador las reduce y las pasa a WebP antes de subirlas (suelen quedar por debajo de 200 KB), así que no hace falta tocar el límite de nginx-proxy (1 MB por defecto). La API acepta como mucho 3 MB y solo PNG, JPG o WebP.
+
+Para incluirlas en una copia de seguridad:
+
+```bash
+docker run --rm -v reactmon_uploads:/data -v "$PWD":/backup alpine tar czf /backup/uploads-$(date +%F).tar.gz -C /data .
+```
+
+(El nombre del volumen lleva delante el del proyecto de compose: compruébalo con `docker volume ls | grep uploads`.)
+
 ### Tres generaciones (MAX_POKEMON=386)
 
 Desde esta versión el juego tiene las especies 1-386. Si el `.env` del servidor tiene `MAX_POKEMON=151`, cámbialo a `386` (o quita la línea: es el valor por defecto) y, tras actualizar, descarga las especies nuevas y actualiza los hábitats (tarda unos minutos):

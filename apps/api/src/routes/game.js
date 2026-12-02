@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getUserOr404 } from '../controllers/guards.js';
 import { pokedexRewardsView, claimPokedexReward } from '../pokedexRewards.js';
 import { GameEvent } from '../events.js';
-import { MAX_POKEMON, availableGenerations } from '../config/pokemon.js';
+import { MAX_POKEMON, availableGenerations, TIME_ZONE, NIGHT_START, NIGHT_END, timeOfDay } from '../config/pokemon.js';
 import { moveInfo } from '../battle/moveInfo.js';
 
 /** /api/game: configuración, fichas de movimientos, premios de la Pokédex y eventos para los jugadores */
@@ -13,7 +13,7 @@ router.get('/config', (req, res) => {
     const generations = availableGenerations().map((g, i, all) => ({
         number: g.number, label: g.label, first: i === 0 ? 1 : all[i - 1].last + 1, last: Math.min(g.last, MAX_POKEMON),
     }));
-    res.json({ maxPokemon: MAX_POKEMON, generations });
+    res.json({ maxPokemon: MAX_POKEMON, generations, timeZone: TIME_ZONE, night: { start: NIGHT_START, end: NIGHT_END }, timeOfDay: timeOfDay() });
 });
 
 /** Ficha de un movimiento: datos, descripción y lo que hace en el juego */

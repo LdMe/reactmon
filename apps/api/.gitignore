@@ -5,3 +5,4 @@ coverage/
 .vscode/
 docker-compose.yml
 dump
+uploads/

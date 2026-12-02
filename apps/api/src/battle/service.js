@@ -1,7 +1,7 @@
 import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
 import { getSettings } from '../settings.js';
 import { activeEvents, eventMultiplierSync } from '../events.js';
-import { trackMissions } from '../missions.js';
+import { trackMissions, happeningsFromEvents } from '../missions.js';
 import { advanceEggs } from '../daycare.js';
 import Zone from '../models/templates/zone.js';
 import SpeciesTemplate from '../models/templates/species.js';
@@ -454,8 +454,9 @@ export const act = async (username, battleId, action = {}) => {
     if (!active || !enemy) throw new HttpError(409, 'Combate en un estado no válido');
 
     const events = [];
-    // Lo que pasa en el turno para las misiones: [{ what: 'defeat' | 'capture' | 'win', types, kind }]
+    // Lo que pasa en el turno para las misiones (ver trackMissions en missions.js)
     const happenings = [];
+    const streakBefore = battle.towerStreak || 0;
     const typesOf = (p) => (p.types || []).map((t) => t?.type?.name ?? t?.name ?? t);
     let playerMove = null;
     addParticipant(battle, active);
@@ -492,7 +493,7 @@ export const act = async (username, battleId, action = {}) => {
                 user.capturedPokemons = [...new Set([...user.capturedPokemons, enemy.id])];
                 battle.status = 'captured';
                 events.push({ type: 'captured', pokemon: enemy.name, shakes: 3 });
-                happenings.push({ what: 'capture', types: typesOf(enemy), kind: battle.kind });
+                happenings.push({ what: 'capture', types: typesOf(enemy), kind: battle.kind, zone: user.zone });
             } else {
                 // Se escapa de la ball, pero sigue el combate: el rival aprovecha el turno
                 // Balanceos de la ball antes de romperse (para la animación): más cuanto más cerca estuvo
@@ -508,6 +509,7 @@ export const act = async (username, battleId, action = {}) => {
             consume(user, action.item);
             await target.save();
             events.push({ ...event, side: 'player', active: sameId(target._id, active._id) });
+            happenings.push({ what: 'item' });
             break;
         }
         case 'swap': {
@@ -589,6 +591,11 @@ export const act = async (username, battleId, action = {}) => {
         happenings.push({ what: 'win', kind: battle.kind });
         await advanceEggs(user, events);
     }
+    // Torre: cada entrenador vencido cuenta como victoria y sube la racha
+    if (battle.kind === 'tower' && (battle.towerStreak || 0) > streakBefore) {
+        happenings.push({ what: 'win', kind: 'tower' }, { what: 'tower', streak: battle.towerStreak });
+    }
+    happenings.push(...happeningsFromEvents(events));
     for (const title of trackMissions(user, happenings)) events.push({ type: 'mission', title });
 
     battle.turn += 1;

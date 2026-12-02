@@ -97,7 +97,9 @@
     box-shadow: none;
   }
 
-  &.active {
+  /* También con el ratón encima (o en móvil, donde el hover se queda tras tocar) */
+  &.active,
+  &.active:hover:not(:disabled) {
     background: var(--yellow);
     color: var(--navy);
   }
@@ -1585,4 +1587,117 @@ span.admin-row__main {
   max-width: 360px;
   list-style: none;
   border: 1px dashed var(--border);
+}
+
+/* --- Misiones ------------------------------------------------------------------ */
+.mission-kinds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mission-kind {
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+
+  &.off {
+    background: var(--surface-muted);
+
+    strong { color: var(--text-muted); }
+  }
+}
+
+.mission-kind__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+
+  input { margin-top: 3px; flex-shrink: 0; }
+
+  > span:not(.chip) {
+    flex: 1;
+    display: grid;
+    gap: 2px;
+  }
+
+  small { font-weight: 500; }
+}
+
+.mission-kind__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+  padding-left: calc(18px + var(--space-3));
+
+  .admin-field__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 520px) {
+  .mission-kind__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-left: 0;
+  }
+}
+
+/* Vista previa de la zona: fondo (día o noche) con el degradado y el texto encima */
+.zone-preview {
+  > .zone-backdrop { z-index: 0; }
+  &::before { z-index: 1; }
+}
+
+.zone-preview > .zone-preview__text {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+
+  h2 { width: 100%; margin: 0; }
+}
+
+.zone-preview > .zone-preview__time {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--text);
+}
+
+/* Campo de imagen: texto, botón de subir y quitar */
+.image-field {
+  display: flex;
+  gap: var(--space-2);
+
+  input[type="text"] {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.image-field__upload {
+  flex-shrink: 0;
+  cursor: pointer;
+  font-size: 0.9rem;
+
+  &.busy {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  &:focus-within {
+    outline: 3px solid var(--yellow);
+    outline-offset: 2px;
+  }
 }

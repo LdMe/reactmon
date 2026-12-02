@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutDashboard, Users, Map as MapIcon, Shield, Settings, ShieldCheck, PartyPopper, Store } from "lucide-react";
+import { LayoutDashboard, Users, Map as MapIcon, Shield, Settings, ShieldCheck, PartyPopper, Store, Target } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
 import adminApi from "../../utils/api/admin";
 import { AdminContext } from "./adminUtils";
@@ -11,6 +11,7 @@ import AdminGyms from "./AdminGyms";
 import AdminSettings from "./AdminSettings";
 import AdminEvents from "./AdminEvents";
 import AdminShop from "./AdminShop";
+import AdminMissions from "./AdminMissions";
 import "./Admin.scss";
 
 const TABS = [
@@ -19,6 +20,7 @@ const TABS = [
     { key: "zones", label: "Zonas", icon: MapIcon },
     { key: "gyms", label: "Gimnasios", icon: Shield },
     { key: "events", label: "Eventos", icon: PartyPopper },
+    { key: "missions", label: "Misiones", icon: Target },
     { key: "shop", label: "Tienda", icon: Store },
     { key: "settings", label: "Ajustes", icon: Settings },
 ];
@@ -109,6 +111,7 @@ const AdminView = ({ onFinish }) => {
                 {tab === "zones" && <AdminZones focusId={focusId} />}
                 {tab === "gyms" && <AdminGyms focusId={focusId} />}
                 {tab === "events" && <AdminEvents />}
+                {tab === "missions" && <AdminMissions />}
                 {tab === "shop" && <AdminShop />}
                 {tab === "settings" && <AdminSettings />}
 

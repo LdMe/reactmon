@@ -1,8 +1,11 @@
-import { Coins, MapPin, Award } from "lucide-react";
+import { Coins, MapPin, Award, Moon } from "lucide-react";
+import { useNight } from "../../utils/zoneArt";
 import "./AppHeader.scss";
 
 /** Barra superior: logo (vuelve al mapa) y, con sesión, zona, dinero y medallas. */
-const AppHeader = ({ user, isLogged, onHome }) => (
+const AppHeader = ({ user, isLogged, onHome }) => {
+    const night = useNight();
+    return (
     <header className="app-header">
         <div className="app-header__inner">
             <button className="app-header__logo btn-ghost" onClick={onHome} aria-label="Ir al mapa">
@@ -15,6 +18,11 @@ const AppHeader = ({ user, isLogged, onHome }) => (
                             <MapPin size={16} aria-hidden="true" /> <span className="app-header__zone">{user.zone}</span>
                         </span>
                     }
+                    {night &&
+                        <span className="app-header__chip night" title="Es de noche (de 21:00 a 7:00): salen más pokemon fantasma y siniestro, y menos bicho">
+                            <Moon size={16} aria-hidden="true" /><span className="sr-only">Es de noche</span>
+                        </span>
+                    }
                     <span className="app-header__chip" title="Dinero">
                         <Coins size={16} aria-hidden="true" /> {user.money ?? 0}
                     </span>
@@ -25,6 +33,7 @@ const AppHeader = ({ user, isLogged, onHome }) => (
             }
         </div>
     </header>
-);
+    );
+};
 
 export default AppHeader;

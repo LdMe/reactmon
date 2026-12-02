@@ -11,6 +11,7 @@ export const getLeaderboard = () => fetchData("/api/leaderboard", "get");
 // Misiones diarias
 export const getMissions = () => fetchData("/api/missions", "get");
 export const claimMission = (id) => fetchData(`/api/missions/${id}/claim`, "post");
+export const rerollMission = (id) => fetchData(`/api/missions/${id}/reroll`, "post");
 
 // Premios de la Pokédex y eventos
 export const getGameConfig = () => fetchData("/api/game/config", "get");

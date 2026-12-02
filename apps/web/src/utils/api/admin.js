@@ -8,7 +8,22 @@ const put = send("put");
 const patch = send("patch");
 const del = (path) => fetchData("/api/admin" + path, "delete");
 
+/** Sube una imagen (Blob) tal cual; devuelve { url } o { error }. */
+const uploadImage = async (blob) => {
+    try {
+        const res = await fetch(`${import.meta.env.VITE_BACKEND_HOST || ""}/api/admin/uploads`, {
+            method: "POST", credentials: "include", headers: { "Content-Type": blob.type }, body: blob,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return { error: data.error || (res.status === 413 ? "La imagen es demasiado grande" : "No se ha podido subir la imagen"), status: res.status };
+        return data;
+    } catch {
+        return { error: "No se ha podido subir la imagen" };
+    }
+};
+
 const adminApi = {
+    uploadImage,
     stats: () => get("/stats"),
     maintenance: () => get("/maintenance"),
     cleanup: () => post("/maintenance/cleanup"),
@@ -50,6 +65,8 @@ const adminApi = {
     updateEvent: (id, data) => put(`/events/${id}`, data),
     deleteEvent: (id) => del(`/events/${id}`),
 
+    missions: () => get("/missions"),
+    saveMissions: (data) => put("/missions", data),
     settings: () => get("/settings"),
     saveSettings: (data) => put("/settings", data),
 };

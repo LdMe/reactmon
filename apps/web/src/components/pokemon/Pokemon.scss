@@ -283,26 +283,40 @@
   }
 }
 
-.moves-table__order {
+.moves-table__grip {
   width: 1%;
   padding: 0 !important;
-}
-
-.moves-table__arrows {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
 
   button {
-    min-height: 18px;
+    min-height: 32px;
     width: 26px;
-    height: 18px;
     padding: 0;
-    box-shadow: none;
     border: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    cursor: grab;
+    /* Desde el asa el dedo arrastra la fila, no la página */
+    touch-action: none;
   }
 
-  button:disabled {
-    opacity: 0.2;
+  button:active:not(:disabled) {
+    cursor: grabbing;
+    transform: none;
+  }
+}
+
+.moves-table tbody tr {
+  transition: transform 0.15s ease;
+}
+
+.moves-table.dragging {
+  user-select: none;
+
+  tr.is-dragged {
+    position: relative;
+    z-index: 2;
+    transition: none;
+    background: var(--surface-solid);
+    box-shadow: var(--shadow);
   }
 }

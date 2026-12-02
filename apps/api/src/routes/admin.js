@@ -1,7 +1,9 @@
-import { Router } from "express";
+import express, { Router } from "express";
+import { saveImage, UPLOAD_TYPES, MAX_UPLOAD_BYTES } from "../uploads.js";
 import * as admin from "../controllers/adminController.js";
 import { allItems, itemCatalog, ITEM_ICONS, CUSTOM_KINDS, normalizeCustomItem, customItemKey } from "../items.js";
 import HttpError from "../utils/httpError.js";
+import { missionCatalog, normalizeMissionSettings } from "../missions.js";
 import { getSettings, updateSettings } from "../settings.js";
 import Zone from "../models/templates/zone.js";
 
@@ -66,6 +68,11 @@ router.delete("/users/:id", async (req, res) => {
     res.json({ ok: true });
 });
 
+// Imágenes (zonas de día y de noche): el cuerpo es la imagen tal cual (Content-Type image/png, jpeg o webp)
+router.post("/uploads", express.raw({ type: UPLOAD_TYPES, limit: MAX_UPLOAD_BYTES }), async (req, res) => {
+    res.status(201).json({ url: await saveImage(req.body) });
+});
+
 // Zonas
 router.get("/zones", async (req, res) => res.json(await admin.listZones()));
 router.post("/zones", async (req, res) => res.status(201).json(await admin.createZone(req.body)));
@@ -85,6 +92,13 @@ router.get("/events", async (req, res) => res.json(await admin.listEvents()));
 router.post("/events", async (req, res) => res.status(201).json(await admin.createEvent(req.body)));
 router.put("/events/:id", async (req, res) => res.json(await admin.updateEvent(req.params.id, req.body)));
 router.delete("/events/:id", async (req, res) => res.json(await admin.deleteEvent(req.params.id)));
+
+// Misiones: tipos y números
+router.get("/missions", (req, res) => res.json(missionCatalog()));
+router.put("/missions", async (req, res) => {
+    await updateSettings({ missions: normalizeMissionSettings(req.body) }, settingsDeps());
+    res.json(missionCatalog());
+});
 
 // Ajustes del juego
 router.get("/settings", (req, res) => res.json(getSettings()));

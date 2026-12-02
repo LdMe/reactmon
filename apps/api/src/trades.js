@@ -13,6 +13,7 @@ import { getUserOr404, sameId } from './controllers/guards.js';
 import { assertNoActiveBattle } from './battle/service.js';
 import evolutionController from './controllers/pokemon/evolutionController.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
+import { trackMissions } from './missions.js';
 
 const MAX_TEAM = 6;
 const MAX_PC = 30;
@@ -161,6 +162,14 @@ export const confirmTrade = async (username, id) => {
     await Promise.all([mine.save(), theirs.save(), user.save(), other.save()]);
 
     const evolutions = (await Promise.all([tradeEvolution(theirs), tradeEvolution(mine)])).filter(Boolean);
+    // Misión "hacer evolucionar": para quien recibe el pokemon que evoluciona
+    const evolvedFor = async (u, pokemon) => {
+        if (!evolutions.some((e) => e.from === pokemon.name)) return;
+        const fresh = await User.findById(u._id);
+        trackMissions(fresh, [{ what: 'evolve' }]);
+        await fresh.save();
+    };
+    await Promise.all([evolvedFor(user, theirs), evolvedFor(other, mine)]);
     trade.status = 'done';
     trade.result = { evolutions };
     await trade.save();

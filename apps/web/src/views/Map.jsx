@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import {
     Trees, Swords, Shield, HeartPulse, Users, Backpack, Store, BookOpen, Map as MapIcon,
-    Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Home,
+    Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Home, Moon,
 } from "lucide-react";
 import MissionsPanel from "./game/MissionsPanel";
 import EventsBanner from "./game/EventsBanner";
@@ -11,6 +11,7 @@ import pokemonContext from "../context/pokemonContext";
 import PendingMoves from "../components/pokemon/PendingMoves";
 import "./Map.scss";
 import Sprite from "../components/pokemon/Sprite";
+import { useNight } from "../utils/zoneArt";
 import { cap } from "../utils/battleEvents";
 import { swapPokemons as swapRequest } from "../utils/fetchPokemons";
 
@@ -112,6 +113,7 @@ const Map = ({ onFinish }) => {
     const { isLogged, getUserRole, refreshUserData, user } = useContext(loggedInContext);
     const { misPokemons, setPokemons, getMisPokemons } = useContext(pokemonContext);
     const [swapError, setSwapError] = useState(null);
+    const night = useNight();
 
     // Se cambia en pantalla al momento y se guarda; manda el orden que devuelve el servidor
     const handleSwap = async (a, b) => {
@@ -177,6 +179,7 @@ const Map = ({ onFinish }) => {
                 </div>
                 <TeamStrip team={misPokemons} onSwap={handleSwap} />
                 {swapError && <p className="trainer-card__warning">{swapError}</p>}
+                {night && <p className="trainer-card__night"><Moon size={15} aria-hidden="true" /> Es de noche: salen más pokemon fantasma y siniestro (y menos bicho) hasta las 7:00.</p>}
                 {fainted && <p className="trainer-card__warning">Tu equipo está debilitado: pasa por el Centro Pokémon.</p>}
             </article>
 

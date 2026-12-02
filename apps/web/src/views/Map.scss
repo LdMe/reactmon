@@ -328,3 +328,20 @@
 .team-strip li.selected {
   outline: none; /* el marco lo pone el botón */
 }
+
+.trainer-card__night svg {
+  flex-shrink: 0;
+}
+
+.trainer-card__night {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: #1e2a5a;
+  color: #dbe4ff;
+  font-size: 0.85rem;
+  font-weight: 600;
+}

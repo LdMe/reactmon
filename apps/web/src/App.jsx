@@ -4,7 +4,8 @@ import gameStates from './utils/gameStates';
 import PokemonContext from './context/pokemonContext';
 import loggedInContext from './context/loggedInContext';
 import misPokemonsReducer from './reducers/MispokemonsReducer';
-import { healPokemons, swapPokemons, removePokemon, getPokemons, getUserData } from './utils/fetchPokemons';
+import { healPokemons, swapPokemons, removePokemon, getPokemons, getUserData, getZones } from './utils/fetchPokemons';
+import { useNight, zoneArt } from './utils/zoneArt';
 
 import socket from './utils/socket';
 import { getCurrentBattle } from './utils/api/battle';
@@ -18,10 +19,14 @@ const SCREEN_BACKGROUNDS = {
   stadium: "/stadium2.jpg",
   choose: "/lab.jpg",
 };
-const getBackground = (state, zone) => {
-  if (SCREEN_BACKGROUNDS[state]) return SCREEN_BACKGROUNDS[state];
-  if (zone) return `/${zone.toLowerCase().replace(/\s/g, "-")}.png`;
-  return "/forest2.jpg";
+/**
+ * Fondo de la pantalla: el de la pantalla (curar, estadio...) o el de la zona, de día o de noche
+ * (`zone` es el documento de la zona con image y nightImage). { src, filter }: filter = oscurecer.
+ */
+const getBackground = (state, zoneName, zone, night) => {
+  if (SCREEN_BACKGROUNDS[state]) return { src: SCREEN_BACKGROUNDS[state], filter: false };
+  if (zoneName) return zoneArt(zone || { name: zoneName }, night);
+  return { src: "/forest2.jpg", filter: false };
 };
 import SocketContext from './context/socketContext';
 
@@ -32,6 +37,9 @@ function App() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [isLogged, setIsLogged] = useState(false);
   const [user, setUser] = useState(null);
+  // Zonas por nombre (para el fondo: imagen de día y de noche) y si es de noche en el juego
+  const [zoneDocs, setZoneDocs] = useState({});
+  const night = useNight();
   const [misPokemons, dispatch] = useReducer(misPokemonsReducer, []);
   const scrollRef = useRef(null);
 
@@ -53,6 +61,15 @@ function App() {
       socket.emit("login", { username: getUserName() });
     }
   }, [isLogged]);
+
+  // Imágenes de las zonas (día y noche): al entrar y al volver al mapa o a la lista de zonas,
+  // por si el panel las ha cambiado
+  useEffect(() => {
+    if (!isLogged || !["map", "zone"].includes(currentGameState)) return;
+    getZones().then((list) => {
+      if (Array.isArray(list)) setZoneDocs(Object.fromEntries(list.map((z) => [z.name, { name: z.name, image: z.image, nightImage: z.nightImage }])));
+    });
+  }, [isLogged, currentGameState]);
 
   useEffect(() => {
 
@@ -204,8 +221,12 @@ function App() {
   }
 
   const GameStateComponent = gameStates[currentGameState].component;
+  const background = getBackground(currentGameState, user?.zone, zoneDocs[user?.zone], night);
+  const nightScreen = night && !SCREEN_BACKGROUNDS[currentGameState];
   return (
-    <div className={`App screen-${currentGameState}`} style={{ "--app-bg": `url("${getBackground(currentGameState, user?.zone)}")` }}>
+    <div className={`App screen-${currentGameState}` + (nightScreen ? " is-night" : "") + (background.filter ? " night-filter-bg" : "")}
+      style={{ "--app-bg": `url("${background.src}")` }}>
+      {nightScreen && <div className={"night-sky app-night-sky" + (background.filter ? " strong" : "")} aria-hidden="true" />}
       <loggedInContext.Provider value={loggedInContextValue}>
         <SocketContext.Provider value={socket}>
           <PokemonContext.Provider value={pokemonContextValue}>

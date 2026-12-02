@@ -59,7 +59,10 @@ export const defaultRarity = (species) => {
 // Día y noche (hora del servidor en la zona horaria del juego)
 // ---------------------------------------------------------------------------
 
-const TIME_ZONE = process.env.GAME_TZ || "Europe/Madrid";
+export const TIME_ZONE = process.env.GAME_TZ || "Europe/Madrid";
+/** Horas de la noche: de NIGHT_START a NIGHT_END (sin incluir). */
+export const NIGHT_START = 21;
+export const NIGHT_END = 7;
 
 export const currentHour = (date = new Date()) =>
     Number(new Intl.DateTimeFormat("es-ES", { hour: "numeric", hourCycle: "h23", timeZone: TIME_ZONE }).format(date));
@@ -67,7 +70,7 @@ export const currentHour = (date = new Date()) =>
 /** "day" de 7:00 a 20:59, "night" el resto. */
 export const timeOfDay = (date = new Date()) => {
     const hour = currentHour(date);
-    return hour >= 7 && hour < 21 ? "day" : "night";
+    return hour >= NIGHT_END && hour < NIGHT_START ? "day" : "night";
 };
 
 /** De noche salen más los fantasma y siniestro; de día, los bicho. */

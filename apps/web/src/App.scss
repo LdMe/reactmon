@@ -26,6 +26,18 @@
   transition: background-image 0.4s ease;
 }
 
+/* Noche sin imagen propia de la zona: la de día oscurecida (ver ZoneBackdrop.css) */
+.App.night-filter-bg::before {
+  filter: brightness(0.5) saturate(0.7) contrast(1.08) hue-rotate(-10deg);
+}
+
+.app-night-sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
 /* Capa para que el contenido se lea bien sobre cualquier fondo */
 .App::after {
   z-index: -1;

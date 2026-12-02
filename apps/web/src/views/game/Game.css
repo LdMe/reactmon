@@ -325,6 +325,22 @@
   }
 }
 
+.missions__info {
+  margin: calc(-1 * var(--space-2)) 0 0;
+}
+
+.missions__done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: #dcfce7;
+  color: #166534;
+  font-weight: 700;
+}
+
 .mission {
   display: flex;
   align-items: center;
@@ -332,6 +348,8 @@
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius);
   background: var(--surface-muted);
+  /* Las nuevas entran deslizándose (cada misión tiene su id como key) */
+  animation: mission-in 0.35s ease;
 
   &.done {
     background: #fff4c2;
@@ -720,5 +738,35 @@
 
   .leaderboard .chip {
     display: none; /* Iron Man: el nombre ya va justo */
+  }
+}
+
+@keyframes mission-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mission { animation: none; }
+}
+
+.mission__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.mission__reroll {
+  min-height: 30px;
+  padding: 2px 8px;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  box-shadow: none;
+
+  &.armed {
+    background: #fef3c7;
+    color: #92400e;
   }
 }

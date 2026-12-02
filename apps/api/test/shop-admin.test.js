@@ -143,3 +143,32 @@ describe('orden de los movimientos', () => {
         expect((await as(await login('gary')).put(`/user/pokemons/${mon._id}/moves`, { order: ['tackle', 'growl', 'ember'] })).status).toBe(404);
     });
 });
+
+describe('imágenes de las zonas', () => {
+    const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
+    test('el panel sube PNG/JPG/WebP (por su contenido) y se sirven; se guardan día y noche en la zona', async () => {
+        const up = await api().post('/api/admin/uploads').set('Cookie', adminCookie).set('Content-Type', 'image/png').send(PNG);
+        expect(up.status).toBe(201);
+        expect(up.body.url).toMatch(/^\/api\/uploads\/[a-z0-9]+-[a-f0-9]{16}\.png$/);
+        const served = await api().get(up.body.url);
+        expect(served.status).toBe(200);
+        expect(served.headers['content-type']).toMatch(/image\/png/);
+        expect(Buffer.compare(served.body, PNG)).toBe(0);
+
+        // Un "PNG" que no lo es, otro tipo, o sin ser admin: no
+        const fake = await api().post('/api/admin/uploads').set('Cookie', adminCookie).set('Content-Type', 'image/png').send(Buffer.from('<svg onload=alert(1)>aaaaaaaaaaaa'));
+        expect(fake.status).toBe(400);
+        expect((await api().post('/api/admin/uploads').set('Cookie', ashCookie).set('Content-Type', 'image/png').send(PNG)).status).toBe(403);
+        for (const url of ['/api/uploads/../package.json', '/api/uploads/%2e%2e/package.json', '/api/uploads/..%2fpackage.json']) {
+            const res = await api().get(url);
+            expect([400, 403, 404]).toContain(res.status);
+            expect(res.text).not.toMatch(/"dependencies"/);
+        }
+        expect((await api().get('/api/uploads/no-existe.png')).status).toBe(404);
+
+        await Habitat.create({ name: 'grassland', pokemon_species: [{ name: 'rattata' }] });
+        const zone = await admin().post('/zones', { name: 'Noche', habitat: 'grassland', image: up.body.url, nightImage: up.body.url });
+        expect(zone.body.find((z) => z.name === 'Noche')).toMatchObject({ image: up.body.url, nightImage: up.body.url });
+        expect((await admin().post('/zones', { name: 'Mala', habitat: 'grassland', nightImage: 'javascript:alert(1)' })).status).toBe(400);
+    });
+});

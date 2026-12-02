@@ -20,24 +20,45 @@ export const Field = ({ label, hint, children, wide = false }) => (
     </label>
 );
 
-/** Input numérico que permite vacío (null). */
-export const NumberInput = ({ value, onChange, min, max, step = 1, placeholder, allowEmpty = false, ...rest }) => (
-    <input
-        type="number"
-        inputMode={step < 1 ? "decimal" : "numeric"}
-        value={value ?? ""}
-        min={min}
-        max={max}
-        step={step}
-        placeholder={placeholder}
-        onChange={(e) => {
-            const raw = e.target.value;
-            if (raw === "") return onChange(allowEmpty ? null : "");
-            onChange(Number(raw));
-        }}
-        {...rest}
-    />
-);
+/**
+ * Input numérico que permite vacío (null).
+ * El navegador solo da por buenos `min + k·step` (con mínimo 0,1 y paso 0,5, el 3 no valía), así que
+ * el campo acepta cualquier valor (`step="any"`) y las flechas (botones y teclado) suman el paso a mano.
+ */
+export const NumberInput = ({ value, onChange, min, max, step = 1, placeholder, allowEmpty = false, ...rest }) => {
+    const decimals = String(step).split(".")[1]?.length || 0;
+    const clamp = (n) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n));
+    const nudge = (direction) => {
+        const current = Number(value);
+        const base = Number.isFinite(current) && value !== "" && value !== null ? current : (min ?? 0);
+        onChange(clamp(Number((base + direction * step).toFixed(decimals))));
+    };
+    return (
+        <input
+            type="number"
+            inputMode={step < 1 ? "decimal" : "numeric"}
+            value={value ?? ""}
+            min={min}
+            max={max}
+            step="any"
+            placeholder={placeholder}
+            onChange={(e) => {
+                const raw = e.target.value;
+                if (raw === "") return onChange(allowEmpty ? null : "");
+                onChange(Number(raw));
+            }}
+            onKeyDown={(e) => {
+                if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                    e.preventDefault();
+                    nudge(e.key === "ArrowUp" ? 1 : -1);
+                }
+            }}
+            // La rueda del ratón sobre un campo enfocado cambiaba el número sin querer
+            onWheel={(e) => e.currentTarget.blur()}
+            {...rest}
+        />
+    );
+};
 
 /** Botón para acciones peligrosas: el primer toque pide confirmación. */
 export const ConfirmButton = ({ onConfirm, children, confirmText = "¿Seguro? Toca otra vez", className = "", disabled, icon: Icon }) => {

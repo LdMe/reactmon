@@ -1,12 +1,13 @@
 import { useContext } from "react"
 import { Award, Lock, MapPin, Shield } from "lucide-react";
 import pokemonContext from "../../context/pokemonContext"
-
-const zoneImage = (zone) => zone.image || `/${zone.name.toLowerCase().replace(/\s/g, "-")}.png`;
+import ZoneBackdrop from "./ZoneBackdrop";
+import { useNight } from "../../utils/zoneArt";
 
 /** Tarjeta de una zona: imagen, gimnasio, requisitos y si está bloqueada o es la actual. */
 const ZoneCard = ({ zone, onClick }) => {
     const { zone: currentZone } = useContext(pokemonContext);
+    const night = useNight();
     const locked = Boolean(zone.lockedReason);
     const current = zone.name === currentZone;
     const { level = 0, badges = 0 } = zone.requirements || {};
@@ -17,7 +18,7 @@ const ZoneCard = ({ zone, onClick }) => {
             aria-label={zone.name}
             title={zone.lockedReason || zone.description || undefined}
         >
-            <img className="zone-card__image" src={zoneImage(zone)} alt="" loading="lazy" />
+            <ZoneBackdrop zone={zone} night={night} className="zone-card__image" />
             <span className="zone-card__overlay">
                 <strong>{zone.name}</strong>
                 {zone.description && <span className="zone-card__description">{zone.description}</span>}

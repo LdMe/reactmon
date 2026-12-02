@@ -1,5 +1,6 @@
 import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
 import User from '../models/user.js';
+import { trackMissions } from '../missions.js';
 import HttpError from '../utils/httpError.js';
 import { getMaxHp } from '../controllers/pokemon/statsController.js';
 import { resolveTurn, pickPlayerMove, isLocked } from './engine.js';
@@ -138,6 +139,14 @@ export const eventsFor = (battle, username, events) => {
     });
 };
 
+/** Misión "ganar en el estadio" del ganador (no hace falta esperar a que se guarde). */
+const trackPvpWin = async (username) => {
+    const user = await User.findOne({ username });
+    if (!user) return;
+    trackMissions(user, [{ what: 'pvp' }]);
+    await user.save();
+};
+
 const end = (battle, winnerIndex, reason, events) => {
     battle.status = 'won';
     battle.winner = battle.players[winnerIndex].username;
@@ -253,6 +262,7 @@ export const submitPvpAction = async (username, battleId, action = {}) => {
     battle.expiresAt = new Date(Date.now() + BATTLE_TTL_MS);
     battle.markModified('players');
     await battle.save();
+    if (battle.status === 'won' && battle.winner) await trackPvpWin(battle.winner).catch(() => {});
     return events ? { resolved: true, events, battle } : { resolved: false, battle };
 };
 
@@ -267,5 +277,6 @@ export const forfeitPvp = async (username, battleId) => {
     battle.log.push({ turn: battle.turn, events });
     battle.markModified('players');
     await battle.save();
+    await trackPvpWin(battle.winner).catch(() => {});
     return { battle, events };
 };
