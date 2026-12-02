@@ -54,6 +54,12 @@ router.post("/pokemons/:id/learn", async (req, res) => {
     res.json(await userController.learnMove(req.user.username, req.params.id, move, forget));
 });
 
+/** Orden de los movimientos: { order: [nombres] } */
+router.put("/pokemons/:id/moves", async (req, res) => {
+    await assertNoActiveBattle(req.user.username);
+    res.json(await userController.reorderMoves(req.user.username, req.params.id, req.body.order));
+});
+
 router.get("/data/:username", async (req, res) => {
     const user = await userController.getUser(req.params.username);
     if (!user) throw new HttpError(404, "usuario no encontrado");

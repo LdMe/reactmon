@@ -126,3 +126,20 @@ describe('fichas de movimientos y especies', () => {
         expect(body.warnings.some((w) => w.section === 'species' && /Faltan 384/.test(w.text))).toBe(true);
     });
 });
+
+describe('orden de los movimientos', () => {
+    test('se reordenan los mismos movimientos; otro jugador o una lista distinta no', async () => {
+        const moves = [await createMove({ name: 'tackle' }), await createMove({ name: 'growl', power: 0 }), await createMove({ name: 'ember' })];
+        const mon = await createPokemon({ owner: ash, moves });
+        const ok = await as(ashCookie).put(`/user/pokemons/${mon._id}/moves`, { order: ['ember', 'tackle', 'growl'] });
+        expect(ok.status).toBe(200);
+        const after = await Pokemon.findById(mon._id).populate('activeMoves');
+        expect(after.activeMoves.map((m) => m.name)).toEqual(['ember', 'tackle', 'growl']);
+
+        expect((await as(ashCookie).put(`/user/pokemons/${mon._id}/moves`, { order: ['ember', 'tackle'] })).status).toBe(400);
+        expect((await as(ashCookie).put(`/user/pokemons/${mon._id}/moves`, { order: ['ember', 'tackle', 'surf'] })).status).toBe(400);
+        expect((await as(ashCookie).put(`/user/pokemons/${mon._id}/moves`, { order: ['ember', 'ember', 'growl'] })).status).toBe(400);
+        await createUser({ username: 'gary' });
+        expect((await as(await login('gary')).put(`/user/pokemons/${mon._id}/moves`, { order: ['tackle', 'growl', 'ember'] })).status).toBe(404);
+    });
+});

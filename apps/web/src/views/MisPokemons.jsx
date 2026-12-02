@@ -2,7 +2,7 @@
 import { useContext, useEffect, useState } from "react";
 
 import PokemonContext from "../context/pokemonContext";
-import { getPc, saveToPc, removeFromPc } from "../utils/fetchPokemons";
+import { getPc, saveToPc, removeFromPc, reorderMoves } from "../utils/fetchPokemons";
 import PokemonCarousel from "../components/pokemon/carousel/PokemonCarousel";
 import pokemonContext from "../context/pokemonContext";
 import PendingMoves from "../components/pokemon/PendingMoves";
@@ -28,6 +28,16 @@ const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onComba
     useEffect(() => {
         setSelectedPokemon(null);
     }, [misPokemons, pcPokemons]);
+    /** Guarda el nuevo orden de movimientos; devuelve si ha ido bien (si no, la tabla vuelve atrás). */
+    const handleReorderMoves = async (pokemon, order) => {
+        const res = await reorderMoves(pokemon._id, order);
+        if (!res || res.error) {
+            alert(res?.error || "No se ha podido cambiar el orden");
+            return false;
+        }
+        await getMisPokemons();
+        return true;
+    };
     const handleGetPc = async () => {
         try {
             const pokemons = await getPc();
@@ -180,6 +190,7 @@ const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onComba
                     isView={isView}
                     fullInfo={true}
                     isCombat={isCombat}
+                    onReorderMoves={handleReorderMoves}
                     className="pokemon-container team"
                 >
                     {getPokemonManagementButtons}

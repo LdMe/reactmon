@@ -7,7 +7,7 @@ import pokemonContext from "../../context/pokemonContext";
 import { STATUS_NAMES } from "../../utils/battleEvents";
 import './Pokemon.scss';
 import Sprite from "./Sprite";
-const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, isSelected = false, isEnemy = false, showJustLevel = false, children, defaultClassName = "" ,fullInfo = false,showPokeball = false, markMaxLevel = true}) => {
+const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, isSelected = false, isEnemy = false, showJustLevel = false, children, defaultClassName = "" ,fullInfo = false,showPokeball = false, markMaxLevel = true, onReorderMoves = null}) => {
     const [loaded, setLoaded] = useState(false);
     const {capturedPokemons,getMaxLevel,} = useContext(pokemonContext);
     let className = "pokemon-card " + defaultClassName + (isSelected ? " selected" : "") + (isFront ? " " : " reverse") + (showHp ? " hp" : "no-hp") + (fullInfo ? " full-info" : "") + (isCombat ? " combat" : "") + (isEnemy ? " enemy" : "");
@@ -64,7 +64,7 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
             {fullInfo &&
                 <section className="pokemon-card__details">
                     {data.types?.length > 0 && <Types types={handleTypes(data.types)} />}
-                    {data.activeMoves?.length > 0 && <Moves moves={data.activeMoves} />}
+                    {data.activeMoves?.length > 0 && <Moves moves={data.activeMoves} onReorder={onReorderMoves} />}
                     {data.stats && <Stats stats={data.stats} level={data.level} maxHp={data.maxHp} />}
                 </section>
             }

@@ -1,4 +1,4 @@
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
     Trees, Swords, Shield, HeartPulse, Users, Backpack, Store, BookOpen, Map as MapIcon,
     Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Home,
@@ -11,6 +11,8 @@ import pokemonContext from "../context/pokemonContext";
 import PendingMoves from "../components/pokemon/PendingMoves";
 import "./Map.scss";
 import Sprite from "../components/pokemon/Sprite";
+import { cap } from "../utils/battleEvents";
+import { swapPokemons as swapRequest } from "../utils/fetchPokemons";
 
 const MAIN_ACTIONS = [
     { state: "wild", label: "Buscar salvajes", hint: "Explora la hierba alta", icon: Trees, tone: "green" },
@@ -34,26 +36,107 @@ const MORE_ACTIONS = [
     { state: "leaderboard", label: "Clasificación", icon: Trophy },
 ];
 
-/** Equipo en miniatura con la vida de cada pokemon. */
-const TeamStrip = ({ team }) => (
-    <ul className="team-strip">
-        {team.map((pokemon) => {
-            const ratio = pokemon.maxHp ? pokemon.hp / pokemon.maxHp : 0;
-            const tone = ratio > 0.5 ? "ok" : ratio > 0.2 ? "warn" : "low";
-            return (
-                <li key={pokemon._id} className={pokemon.hp === 0 ? "fainted" : ""} title={`${pokemon.name} · nivel ${pokemon.level} · ${pokemon.hp}/${pokemon.maxHp} PS`}>
-                    <Sprite pokemon={pokemon} alt={pokemon.name} loading="lazy" />
-                    <span className="team-strip__level">{pokemon.level}</span>
-                    <span className={`team-strip__hp ${tone}`}><span style={{ width: `${ratio * 100}%` }} /></span>
-                </li>
-            );
-        })}
-    </ul>
-);
+/**
+ * Equipo en miniatura con la vida de cada pokemon. Se reordena sin entrar en el equipo:
+ * tocando uno y luego otro (o arrastrando con el ratón) se cambian de sitio. El primero sale a combatir.
+ */
+const TeamStrip = ({ team, onSwap }) => {
+    const [selected, setSelected] = useState(null);
+    const [dragging, setDragging] = useState(null);
+    const [over, setOver] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const canReorder = team.length > 1;
+
+    useEffect(() => {
+        if (!selected) return undefined;
+        const onKey = (e) => e.key === "Escape" && setSelected(null);
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [selected]);
+
+    const swap = async (a, b) => {
+        if (!a || !b || a === b) return;
+        setBusy(true);
+        await onSwap(a, b);
+        setBusy(false);
+    };
+    const tap = (id) => {
+        if (busy || !canReorder) return;
+        if (!selected) return setSelected(id);
+        if (selected !== id) swap(selected, id);
+        setSelected(null);
+    };
+    const selectedMon = team.find((p) => p._id === selected);
+
+    return (
+        <>
+            <ul className={"team-strip" + (selected ? " picking" : "") + (busy ? " busy" : "")}>
+                {team.map((pokemon, index) => {
+                    const ratio = pokemon.maxHp ? pokemon.hp / pokemon.maxHp : 0;
+                    const tone = ratio > 0.5 ? "ok" : ratio > 0.2 ? "warn" : "low";
+                    const classes = [pokemon.hp === 0 && "fainted", selected === pokemon._id && "selected", over === pokemon._id && dragging !== pokemon._id && "drop"].filter(Boolean).join(" ");
+                    return (
+                        <li key={pokemon._id} className={classes}>
+                            <button type="button" className="team-strip__slot" disabled={!canReorder}
+                                draggable={canReorder && !busy}
+                                onClick={() => tap(pokemon._id)}
+                                onDragStart={(e) => { setDragging(pokemon._id); setSelected(null); e.dataTransfer.effectAllowed = "move"; }}
+                                onDragOver={(e) => { if (dragging) { e.preventDefault(); setOver(pokemon._id); } }}
+                                onDragLeave={() => setOver((o) => (o === pokemon._id ? null : o))}
+                                onDrop={(e) => { e.preventDefault(); swap(dragging, pokemon._id); setDragging(null); setOver(null); }}
+                                onDragEnd={() => { setDragging(null); setOver(null); }}
+                                aria-pressed={selected === pokemon._id}
+                                title={`${cap(pokemon.name)} · nivel ${pokemon.level} · ${pokemon.hp}/${pokemon.maxHp} PS`}
+                                aria-label={`${cap(pokemon.name)}, nivel ${pokemon.level}, ${pokemon.hp} de ${pokemon.maxHp} PS${index === 0 ? ", sale a combatir" : ""}`}>
+                                <Sprite pokemon={pokemon} alt="" loading="lazy" draggable={false} />
+                                <span className="team-strip__level">{pokemon.level}</span>
+                                {index === 0 && <span className="team-strip__lead" aria-hidden="true">1º</span>}
+                                <span className={`team-strip__hp ${tone}`}><span style={{ width: `${ratio * 100}%` }} /></span>
+                            </button>
+                        </li>
+                    );
+                })}
+            </ul>
+            {canReorder && (
+                <p className="team-strip__hint muted small" role="status">
+                    {selectedMon
+                        ? <>Toca otro pokemon para cambiarlo de sitio con <strong>{cap(selectedMon.name)}</strong>.</>
+                        : "Toca dos pokemon para cambiarlos de orden. El primero es el que sale a combatir."}
+                </p>
+            )}
+        </>
+    );
+};
 
 const Map = ({ onFinish }) => {
     const { isLogged, getUserRole, refreshUserData, user } = useContext(loggedInContext);
-    const { misPokemons } = useContext(pokemonContext);
+    const { misPokemons, setPokemons, getMisPokemons } = useContext(pokemonContext);
+    const [swapError, setSwapError] = useState(null);
+
+    // Se cambia en pantalla al momento y se guarda; manda el orden que devuelve el servidor
+    const handleSwap = async (a, b) => {
+        const i = misPokemons.findIndex((p) => p._id === a);
+        const j = misPokemons.findIndex((p) => p._id === b);
+        if (i < 0 || j < 0) return;
+        // Un pokemon debilitado no puede ir el primero (es el que sale a combatir)
+        if ((i === 0 && misPokemons[j].hp === 0) || (j === 0 && misPokemons[i].hp === 0)) {
+            setSwapError("Un pokemon debilitado no puede ir el primero: es el que sale a combatir.");
+            return;
+        }
+        const next = [...misPokemons];
+        [next[i], next[j]] = [next[j], next[i]];
+        setPokemons(next);
+        const res = await swapRequest(a, b);
+        if (!res || res.error || !Array.isArray(res.pokemons)) {
+            setSwapError(res?.error || "No se ha podido cambiar el orden");
+            await getMisPokemons();
+            return;
+        }
+        // El servidor devuelve los pokemon sin los movimientos cargados: solo se compara el orden
+        const saved = res.pokemons.map((p) => String(p._id ?? p));
+        if (saved.join() !== next.map((p) => p._id).join()) await getMisPokemons();
+        setSwapError(null);
+    };
 
     useEffect(() => {
         refreshUserData();
@@ -92,7 +175,8 @@ const Map = ({ onFinish }) => {
                         <span className="chip" title="Nivel máximo de tus pokemon">Nv. máx. {user?.maxLevel ?? "-"}</span>
                     </div>
                 </div>
-                <TeamStrip team={misPokemons} />
+                <TeamStrip team={misPokemons} onSwap={handleSwap} />
+                {swapError && <p className="trainer-card__warning">{swapError}</p>}
                 {fainted && <p className="trainer-card__warning">Tu equipo está debilitado: pasa por el Centro Pokémon.</p>}
             </article>
 

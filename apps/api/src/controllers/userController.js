@@ -164,6 +164,23 @@ const learnMove = async (username, pokemonId, move, forget) => {
     return Pokemon.findById(pokemon._id);
 }
 
+/** Cambia el orden de los movimientos activos: `order` son los mismos nombres en el orden nuevo. */
+const reorderMoves = async (username, pokemonId, order) => {
+    const user = await User.findOne({ username });
+    const pokemon = await Pokemon.findById(pokemonId).populate("activeMoves").catch(() => null);
+    if (!user || !pokemon || String(pokemon.owner) !== String(user._id)) {
+        throw new HttpError(404, "Pokemon no encontrado");
+    }
+    const current = pokemon.activeMoves.filter(Boolean);
+    const names = Array.isArray(order) ? order.map(String) : [];
+    const same = names.length === current.length && new Set(names).size === names.length
+        && names.every((name) => current.some((m) => m.name === name));
+    if (!same) throw new HttpError(400, "El orden tiene que tener los mismos movimientos");
+    pokemon.activeMoves = names.map((name) => current.find((m) => m.name === name)._id);
+    await pokemon.save();
+    return Pokemon.findById(pokemon._id);
+}
+
 const healPokemons = async (username) => {
     const user = await User.findOne({ username }).populate("pokemons");
     const pokemons = user.pokemons;
@@ -372,6 +389,7 @@ const updateUser = async (user) => {
 }
 export default {
     learnMove,
+    reorderMoves,
     addStarter,
     captureEnemy,
     getUserPokemons,

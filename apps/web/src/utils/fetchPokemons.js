@@ -37,6 +37,9 @@ const swapPokemons = async (id1, id2) => {
 }
 
 
+/** Nuevo orden de los movimientos de un pokemon (los mismos nombres, en otro orden). */
+const reorderMoves = async (pokemonId, order) => fetchData(`/api/user/pokemons/${pokemonId}/moves`, "put", { order });
+
 const getUserData = async (username) => {
     const data = await fetchData("/api/user/data/" + username, "get");
     return data;
@@ -109,6 +112,7 @@ export {
     removePokemon,
     healPokemons,
     swapPokemons,
+    reorderMoves,
     getUserData,
     saveToPc,
     getPc,
