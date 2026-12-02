@@ -8,20 +8,30 @@ import evolutionController,{ evolve, getEvolutions } from "./evolutionController
 import speciesController from "./speciesController.js";
 import { fetchData } from "./utils.js";
 import zoneController from "./zoneController.js";
+import { spawnTable, pickSpawn } from "../../spawns.js";
+import { eventSpawnOptions, eventMultiplierSync } from "../../events.js";
+import { getSettings } from "../../settings.js";
 
 dotenv.config();
 
 const pokemonUrl = 'https://pokeapi.co/api/v2/pokemon';
-const MAX_POKEMON = parseInt(process.env.MAX_POKEMON || 2);
+import { MAX_POKEMON } from "../../config/pokemon.js";
 
-const fetchAllPokemonsFromApi = async () => {
-
+/** Descarga (lo que falte de) las especies 1..MAX_POKEMON con sus tipos, especie y cadena evolutiva. */
+const fetchAllPokemonsFromApi = async ({ onProgress } = {}) => {
+    const failed = [];
     for (let i = 1; i <= MAX_POKEMON; i++) {
-
-        const pokemon = await fetchPokemon(i);
-        const types = await getTypesData(pokemon);
-        const evolutions = await evolutionController.getEvolutions(pokemon);
+        try {
+            const pokemon = await fetchPokemon(i);
+            if (!pokemon) throw new Error("sin datos");
+            await getTypesData(pokemon);
+            await evolutionController.getEvolutions(pokemon);
+        } catch (error) {
+            failed.push(i);
+        }
+        onProgress?.(i, MAX_POKEMON);
     }
+    return failed;
 }
 
 const fetchPokemon = async (idOrName) => {
@@ -48,8 +58,8 @@ const fetchPokemon = async (idOrName) => {
 
 const getNewPokemon = async (id, options = {}) => {
     // adjustForm: pokemon que aparece al azar (salvaje o entrenador): se ajusta su forma a su nivel
-    const defaultOptions = { level: 5, stats: null, activeMoves: [], canBeShiny: false, save: false, trainer: false, adjustForm: false };
-    const { level, stats, activeMoves, canBeShiny, save, trainer, adjustForm } = { ...defaultOptions, ...options };
+    const defaultOptions = { level: 5, stats: null, activeMoves: [], canBeShiny: false, shinyChance: 0.01, save: false, trainer: false, adjustForm: false };
+    const { level, stats, activeMoves, canBeShiny, shinyChance, save, trainer, adjustForm } = { ...defaultOptions, ...options };
     try {
 
         let pokemon = await fetchPokemon(id);
@@ -88,7 +98,7 @@ const getNewPokemon = async (id, options = {}) => {
                 newActiveMoves = await changeBadMoveForGoodMove(newActiveMoves, pokemon.moves, level);
             }
         }
-        const isShiny = canBeShiny && Math.random() < 0.1;
+        const isShiny = canBeShiny && Math.random() < shinyChance;
         if (stats) {
             pokemon.stats = copyStatMultipliers(stats, pokemon.stats);
         } else {
@@ -156,13 +166,13 @@ const canBeFoundInWild = async (pokemonId) => {
 const getNewRandomPokemon = async (level = 5, trainer = false,zone=null) => {
 
     if(zone){
-
-        const possiblePokemons = await zoneController.getPokemonsByZone(zone);
-
-        const randomId = possiblePokemons[Math.floor(Math.random() * possiblePokemons.length)];
-
-        const newPokemon = await getNewPokemon(randomId, { level, trainer, save: true, adjustForm: true });
-        return newPokemon;
+        // Especie según la zona, su rareza, la hora y los eventos (ver spawns.js)
+        const { extraNames, boosts } = await eventSpawnOptions(zone);
+        const table = await spawnTable(zone, { extraNames });
+        const pick = pickSpawn(table, { boosts });
+        if (!pick) return null;
+        const shinyChance = getSettings().shinyChance * eventMultiplierSync('shiny');
+        return getNewPokemon(pick.name, { level, trainer, save: true, adjustForm: true, canBeShiny: !trainer, shinyChance });
     }
     let randomId = Math.floor(Math.random() * MAX_POKEMON) + 1;
 
@@ -241,6 +251,9 @@ const addLevel = async (pokemonId) => {
         }
         dbPokemon.level++;
         dbPokemon.maxHp = getMaxHp(dbPokemon);
+        // Cadena actual (las guardadas en pokemon antiguos no tienen las ramas ni las generaciones nuevas)
+        const freshChain = await evolutionController.getEvolutions(dbPokemon).catch(() => null);
+        if (freshChain?.length) dbPokemon.evolutions = freshChain;
         await dbPokemon.save();
 
         const evolvedPokemonName = await evolutionController.evolve(dbPokemon);

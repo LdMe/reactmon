@@ -94,6 +94,8 @@ const GymForm = ({ gym, onSaved, onDeleted }) => {
     };
 
     const pickingTrainer = picking !== null ? form.trainers[picking] : null;
+    // Especies que salen en la zona del gimnasio (para elegirlas sin tener que saberlas de antemano)
+    const zoneSpecies = zones.find((z) => z._id === form.zone)?.spawn?.map((e) => e.name) || null;
 
     return (
         <form className="panel admin-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
@@ -154,7 +156,7 @@ const GymForm = ({ gym, onSaved, onDeleted }) => {
                 <Modal onClose={() => setPicking(null)}>
                     <h3>Añadir a {pickingTrainer.name || `Entrenador ${picking + 1}`} <span className="chip">{pickingTrainer.pokemons.length}/{MAX_TEAM}</span></h3>
                     <p className="muted small">Entra con nivel {form.maxLevel || 10}; luego puedes cambiarlo.</p>
-                    <SpeciesPicker onPick={addPokemon} />
+                    <SpeciesPicker onPick={addPokemon} only={zoneSpecies} />
                 </Modal>
             )}
         </form>

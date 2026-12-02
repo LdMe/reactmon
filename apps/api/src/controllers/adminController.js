@@ -7,7 +7,9 @@ import User from "../models/user.js";
 import Pokemon from "../models/pokemon.js";
 import Battle from "../models/battle.js";
 import Gym from "../models/gym.js";
-import Zone, { zoneRequirements, byZoneOrder } from "../models/templates/zone.js";
+import Zone, { zoneRequirements, byZoneOrder, zoneGenerations } from "../models/templates/zone.js";
+import { spawnTable, spawnOdds } from "../spawns.js";
+import { RARITIES, availableGenerations, generationOf, MAX_POKEMON } from "../config/pokemon.js";
 import Habitat from "../models/templates/habitat.js";
 import Type from "../models/templates/type.js";
 import PokemonTemplate from "../models/templates/pokemon.js";
@@ -55,8 +57,9 @@ export const getSpecies = async () => {
             name: t.name,
             sprite: t.sprites?.front_default || null,
             types: (t.types || []).map((type) => type?.name ?? type),
+            generation: generationOf(t.id),
         }))
-        .filter((t) => Number.isFinite(t.id))
+        .filter((t) => Number.isFinite(t.id) && t.id <= MAX_POKEMON)
         .sort((a, b) => a.id - b.id);
 };
 
@@ -68,6 +71,12 @@ export const getHabitats = async () => {
         species: (h.pokemon_species || []).map((s) => s.name),
     }));
 };
+
+/** Generaciones disponibles y rarezas (para los selectores). */
+export const getCatalog = () => ({
+    generations: availableGenerations(),
+    rarities: Object.entries(RARITIES).map(([key, r]) => ({ key, label: r.label, weight: r.weight })),
+});
 
 export const getTypes = async () => {
     const types = await Type.find({}, { name: 1, names: 1 }).lean();
@@ -311,7 +320,7 @@ export const releasePokemon = async (id, pokemonId) => {
 // Zonas
 // ---------------------------------------------------------------------------
 
-const zoneView = (zone, habitatSpecies, usersByZone) => ({
+const zoneView = (zone, habitatSpecies, usersByZone, spawn = []) => ({
     _id: zone._id,
     name: zone.name,
     habitat: zone.habitat,
@@ -322,6 +331,11 @@ const zoneView = (zone, habitatSpecies, usersByZone) => ({
     requiredBadges: zone.requiredBadges || 0,
     wildLevel: { min: zone.wildLevel?.min ?? null, max: zone.wildLevel?.max ?? null },
     species: (zone.pokemon_species || []).map((p) => p?.name ?? p),
+    generations: zoneGenerations(zone),
+    rarity: zone.rarity || {},
+    trainers: zone.trainers || [],
+    // Lo que sale ahora mismo (generaciones, rareza y hora aplicadas) con su probabilidad
+    spawn: spawnOdds(spawn).map(({ name, id, rarity, chance, generation }) => ({ name, id, rarity, chance, generation })),
     habitatSpecies: habitatSpecies.get(zone.habitat) || [],
     gym: zone.gym ? { _id: zone.gym._id, name: zone.gym.name, maxLevel: zone.gym.maxLevel } : null,
     requirements: zoneRequirements(zone),
@@ -336,7 +350,8 @@ export const listZones = async () => {
     ]);
     const habitatSpecies = new Map(habitats.map((h) => [h.name, (h.pokemon_species || []).map((s) => s.name)]));
     const usersByZone = new Map(users.map((u) => [u._id, u.n]));
-    return zones.sort(byZoneOrder).map((z) => zoneView(z, habitatSpecies, usersByZone));
+    const tables = await Promise.all(zones.map((z) => spawnTable(z)));
+    return zones.sort(byZoneOrder).map((z) => zoneView(z, habitatSpecies, usersByZone, tables[zones.indexOf(z)]));
 };
 
 const zoneData = async (body, current = null) => {
@@ -362,6 +377,31 @@ const zoneData = async (body, current = null) => {
     const max = optionalInt(wild.max, "Nivel máximo de los salvajes", 1, 100);
     if (min && max && min > max) throw new HttpError(400, "El nivel mínimo de los salvajes no puede ser mayor que el máximo");
 
+    const available = availableGenerations().map((g) => g.number);
+    const generationsIn = body.generations ?? current?.generations ?? [1];
+    if (!Array.isArray(generationsIn) || generationsIn.length === 0) throw new HttpError(400, "Elige al menos una generación");
+    const generations = [...new Set(generationsIn.map(Number))].sort();
+    if (generations.some((g) => !available.includes(g))) throw new HttpError(400, "Generación no disponible");
+
+    const rarityIn = body.rarity ?? (current?.rarity instanceof Map ? Object.fromEntries(current.rarity) : current?.rarity) ?? {};
+    const rarity = {};
+    for (const [name, tier] of Object.entries(rarityIn || {})) {
+        if (!RARITIES[tier]) throw new HttpError(400, `Rareza no válida para ${name}`);
+        rarity[name] = tier;
+    }
+
+    const trainersIn = body.trainers ?? current?.trainers ?? [];
+    if (!Array.isArray(trainersIn) || trainersIn.length > 30) throw new HttpError(400, "Como mucho 30 entrenadores por zona");
+    const trainerSpecies = [...new Set(trainersIn.flatMap((t) => t.species || []))];
+    const knownTrainerSpecies = await PokemonTemplate.find({ name: { $in: trainerSpecies } }, { name: 1 }).lean();
+    const trainers = trainersIn.map((t, i) => {
+        const species = [...new Set((t.species || []).map(String))];
+        if (species.length === 0) throw new HttpError(400, `Entrenador ${i + 1} de la zona: elige al menos una especie`);
+        const missing = species.filter((n) => !knownTrainerSpecies.some((k) => k.name === n));
+        if (missing.length) throw new HttpError(400, `Especies que no existen: ${missing.join(", ")}`);
+        return { title: text(t.title, "El tipo de entrenador", { max: 30 }), name: text(t.name, "El nombre del entrenador", { required: true, max: 30 }), species };
+    });
+
     const image = text(body.image ?? current?.image, "La imagen", { max: 300 });
     if (image && !/^(https?:\/\/|\/)/.test(image)) throw new HttpError(400, "La imagen tiene que ser una URL (https://...) o una ruta (/imagen.png)");
 
@@ -375,6 +415,9 @@ const zoneData = async (body, current = null) => {
         requiredBadges: int(body.requiredBadges ?? current?.requiredBadges ?? 0, "Medallas necesarias", 0, 50),
         wildLevel: { min, max },
         pokemon_species: names,
+        generations,
+        rarity,
+        trainers,
     };
 };
 

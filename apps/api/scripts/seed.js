@@ -1,5 +1,6 @@
 /**
- * Prepara una base de datos vacía: descarga de PokeAPI los pokemon (hasta MAX_POKEMON),
+ * Prepara una base de datos vacía: descarga de PokeAPI los pokemon (hasta MAX_POKEMON, 386 por defecto:
+ * tres generaciones),
  * sus tipos, especies, evoluciones y hábitats, y crea las zonas de zones.json.
  * En una base de datos existente completa lo que falte (p. ej. los efectos de los movimientos).
  * Es idempotente: lo que ya existe no se vuelve a descargar ni a crear.
@@ -13,20 +14,22 @@
 import { readFile } from 'fs/promises';
 import mongoose from 'mongoose';
 import connection from '../src/config/db.js';
-import Habitat from '../src/models/templates/habitat.js';
 import Zone from '../src/models/templates/zone.js';
 import pokemonController from '../src/controllers/pokemon/pokemonController.js';
-import { saveHabitats } from '../src/controllers/pokemon/habitatController.js';
+import { syncHabitats } from '../src/controllers/pokemon/habitatController.js';
+import { MAX_POKEMON } from '../src/config/pokemon.js';
 
 await connection;
 
-console.log(`Pokemon 1-${process.env.MAX_POKEMON || 151} desde PokeAPI (los que falten)...`);
-await pokemonController.fetchAllPokemonsFromApi();
+console.log(`Pokemon 1-${MAX_POKEMON} desde PokeAPI (los que falten)...`);
+const failed = await pokemonController.fetchAllPokemonsFromApi({
+    onProgress: (i, total) => { if (i % 25 === 0 || i === total) console.log(`  ${i}/${total}`); },
+});
+if (failed.length) console.log(`  No se han podido descargar: ${failed.join(', ')} (vuelve a ejecutar el seed)`);
 
-if (await Habitat.countDocuments() === 0) {
-    console.log('Hábitats...');
-    await saveHabitats();
-}
+// Siempre: así los hábitats reciben las especies nuevas al subir MAX_POKEMON
+console.log('Hábitats...');
+console.log(`  ${await syncHabitats()} especies en los hábitats`);
 
 // Movimientos guardados antes de que existieran los efectos secundarios (meta)
 const MoveTemplate = (await import('../src/models/templates/move.js')).default;
@@ -37,10 +40,11 @@ if (withoutMeta.length > 0) {
     for (const move of withoutMeta) await backfillMeta(move);
 }
 
+// Las zonas de zones.json son de la 1ª generación; las nuevas se crean desde el panel
 const zones = JSON.parse(await readFile(new URL('../zones.json', import.meta.url)));
 for (const zone of zones) {
     if (!(await Zone.exists({ name: zone.name }))) {
-        await Zone.create(zone);
+        await Zone.create({ generations: [1], ...zone });
         console.log(`Zona creada: ${zone.name}`);
     }
 }

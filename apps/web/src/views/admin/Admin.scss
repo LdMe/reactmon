@@ -791,12 +791,17 @@
 }
 
 .species-picker__filters {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+
+  .admin-search {
+    flex: 1 1 200px;
+  }
 
   select {
     width: auto;
+    flex: 0 1 auto;
   }
 }
 
@@ -1283,4 +1288,104 @@
   gap: var(--space-2);
   font-size: 0.85rem;
   white-space: nowrap;
+}
+
+/* --- Generaciones, tabla de aparición y entrenadores de zona ------------------ */
+.generation-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.spawn-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: var(--space-2);
+    max-height: 420px;
+    overflow-y: auto;
+  }
+}
+
+.spawn-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  border-left: 4px solid #94a3b8;
+
+  img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+
+  select {
+    width: auto;
+    min-height: 34px;
+    padding: 4px 6px;
+    font-size: 0.8rem;
+  }
+
+  &.rarity-uncommon { border-left-color: var(--green); }
+  &.rarity-rare { border-left-color: var(--blue); }
+  &.rarity-very-rare { border-left-color: #8b5cf6; }
+  &.rarity-legendary { border-left-color: var(--yellow-dark); }
+}
+
+.spawn-row__name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-weight: 700;
+  font-size: 0.88rem;
+
+  small {
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+}
+
+.spawn-row__chance {
+  min-width: 52px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.zone-trainers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.zone-trainer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+}
+
+.zone-trainer__fields {
+  display: flex;
+  gap: var(--space-2);
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
 }

@@ -1,4 +1,5 @@
 import Zone, { byZoneOrder } from "../../models/templates/zone.js";
+import { spawnTable } from "../../spawns.js";
 import habitatController from "./habitatController.js";
 import gymController from "../gymController.js";
 import { getName } from "./utils.js";
@@ -47,15 +48,11 @@ const getHabitat = async (name) => {
         return { error }
     }
 }
-/** Especies que salen en una zona: su lista propia o, si no tiene, las de su hábitat. */
+/** Especies que salen en una zona (con sus generaciones; ver spawns.js). */
 const getPokemonsByZone = async (name) => {
     try {
-        const zone = await Zone.findOne({ name }, { pokemon_species: 1 }).lean();
-        const own = (zone?.pokemon_species || []).map((p) => p?.name ?? p).filter(Boolean);
-        if (own.length > 0) return own;
-        const habitat = await getHabitat(name);
-        const pokemons = habitat.pokemon_species.map(pokemon => pokemon.name);
-        return pokemons;
+        const table = await spawnTable(name);
+        return table.map((entry) => entry.name);
     } catch (error) {
         console.error(error);
         return { error }

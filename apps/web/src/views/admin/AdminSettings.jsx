@@ -84,6 +84,12 @@ const AdminSettings = () => {
                         </Field>
                     ))}
                 </div>
+                <div className="form-grid">
+                    <Field label="Shiny (%)" hint="Probabilidad de que un salvaje salga shiny">
+                        <NumberInput value={Math.round((form.shinyChance ?? 0.01) * 1000) / 10} min={0} max={100} step={0.1}
+                            onChange={(v) => set("shinyChance")((Number(v) || 0) / 100)} />
+                    </Field>
+                </div>
                 <button type="button" className="btn-ghost" onClick={() => set("multipliers")({ xp: 1, money: 1, capture: 1 })}>
                     <RotateCcw size={16} aria-hidden="true" /> Multiplicadores a ×1
                 </button>

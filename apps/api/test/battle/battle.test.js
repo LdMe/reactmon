@@ -18,6 +18,7 @@ const nextEnemy = () => (enemySpec.length > 1 ? enemySpec.shift() : enemySpec[0]
 const fakeGenerators = {
     random: (level) => createPokemon({ level, ...nextEnemy() }),
     bySpecies: (id, level) => createPokemon({ id: Number(id), level, ...nextEnemy() }),
+    trainerSpecies: (name, level) => createPokemon({ name, level }),
 };
 
 let ash, cookie;
@@ -203,6 +204,20 @@ describe('entrenadores y gimnasio', () => {
         expect(types).toContain('level-up'); // 5·12·1,5 = 90 >= 75
         expect(types).toContain('enemy-switch');
         expect((await Pokemon.findById(mine._id)).level).toBe(6);
+    });
+
+    test('entrenador de la zona: su nombre y pokemon de su lista', async () => {
+        await team({});
+        await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', trainers: [{ title: 'Pescador', name: 'Ramón', species: ['magikarp', 'goldeen'] }] });
+        const { body } = await post('/api/battle/trainer');
+        expect(body.battle.trainer.name).toBe('Pescador Ramón');
+        expect(['magikarp', 'goldeen']).toContain(body.battle.enemy.name);
+    });
+
+    test('sin entrenadores en la zona sale uno genérico con nombre', async () => {
+        await team({});
+        const { body } = await post('/api/battle/trainer');
+        expect(body.battle.trainer.name).toMatch(/^[A-ZÁÉÍÓÚ][a-záéíóúñ]+ [A-ZÁÉÍÓÚ]/);
     });
 
     test('mientras hay un combate de entrenador no se puede empezar otro', async () => {

@@ -1,6 +1,9 @@
 import { beforeAll, afterAll, beforeEach } from '@jest/globals';
 import mongoose from 'mongoose';
 
+// Los tests no dependen del .env local: tres generaciones
+process.env.MAX_POKEMON = '386';
+
 // Ningún test debe depender de PokeAPI: cualquier fetch falla de inmediato.
 globalThis.fetch = async (url) => { throw new Error(`Red bloqueada en tests: ${url}`); };
 

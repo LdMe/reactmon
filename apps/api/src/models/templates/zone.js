@@ -8,6 +8,10 @@
  * - requiredBadges: medallas necesarias para entrar.
  * - wildLevel: rango fijo de nivel de los salvajes. Sin valor, depende del equipo del jugador.
  * - order: orden en el mapa de zonas.
+ * - generations: generaciones que pueden aparecer. Sin valor (zonas antiguas): solo la 1ª.
+ * - rarity: rareza de una especie en esta zona (nombre -> common|uncommon|rare|very-rare|legendary).
+ *   Sin valor, la de su ratio de captura (ver config/pokemon.js).
+ * - trainers: entrenadores propios de la zona para los combates contra entrenadores.
  */
 import mongoose, { Schema } from "mongoose";
 
@@ -24,8 +28,14 @@ const zoneSchema = new Schema({
         max: { type: Number, default: null },
     },
     pokemon_species: [],
+    generations: { type: [Number], default: undefined },
+    rarity: { type: Map, of: String, default: undefined },
+    trainers: { type: [{ _id: false, name: String, title: String, species: [String] }], default: undefined },
     gym: { type: Schema.Types.ObjectId, ref: 'Gym' },
 });
+
+/** Generaciones que pueden aparecer en la zona (las zonas antiguas, solo la 1ª). */
+export const zoneGenerations = (zone) => (zone?.generations?.length ? zone.generations : [1]);
 
 /** Requisitos efectivos para entrar en la zona (con el gimnasio poblado o su nivel). */
 export const zoneRequirements = (zone) => ({

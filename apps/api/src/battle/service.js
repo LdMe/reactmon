@@ -1,5 +1,6 @@
 import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
 import { getSettings } from '../settings.js';
+import { activeEvents, eventMultiplierSync } from '../events.js';
 import Zone from '../models/templates/zone.js';
 import Pokemon from '../models/pokemon.js';
 import User from '../models/user.js';
@@ -26,7 +27,15 @@ export const setRandom = (fn) => { rng = fn || Math.random; };
 const defaultGenerators = {
     random: (level, trainer, zone) => pokemonController.getNewRandomPokemon(level, trainer, zone),
     bySpecies: (id, level) => pokemonController.getNewPokemon(id, { level, save: true, trainer: true }),
+    // Especie de un entrenador de zona: con la forma que le toca por nivel
+    trainerSpecies: (name, level) => pokemonController.getNewPokemon(name, { level, save: true, trainer: true, adjustForm: true }),
 };
+
+/** Entrenadores genéricos (zonas sin entrenadores propios). */
+const GENERIC_TRAINERS = [
+    'Joven Ana', 'Campista Luis', 'Chica Marta', 'Montañero Íñigo', 'Pescador Ramón', 'Cazabichos Leo',
+    'Dominguera Sara', 'Montañera Ane', 'Karateka Jon', 'Científico Iker', 'Marinero Pablo', 'Ornitóloga Irene',
+];
 let generators = defaultGenerators;
 export const setGenerators = (g) => { generators = g ? { ...defaultGenerators, ...g } : defaultGenerators; };
 
@@ -98,13 +107,25 @@ const generateWild = async (user, team) => {
     return pokemon ? [pokemon] : [];
 };
 
+/**
+ * Entrenador al azar: uno de los entrenadores propios de la zona (con especies de su lista)
+ * o, si la zona no tiene, uno genérico con pokemon de la zona. Devuelve { name, pokemons }.
+ */
 const generateTrainer = async (user, team) => {
     const max = teamMaxLevel(team);
     const count = Math.min(MAX_TEAM, Math.floor(rng() * team.length) + 2);
     const levels = Array.from({ length: count }, () =>
         Math.max(1, Math.floor(max * 0.75 + rng() * max * 0.5)));
+    const zone = await Zone.findOne({ name: user.zone }, { trainers: 1 }).lean();
+    const trainers = (zone?.trainers || []).filter((t) => t.species?.length);
+    if (trainers.length > 0) {
+        const trainer = trainers[Math.floor(rng() * trainers.length)];
+        const pokemons = await Promise.all(levels.map((level) =>
+            generators.trainerSpecies(trainer.species[Math.floor(rng() * trainer.species.length)], level)));
+        return { name: [trainer.title, trainer.name].filter(Boolean).join(' '), pokemons: pokemons.filter(Boolean) };
+    }
     const pokemons = await Promise.all(levels.map((level) => generators.random(level, true, user.zone)));
-    return pokemons.filter(Boolean);
+    return { name: GENERIC_TRAINERS[Math.floor(rng() * GENERIC_TRAINERS.length)], pokemons: pokemons.filter(Boolean) };
 };
 
 const generateGymTrainer = async (gym, index) => {
@@ -162,6 +183,7 @@ const serialize = async (battle, user) => {
  * un combate de entrenador o gimnasio no: hay que terminarlo.
  */
 export const startBattle = async (username, kind, { gymId } = {}) => {
+    await activeEvents();
     const user = await getUser(username);
     const existing = await getActiveBattle(user._id);
     if (existing) {
@@ -185,8 +207,9 @@ export const startBattle = async (username, kind, { gymId } = {}) => {
     if (kind === 'wild') {
         enemies = await generateWild(user, team);
     } else if (kind === 'trainer') {
-        enemies = await generateTrainer(user, team);
-        battle.trainerName = 'Entrenador';
+        const trainer = await generateTrainer(user, team);
+        enemies = trainer.pokemons;
+        battle.trainerName = trainer.name;
     } else if (kind === 'gym') {
         const gym = await zoneController.getGymByZone(user.zone);
         if (!gym || gym.error || !sameId(gym._id, gymId)) {
@@ -295,6 +318,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
  * action: { type: 'move', moveIndex } | { type: 'swap', pokemonId } | { type: 'capture' } | { type: 'run' }
  */
 export const act = async (username, battleId, action = {}) => {
+    await activeEvents(); // multiplicadores de los eventos al día
     const user = await getUser(username);
     const battle = await Battle.findById(battleId).catch(() => null);
     if (!battle || !sameId(battle.user, user._id)) throw new HttpError(404, 'Combate no encontrado');
@@ -329,7 +353,7 @@ export const act = async (username, battleId, action = {}) => {
             consume(user, ballKey);
             const probability = Math.min(1,
                 (1.05 - enemy.hp / enemy.maxHp) * ball.multiplier * statusCaptureBonus(enemy.status)
-                * getSettings().multipliers.capture);
+                * getSettings().multipliers.capture * eventMultiplierSync('capture'));
             events.push({ type: 'throw', ball: ballKey, ballName: ball.name });
             if (rng() < probability) {
                 enemy.owner = user._id;

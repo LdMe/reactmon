@@ -16,6 +16,7 @@ const adminApi = {
     species: () => get("/species"),
     habitats: () => get("/habitats"),
     types: () => get("/types"),
+    catalog: () => get("/catalog"),
     items: () => get("/items"),
 
     users: () => get("/users"),

@@ -16,6 +16,7 @@ router.post("/maintenance/cleanup", async (req, res) => res.json(await admin.run
 router.get("/species", async (req, res) => res.json(await admin.getSpecies()));
 router.get("/habitats", async (req, res) => res.json(await admin.getHabitats()));
 router.get("/types", async (req, res) => res.json(await admin.getTypes()));
+router.get("/catalog", (req, res) => res.json(admin.getCatalog()));
 router.get("/items", (req, res) => res.json(Object.entries(ITEMS).map(([key, item]) => ({ key, ...item }))));
 
 // Usuarios

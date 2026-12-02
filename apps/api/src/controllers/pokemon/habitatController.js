@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 const base_url = "https://pokeapi.co/api/v2/pokemon-habitat/";
-const MAX_POKEMON = process.env.MAX_POKEMON || 151;
+import { MAX_POKEMON } from "../../config/pokemon.js";
 
 const getHabitats = async (req, res) => {
     try {
@@ -77,6 +77,27 @@ const saveHabitats = async () => {
     }
 }
 
+/**
+ * Descarga los hábitats y actualiza sus especies (hasta MAX_POKEMON). Al subir MAX_POKEMON,
+ * los hábitats ya guardados reciben las especies nuevas. Devuelve cuántas especies hay en total.
+ */
+const syncHabitats = async () => {
+    const habitats = await fetchHabitats();
+    if (!Array.isArray(habitats)) throw habitats;
+    let total = 0;
+    for (const habitat of habitats) {
+        if (!habitat?.name) continue;
+        const species = filterByMaxPokemon(habitat.pokemon_species || [], MAX_POKEMON);
+        total += species.length;
+        await Habitat.updateOne(
+            { name: habitat.name },
+            { $set: { names: habitat.names, pokemon_species: species } },
+            { upsert: true },
+        );
+    }
+    return total;
+}
+
 const filterByMaxPokemon = (pokemon_species, maxPokemon) => {
     return pokemon_species.filter((pokemon) => {
         return parseInt(pokemon.id) <= maxPokemon;
@@ -86,9 +107,11 @@ export default {
     getHabitats,
     getHabitatFromDB,
     saveHabitats,
+    syncHabitats,
 }
 export {
     getHabitats,
     getHabitatFromDB,
+    syncHabitats,
     saveHabitats,
 }

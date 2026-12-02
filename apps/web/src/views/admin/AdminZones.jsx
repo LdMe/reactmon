@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Map as MapIcon, Plus, Save, Shield, Trash2, Users, Lock, Leaf } from "lucide-react";
+import { ArrowDown, ArrowUp, Map as MapIcon, Plus, Save, Shield, Trash2, Users, Lock, Leaf, UserPlus, X } from "lucide-react";
+import Modal from "../../components/modal/Modal";
 import adminApi from "../../utils/api/admin";
 import { useAction, useAdmin, zoneImage, speciesLabel } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
@@ -8,7 +9,10 @@ import SpeciesPicker from "./SpeciesPicker";
 const EMPTY_ZONE = {
     name: "", description: "", image: "", habitat: "", species: [],
     requiredLevel: null, requiredBadges: 0, wildLevel: { min: null, max: null },
+    generations: null, rarity: {}, trainers: [], spawn: [],
 };
+
+const percent = (chance) => (chance >= 0.1 ? `${Math.round(chance * 100)} %` : `${(chance * 100).toFixed(1)} %`);
 
 /** Requisitos de una zona en una línea ("Nivel 20 · 2 medallas"). */
 const requirementText = (zone) => {
@@ -20,24 +24,42 @@ const requirementText = (zone) => {
 
 const ZoneForm = ({ zone, onSaved, onDeleted }) => {
     const { data, goTo } = useAdmin();
-    const [form, setForm] = useState(zone || EMPTY_ZONE);
+    const allGenerations = useMemo(() => (data.catalog?.generations || []).map((g) => g.number), [data.catalog]);
+    const initial = (z) => (z ? { ...EMPTY_ZONE, ...z } : { ...EMPTY_ZONE, generations: allGenerations });
+    const [form, setForm] = useState(initial(zone));
     const [ownList, setOwnList] = useState(Boolean(zone?.species?.length));
+    const [trainerPicking, setTrainerPicking] = useState(null);
+    const [dirty, setDirty] = useState(false);
     const [run, busy] = useAction();
     useEffect(() => {
-        setForm(zone || EMPTY_ZONE);
+        setForm(initial(zone));
         setOwnList(Boolean(zone?.species?.length));
+        setDirty(false);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [zone]);
+    const rarities = data.catalog?.rarities || [];
+    const rarityLabel = (key) => rarities.find((r) => r.key === key)?.label || key;
 
-    const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
+    const set = (key) => (value) => { setForm((f) => ({ ...f, [key]: value })); if (["species", "habitat", "generations"].includes(key)) setDirty(true); };
     const setWild = (key) => (value) => setForm((f) => ({ ...f, wildLevel: { ...f.wildLevel, [key]: value } }));
+    const toggleGeneration = (n) => set("generations")(form.generations.includes(n) ? form.generations.filter((g) => g !== n) : [...form.generations, n].sort());
+    const setRarity = (name, tier) => setForm((f) => {
+        const rarity = { ...f.rarity };
+        if (tier) rarity[name] = tier; else delete rarity[name];
+        return { ...f, rarity };
+    });
+    const setTrainer = (i, changes) => setForm((f) => ({ ...f, trainers: f.trainers.map((t, j) => (j === i ? { ...t, ...changes } : t)) }));
+    const zoneSpeciesNames = (form.spawn || []).map((e) => e.name);
     const habitats = data.habitats || [];
     const habitat = habitats.find((h) => h.name === form.habitat);
     const speciesByName = useMemo(() => new Map((data.species || []).map((s) => [s.name, s])), [data.species]);
-    const toggleSpecies = (s) => setForm((f) => ({
-        ...f,
-        species: f.species.includes(s.name) ? f.species.filter((n) => n !== s.name) : [...f.species, s.name],
-    }));
-    const wildList = ownList ? form.species : (habitat?.species || []);
+    const toggleSpecies = (s) => {
+        setDirty(true);
+        setForm((f) => ({
+            ...f,
+            species: f.species.includes(s.name) ? f.species.filter((n) => n !== s.name) : [...f.species, s.name],
+        }));
+    };
 
     const save = async () => {
         const body = {
@@ -45,6 +67,8 @@ const ZoneForm = ({ zone, onSaved, onDeleted }) => {
             species: ownList ? form.species : [],
             requiredLevel: form.requiredLevel || null, requiredBadges: form.requiredBadges || 0,
             wildLevel: { min: form.wildLevel.min || null, max: form.wildLevel.max || null },
+            generations: form.generations, rarity: form.rarity,
+            trainers: form.trainers.map(({ title, name, species }) => ({ title, name, species })),
         };
         const zones = await run(zone ? adminApi.updateZone(zone._id, body) : adminApi.createZone(body), zone ? "Zona guardada" : "Zona creada");
         if (zones) onSaved(zones, form.name);
@@ -129,24 +153,111 @@ const ZoneForm = ({ zone, onSaved, onDeleted }) => {
                     </button>
                 </div>
 
-                <div className="species-chips">
-                    {wildList.length === 0 && <p className="muted">Sin especies: en esta zona no saldrán salvajes.</p>}
-                    {wildList.map((name) => {
-                        const s = speciesByName.get(name);
-                        return (
-                            <span key={name} className="species-chip">
-                                {s?.sprite && <img src={s.sprite} alt="" loading="lazy" />}
-                                {speciesLabel(name)}
-                                {ownList && <button type="button" className="btn-ghost" onClick={() => toggleSpecies({ name })} aria-label={`Quitar ${name}`}>×</button>}
-                            </span>
-                        );
-                    })}
-                </div>
+                {allGenerations.length > 1 && (
+                    <div className="generation-toggles" role="group" aria-label="Generaciones que pueden aparecer">
+                        <span className="admin-field__label">Generaciones</span>
+                        {(data.catalog?.generations || []).map((g) => (
+                            <label key={g.number} className="check-row">
+                                <input type="checkbox" checked={form.generations.includes(g.number)} onChange={() => toggleGeneration(g.number)}
+                                    disabled={form.generations.length === 1 && form.generations.includes(g.number)} />
+                                {g.label}
+                            </label>
+                        ))}
+                    </div>
+                )}
+
                 {ownList && (
-                    <details className="picker-details">
-                        <summary>Añadir o quitar especies ({form.species.length})</summary>
-                        <SpeciesPicker selected={form.species} onPick={toggleSpecies} />
-                    </details>
+                    <>
+                        <div className="species-chips">
+                            {form.species.length === 0 && <p className="muted">Lista vacía: añade especies.</p>}
+                            {form.species.map((name) => {
+                                const s = speciesByName.get(name);
+                                return (
+                                    <span key={name} className="species-chip">
+                                        {s?.sprite && <img src={s.sprite} alt="" loading="lazy" />}
+                                        {speciesLabel(name)}
+                                        <button type="button" className="btn-ghost" onClick={() => toggleSpecies({ name })} aria-label={`Quitar ${name}`}>×</button>
+                                    </span>
+                                );
+                            })}
+                        </div>
+                        <details className="picker-details">
+                            <summary>Añadir o quitar especies ({form.species.length})</summary>
+                            <SpeciesPicker selected={form.species} onPick={toggleSpecies} only={habitat?.species} onlyLabel="Del hábitat" />
+                        </details>
+                    </>
+                )}
+
+                <div className="spawn-table">
+                    <div className="admin-section-head">
+                        <h3>Qué sale y con qué probabilidad</h3>
+                        <small className="muted">Ahora mismo (cambia de día a noche)</small>
+                    </div>
+                    {dirty && <p className="form-note">Guarda para recalcular la lista con los cambios de especies, hábitat o generaciones.</p>}
+                    {!dirty && (form.spawn || []).length === 0 && <p className="form-note warn">Sin especies: en esta zona no saldrán salvajes.</p>}
+                    <ul>
+                        {(form.spawn || []).slice().sort((x, y) => y.chance - x.chance).map((entry) => {
+                            const s = speciesByName.get(entry.name);
+                            const custom = form.rarity[entry.name];
+                            return (
+                                <li key={entry.name} className={"spawn-row rarity-" + (custom || entry.rarity)}>
+                                    {s?.sprite ? <img src={s.sprite} alt="" loading="lazy" /> : <span className="species-option__noimg">?</span>}
+                                    <span className="spawn-row__name">{speciesLabel(entry.name)}<small>#{entry.id} · gen. {entry.generation}</small></span>
+                                    <select value={custom || ""} onChange={(e) => setRarity(entry.name, e.target.value)} aria-label={`Rareza de ${entry.name}`}>
+                                        <option value="">Auto ({rarityLabel(entry.rarity)})</option>
+                                        {rarities.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+                                    </select>
+                                    <strong className="spawn-row__chance">{percent(entry.chance)}</strong>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    <p className="muted small">La rareza «Auto» sale de lo difícil que es capturar la especie. Si el nivel del salvaje es bajo, sale su forma anterior.</p>
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Entrenadores de la zona</legend>
+                <p className="muted small">Al buscar entrenador en esta zona sale uno de estos con pokemon de su lista (al nivel de siempre). Sin ninguno, sale un entrenador cualquiera con pokemon de la zona.</p>
+                <div className="zone-trainers">
+                    {form.trainers.map((trainer, i) => (
+                        <article key={i} className="zone-trainer">
+                            <div className="zone-trainer__fields">
+                                <input type="text" value={trainer.title} placeholder="Tipo (Pescador, Montañera...)" maxLength={30}
+                                    onChange={(e) => setTrainer(i, { title: e.target.value })} aria-label="Tipo de entrenador" />
+                                <input type="text" value={trainer.name} placeholder="Nombre" maxLength={30}
+                                    onChange={(e) => setTrainer(i, { name: e.target.value })} aria-label="Nombre del entrenador" />
+                                <button type="button" className="btn-ghost danger" onClick={() => set("trainers")(form.trainers.filter((_, j) => j !== i))} aria-label="Quitar entrenador"><Trash2 size={16} /></button>
+                            </div>
+                            <div className="species-chips">
+                                {trainer.species.map((name) => {
+                                    const s = speciesByName.get(name);
+                                    return (
+                                        <span key={name} className="species-chip">
+                                            {s?.sprite && <img src={s.sprite} alt="" loading="lazy" />}
+                                            {speciesLabel(name)}
+                                            <button type="button" className="btn-ghost" onClick={() => setTrainer(i, { species: trainer.species.filter((n) => n !== name) })} aria-label={`Quitar ${name}`}><X size={14} /></button>
+                                        </span>
+                                    );
+                                })}
+                                <button type="button" className="chip-button" onClick={() => setTrainerPicking(i)}><Plus size={14} aria-hidden="true" /> Especies</button>
+                            </div>
+                        </article>
+                    ))}
+                </div>
+                <button type="button" className="btn-ghost add-trainer" onClick={() => set("trainers")([...form.trainers, { title: "", name: "", species: [] }])}>
+                    <UserPlus size={16} aria-hidden="true" /> Añadir entrenador
+                </button>
+                {trainerPicking !== null && form.trainers[trainerPicking] && (
+                    <Modal onClose={() => setTrainerPicking(null)}>
+                        <h3>Pokemon de {form.trainers[trainerPicking].name || "este entrenador"}</h3>
+                        <p className="muted small">Lleva de 2 a 6 elegidos al azar de esta lista.</p>
+                        <SpeciesPicker selected={form.trainers[trainerPicking].species} only={zoneSpeciesNames}
+                            onPick={(sp) => {
+                                const current = form.trainers[trainerPicking].species;
+                                setTrainer(trainerPicking, { species: current.includes(sp.name) ? current.filter((n) => n !== sp.name) : [...current, sp.name] });
+                            }} />
+                    </Modal>
                 )}
             </fieldset>
 

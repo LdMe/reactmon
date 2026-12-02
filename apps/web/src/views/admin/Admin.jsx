@@ -24,6 +24,7 @@ const LOADERS = {
     species: adminApi.species,
     habitats: adminApi.habitats,
     types: adminApi.types,
+    catalog: adminApi.catalog,
     items: adminApi.items,
     zones: adminApi.zones,
     gyms: adminApi.gyms,

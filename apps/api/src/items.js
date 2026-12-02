@@ -1,7 +1,9 @@
 import Pokemon from './models/pokemon.js';
 import HttpError from './utils/httpError.js';
 import { getSettings } from './settings.js';
+import { eventMultiplierSync } from './events.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
+import evolutionController from './controllers/pokemon/evolutionController.js';
 
 /**
  * Catálogo de objetos. `kind`:
@@ -9,8 +11,11 @@ import pokemonController from './controllers/pokemon/pokemonController.js';
  *   cure    quita el estado alterado
  *   revive  revive con la mitad de los PS
  *   ball    para capturar; `multiplier` sobre la probabilidad
- *   evolve  hace evolucionar a los pokemon que evolucionan con ese objeto
- *           (`trigger: 'trade'` para los que evolucionan por intercambio)
+ *   evolve  hace evolucionar a los pokemon que evolucionan con ese objeto. `trigger`:
+ *           (ninguno)   piedras: evolución "use-item" con ese objeto
+ *           trade       Cable de enlace: evolución por intercambio sin objeto
+ *           trade-item  evolución por intercambio llevando ese objeto (Roca del rey...)
+ *           friendship  Campana alivio: evolución por amistad (Eevee: Espeon de día, Umbreon de noche)
  */
 export const ITEMS = {
     'potion': { name: 'Poción', price: 200, kind: 'heal', amount: 20, description: 'Cura 20 PS.' },
@@ -26,7 +31,16 @@ export const ITEMS = {
     'thunder-stone': { name: 'Piedra trueno', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon.' },
     'leaf-stone': { name: 'Piedra hoja', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon.' },
     'moon-stone': { name: 'Piedra lunar', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon.' },
+    'sun-stone': { name: 'Piedra solar', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon (Gloom, Sunkern).' },
     'link-cable': { name: 'Cable de enlace', price: 3000, kind: 'evolve', trigger: 'trade', description: 'Hace evolucionar a los pokemon que evolucionan por intercambio.' },
+    'soothe-bell': { name: 'Campana alivio', price: 2500, kind: 'evolve', trigger: 'friendship', description: 'Hace evolucionar a los pokemon que evolucionan por amistad (Golbat, Chansey, Eevee...).' },
+    'kings-rock': { name: 'Roca del rey', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Poliwhirl y Slowpoke evolucionan por intercambio con ella.' },
+    'metal-coat': { name: 'Revestimiento metálico', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Onix y Scyther evolucionan por intercambio con él.' },
+    'dragon-scale': { name: 'Escama dragón', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Seadra evoluciona por intercambio con ella.' },
+    'up-grade': { name: 'Mejora', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Porygon evoluciona por intercambio con ella.' },
+    'deep-sea-tooth': { name: 'Diente marino', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Clamperl evoluciona en Huntail por intercambio con él.' },
+    'deep-sea-scale': { name: 'Escama marina', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Clamperl evoluciona en Gorebyss por intercambio con ella.' },
+    'prism-scale': { name: 'Escama bella', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Feebas evoluciona en Milotic con ella.' },
 };
 
 export const MAX_ITEM_STACK = 99;
@@ -48,7 +62,7 @@ export const shopCatalog = () => Object.entries(ITEMS)
     .filter((item) => item.enabled);
 
 /** Dinero por debilitar a un rival y bonus por ganar un gimnasio. */
-const withMoneyMultiplier = (amount) => Math.round(amount * getSettings().multipliers.money);
+const withMoneyMultiplier = (amount) => Math.round(amount * getSettings().multipliers.money * eventMultiplierSync('money'));
 export const moneyForKo = (enemyLevel, kind) => withMoneyMultiplier(enemyLevel * (kind === 'wild' ? 15 : 30));
 export const moneyForGym = (gymMaxLevel) => withMoneyMultiplier((gymMaxLevel || 10) * 100);
 
@@ -92,17 +106,8 @@ export const buy = async (user, key, quantity) => {
     await user.save();
 };
 
-/** Siguiente evolución que se consigue con este objeto, o null. */
-export const evolutionWithItem = (pokemon, key) => {
-    const item = getItem(key);
-    const chain = pokemon.evolutions || [];
-    const current = chain.findIndex((e) => e.name === pokemon.name);
-    if (current === -1) return null;
-    const next = chain[current + 1];
-    if (!next) return null;
-    if (item.trigger === 'trade') return next.trigger === 'trade' ? next.name : null;
-    return next.trigger === 'use-item' && next.item?.name === key ? next.name : null;
-};
+/** Siguiente evolución que se consigue con este objeto, o null (ver evolutionController). */
+export const evolutionWithItem = (pokemon, key) => evolutionController.evolutionWithItem(pokemon, key, getItem(key));
 
 /**
  * Usa un objeto de curación sobre un documento Pokemon (sin guardar).
@@ -146,6 +151,9 @@ export const useItemOutsideBattle = async (user, key, pokemonId) => {
 
     let event;
     if (item.kind === 'evolve') {
+        // La cadena se lee de nuevo: las guardadas en pokemon antiguos no tienen las ramas
+        const fresh = await evolutionController.getEvolutions(pokemon).catch(() => null);
+        if (fresh?.length) pokemon.evolutions = fresh;
         const evolvesTo = evolutionWithItem(pokemon, key);
         if (!evolvesTo) throw new HttpError(409, `${item.name} no tiene efecto en ${pokemon.name}`);
         const evolved = await pokemonController.evolveTo(pokemon._id, evolvesTo);

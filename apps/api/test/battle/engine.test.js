@@ -286,7 +286,8 @@ describe('evolución con objetos', () => {
     });
 });
 
-import { evolve, formForLevel } from '../../src/controllers/pokemon/evolutionController.js';
+import { evolve, formForLevel, getEvolutionChainData, evolutionWithItem as evolutionFor } from '../../src/controllers/pokemon/evolutionController.js';
+import { ITEMS } from '../../src/items.js';
 
 describe('evolución por nivel', () => {
     const charmander = [
@@ -352,5 +353,62 @@ describe('forma de un pokemon que aparece (salvaje o entrenador)', () => {
         expect(formForLevel({ name: 'pikachu', level: 3, evolutions: pichu.map((p) => ({ ...p, isBaby: false })) }, 151)).toBe('pikachu');
         expect(formForLevel({ name: 'crobat', level: 10, evolutions: zubat }, 251)).toBe('zubat');
         expect(at('tauros', 3, [])).toBe('tauros');
+    });
+});
+
+describe('cadenas con ramas (PokeAPI)', () => {
+    const sp = (name, id) => ({ name, url: `https://pokeapi.co/api/v2/pokemon-species/${id}/` });
+    const node = (name, id, details, evolves_to = [], is_baby = false) => ({ species: sp(name, id), evolution_details: details, evolves_to, is_baby });
+    const eevee = {
+        chain: node('eevee', 133, [], [
+            node('vaporeon', 134, [{ trigger: { name: 'use-item' }, item: { name: 'water-stone' } }]),
+            node('espeon', 196, [{ trigger: { name: 'level-up' }, min_happiness: 160, time_of_day: 'day' }]),
+            node('umbreon', 197, [{ trigger: { name: 'level-up' }, min_happiness: 160, time_of_day: 'night' }]),
+            node('leafeon', 470, [{ trigger: { name: 'level-up' }, location: { name: 'eterna-forest' } }]),
+        ]),
+    };
+    const poliwag = {
+        chain: node('poliwag', 60, [], [node('poliwhirl', 61, [{ trigger: { name: 'level-up' }, min_level: 25 }], [
+            node('poliwrath', 62, [{ trigger: { name: 'use-item' }, item: { name: 'water-stone' } }]),
+            node('politoed', 186, [{ trigger: { name: 'trade' }, held_item: { name: 'kings-rock' } }]),
+        ])]),
+    };
+    const pichu = {
+        chain: node('pichu', 172, [], [node('pikachu', 25, [{ trigger: { name: 'level-up' }, min_happiness: 220 }], [
+            node('raichu', 26, [{ trigger: { name: 'use-item' }, item: { name: 'thunder-stone' } }]),
+        ])], true),
+    };
+    const noon = new Date('2026-06-01T12:00:00+02:00');
+    const midnight = new Date('2026-06-01T23:30:00+02:00');
+
+    test('las ramas cuelgan de la misma fase y se quitan las especies fuera del juego', () => {
+        const chain = getEvolutionChainData(eevee, 386);
+        expect(chain.map((s) => s.name)).toEqual(['eevee', 'vaporeon', 'espeon', 'umbreon']);
+        expect(chain.slice(1).every((s) => s.from === 'eevee')).toBe(true);
+        expect(chain.find((s) => s.name === 'espeon')).toMatchObject({ trigger: 'friendship', timeOfDay: 'day' });
+        // Con solo la 1ª generación, Pikachu empieza la cadena (sin Pichu)
+        const kanto = getEvolutionChainData(pichu, 151);
+        expect(kanto.map((s) => [s.name, s.from])).toEqual([['pikachu', null], ['raichu', 'pikachu']]);
+    });
+
+    test('objetos: piedras, intercambio con objeto y amistad según la hora', () => {
+        const eeveeChain = getEvolutionChainData(eevee, 386);
+        const withItem = (name, key, now, chain = eeveeChain) => evolutionFor({ name, evolutions: chain }, key, ITEMS[key], { now });
+        expect(withItem('eevee', 'water-stone', noon)).toBe('vaporeon');
+        expect(withItem('eevee', 'soothe-bell', noon)).toBe('espeon');
+        expect(withItem('eevee', 'soothe-bell', midnight)).toBe('umbreon');
+        const poli = getEvolutionChainData(poliwag, 386);
+        expect(withItem('poliwhirl', 'kings-rock', noon, poli)).toBe('politoed');
+        expect(withItem('poliwhirl', 'water-stone', noon, poli)).toBe('poliwrath');
+        expect(withItem('poliwhirl', 'link-cable', noon, poli)).toBeNull();
+        expect(withItem('poliwag', 'kings-rock', noon, poli)).toBeNull();
+    });
+
+    test('por nivel sigue la rama de nivel; al aparecer baja por la rama correcta', () => {
+        const poli = getEvolutionChainData(poliwag, 386);
+        expect(evolve({ name: 'poliwag', level: 30, evolutions: poli })).toBe('poliwhirl');
+        expect(formForLevel({ name: 'politoed', level: 20, evolutions: poli }, 386)).toBe('poliwag');
+        expect(formForLevel({ name: 'politoed', level: 30, evolutions: poli }, 386)).toBe('poliwhirl');
+        expect(formForLevel({ name: 'politoed', level: 40, evolutions: poli }, 386)).toBe('politoed');
     });
 });

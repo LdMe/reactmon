@@ -83,7 +83,27 @@ describe('zonas', () => {
         expect(await names()).toEqual(['C', 'A', 'B']);
     });
 
-    test('renombrar la zona inicial actualiza los ajustes', async () => {
+    test('generaciones, rareza y entrenadores de la zona', async () => {
+        const res = await admin().post('/zones', {
+            name: 'Ruta', habitat: 'grassland', generations: [1, 2], rarity: { pidgey: 'rare' },
+            trainers: [{ title: 'Ornitóloga', name: 'Irene', species: ['pidgey'] }],
+        });
+        expect(res.status).toBe(201);
+        const ruta = res.body.find((z) => z.name === 'Ruta');
+        expect(ruta).toMatchObject({ generations: [1, 2], rarity: { pidgey: 'rare' }, trainers: [{ title: 'Ornitóloga', name: 'Irene', species: ['pidgey'] }] });
+        expect(ruta.spawn.find((e) => e.name === 'pidgey')).toMatchObject({ rarity: 'rare', generation: 1 });
+
+        expect((await admin().post('/zones', { name: 'X', habitat: 'grassland', generations: [9] })).status).toBe(400);
+        expect((await admin().post('/zones', { name: 'X', habitat: 'grassland', generations: [] })).status).toBe(400);
+        expect((await admin().post('/zones', { name: 'X', habitat: 'grassland', rarity: { pidgey: 'epic' } })).status).toBe(400);
+        expect((await admin().post('/zones', { name: 'X', habitat: 'grassland', trainers: [{ name: 'Sin pokemon', species: [] }] })).status).toBe(400);
+        // Las zonas antiguas (sin generaciones) son de la 1ª
+        const old = await Zone.collection.insertOne({ name: 'Vieja', habitat: 'grassland' });
+        const list = (await admin().get('/zones')).body;
+        expect(list.find((z) => String(z._id) === String(old.insertedId)).generations).toEqual([1]);
+    });
+
+        test('renombrar la zona inicial actualiza los ajustes', async () => {
         const zone = await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland' });
         await admin().put(`/zones/${zone._id}`, { name: 'Pradera' });
         expect(getSettings().startZone).toBe('Pradera');

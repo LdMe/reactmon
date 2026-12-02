@@ -15,6 +15,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     // Niveles que sube el nivel máximo del entrenador al ganar un gimnasio (sobre el nivel del gimnasio)
     gymLevelBonus: 10,
     multipliers: { xp: 1, money: 1, capture: 1 },
+    // Probabilidad de que un salvaje sea shiny (0,01 = 1 %)
+    shinyChance: 0.01,
     // Por objeto: { price, enabled } (si falta, el precio del catálogo y a la venta)
     shop: {},
 });
@@ -70,6 +72,7 @@ export const updateSettings = async (patch, { items, zoneExists }) => {
     }
     if (patch.startingMoney !== undefined) next.startingMoney = number(patch.startingMoney, 'Dinero inicial', 0, 999999);
     if (patch.startingMaxLevel !== undefined) next.startingMaxLevel = number(patch.startingMaxLevel, 'Nivel máximo inicial', 1, 100);
+    if (patch.shinyChance !== undefined) next.shinyChance = number(patch.shinyChance, 'Probabilidad de shiny', 0, 1, false);
     if (patch.gymLevelBonus !== undefined) next.gymLevelBonus = number(patch.gymLevelBonus, 'Niveles por gimnasio', 0, 100);
     if (patch.startingItems !== undefined) {
         const startingItems = {};
