@@ -2,13 +2,27 @@
  * Marco de la aplicación: fondo (por pantalla o por zona), barra superior y zona de contenido.
  */
 
+/*
+ * .App es lo que se desplaza (no la página, ver index.css): alto fijo de la pantalla.
+ * overflow-x: lo que se sale por los lados (partículas de algunos ataques, como Absorber) se recorta
+ * aquí; antes ensanchaba la página y en el móvil parecía que el fondo se movía.
+ */
 .App {
   position: relative;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   isolation: isolate;
+}
+
+/* El contenido no se encoge para caber en el alto fijo: crece y se desplaza */
+.App > * {
+  flex-shrink: 0;
 }
 
 /* Fondo fijo (también en móvil, donde background-attachment: fixed no funciona bien) */

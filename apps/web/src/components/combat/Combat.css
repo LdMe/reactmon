@@ -21,7 +21,7 @@
    la arena y la zona de abajo (esta con tope), y no cambia al abrir paneles */
 @media (max-width: 639px) {
   .combat-section {
-    min-height: calc(100dvh - var(--header-height) - 2 * var(--space-3));
+    min-height: calc(100dvh - var(--header-height) - var(--safe-top) - 2 * var(--space-3));
   }
 
   .combat-section .battle-arena {
