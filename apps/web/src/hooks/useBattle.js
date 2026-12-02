@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import PokemonContext from "../context/pokemonContext";
 import { startBattle, sendAction } from "../utils/api/battle";
-import { replayEvents, cap } from "../utils/battleEvents";
+import { replayEvents, cap, skipWait } from "../utils/battleEvents";
 
 /**
  * Combate contra la máquina. El servidor resuelve cada turno y devuelve una lista de eventos;
@@ -12,6 +12,8 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
     const [battle, setBattle] = useState(null);
     const [view, setView] = useState(null); // { player, enemy } que se muestran durante la animación
     const [message, setMessage] = useState("");
+    // Lo que dice un personaje (bocadillo sobre la arena): { speaker, text } o null
+    const [speech, setSpeech] = useState(null);
     const [busy, setBusy] = useState(true);
     const [error, setError] = useState(null);
     // El contexto crea funciones nuevas en cada render: se guardan en refs para no relanzar el efecto.
@@ -36,17 +38,16 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
             }
             apply(data.battle);
             const enemy = data.battle.enemy;
-            // Gimnasio: lo que dice el líder al empezar, antes de que salga el primer pokemon
+            // Gimnasio o rival: lo que dice al empezar, en un bocadillo hasta que se toca o se actúa
             const gym = data.battle.gym;
-            // Rival: lo mismo con su frase de este encuentro
             const rival = data.battle.rival;
-            const intro = data.resumed ? ""
-                : gym?.intro ? `${gym.leader || gym.name}: «${gym.intro}» `
-                : rival?.intro ? `${rival.name}: «${rival.intro}» ` : "";
+            if (!data.resumed && gym?.intro) setSpeech({ speaker: gym.leader || gym.name, text: gym.intro });
+            else if (!data.resumed && rival?.intro) setSpeech({ speaker: rival.name, text: rival.intro });
+            else if (!data.resumed && data.battle.villain?.intro) setSpeech({ speaker: data.battle.villain.name, text: data.battle.villain.intro });
             const trail = data.trail ? "Sigues el rastro... " : "";
             setMessage(data.resumed
                 ? "Continúas el combate."
-                : kind === "wild" ? `${trail}¡Un ${cap(enemy.name)} salvaje${enemy.shiny ? " ¡y es shiny!" : "!"}` : `${intro}${data.battle.trainer?.name || "El entrenador"} saca a ${cap(enemy.name)}.`);
+                : kind === "wild" ? `${trail}¡Un ${cap(enemy.name)} salvaje${enemy.shiny ? " ¡y es shiny!" : "!"}` : `${data.battle.trainer?.name || "El entrenador"} saca a ${cap(enemy.name)}.`);
             setBusy(false);
         });
         return () => { cancelled = true; };
@@ -56,6 +57,7 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         view,
         setView,
         setMessage,
+        setSpeech,
         // El pokemon del jugador que entra; el siguiente del rival se ve al aplicar el estado final
         findPokemon: (side, event) => (side === "player"
             ? final.team.find((p) => (event.id ? String(p._id) === event.id : p.name === event.pokemon))
@@ -64,6 +66,7 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
 
     const act = async (action) => {
         if (busy || !battle || battle.status !== "active") return;
+        setSpeech(null);
         setBusy(true);
         const data = await sendAction(battle._id, action);
         if (data.error) {
@@ -96,6 +99,9 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         locked: Boolean(battle?.locked),
         effects: battle?.effects || null,
         message,
+        speech,
+        // Tocar el mensaje o el bocadillo: pasa al siguiente mensaje (o cierra el bocadillo del principio)
+        skip: () => { if (!skipWait()) setSpeech(null); },
         busy,
         error,
         attack: (moveIndex) => act({ type: "move", moveIndex }),

@@ -1,6 +1,6 @@
 import fetchData from "./fetch";
 
-/** Empieza (o retoma) un combate. kind: "wild" | "trainer" | "gym" | "league" | "tower" | "rival" */
+/** Empieza (o retoma) un combate. kind: "wild" | "trainer" | "gym" | "league" | "tower" | "rival" | "villain" */
 export const startBattle = (kind, gymId = null) =>
     fetchData(kind === "gym" ? `/api/battle/gym/${gymId}` : `/api/battle/${kind}`, "post");
 
@@ -15,3 +15,6 @@ export const explore = () => fetchData("/api/battle/explore", "post");
 
 /** Tu rival: { name, personality, starter, beaten, total, pending } */
 export const getRival = () => fetchData("/api/battle/rival", "get");
+
+/** Equipo Ocaso: { team, chapters: { done, total }, active } */
+export const getVillain = () => fetchData("/api/battle/villain", "get");

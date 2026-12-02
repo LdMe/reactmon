@@ -88,6 +88,8 @@ const userSchema = new Schema({
     championships: { type: Number, default: 0 },
     /** Rival: { key, starter, beaten: [ids de encuentros] } (ver rival.js) */
     rival: { type: Schema.Types.Mixed, default: null },
+    /** Equipo Ocaso: { progress: { capítulo: combates ganados } } (ver villains.js) */
+    villain: { type: Schema.Types.Mixed, default: null },
     /** Explorar: hallazgos de hoy { date: AAAA-MM-DD, finds } y rastro activo { zone, left } (ver explore.js) */
     explore: { type: Schema.Types.Mixed, default: null },
     trail: { type: Schema.Types.Mixed, default: null },

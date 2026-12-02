@@ -5,6 +5,7 @@ import { trackMissions, happeningsFromEvents } from '../missions.js';
 import { givePack, findPackType, packSources, giveNewPokemon } from '../packs.js';
 import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById } from '../rival.js';
 import { useTrail } from '../explore.js';
+import { nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
 import { advanceEggs } from '../daycare.js';
 import Zone from '../models/templates/zone.js';
 import SpeciesTemplate from '../models/templates/species.js';
@@ -228,10 +229,14 @@ const serialize = async (battle, user) => {
     }
     const encounter = battle.kind === 'rival' && user.rival?.key ? encounterById(battle.rivalEncounter) : null;
     const rival = encounter ? { name: battle.trainerName, intro: battle.turn === 0 ? rivalLines(user, encounter).intro : '' } : null;
+    const chapter = battle.kind === 'villain' ? chapterById(battle.villainChapter) : null;
+    const villainStep = chapter?.steps[battle.villainStep];
+    const villain = villainStep ? { name: battle.trainerName, intro: battle.turn === 0 ? villainStep.before : '', chapter: chapter.title, step: battle.villainStep + 1, steps: chapter.steps.length } : null;
     return {
         _id: battle._id,
         kind: battle.kind,
         rival,
+        villain,
         status: battle.status,
         turn: battle.turn,
         trainer: battle.kind === 'wild' ? null : { name: battle.trainerName, index: battle.trainerIndex },
@@ -294,6 +299,8 @@ export const startBattle = async (username, kind, { gymId } = {}) => {
             throw new HttpError(403, 'Ese gimnasio no es el de tu zona');
         }
         if (!gym.trainers?.length) throw new HttpError(409, 'El gimnasio no tiene entrenadores');
+        const blocked = gymBlockedReason(user);
+        if (blocked) throw new HttpError(409, blocked);
         battle.gym = gym._id;
         battle.trainerName = gym.trainers[0].name || 'Entrenador';
         // Revancha: si ya tiene la medalla, los rivales suben hasta su nivel máximo
@@ -318,6 +325,13 @@ export const startBattle = async (username, kind, { gymId } = {}) => {
         battle.trainerName = rivalName(user);
         const list = rivalTeam(user.rival, encounter);
         enemies = (await Promise.all(list.map((p) => generators.trainerSpecies(p.name, p.level)))).filter(Boolean);
+    } else if (kind === 'villain') {
+        const next = nextStep(user);
+        if (!next) throw new HttpError(409, 'El Equipo Ocaso no está en esta zona');
+        battle.villainChapter = next.chapter.id;
+        battle.villainStep = next.index;
+        battle.trainerName = next.step.trainer;
+        enemies = (await Promise.all(next.step.team.map(([name, level]) => generators.trainerSpecies(name, level)))).filter(Boolean);
     } else if (kind === 'tower') {
         const trainer = await generateTowerTrainer(team, 0);
         battle.trainerName = trainer.name;
@@ -450,6 +464,29 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             markSeen(user, trainer.pokemons.slice(0, 1));
             events.push({ type: 'next-trainer', trainer: trainer.name, pokemon: trainer.pokemons[0].name, streak: battle.towerStreak });
             return;
+        }
+    }
+    if (battle.kind === 'villain') {
+        const chapter = chapterById(battle.villainChapter);
+        const done = user.villain?.progress?.[chapter?.id] || 0;
+        // Solo cuenta si es el paso que tocaba (no se gana dos veces el mismo)
+        if (chapter && done === battle.villainStep) {
+            events.push({ type: 'leader-says', leader: battle.trainerName, text: chapter.steps[battle.villainStep].after });
+            const finished = advanceChapter(user, chapter);
+            if (finished) {
+                user.money = (user.money || 0) + chapter.rewards.money;
+                events.push({ type: 'money', amount: chapter.rewards.money, total: user.money, villain: true });
+                for (const { item, quantity } of chapter.rewards.items || []) {
+                    let catalog;
+                    try { catalog = getItem(item); } catch { continue; }
+                    const room = Math.max(0, MAX_ITEM_STACK - countOf(user, item));
+                    if (room > 0) addItems(user, item, Math.min(room, quantity));
+                    events.push({ type: 'reward-item', item, name: catalog.name, quantity });
+                }
+                events.push({ type: 'story', title: chapter.title, text: chapter.outro });
+            } else {
+                events.push({ type: 'villain-progress', done: done + 1, total: chapter.steps.length });
+            }
         }
     }
     if (battle.kind === 'rival') {
@@ -686,6 +723,10 @@ export const act = async (username, battleId, action = {}) => {
                 if (battle.kind === 'tower') {
                     user.towerRecord = Math.max(user.towerRecord || 0, battle.towerStreak);
                     events.push({ type: 'tower-end', streak: battle.towerStreak, record: user.towerRecord });
+                }
+                if (battle.kind === 'villain') {
+                    const chapter = chapterById(battle.villainChapter);
+                    if (chapter?.taunt) events.push({ type: 'leader-says', leader: battle.trainerName, text: chapter.taunt });
                 }
                 if (battle.kind === 'rival' && user.rival?.key) {
                     const encounter = encounterById(battle.rivalEncounter);

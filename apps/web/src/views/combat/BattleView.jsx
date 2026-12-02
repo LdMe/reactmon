@@ -109,6 +109,7 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                     {state.trainer?.name && <strong>{state.trainer.name}</strong>}
                     {state.gym?.rematch && <span className="chip">Revancha</span>}
                     {state.tower && <span className="chip">Racha {state.tower.streak} · récord {state.tower.record}</span>}
+                    {state.villain && <span className="chip">Ocaso {state.villain.step}/{state.villain.steps}</span>}
                     {state.enemyTeam.map((pokemon) => (
                         <img key={pokemon._id} className={"pokeball-button " + (pokemon.hp === 0 ? "disabled" : "")} src="/pokeball.svg" alt="pokemon" />
                     ))}
@@ -129,6 +130,8 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                 onAttack={() => (battle.locked ? battle.attack(0) : setPanel("moves"))}
                 buttons={buttons}
                 panel={panelNode}
+                speech={battle.speech}
+                onSkip={battle.skip}
             >
                 <p className="battle-message" aria-live="polite">{battle.message}</p>
             </Combat>

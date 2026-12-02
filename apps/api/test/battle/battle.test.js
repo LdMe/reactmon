@@ -676,3 +676,66 @@ describe('explorar', () => {
         expect((await post('/api/battle/explore')).status).toBe(409);
     });
 });
+
+describe('Equipo Ocaso', () => {
+    const get = (path) => api().get(path).set('Cookie', cookie);
+    const inForest = () => User.updateOne({ _id: ash._id }, { $set: { zone: 'Bosque Susurrante', badges: [{ name: 'Pradera' }] } });
+    const winNext = async () => {
+        const start = await post('/api/battle/villain');
+        expect(start.status).toBe(200);
+        let res;
+        for (let i = 0; i < 6 && (!res || res.body.battle.status === 'active'); i++) res = await act(start.body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.battle.status).toBe('won');
+        await api().put('/api/user/pokemons/heal').set('Cookie', cookie);
+        return { start, res };
+    };
+
+    test('capítulo: tres combates en orden; el gimnasio está cerrado hasta terminarlo; premio al final', async () => {
+        await team({ level: 30, baseStat: 200 });
+        enemySpec = [{ hp: 1, level: 12 }];
+        await inForest();
+        const gym = await Gym.create({ name: 'Enramada', maxLevel: 15, trainers: [{ name: 'Hiedra', pokemons: [{ id: '12', level: 15 }] }] });
+        await Zone.create({ name: 'Bosque Susurrante', habitat: 'forest', gym: gym._id });
+
+        const view = (await get('/api/battle/villain')).body;
+        expect(view.active).toMatchObject({ id: 'gen1-bosque', step: 1, steps: 3, trainer: 'Recluta de Ocaso', blocksGym: true });
+        const closed = await post(`/api/battle/gym/${gym._id}`);
+        expect(closed.status).toBe(409);
+        expect(closed.body.error).toMatch(/cerrado/);
+        expect((await get('/api/gyms/zone')).body.blocked).toMatch(/cerrado/);
+
+        const first = await winNext();
+        expect(first.start.body.battle.villain).toMatchObject({ step: 1, steps: 3 });
+        expect(first.start.body.battle.villain.intro).toBeTruthy();
+        expect(first.res.body.events).toContainEqual(expect.objectContaining({ type: 'villain-progress', done: 1, total: 3 }));
+        await winNext();
+        const last = await winNext();
+        expect(last.start.body.battle.trainer.name).toBe('Grajo, administrador de Ocaso');
+        expect(last.res.body.events).toContainEqual(expect.objectContaining({ type: 'story', title: 'Redes en el bosque' }));
+        expect(last.res.body.events).toContainEqual(expect.objectContaining({ type: 'reward-item', item: 'tm-toxic' }));
+
+        expect((await get('/api/battle/villain')).body.active).toBeNull();
+        expect((await post('/api/battle/villain')).status).toBe(409);
+        expect((await get('/api/gyms/zone')).body.blocked).toBeNull();
+        expect((await post(`/api/battle/gym/${gym._id}`)).status).toBe(200);
+    });
+
+    test('sin las medallas necesarias o fuera de su zona no aparece', async () => {
+        await team({});
+        await User.updateOne({ _id: ash._id }, { $set: { zone: 'Bosque Susurrante', badges: [] } });
+        expect((await get('/api/battle/villain')).body.active).toBeNull();
+        await User.updateOne({ _id: ash._id }, { $set: { zone: 'Llanuras Doradas', badges: [{ name: 'x' }] } });
+        expect((await get('/api/battle/villain')).body.active).toBeNull();
+    });
+
+    test('si te ganan, el paso no avanza y dicen su frase', async () => {
+        await team({ level: 3, hp: 1 });
+        enemySpec = [{ level: 30, baseStat: 200 }];
+        await inForest();
+        const start = await post('/api/battle/villain');
+        const res = await act(start.body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.battle.status).toBe('lost');
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'leader-says', leader: 'Recluta de Ocaso' }));
+        expect((await User.findById(ash._id)).villain).toBeFalsy();
+    });
+});

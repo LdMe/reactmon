@@ -76,6 +76,28 @@ const isActive = (pokemon, event) => Boolean(pokemon) && (event.id ? String(poke
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Espera que se puede saltar: tocar el mensaje o el bocadillo llama a skipWait() y se pasa
+ * al siguiente evento sin esperar. skipWait devuelve si había algo esperando.
+ */
+let skipCurrent = null;
+export const skipWait = () => {
+    if (!skipCurrent) return false;
+    skipCurrent();
+    return true;
+};
+const pause = (ms) => new Promise((resolve) => {
+    const done = () => {
+        clearTimeout(timer);
+        if (skipCurrent === done) skipCurrent = null;
+        resolve();
+    };
+    const timer = setTimeout(done, ms);
+    skipCurrent = done;
+});
+/** Lo que se tarda en leer una frase de un personaje (entre 2,5 y 9 segundos). */
+export const readingTime = (text) => Math.min(9000, Math.max(2500, 1200 + String(text || "").length * 45));
+
 /** "charmander" -> "Charmander" (los nombres de PokeAPI van en minúsculas y con guiones). */
 export const cap = (name) => (typeof name === "string" && name
     ? name.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
@@ -158,7 +180,9 @@ export const describeEvent = (raw) => {
             if (e.cured && e.amount) return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS y ya no tiene ningún estado alterado.`;
             if (e.cured) return `Usas ${e.itemName}: ${e.pokemon} ya no tiene ningún estado alterado.`;
             return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS.`;
-        case "money": return e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : e.rival ? `¡Premio por ganar a tu rival: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
+        case "money": return e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : e.rival ? `¡Premio por ganar a tu rival: ${e.amount} monedas!` : e.villain ? `¡Recompensa por echar al Equipo Ocaso: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
+        case "villain-progress": return e.done < e.total ? `Quedan ${e.total - e.done} miembro${e.total - e.done === 1 ? "" : "s"} del Equipo Ocaso en la zona.` : "";
+        case "story": return e.text;
         case "badge": return `¡Has conseguido la medalla del gimnasio ${e.gym}!`;
         case "max-level": return `¡Tu nivel máximo sube de ${e.from} a ${e.to}!`;
         case "reward-item": return `¡Premio: ${e.quantity > 1 ? `${e.quantity} × ` : ""}${e.name}!`;
@@ -218,7 +242,7 @@ const fxFor = (e) => {
  * `findPokemon(side, event)` devuelve el pokemon que entra en un cambio (del estado final), por su id o su
  * posición si el evento la trae (dos de la misma especie no se confunden) o, si no, por su nombre.
  */
-export const replayEvents = async (events, { view, setView, setMessage, findPokemon }) => {
+export const replayEvents = async (events, { view, setView, setMessage, findPokemon, setSpeech = null }) => {
     let current = view;
     const update = (changes) => {
         current = { ...current, ...changes };
@@ -242,7 +266,19 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
             const phase = event.type === "captured" ? "caught" : "escape";
             update({ capture: { ...current.capture, phase } });
             setMessage(describeEvent(event));
-            await sleep(phase === "caught" ? CAUGHT_DELAY : EVENT_DELAY);
+            await pause(phase === "caught" ? CAUGHT_DELAY : EVENT_DELAY);
+            continue;
+        }
+
+        // Lo que dice un líder, entrenador o rival (o lo que pasa en la historia): en un bocadillo,
+        // el tiempo de leerlo (o hasta tocarlo)
+        if ((event.type === "leader-says" || event.type === "story") && setSpeech) {
+            update({ fx: null });
+            setSpeech(event.type === "story"
+                ? { speaker: event.title, text: event.text, story: true }
+                : { speaker: event.leader, text: event.text });
+            await pause(readingTime(event.text));
+            setSpeech(null);
             continue;
         }
 
@@ -266,7 +302,7 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
             if (isActive(current.player, event)) setSide("player", { level: event.level });
             update({ fx: null, levelUp: { pokemon: event.pokemon, level: event.level, stats: event.stats, key: `${index}` } });
             setMessage(describeEvent(event));
-            await sleep(LEVEL_UP_DELAY);
+            await pause(LEVEL_UP_DELAY);
             update({ levelUp: null });
             continue;
         }
@@ -303,9 +339,9 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
         const text = describeEvent(event);
         if (text) {
             setMessage(text);
-            await sleep(EVENT_DELAY);
+            await pause(EVENT_DELAY);
         } else if (fx) {
-            await sleep(500);
+            await pause(500);
         }
     }
     update({ fx: null });

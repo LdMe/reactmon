@@ -101,3 +101,21 @@
     height: 22px;
   }
 }
+
+.gym-card__blocked {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: #ede9fe;
+  color: #4c1d95;
+  font-weight: 600;
+  text-align: left;
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+}

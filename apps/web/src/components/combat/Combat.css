@@ -541,3 +541,77 @@
   70% { opacity: 1; }
   100% { transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(180deg); opacity: 0; }
 }
+
+/* --- Lo que dice un personaje: bocadillo sobre la arena (toca para continuar) --------- */
+.battle-message-wrap {
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.battle-speech {
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: var(--space-2);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--navy);
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+  color: var(--text);
+  text-align: left;
+  font-weight: 500;
+  line-height: 1.4;
+  box-shadow: var(--shadow-lg);
+  animation: speech-in 0.25s ease-out;
+
+  strong {
+    color: var(--red);
+    font-weight: 800;
+  }
+
+  small {
+    align-self: flex-end;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    animation: speech-hint 1.2s ease-in-out infinite;
+  }
+
+  &:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+@keyframes speech-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes speech-hint {
+  50% { opacity: 0.4; }
+}
+
+/* Lo que pasa en la historia (no lo dice nadie): tono de narración */
+.battle-speech.story {
+  background: #1e1b3a;
+  color: var(--text-inverse);
+  border-color: #a78bfa;
+
+  strong {
+    color: #c4b5fd;
+  }
+
+  span {
+    font-style: italic;
+  }
+
+  small {
+    color: rgba(255, 255, 255, 0.6);
+  }
+}

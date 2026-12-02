@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import MissionsPanel from "./game/MissionsPanel";
 import RivalBanner from "./game/RivalBanner";
+import VillainBanner from "./game/VillainBanner";
 import EventsBanner from "./game/EventsBanner";
 import Logout from "../components/Logout";
 import loggedInContext from "../context/loggedInContext";
@@ -165,6 +166,7 @@ const Map = ({ onFinish }) => {
         <section className="page map-page">
             <PendingMoves />
             <EventsBanner />
+            {!fainted && <VillainBanner zone={user?.zone} onFight={() => onFinish("villain")} />}
             {!fainted && <RivalBanner zone={user?.zone} onFight={() => onFinish("rival")} />}
 
             {unopened > 0 && (

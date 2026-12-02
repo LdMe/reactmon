@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from "react"
 import loggedInContext from "../../context/loggedInContext";
-import { Shield, Users, ChevronRight, Gift } from "lucide-react";
+import { Shield, Users, ChevronRight, Gift, Lock } from "lucide-react";
 import { getGymByZone } from "../../utils/fetchPokemons"
 import { getItems } from "../../utils/api/game";
 import ItemIcon from "../../views/game/ItemIcon";
@@ -60,10 +60,11 @@ const Gyms = ({ onSelect }) => {
                         ))}
                     </ul>
                 </div>}
+            {gym.blocked && <p className="gym-card__blocked"><Lock size={16} aria-hidden="true" /> {gym.blocked}</p>}
             {hasBadge
                 ? <p className="muted">Ya tienes esta medalla: es una <strong>revancha</strong>. Los rivales suben hasta tu nivel máximo ({user.maxLevel}) y el premio es mayor.</p>
                 : <p className="muted">Lucharás contra todos los entrenadores seguidos, sin pasar por el Centro Pokémon. Si ganas, consigues la medalla y subes tu nivel máximo.</p>}
-            <button className="btn-primary gym-card__enter" onClick={() => onSelect(gym)}>
+            <button className="btn-primary gym-card__enter" onClick={() => onSelect(gym)} disabled={Boolean(gym.blocked)}>
                 Entrar al gimnasio <ChevronRight size={20} aria-hidden="true" />
             </button>
         </article>

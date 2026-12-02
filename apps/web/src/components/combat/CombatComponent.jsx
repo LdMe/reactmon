@@ -18,7 +18,7 @@ import './Combat.css';
  * locked: el pokemon está cargando o recargando: el botón de luchar sigue sin elegir movimiento.
  * markMaxLevel: marcar en rojo los niveles en el máximo del jugador (no tiene sentido en PvP, que es a nivel 50).
  */
-const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, fx = null, weather = null, effects = null, locked = false, levelUp = null, panel = null, children }) => {
+const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, fx = null, weather = null, effects = null, locked = false, levelUp = null, panel = null, speech = null, onSkip = null, children }) => {
     const handleAttack = () => {
         if (!isPlayerTurn) {
             return;
@@ -52,6 +52,12 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
                 {weather && <div className={"weather-layer " + weather} aria-hidden="true" />}
                 {levelUp && <StatGains key={levelUp.key} className="in-battle" pokemon={levelUp.pokemon} level={levelUp.level} stats={levelUp.stats} />}
                 {weather && <span className="chip weather-chip">{WEATHER_LABELS[weather]}</span>}
+                {speech &&
+                    <button type="button" key={speech.text} className={"battle-speech" + (speech.story ? " story" : "")} onClick={onSkip} aria-live="polite">
+                        <strong>{speech.speaker}</strong>
+                        <span>{speech.text}</span>
+                        <small>Toca para continuar</small>
+                    </button>}
                 <div className={"battle-side enemy " + sideClass("enemy", enemyPokemon) + (capture ? ` capture-${capture.phase}` : "")}>
                     {capture && <CaptureFx {...capture} />}
                     {fxFor("enemy")}
@@ -64,7 +70,8 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
                     {effectChips(effects?.player)}
                 </div>
             </section>
-            {children}
+            {/* Tocar el mensaje pasa al siguiente */}
+            <div className="battle-message-wrap" onClick={onSkip || undefined}>{children}</div>
             <div className="battle-controls">
             {panel ||
             <nav className={"battle-actions" + (isPlayerTurn ? "" : " waiting")} aria-label="Acciones de combate">

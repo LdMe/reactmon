@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import usePvpBattle from "../../hooks/usePvpBattle";
+import { skipWait } from "../../utils/battleEvents";
 import Combat from "../../components/combat/CombatComponent";
 import MoveSelector from "../../components/combat/MoveSelector";
 import Pokemon from "../../components/pokemon/PokemonComponent";
@@ -80,6 +81,7 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
                 onAttack={() => (pvp.locked ? pvp.attack(0) : setPanel("moves"))}
                 buttons={canSwap ? [{ name: "Cambiar", onClick: () => setPanel("team"), icon: ArrowLeftRight, tone: "team" }] : []}
                 panel={panelNode}
+                onSkip={skipWait}
                 fx={pvp.fx}
                 weather={pvp.weather}
                 locked={pvp.locked}

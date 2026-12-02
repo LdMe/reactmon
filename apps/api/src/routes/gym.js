@@ -1,3 +1,4 @@
+import { gymBlockedReason } from '../villains.js';
 import gymController from "../controllers/gymController.js";
 import { Router } from "express";
 import userController from "../controllers/userController.js";
@@ -17,6 +18,11 @@ router.get("/", async(req, res) => {
 router.get("/zone", async(req, res) => {
     const user = await userController.getUser(req.user.username);
     const gym = await zoneController.getGymByZone(user.zone);
+    // Cerrado mientras el Equipo Ocaso siga en la zona (ver villains.js)
+    if (gym && !gym.error) {
+        res.json({ ...(gym.toObject ? gym.toObject() : gym), blocked: gymBlockedReason(user) });
+        return;
+    }
     res.json(gym);
 
 })

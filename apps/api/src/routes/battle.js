@@ -6,6 +6,7 @@ import Gym from '../models/gym.js';
 import { getUserOr404 } from '../controllers/guards.js';
 import { getActivePvp, viewFor } from '../battle/pvp.js';
 import { ensureRival, rivalView } from '../rival.js';
+import { villainView } from '../villains.js';
 
 const router = Router();
 
@@ -42,6 +43,15 @@ router.post('/explore', async (req, res) => {
     const result = await exploreStep(user, team);
     if (result.kind === 'event') await user.save();
     res.json({ ...result, trail: user.trail?.zone === user.zone ? user.trail.left : 0 });
+});
+
+router.post('/villain', async (req, res) => {
+    res.json(await startBattle(req.user.username, 'villain'));
+});
+
+/** Equipo Ocaso: capítulo en marcha en la zona del jugador. */
+router.get('/villain', async (req, res) => {
+    res.json(villainView(await getUserOr404(req.user.username)));
 });
 
 router.post('/rival', async (req, res) => {
