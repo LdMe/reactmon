@@ -154,11 +154,20 @@ describe('salvaje', () => {
 
 describe('equipo durante el combate', () => {
     test('cambiar de pokemon gasta el turno', async () => {
-        const [, second] = await team({}, { name: 'bulbasaur', id: 1 });
+        const [first, second] = await team({}, { name: 'bulbasaur', id: 1 });
         const { body } = await post('/api/battle/wild');
         const res = await act(body.battle._id, { type: 'swap', pokemonId: String(second._id) });
         expect(res.body.events.map((e) => `${e.type}:${e.side}`)).toEqual(['swap:player', 'move:enemy']);
         expect(res.body.battle.team[0].name).toBe('bulbasaur');
+        // El golpe del rival es para el que entra; el que sale se queda como estaba
+        const hit = res.body.events.find((e) => e.type === 'move' && e.side === 'enemy');
+        const [out, inn] = await Promise.all([Pokemon.findById(first._id), Pokemon.findById(second._id)]);
+        expect(out.hp).toBe(out.maxHp);
+        expect(inn.hp).toBe(inn.maxHp - hit.damage);
+        expect(hit.targetHp).toBe(inn.hp);
+        expect(hit.damage).toBeLessThan(inn.maxHp / 2);
+        // La pantalla pinta al que entra con su vida de antes del golpe (no la del final del turno)
+        expect(res.body.events[0]).toMatchObject({ type: 'swap', id: String(second._id), hp: inn.maxHp, maxHp: inn.maxHp });
     });
 
     test('si cae el activo sale el siguiente vivo; si no queda ninguno se pierde', async () => {
@@ -298,6 +307,11 @@ describe('experiencia', () => {
         const { body } = await post('/api/battle/wild');
         const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
         expect(res.body.events.filter((e) => e.type === 'level-up').map((e) => e.level)).toEqual([6, 7, 8, 9]);
+        // Cada subida lleva lo que ha subido cada estadística y su valor
+        const up = res.body.events.find((e) => e.type === 'level-up');
+        expect(up.stats.map((x) => x.stat)).toEqual(['hp', 'attack', 'defense', 'spAttack', 'spDefense', 'speed']);
+        expect(up.stats.every((x) => x.gain >= 0 && x.value > 0)).toBe(true);
+        expect(up.stats.find((x) => x.stat === 'hp').gain).toBeGreaterThan(0);
         // La barra se anima tramo a tramo: se llena en cada nivel y al final queda en 46/171
         expect(res.body.events.find((e) => e.type === 'xp').bar).toEqual([
             { level: 5, from: 0, to: 75, next: 75 }, { level: 6, from: 0, to: 96, next: 96 },
@@ -484,5 +498,51 @@ describe('objetos, dinero y medallas', () => {
         const fire = await use('fire-stone');
         expect(fire.status).toBe(409);
         expect(fire.body.error).toMatch('no tiene efecto');
+    });
+});
+
+describe('PP', () => {
+    test('se gastan entre combates y se recuperan en el Centro Pokémon o con un Elixir', async () => {
+        const [mine] = await team({});
+        enemySpec = [{ name: 'rattata', level: 2, hp: 1 }];
+        let { body } = await post('/api/battle/wild');
+        await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect((await Pokemon.findById(mine._id)).movePp.get('tackle')).toBe(34);
+
+        // Siguiente combate: siguen gastados
+        ({ body } = await post('/api/battle/wild'));
+        expect(body.battle.moves[0]).toMatchObject({ name: 'tackle', ppLeft: 34 });
+        await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect((await Pokemon.findById(mine._id)).movePp.get('tackle')).toBe(33);
+
+        // Elixir fuera de combate: +10 (sin pasar del máximo)
+        await User.updateOne({ _id: ash._id }, { 'items.elixir': 1, 'items.max-elixir': 1 });
+        await Pokemon.updateOne({ _id: mine._id }, { 'movePp.tackle': 5 });
+        const used = await api().post('/api/bag/use').set('Cookie', cookie).send({ item: 'elixir', pokemonId: mine._id });
+        expect(used.status).toBe(200);
+        expect(used.body.event).toMatchObject({ pp: 10 });
+        expect((await Pokemon.findById(mine._id)).movePp.get('tackle')).toBe(15);
+        expect((await api().post('/api/bag/use').set('Cookie', cookie).send({ item: 'max-elixir', pokemonId: mine._id })).status).toBe(200);
+        expect((await Pokemon.findById(mine._id)).movePp.get('tackle')).toBeUndefined(); // lleno
+        await User.updateOne({ _id: ash._id }, { 'items.max-elixir': 1 });
+        expect((await api().post('/api/bag/use').set('Cookie', cookie).send({ item: 'max-elixir', pokemonId: mine._id })).status).toBe(409);
+
+        // Centro Pokémon: todo lleno
+        await Pokemon.updateOne({ _id: mine._id }, { 'movePp.tackle': 1 });
+        await api().put('/api/user/pokemons/heal').set('Cookie', cookie);
+        expect((await Pokemon.findById(mine._id)).movePp.size).toBe(0);
+    });
+
+    test('un Elixir en combate cuenta para el combate en curso', async () => {
+        const [mine] = await team({});
+        enemySpec = [{ name: 'rattata', level: 2, baseStat: 200 }];
+        await Pokemon.updateOne({ _id: mine._id }, { 'movePp.tackle': 3 });
+        await User.updateOne({ _id: ash._id }, { 'items.max-elixir': 1 });
+        const { body } = await post('/api/battle/wild');
+        expect(body.battle.moves[0].ppLeft).toBe(3);
+        await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        const res = await act(body.battle._id, { type: 'item', item: 'max-elixir', pokemonId: String(mine._id) });
+        expect(res.status).toBe(200);
+        expect(res.body.battle.moves[0].ppLeft).toBe(35);
     });
 });

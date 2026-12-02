@@ -13,6 +13,7 @@ import { trackMissions, happeningsFromEvents } from './missions.js';
  *   cure    quita el estado alterado
  *   revive  revive con `fraction` de los PS (la mitad si no se indica)
  *   level   sube `levels` niveles (fuera de combate, sin pasar del nivel máximo del entrenador)
+ *   pp      devuelve `amount` PP a cada movimiento (0 = todos)
  *   ball    para capturar; `multiplier` sobre la probabilidad
  *   evolve  hace evolucionar a los pokemon que evolucionan con ese objeto. `trigger`:
  *           (ninguno)   piedras: evolución "use-item" con ese objeto
@@ -25,6 +26,8 @@ export const ITEMS = {
     'super-potion': { name: 'Superpoción', price: 600, kind: 'heal', amount: 60, description: 'Cura 60 PS.' },
     'hyper-potion': { name: 'Hiperpoción', price: 1200, kind: 'heal', amount: 200, description: 'Cura 200 PS.' },
     'full-heal': { name: 'Cura total', price: 400, kind: 'cure', description: 'Cura cualquier estado alterado.' },
+    'elixir': { name: 'Elixir', price: 1200, kind: 'pp', amount: 10, description: 'Devuelve 10 PP a cada movimiento.' },
+    'max-elixir': { name: 'Elixir máximo', price: 3000, kind: 'pp', amount: 0, description: 'Devuelve todos los PP de cada movimiento.' },
     'revive': { name: 'Revivir', price: 1500, kind: 'revive', description: 'Revive a un pokemon debilitado con la mitad de sus PS.' },
     'poke-ball': { name: 'Poké Ball', price: 200, kind: 'ball', multiplier: 1, description: 'Para capturar pokemon salvajes.' },
     'great-ball': { name: 'Super Ball', price: 600, kind: 'ball', multiplier: 1.5, description: 'Captura mejor que una Poké Ball.' },
@@ -52,14 +55,14 @@ export const MAX_ITEM_STACK = 99;
  * Objetos creados desde el panel (Ajustes > customItems): { clave: { name, kind, ..., icon, price, description } }.
  * Solo de los tipos que no dependen de datos de PokeAPI.
  */
-export const CUSTOM_KINDS = ['heal', 'cure', 'revive', 'ball', 'level'];
+export const CUSTOM_KINDS = ['heal', 'cure', 'revive', 'ball', 'level', 'pp'];
 /** Iconos que se pueden elegir: sprites de objetos de PokeAPI (sprites/items/<nombre>.png). */
 export const ITEM_ICONS = [
     'potion', 'super-potion', 'hyper-potion', 'max-potion', 'full-restore', 'fresh-water', 'soda-pop', 'lemonade',
     'moomoo-milk', 'energy-powder', 'energy-root', 'heal-powder', 'revival-herb', 'berry-juice', 'sweet-heart',
     'oran-berry', 'sitrus-berry', 'lum-berry', 'pecha-berry', 'cheri-berry', 'chesto-berry', 'rawst-berry', 'aspear-berry',
     'antidote', 'burn-heal', 'ice-heal', 'awakening', 'paralyze-heal', 'full-heal', 'lava-cookie', 'old-gateau',
-    'revive', 'max-revive', 'rare-candy', 'exp-share', 'lucky-egg', 'soothe-bell',
+    'revive', 'max-revive', 'ether', 'max-ether', 'elixir', 'max-elixir', 'rare-candy', 'exp-share', 'lucky-egg', 'soothe-bell',
     'poke-ball', 'great-ball', 'ultra-ball', 'master-ball', 'safari-ball', 'net-ball', 'dive-ball', 'nest-ball',
     'repeat-ball', 'timer-ball', 'luxury-ball', 'premier-ball', 'dusk-ball', 'heal-ball', 'quick-ball', 'cherish-ball',
     'fire-stone', 'water-stone', 'thunder-stone', 'leaf-stone', 'moon-stone', 'sun-stone',
@@ -94,6 +97,7 @@ export const describeItem = (item) => {
         case 'revive': return (item.fraction || 0.5) >= 1 ? 'Revive a un pokemon debilitado con todos sus PS.' : `Revive a un pokemon debilitado con el ${Math.round((item.fraction || 0.5) * 100)} % de sus PS.`;
         case 'ball': return `Para capturar pokemon salvajes (×${item.multiplier} sobre una Poké Ball).`;
         case 'level': return item.levels > 1 ? `Sube ${item.levels} niveles a un pokemon.` : 'Sube un nivel a un pokemon.';
+        case 'pp': return item.amount ? `Devuelve ${item.amount} PP a cada movimiento.` : 'Devuelve todos los PP de cada movimiento.';
         default: return '';
     }
 };
@@ -112,6 +116,7 @@ export const normalizeCustomItem = (body = {}) => {
     if (kind === 'revive') item.fraction = num(body.fraction ?? 0.5, 'PS al revivir', 0.1, 1, false);
     if (kind === 'ball') item.multiplier = num(body.multiplier ?? 1, 'Multiplicador de captura', 0.5, 255, false);
     if (kind === 'level') item.levels = num(body.levels ?? 1, 'Niveles', 1, 10);
+    if (kind === 'pp') item.amount = num(body.amount ?? 10, 'PP', 0, 99);
     item.description = text(body.description, 'Descripción', 160, false) || describeItem(item);
     item.custom = true;
     return item;
@@ -219,6 +224,22 @@ export const applyHealingItem = (pokemon, key) => {
         }
         return { type: 'item', item: key, itemName: item.name, pokemon: pokemon.name, amount, hp: pokemon.hp, ...(cured ? { cured: true } : {}) };
     }
+    if (item.kind === 'pp') {
+        // Necesita los movimientos con sus PP máximos (activeMoves poblados)
+        const moves = (pokemon.activeMoves || []).filter((m) => m?.name);
+        const saved = new Map(pokemon.movePp instanceof Map ? pokemon.movePp : Object.entries(pokemon.movePp || {}));
+        let restored = 0;
+        for (const m of moves) {
+            const max = m.pp || 0;
+            const left = saved.has(m.name) ? saved.get(m.name) : max;
+            const next = item.amount ? Math.min(max, left + item.amount) : max;
+            restored += next - left;
+            if (next >= max) saved.delete(m.name); else saved.set(m.name, next);
+        }
+        if (restored <= 0) throw new HttpError(409, `${pokemon.name} tiene todos los PP`);
+        pokemon.movePp = saved;
+        return { type: 'item', item: key, itemName: item.name, pokemon: pokemon.name, pp: restored };
+    }
     if (item.kind === 'cure') {
         if (pokemon.hp <= 0) throw new HttpError(409, `${pokemon.name} está debilitado`);
         if (!pokemon.status) throw new HttpError(409, `${pokemon.name} no tiene ningún estado alterado`);
@@ -243,7 +264,7 @@ export const useItemOutsideBattle = async (user, key, pokemonId) => {
     const item = getItem(key);
     if (item.kind === 'ball') throw new HttpError(400, 'Las Poké Balls se usan en combate');
     if (countOf(user, key) <= 0) throw new HttpError(409, `No te quedan ${item.name}`);
-    const pokemon = await Pokemon.findById(pokemonId).catch(() => null);
+    const pokemon = await (item.kind === 'pp' ? Pokemon.findById(pokemonId).populate('activeMoves') : Pokemon.findById(pokemonId)).catch(() => null);
     if (!pokemon || String(pokemon.owner) !== String(user._id)) throw new HttpError(404, 'Pokemon no encontrado');
 
     let event;

@@ -127,7 +127,7 @@ export const DEFAULT_MISSION_SETTINGS = Object.freeze({
     rerolls: 3,
     kinds: Object.fromEntries(Object.entries(MISSION_KINDS).map(([key, k]) => [key, { ...k.defaults }])),
 });
-const ITEM_REWARDS = ['great-ball', 'super-potion', 'full-heal', 'ultra-ball', 'revive'];
+const ITEM_REWARDS = ['great-ball', 'super-potion', 'full-heal', 'ultra-ball', 'revive', 'elixir'];
 
 /** Ajustes de misiones (los guardados sobre los de por defecto). */
 export const missionSettings = () => {

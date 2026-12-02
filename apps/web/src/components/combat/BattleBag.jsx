@@ -22,13 +22,14 @@ const BattleBag = ({ mode, bag, team, disabled, onCapture, onUseItem, onClose })
         });
     }, []);
 
-    const kinds = mode === "balls" ? ["ball"] : ["heal", "cure", "revive"];
+    const kinds = mode === "balls" ? ["ball"] : ["heal", "cure", "revive", "pp"];
     const available = Object.entries(bag?.items || {})
         .filter(([key, count]) => count > 0 && kinds.includes(catalog[key]?.kind));
 
     const canUseOn = (pokemon) => {
         const kind = catalog[item]?.kind;
         if (kind === "revive") return pokemon.hp === 0;
+        if (kind === "pp") return (pokemon.activeMoves || []).some((m) => (pokemon.movePp?.[m.name] ?? m.pp) < m.pp);
         if (kind === "cure") return pokemon.hp > 0 && pokemon.status;
         if (catalog[item]?.cures && pokemon.hp > 0 && pokemon.status) return true;
         return pokemon.hp > 0 && pokemon.hp < pokemon.maxHp;

@@ -103,6 +103,7 @@
   &.kind-revive { background: #fef3c7; color: #b45309; }
   &.kind-evolve { background: #dbeafe; color: #1d4ed8; }
   &.kind-level { background: #dcfce7; color: #15803d; }
+  &.kind-pp { background: #e0f2fe; color: #0369a1; }
 }
 
 /* Sprites de objetos de PokeAPI: pequeños y pixelados */
@@ -769,4 +770,8 @@
     background: #fef3c7;
     color: #92400e;
   }
+}
+
+.stat-gains.bag-gains {
+  align-self: flex-start;
 }

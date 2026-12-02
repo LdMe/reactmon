@@ -5,8 +5,16 @@ import loggedInContext from "../../context/loggedInContext";
 import { getBag, getItems, applyItem } from "../../utils/api/game";
 import { describeEvent, cap } from "../../utils/battleEvents";
 import ItemIcon from "./ItemIcon";
+import StatGains from "../../components/pokemon/StatGains";
 import "./Game.css";
 import Sprite from "../../components/pokemon/Sprite";
+
+/** "PP 40/75": los que quedan y los máximos sumando todos los movimientos. */
+const ppSummary = (p) => {
+    const moves = (p.activeMoves || []).filter((m) => m?.pp);
+    const left = moves.reduce((sum, m) => sum + (p.movePp?.[m.name] ?? m.pp), 0);
+    return `PP ${left}/${moves.reduce((sum, m) => sum + m.pp, 0)}`;
+};
 
 /** Mochila: usar objetos fuera de combate (curar, piedras evolutivas...). */
 const Bag = ({ onFinish }) => {
@@ -16,6 +24,7 @@ const Bag = ({ onFinish }) => {
     const [catalog, setCatalog] = useState({});
     const [selected, setSelected] = useState(null);
     const [message, setMessage] = useState(null);
+    const [gains, setGains] = useState(null); // subida de estadísticas tras un caramelo
 
     useEffect(() => {
         getBag().then((data) => !data.error && setBag(data));
@@ -35,6 +44,12 @@ const Bag = ({ onFinish }) => {
             ? event.events.map(describeEvent).filter(Boolean).join(" ") || `${cap(pokemon.name)} sube de nivel.`
             : describeEvent(event.type === "evolve" ? event : { ...event, pokemon: pokemon.name });
         setMessage({ type: "ok", text });
+        // Caramelos: lo que han subido las estadísticas entre todos los niveles
+        const ups = (event.events || []).filter((e) => e.type === "level-up" && e.stats?.length);
+        setGains(ups.length ? {
+            pokemon: ups.at(-1).pokemon, level: ups.at(-1).level,
+            stats: ups.at(-1).stats.map((st) => ({ ...st, gain: ups.reduce((sum, u) => sum + (u.stats.find((x) => x.stat === st.stat)?.gain || 0), 0) })),
+        } : null);
         await getMisPokemons();
         refreshUserData();
     };
@@ -44,6 +59,7 @@ const Bag = ({ onFinish }) => {
     const targetsFor = (item) => misPokemons.filter((p) => {
         if (item.kind === "heal") return p.hp > 0 && (p.hp < p.maxHp || (item.cures && p.status));
         if (item.kind === "level") return p.level < getMaxLevel();
+        if (item.kind === "pp") return (p.activeMoves || []).some((m) => (p.movePp?.[m.name] ?? m.pp) < m.pp);
         if (item.kind === "cure") return p.hp > 0 && p.status;
         if (item.kind === "revive") return p.hp === 0;
         return true;
@@ -59,6 +75,7 @@ const Bag = ({ onFinish }) => {
                 {bag && <span className="money-badge"><Coins size={18} aria-hidden="true" /> {bag.money}</span>}
             </header>
             {message && <p className={"toast " + message.type} role="status">{message.text}</p>}
+            {gains && <StatGains {...gains} className="bag-gains" />}
             {bag && owned.length === 0 && <p className="panel empty-state">La mochila está vacía. Puedes comprar objetos en la tienda.</p>}
             <ul className="item-grid">
                 {owned.map(([key, count]) => {
@@ -85,7 +102,7 @@ const Bag = ({ onFinish }) => {
                                         <button key={pokemon._id} className="target" onClick={() => handleUse(key, pokemon)}>
                                             <Sprite pokemon={pokemon} />
                                             <span>{pokemon.name}</span>
-                                            <small>{pokemon.hp}/{pokemon.maxHp}</small>
+                                            <small>{item.kind === "pp" ? ppSummary(pokemon) : `${pokemon.hp}/${pokemon.maxHp}`}</small>
                                         </button>
                                     ))}
                                 </div>

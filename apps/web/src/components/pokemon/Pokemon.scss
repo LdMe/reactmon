@@ -320,3 +320,14 @@
     box-shadow: var(--shadow);
   }
 }
+
+/* PP que quedan (bajo el nombre del movimiento) */
+.move-pp {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+
+  &.low { color: #b45309; }
+  &.empty { color: var(--danger); }
+}

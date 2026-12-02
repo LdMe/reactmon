@@ -336,6 +336,13 @@ const applyCombatant = (doc, combatant) => {
     doc.hp = combatant.hp;
     doc.status = combatant.status;
     doc.sleepTurns = combatant.sleepTurns;
+    // Los PP gastados se quedan en el pokemon hasta el Centro Pokémon (o un Elixir)
+    const pp = new Map(doc.movePp instanceof Map ? doc.movePp : Object.entries(doc.movePp || {}));
+    for (const m of combatant.moves) {
+        if (!Number.isFinite(m.ppLeft)) continue;
+        if (m.ppLeft >= m.pp) pp.delete(m.name); else pp.set(m.name, m.ppLeft);
+    }
+    doc.movePp = pp;
 };
 
 const savePp = (battle, combatant) => {
@@ -506,6 +513,11 @@ export const act = async (username, battleId, action = {}) => {
             const target = team.find((p) => sameId(p._id, action.pokemonId || active._id));
             if (!target) throw new HttpError(400, 'Ese pokemon no está en tu equipo');
             const event = applyHealingItem(target, action.item);
+            if (event.pp) {
+                // Elixir: los PP del combate de ese pokemon se vuelven a leer de los guardados
+                for (const m of target.activeMoves || []) battle.pp.delete(ppKey(target._id, m.name));
+                battle.markModified('pp');
+            }
             consume(user, action.item);
             await target.save();
             events.push({ ...event, side: 'player', active: sameId(target._id, active._id) });
@@ -521,7 +533,8 @@ export const act = async (username, battleId, action = {}) => {
             [team[0], team[index]] = [team[index], team[0]];
             active = team[0];
             addParticipant(battle, active);
-            events.push({ type: 'swap', side: 'player', pokemon: active.name });
+            // id y vida al entrar: la pantalla lo pinta así antes del golpe del rival (no con la vida del final del turno)
+            events.push({ type: 'swap', side: 'player', pokemon: active.name, id: String(active._id), hp: active.hp, maxHp: active.maxHp, status: active.status || null });
             break;
         }
         case 'move': {
@@ -575,7 +588,7 @@ export const act = async (username, battleId, action = {}) => {
             if (next !== -1) {
                 swapTeam(user, 0, next);
                 addParticipant(battle, team[next]);
-                events.push({ type: 'swap', side: 'player', pokemon: team[next].name, forced: true });
+                events.push({ type: 'swap', side: 'player', pokemon: team[next].name, forced: true, id: String(team[next]._id), hp: team[next].hp, maxHp: team[next].maxHp, status: team[next].status || null });
             } else {
                 await finish(battle, 'lost');
                 if (battle.kind === 'tower') {

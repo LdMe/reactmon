@@ -32,6 +32,13 @@ export const moveLabel = (move) =>
 
 export const ppKey = (pokemonId, moveName) => `${pokemonId}:${moveName}`;
 
+/** PP que le quedan a un movimiento según el pokemon guardado (undefined = lleno). */
+export const savedPp = (pokemon, moveName) => {
+    const saved = pokemon?.movePp;
+    const value = saved instanceof Map ? saved.get(moveName) : saved?.[moveName];
+    return Number.isFinite(value) ? value : undefined;
+};
+
 /** Movimiento de la BD (con `type` poblado) -> movimiento del motor. */
 export const toEngineMove = (move, ppLeft) => {
     const rel = move.type?.damage_relations || {};
@@ -103,7 +110,7 @@ export const toCombatant = (pokemon, pp, stages, volatile) => {
         stages: { ...emptyStages(), ...stages },
         // Estado temporal del combate (confusión, Drenadoras, atrapado, cargando...; ver engine.js)
         volatile: { ...(volatile || {}) },
-        moves: (pokemon.activeMoves || []).filter(Boolean).map((m) => toEngineMove(m, pp?.get(ppKey(id, m.name)))),
+        moves: (pokemon.activeMoves || []).filter(Boolean).map((m) => toEngineMove(m, pp?.get(ppKey(id, m.name)) ?? savedPp(pokemon, m.name))),
     };
 };
 

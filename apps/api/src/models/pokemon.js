@@ -51,6 +51,8 @@ const pokemonSchema = new Schema({
         default: null,
     },
     sleepTurns: { type: Number, default: 0 },
+    // PP que quedan por movimiento (nombre -> PP); si falta, está lleno. Se recuperan en el Centro Pokémon o con objetos
+    movePp: { type: Map, of: Number, default: {} },
     // Experiencia acumulada hacia el siguiente nivel (ver battle/experience.js)
     xp: { type: Number, default: 0 },
     // Movimientos que quiere aprender pero ya tiene cuatro: el jugador elige cuál olvidar

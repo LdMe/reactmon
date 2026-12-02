@@ -16,8 +16,9 @@ const moveItem = (list, from, to) => {
  * Movimientos de un pokemon; al tocar uno se abre su ficha.
  * Con `onReorder(nombres)` (pokemon propios) se ordenan arrastrando el asa ⠿ (dedo o ratón) o, con el
  * asa enfocada, con las flechas del teclado. El orden es el del combate.
+ * `pp`: PP que quedan por movimiento ({ nombre: PP }, los que faltan están llenos), para tus pokemon.
  */
-const Moves = ({ moves: initial, onReorder }) => {
+const Moves = ({ moves: initial, onReorder, pp = null }) => {
     const [open, setOpen] = useState(null);
     const [moves, setMoves] = useState(initial);
     const [saving, setSaving] = useState(false);
@@ -126,6 +127,10 @@ const Moves = ({ moves: initial, onReorder }) => {
                                         title="Ver qué hace">
                                         {getName(move, "es")} <Info size={13} aria-hidden="true" />
                                     </button>
+                                    {pp && move.pp > 0 && (() => {
+                                        const left = pp[move.name] ?? move.pp;
+                                        return <small className={"move-pp" + (left === 0 ? " empty" : left <= move.pp / 4 ? " low" : "")}>PP {left}/{move.pp}</small>;
+                                    })()}
                                 </td>
                                 <td>{damageClassLabel(move.damage_class)}</td>
                                 <td>{move.power || "—"}</td>

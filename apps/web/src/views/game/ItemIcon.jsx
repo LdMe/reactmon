@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { FlaskConical, Sparkles, Star, Gem, Package, ArrowUpCircle } from "lucide-react";
+import { FlaskConical, Sparkles, Star, Gem, Package, ArrowUpCircle, BatteryCharging } from "lucide-react";
 
-const ICONS = { heal: FlaskConical, cure: Sparkles, revive: Star, evolve: Gem, level: ArrowUpCircle };
+const ICONS = { heal: FlaskConical, cure: Sparkles, revive: Star, evolve: Gem, level: ArrowUpCircle, pp: BatteryCharging };
 const SPRITES = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items";
 
 /** Imagen de un objeto de PokeAPI por nombre (los iconos que se pueden elegir en el panel). */

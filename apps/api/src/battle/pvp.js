@@ -30,7 +30,9 @@ const toPvpCopy = (pokemon, mode) => {
     const level = mode === 'real' ? pokemon.level : PVP_LEVEL;
     const maxHp = getMaxHp({ stats: JSON.parse(JSON.stringify(pokemon.stats)), level });
     // Copia limpia: vida llena, sin estados alterados ni etapas
-    const combatant = { ...toCombatant(pokemon, null), level, hp: maxHp, maxHp, status: null, sleepTurns: 0 };
+    const base = toCombatant(pokemon, null);
+    // PP llenos: el estadio no gasta los PP de los pokemon de verdad
+    const combatant = { ...base, level, hp: maxHp, maxHp, status: null, sleepTurns: 0, moves: base.moves.map((m) => ({ ...m, ppLeft: m.pp })) };
     return {
         display: {
             name: pokemon.name,
@@ -81,6 +83,12 @@ const playerIndex = (battle, username) => {
 };
 
 const activeOf = (player) => player.team[player.active];
+/** Pokemon que entra en un cambio: su posición en el equipo y su vida en ese momento (para la pantalla). */
+const entering = (player) => {
+    const { combatant } = activeOf(player);
+    return { index: player.active, hp: combatant.hp, maxHp: combatant.maxHp, status: combatant.status || null };
+};
+
 const firstAlive = (player) => player.team.findIndex((p) => p.combatant.hp > 0);
 
 /** Lo que ve `username`: su equipo completo con movimientos y PP; del rival, solo lo visible. */
@@ -173,7 +181,7 @@ const resolve = (battle) => {
             activeOf(player).combatant.stages = {};
             activeOf(player).combatant.volatile = {};
             player.active = player.pending.index;
-            events.push({ type: 'swap', player: i, pokemon: activeOf(player).display.name, username: player.username });
+            events.push({ type: 'swap', player: i, pokemon: activeOf(player).display.name, username: player.username, ...entering(player) });
         }
     }
     // 3. Ataques, con el motor: "player" = jugador 0, "enemy" = jugador 1
@@ -206,7 +214,7 @@ const resolve = (battle) => {
             return events;
         }
         player.active = next;
-        events.push({ type: 'swap', player: i, pokemon: activeOf(player).display.name, username: player.username, forced: true });
+        events.push({ type: 'swap', player: i, pokemon: activeOf(player).display.name, username: player.username, forced: true, ...entering(player) });
     }
     return events;
 };

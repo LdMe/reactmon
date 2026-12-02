@@ -64,7 +64,7 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
             {fullInfo &&
                 <section className="pokemon-card__details">
                     {data.types?.length > 0 && <Types types={handleTypes(data.types)} />}
-                    {data.activeMoves?.length > 0 && <Moves moves={data.activeMoves} onReorder={onReorderMoves} />}
+                    {data.activeMoves?.length > 0 && <Moves moves={data.activeMoves} onReorder={onReorderMoves} pp={data.owner ? (data.movePp || {}) : null} />}
                     {data.stats && <Stats stats={data.stats} level={data.level} maxHp={data.maxHp} />}
                 </section>
             }

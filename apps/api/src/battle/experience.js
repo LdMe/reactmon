@@ -1,6 +1,6 @@
 import Pokemon from '../models/pokemon.js';
 import Move from '../models/templates/move.js';
-import { moveLabel } from './snapshot.js';
+import { moveLabel, statAtLevel } from './snapshot.js';
 import pokemonController from '../controllers/pokemon/pokemonController.js';
 import { getSettings } from '../settings.js';
 import { eventMultiplierSync } from '../events.js';
@@ -26,6 +26,13 @@ export const xpReward = (enemyLevel, ownLevel, kind) => {
     const multiplier = kind === 'wild' ? 1 : 1.5;
     return Math.max(1, Math.floor(enemyLevel * 12 * ratio * multiplier * getSettings().multipliers.xp * eventMultiplierSync('xp')));
 };
+
+/** Estadísticas de un pokemon a su nivel (las mismas que en combate), para enseñar lo que suben. */
+const STAT_ORDER = ['hp', 'attack', 'defense', 'spAttack', 'spDefense', 'speed'];
+export const statsOf = (pokemon) => Object.fromEntries(STAT_ORDER.map((key, i) => [
+    key, i === 0 ? pokemon.maxHp : statAtLevel(pokemon.stats?.[i], pokemon.level),
+]));
+const statChanges = (before, after) => STAT_ORDER.map((key) => ({ stat: key, value: after[key], gain: after[key] - before[key] }));
 
 /**
  * Suma experiencia y sube los niveles que toque (con evoluciones y movimientos nuevos).
@@ -58,10 +65,11 @@ export const gainXp = async (pokemonId, amount, events) => {
 
     let updated = pokemon;
     for (let i = 0; i < levels; i++) {
-        const before = { name: updated.name, pending: updated.pendingMoves?.length || 0 };
+        const before = { name: updated.name, pending: updated.pendingMoves?.length || 0, stats: statsOf(updated) };
         updated = await pokemonController.addLevel(pokemon._id);
         if (!updated) break;
-        events.push({ type: 'level-up', pokemon: before.name, level: updated.level });
+        // stats: [{ stat, value, gain }] para enseñar qué ha subido y cuánto
+        events.push({ type: 'level-up', pokemon: before.name, level: updated.level, id: String(pokemon._id), stats: statChanges(before.stats, statsOf(updated)) });
         if (updated.name !== before.name) {
             events.push({ type: 'evolve', from: before.name, to: updated.name });
         }

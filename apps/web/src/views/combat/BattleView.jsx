@@ -78,6 +78,7 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                 playerPokemon={battle.player}
                 enemyPokemon={battle.enemy}
                 capture={battle.captureFx}
+                levelUp={battle.levelUp}
                 fx={battle.fx}
                 weather={battle.weather}
                 effects={battle.busy ? null : battle.effects}

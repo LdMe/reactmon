@@ -27,8 +27,11 @@ const usePvpBattle = (socket, initial, { onEnd } = {}) => {
                 view: viewRef.current,
                 setView,
                 setMessage,
-                findPokemon: (side, name) =>
-                    (side === "enemy" ? final.rival.team : final.me.team).find((p) => p.name === name),
+                findPokemon: (side, event) => {
+                    const team = side === "enemy" ? final.rival.team : final.me.team;
+                    return (event.index !== undefined ? team.find((p) => p.index === event.index) : null)
+                        || team.find((p) => p.name === event.pokemon);
+                },
             });
             apply(final);
             if (final.status !== "active") {

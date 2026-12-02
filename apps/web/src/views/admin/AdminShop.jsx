@@ -13,9 +13,10 @@ const KINDS = [
     { key: "revive", label: "Revivir", hint: "Levanta a un pokemon debilitado" },
     { key: "ball", label: "Ball", hint: "Para capturar salvajes" },
     { key: "level", label: "Subir nivel", hint: "Como un Caramelo raro (fuera de combate)" },
+    { key: "pp", label: "Recuperar PP", hint: "Como un Elixir: PP de todos los movimientos" },
 ];
 const KIND_LABEL = { ...Object.fromEntries(KINDS.map((k) => [k.key, k.label])), evolve: "Evolución" };
-const SUGGESTED_ICON = { heal: "potion", cure: "full-heal", revive: "revive", ball: "poke-ball", level: "rare-candy" };
+const SUGGESTED_ICON = { heal: "potion", cure: "full-heal", revive: "revive", ball: "poke-ball", level: "rare-candy", pp: "elixir" };
 const EMPTY_ITEM = { name: "", kind: "heal", icon: "potion", price: 500, amount: 50, cures: false, fraction: 0.5, multiplier: 1.5, levels: 1, description: "", enabled: true };
 
 /** Lo mismo que describeItem en el API: la descripción que se pone si no se escribe una. */
@@ -29,6 +30,7 @@ const autoDescription = (item) => {
         case "revive": return Number(item.fraction) >= 1 ? "Revive a un pokemon debilitado con todos sus PS." : `Revive a un pokemon debilitado con el ${Math.round(Number(item.fraction || 0.5) * 100)} % de sus PS.`;
         case "ball": return `Para capturar pokemon salvajes (×${item.multiplier} sobre una Poké Ball).`;
         case "level": return Number(item.levels) > 1 ? `Sube ${item.levels} niveles a un pokemon.` : "Sube un nivel a un pokemon.";
+        case "pp": return Number(item.amount) ? `Devuelve ${item.amount} PP a cada movimiento.` : "Devuelve todos los PP de cada movimiento.";
         default: return "";
     }
 };
@@ -143,6 +145,11 @@ const CustomForm = ({ item, icons, onSaved, onDeleted, onDraft }) => {
                     {form.kind === "ball" && (
                         <Field label="Multiplicador de captura" hint="Poké Ball 1 · Super Ball 1,5 · Ultra Ball 2 · 255 captura casi seguro">
                             <NumberInput value={form.multiplier} min={0.5} max={255} step={0.5} onChange={set("multiplier")} />
+                        </Field>
+                    )}
+                    {form.kind === "pp" && (
+                        <Field label="PP que devuelve a cada movimiento" hint="0 = todos (como el Elixir máximo)">
+                            <NumberInput value={form.amount} min={0} max={99} onChange={set("amount")} />
                         </Field>
                     )}
                     {form.kind === "level" && (

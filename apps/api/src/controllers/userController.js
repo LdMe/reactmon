@@ -188,6 +188,7 @@ const healPokemons = async (username) => {
         pokemon.hp = pokemon.maxHp;
         pokemon.status = null;
         pokemon.sleepTurns = 0;
+        pokemon.movePp = new Map(); // PP al máximo
         await pokemon.save();
         return pokemon;
     }));

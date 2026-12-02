@@ -68,7 +68,8 @@ const describeVolatile = (e) => {
     }
 };
 
-const XP_SEGMENT_DELAY = 700; // lo que tarda en llenarse cada tramo de la barra (ver .xp-bar en Pokemon.scss)
+const XP_SEGMENT_DELAY = 700;
+const LEVEL_UP_DELAY = 2200; // lo que se ve la tabla de estadísticas al subir de nivel // lo que tarda en llenarse cada tramo de la barra (ver .xp-bar en Pokemon.scss)
 /** ¿El evento es del pokemon que se ve en el campo? */
 const isActive = (pokemon, event) => Boolean(pokemon) && (event.id ? String(pokemon._id) === event.id : pokemon.name === event.pokemon);
 
@@ -146,6 +147,8 @@ export const describeEvent = (raw) => {
         case "captured": return `¡Has capturado a ${e.pokemon}!`;
         case "item":
             if (e.revived) return `Usas ${e.itemName}: ${e.pokemon} vuelve a estar en pie.`;
+            if (e.pp) return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.pp} PP.`;
+            if (e.cured && e.amount) return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS y ya no tiene ningún estado alterado.`;
             if (e.cured) return `Usas ${e.itemName}: ${e.pokemon} ya no tiene ningún estado alterado.`;
             return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS.`;
         case "money": return e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
@@ -200,7 +203,8 @@ const fxFor = (e) => {
 /**
  * Reproduce los eventos uno a uno: actualiza la vida, el estado, el clima y los cambios de pokemon
  * de `view` ({ player, enemy, weather }) y muestra cada mensaje con su animación (`view.fx`).
- * `findPokemon(side, name)` devuelve el pokemon que entra en un cambio (del estado final).
+ * `findPokemon(side, event)` devuelve el pokemon que entra en un cambio (del estado final), por su id o su
+ * posición si el evento la trae (dos de la misma especie no se confunden) o, si no, por su nombre.
  */
 export const replayEvents = async (events, { view, setView, setMessage, findPokemon }) => {
     let current = view;
@@ -245,6 +249,16 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
             continue;
         }
 
+        // Subida de nivel: la tabla con lo que sube cada estadística (y el nivel nuevo en la tarjeta)
+        if (event.type === "level-up" && event.stats?.length) {
+            if (isActive(current.player, event)) setSide("player", { level: event.level });
+            update({ fx: null, levelUp: { pokemon: event.pokemon, level: event.level, stats: event.stats, key: `${index}` } });
+            setMessage(describeEvent(event));
+            await sleep(LEVEL_UP_DELAY);
+            update({ levelUp: null });
+            continue;
+        }
+
         const fx = fxFor(event);
         update({ fx: fx ? { ...fx, key: `${Date.now()}-${fxKey++}` } : null });
 
@@ -267,8 +281,12 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
         if (event.type === "wake" || event.type === "thaw") setSide(event.side, { status: null });
         if (event.type === "weather") update({ weather: event.end ? null : event.weather });
         if (event.type === "swap") {
-            const next = findPokemon(event.side, event.pokemon);
-            if (next) setSide(event.side === "enemy" ? "enemy" : "player", next);
+            // El que entra, con la vida que tiene al entrar (el estado final ya incluye los golpes del turno)
+            const next = findPokemon(event.side, event);
+            if (next) {
+                const entering = event.hp !== undefined ? { hp: event.hp, status: event.status ?? null } : {};
+                setSide(event.side === "enemy" ? "enemy" : "player", { ...next, ...entering });
+            }
         }
         const text = describeEvent(event);
         if (text) {

@@ -49,7 +49,9 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         setView,
         setMessage,
         // El pokemon del jugador que entra; el siguiente del rival se ve al aplicar el estado final
-        findPokemon: (side, name) => (side === "player" ? final.team.find((p) => p.name === name) : null),
+        findPokemon: (side, event) => (side === "player"
+            ? final.team.find((p) => (event.id ? String(p._id) === event.id : p.name === event.pokemon))
+            : null),
     });
 
     const act = async (action) => {
@@ -80,6 +82,7 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         player: view?.player,
         enemy: view?.enemy,
         captureFx: view?.capture || null,
+        levelUp: view?.levelUp || null,
         fx: view?.fx || null,
         weather: view?.weather || null,
         locked: Boolean(battle?.locked),

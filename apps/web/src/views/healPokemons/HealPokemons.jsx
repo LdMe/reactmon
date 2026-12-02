@@ -3,7 +3,7 @@ import { HeartPulse, ArrowLeft, Check } from 'lucide-react';
 import pokemonContext from '../../context/pokemonContext';
 import './HealPokemons.css';
 
-/** Centro Pokémon: cura la vida y los estados de todo el equipo. */
+/** Centro Pokémon: cura la vida, los estados y los PP de todo el equipo. */
 const HealPokemons = ({ onFinish }) => {
     const { misPokemons, healPokemons } = useContext(pokemonContext);
     const [phase, setPhase] = useState("idle"); // idle | healing | done
@@ -32,7 +32,7 @@ const HealPokemons = ({ onFinish }) => {
                 <p className="muted">
                     {phase === "done"
                         ? "¡Tus pokemon están como nuevos! Esperamos volver a verte."
-                        : "Deja aquí a tus pokemon: recuperarán toda su vida y se curarán de cualquier estado alterado."}
+                        : "Deja aquí a tus pokemon: recuperarán toda su vida y sus PP, y se curarán de cualquier estado alterado."}
                 </p>
 
                 <ul className={"heal-tray " + phase}>

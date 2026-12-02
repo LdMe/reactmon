@@ -1,0 +1,73 @@
+/* Subida de estadísticas al subir de nivel (StatGains.jsx) */
+.stat-gains {
+  min-width: 200px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+  border: 2px solid var(--blue);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.92rem;
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-2);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th {
+    text-align: left;
+    font-weight: 600;
+    padding: 2px var(--space-3) 2px 0;
+  }
+
+  td {
+    padding: 2px 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.stat-gains__gain {
+  padding-right: var(--space-3) !important;
+  color: var(--text-muted);
+  font-weight: 700;
+
+  &.up {
+    color: #15803d;
+  }
+}
+
+.stat-gains__value {
+  font-weight: 800;
+  min-width: 3ch;
+}
+
+/* En el combate: encima de la arena, junto al pokemon del jugador */
+.stat-gains.in-battle {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 6;
+  animation: stat-gains-in 0.25s ease;
+}
+
+@keyframes stat-gains-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 520px) {
+  .stat-gains.in-battle {
+    left: var(--space-2);
+    right: var(--space-2);
+    bottom: var(--space-2);
+    min-width: 0;
+  }
+}
