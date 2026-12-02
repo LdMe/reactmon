@@ -1,7 +1,11 @@
 import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
 import { getSettings } from '../settings.js';
 import { activeEvents, eventMultiplierSync } from '../events.js';
+import { trackMissions } from '../missions.js';
+import { advanceEggs } from '../daycare.js';
 import Zone from '../models/templates/zone.js';
+import SpeciesTemplate from '../models/templates/species.js';
+import { MAX_POKEMON } from '../config/pokemon.js';
 import Pokemon from '../models/pokemon.js';
 import User from '../models/user.js';
 import Gym from '../models/gym.js';
@@ -29,6 +33,15 @@ const defaultGenerators = {
     bySpecies: (id, level) => pokemonController.getNewPokemon(id, { level, save: true, trainer: true }),
     // Especie de un entrenador de zona: con la forma que le toca por nivel
     trainerSpecies: (name, level) => pokemonController.getNewPokemon(name, { level, save: true, trainer: true, adjustForm: true }),
+    // Especies al azar para la Torre (sin legendarios ni míticos)
+    towerSpecies: async (count) => {
+        const species = await SpeciesTemplate.aggregate([
+            { $match: { id: { $lte: MAX_POKEMON }, is_legendary: { $ne: true }, is_mythical: { $ne: true } } },
+            { $sample: { size: count } },
+            { $project: { name: 1 } },
+        ]);
+        return species.map((s) => s.name);
+    },
 };
 
 /** Entrenadores genéricos (zonas sin entrenadores propios). */
@@ -128,10 +141,31 @@ const generateTrainer = async (user, team) => {
     return { name: GENERIC_TRAINERS[Math.floor(rng() * GENERIC_TRAINERS.length)], pokemons: pokemons.filter(Boolean) };
 };
 
-const generateGymTrainer = async (gym, index) => {
+/** Equipo de un entrenador de gimnasio o Liga; en las revanchas, `boost` niveles más. */
+const generateGymTrainer = async (gym, index, boost = 0) => {
     const trainer = gym.trainers[index];
-    const pokemons = await Promise.all((trainer?.pokemons || []).map((p) => generators.bySpecies(p.id, p.level)));
+    const pokemons = await Promise.all((trainer?.pokemons || []).map((p) =>
+        generators.bySpecies(p.id, Math.min(100, (p.level || 5) + boost))));
     return pokemons.filter(Boolean);
+};
+
+/** Medallas necesarias para la Liga (Ajustes, o una por cada zona con gimnasio). */
+export const leagueRequirement = async () =>
+    getSettings().leagueBadges || await Zone.countDocuments({ gym: { $ne: null } });
+
+const TOWER_TITLES = ['As', 'Experta', 'Veterano', 'Domadora', 'Campeón', 'Estratega', 'Psíquica', 'Karateka'];
+const TOWER_NAMES = ['Álex', 'Noa', 'Iker', 'Lucía', 'Unai', 'Carla', 'Mateo', 'Irati', 'Hugo', 'Nerea', 'Leo', 'Maialen'];
+
+/**
+ * Entrenador de la Torre de combate: 3 pokemon al azar (sin legendarios) del nivel del equipo del
+ * jugador, que sube con la racha.
+ */
+const generateTowerTrainer = async (team, streak) => {
+    const level = Math.min(100, teamMaxLevel(team) + Math.floor(streak / 2));
+    const names = await generators.towerSpecies(3);
+    const pokemons = await Promise.all(names.map((name) => generators.trainerSpecies(name, level)));
+    const name = `${TOWER_TITLES[Math.floor(rng() * TOWER_TITLES.length)]} ${TOWER_NAMES[Math.floor(rng() * TOWER_NAMES.length)]}`;
+    return { name, pokemons: pokemons.filter(Boolean) };
 };
 
 const tagEnemies = async (pokemons, origin) => {
@@ -152,9 +186,9 @@ const serialize = async (battle, user) => {
     const active = team[0];
     const enemy = enemies[battle.enemyActive] || null;
     let gym = null;
-    if (battle.kind === 'gym') {
+    if (battle.kind === 'gym' || battle.kind === 'league') {
         const gymDoc = await Gym.findById(battle.gym);
-        gym = { _id: battle.gym, name: gymDoc?.name, trainers: gymDoc?.trainers?.length || 0 };
+        gym = { _id: battle.gym, name: gymDoc?.name, trainers: gymDoc?.trainers?.length || 0, rematch: battle.levelBoost > 0, league: battle.kind === 'league' };
     }
     return {
         _id: battle._id,
@@ -162,6 +196,7 @@ const serialize = async (battle, user) => {
         status: battle.status,
         turn: battle.turn,
         trainer: battle.kind === 'wild' ? null : { name: battle.trainerName, index: battle.trainerIndex },
+        tower: battle.kind === 'tower' ? { streak: battle.towerStreak, record: user.towerRecord || 0 } : null,
         gym,
         enemy,
         enemyTeam: enemies.map((p) => ({ _id: p._id, hp: p.hp, maxHp: p.maxHp })),
@@ -191,7 +226,7 @@ export const startBattle = async (username, kind, { gymId } = {}) => {
     const user = await getUser(username);
     const existing = await getActiveBattle(user._id);
     if (existing) {
-        const sameGym = kind !== 'gym' || sameId(existing.gym, gymId);
+        const sameGym = (kind !== 'gym' && kind !== 'league') || !gymId || sameId(existing.gym, gymId);
         if (existing.kind === kind && sameGym) {
             return { battle: await serialize(existing, user), events: [], resumed: true };
         }
@@ -222,7 +257,24 @@ export const startBattle = async (username, kind, { gymId } = {}) => {
         if (!gym.trainers?.length) throw new HttpError(409, 'El gimnasio no tiene entrenadores');
         battle.gym = gym._id;
         battle.trainerName = gym.trainers[0].name || 'Entrenador';
+        // Revancha: si ya tiene la medalla, los rivales suben hasta su nivel máximo
+        if (user.badges.some((b) => sameId(b.gym, gym._id))) {
+            battle.levelBoost = Math.max(0, user.maxLevel - (gym.maxLevel || 0));
+        }
+        enemies = await generateGymTrainer(gym, 0, battle.levelBoost);
+    } else if (kind === 'league') {
+        const gym = await Gym.findOne({ league: true });
+        if (!gym) throw new HttpError(404, 'Todavía no hay Liga Pokémon');
+        const required = await leagueRequirement();
+        if (user.badges.length < required) throw new HttpError(403, `Necesitas ${required} medallas para entrar en la Liga`);
+        if (!gym.trainers?.length) throw new HttpError(409, 'La Liga no tiene entrenadores');
+        battle.gym = gym._id;
+        battle.trainerName = gym.trainers[0].name || 'Alto Mando';
         enemies = await generateGymTrainer(gym, 0);
+    } else if (kind === 'tower') {
+        const trainer = await generateTowerTrainer(team, 0);
+        battle.trainerName = trainer.name;
+        enemies = trainer.pokemons;
     }
     if (enemies.length === 0) throw new HttpError(503, 'No se ha podido generar el rival');
 
@@ -322,12 +374,31 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         events.push({ type: 'enemy-switch', pokemon: enemies[next].name });
         return;
     }
-    if (battle.kind === 'gym') {
+    if (battle.kind === 'tower') {
+        // Torre: siempre hay otro entrenador; cada uno vencido suma a la racha y da dinero
+        battle.towerStreak += 1;
+        const prize = moneyForGym(Math.min(100, 10 + battle.towerStreak * 2)) / 4;
+        user.money = (user.money || 0) + Math.round(prize);
+        events.push({ type: 'money', amount: Math.round(prize), total: user.money });
+        await deleteEnemies(battle);
+        const team = await loadPokemons(user.pokemons);
+        const trainer = await generateTowerTrainer(team, battle.towerStreak);
+        if (trainer.pokemons.length > 0) {
+            battle.trainerIndex += 1;
+            battle.trainerName = trainer.name;
+            battle.enemyTeam = await tagEnemies(trainer.pokemons, 'trainer');
+            battle.enemyActive = 0;
+            markSeen(user, trainer.pokemons.slice(0, 1));
+            events.push({ type: 'next-trainer', trainer: trainer.name, pokemon: trainer.pokemons[0].name, streak: battle.towerStreak });
+            return;
+        }
+    }
+    if (battle.kind === 'gym' || battle.kind === 'league') {
         const gym = await Gym.findById(battle.gym);
         const nextTrainer = battle.trainerIndex + 1;
         if (gym && nextTrainer < gym.trainers.length) {
             await deleteEnemies(battle);
-            const team = await generateGymTrainer(gym, nextTrainer);
+            const team = await generateGymTrainer(gym, nextTrainer, battle.levelBoost || 0);
             if (team.length > 0) {
                 battle.trainerIndex = nextTrainer;
                 battle.trainerName = gym.trainers[nextTrainer].name || 'Entrenador';
@@ -338,9 +409,17 @@ const advanceEnemy = async (battle, user, enemies, events) => {
                 return;
             }
         }
-        if (gym) {
+        if (gym && battle.kind === 'league') {
+            const bonus = moneyForGym(gym.maxLevel) * 2;
+            user.money = (user.money || 0) + bonus;
+            user.championships = (user.championships || 0) + 1;
+            const team = await loadPokemons(user.pokemons);
+            user.hallOfFame = [...(user.hallOfFame || []), { date: new Date(), team: team.map((p) => ({ name: p.name, level: p.level, id: p.id })) }];
+            events.push({ type: 'money', amount: bonus, total: user.money, gym: true });
+            events.push({ type: 'champion', times: user.championships });
+        } else if (gym) {
             user.maxLevel = Math.min(100, Math.max(user.maxLevel, (gym.maxLevel || 0) + getSettings().gymLevelBonus));
-            const bonus = moneyForGym(gym.maxLevel);
+            const bonus = moneyForGym(gym.maxLevel + (battle.levelBoost || 0));
             user.money = (user.money || 0) + bonus;
             events.push({ type: 'money', amount: bonus, total: user.money, gym: true });
             if (!user.badges.some((b) => sameId(b.gym, gym._id))) {
@@ -375,6 +454,9 @@ export const act = async (username, battleId, action = {}) => {
     if (!active || !enemy) throw new HttpError(409, 'Combate en un estado no válido');
 
     const events = [];
+    // Lo que pasa en el turno para las misiones: [{ what: 'defeat' | 'capture' | 'win', types, kind }]
+    const happenings = [];
+    const typesOf = (p) => (p.types || []).map((t) => t?.type?.name ?? t?.name ?? t);
     let playerMove = null;
     addParticipant(battle, active);
     // Cargando o recargando: este turno solo puede seguir atacando (o cambiar de pokemon)
@@ -410,6 +492,7 @@ export const act = async (username, battleId, action = {}) => {
                 user.capturedPokemons = [...new Set([...user.capturedPokemons, enemy.id])];
                 battle.status = 'captured';
                 events.push({ type: 'captured', pokemon: enemy.name, shakes: 3 });
+                happenings.push({ what: 'capture', types: typesOf(enemy), kind: battle.kind });
             } else {
                 // Se escapa de la ball, pero sigue el combate: el rival aprovecha el turno
                 // Balanceos de la ball antes de romperse (para la animación): más cuanto más cerca estuvo
@@ -479,6 +562,7 @@ export const act = async (username, battleId, action = {}) => {
 
         if (enemy.hp === 0 && battle.status === 'active') {
             resetStages(battle, enemy._id);
+            happenings.push({ what: 'defeat', types: typesOf(enemy), kind: battle.kind });
             await reward(battle, user, team, enemy, events);
             await advanceEnemy(battle, user, enemies, events);
             if (active.hp > 0) addParticipant(battle, active);
@@ -492,17 +576,27 @@ export const act = async (username, battleId, action = {}) => {
                 events.push({ type: 'swap', side: 'player', pokemon: team[next].name, forced: true });
             } else {
                 await finish(battle, 'lost');
-                events.push({ type: 'lost', ironMan: user.ironMan });
+                if (battle.kind === 'tower') {
+                    user.towerRecord = Math.max(user.towerRecord || 0, battle.towerStreak);
+                    events.push({ type: 'tower-end', streak: battle.towerStreak, record: user.towerRecord });
+                }
+                events.push({ type: 'lost', ironMan: user.ironMan && battle.kind !== 'tower' });
             }
         }
     }
+
+    if (battle.status === 'won') {
+        happenings.push({ what: 'win', kind: battle.kind });
+        await advanceEggs(user, events);
+    }
+    for (const title of trackMissions(user, happenings)) events.push({ type: 'mission', title });
 
     battle.turn += 1;
     battle.expiresAt = new Date(Date.now() + BATTLE_TTL_MS);
     battle.log.push({ turn: battle.turn, action, events });
     await Promise.all([battle.save(), user.save()]);
 
-    if (battle.status === 'lost' && user.ironMan) {
+    if (battle.status === 'lost' && user.ironMan && battle.kind !== 'tower') {
         await userController.resetUser(user.username);
     }
     const fresh = await User.findById(user._id);

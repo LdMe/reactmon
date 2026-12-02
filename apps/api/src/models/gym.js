@@ -42,6 +42,8 @@ const gymSchema = new Schema({
         },
     ],
     maxLevel: Number,
+    /** Liga Pokémon: sin zona; se entra con las medallas necesarias (ver Ajustes) */
+    league: { type: Boolean, default: false },
     zone: {
         type: Schema.Types.ObjectId,
         ref: "Zone",

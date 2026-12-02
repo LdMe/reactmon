@@ -8,6 +8,9 @@ import ZoneRouter from './zone.js';
 import BattleRouter from './battle.js';
 import { shopRouter, bagRouter } from './shop.js';
 import LeaderboardRouter from './leaderboard.js';
+import MissionsRouter from './missions.js';
+import GameRouter from './game.js';
+import { tradesRouter, daycareRouter } from './social.js';
 
 import {isAuth,isAdmin} from '../middleware/authMiddleware.js';
 
@@ -24,6 +27,10 @@ router.use('/battle', isAuth, BattleRouter);
 router.use('/shop', isAuth, shopRouter);
 router.use('/bag', isAuth, bagRouter);
 router.use('/leaderboard', isAuth, LeaderboardRouter);
+router.use('/missions', isAuth, MissionsRouter);
+router.use('/game', isAuth, GameRouter);
+router.use('/trades', isAuth, tradesRouter);
+router.use('/daycare', isAuth, daycareRouter);
 
 export default router;
 

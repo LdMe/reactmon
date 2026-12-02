@@ -46,6 +46,12 @@ router.post("/gyms", async (req, res) => res.status(201).json(await admin.create
 router.put("/gyms/:id", async (req, res) => res.json(await admin.updateGym(req.params.id, req.body)));
 router.delete("/gyms/:id", async (req, res) => res.json(await admin.deleteGym(req.params.id)));
 
+// Eventos
+router.get("/events", async (req, res) => res.json(await admin.listEvents()));
+router.post("/events", async (req, res) => res.status(201).json(await admin.createEvent(req.body)));
+router.put("/events/:id", async (req, res) => res.json(await admin.updateEvent(req.params.id, req.body)));
+router.delete("/events/:id", async (req, res) => res.json(await admin.deleteEvent(req.params.id)));
+
 // Ajustes del juego
 router.get("/settings", (req, res) => res.json(getSettings()));
 router.put("/settings", async (req, res) => {

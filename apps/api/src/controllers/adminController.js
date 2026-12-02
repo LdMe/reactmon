@@ -9,6 +9,7 @@ import Battle from "../models/battle.js";
 import Gym from "../models/gym.js";
 import Zone, { zoneRequirements, byZoneOrder, zoneGenerations } from "../models/templates/zone.js";
 import { spawnTable, spawnOdds } from "../spawns.js";
+import { GameEvent, clearEventCache } from "../events.js";
 import { RARITIES, availableGenerations, generationOf, MAX_POKEMON } from "../config/pokemon.js";
 import Habitat from "../models/templates/habitat.js";
 import Type from "../models/templates/type.js";
@@ -125,7 +126,7 @@ export const getStats = async () => {
     for (const gym of gyms) {
         const trainers = (gym.trainers || []).filter((t) => t?.pokemons?.length);
         if (trainers.length === 0) warnings.push({ level: "error", section: "gyms", id: gym._id, text: `El gimnasio ${gym.name} no tiene entrenadores con pokemon: no se puede jugar.` });
-        if (!gym.zone || !zones.some((z) => String(z.gym?._id) === String(gym._id))) {
+        if (!gym.league && (!gym.zone || !zones.some((z) => String(z.gym?._id) === String(gym._id)))) {
             warnings.push({ level: "warn", section: "gyms", id: gym._id, text: `El gimnasio ${gym.name} no está en ninguna zona.` });
         }
     }
@@ -477,6 +478,7 @@ const gymView = (gym, zonesByGym) => ({
     _id: gym._id,
     name: gym.name,
     maxLevel: gym.maxLevel || 10,
+    league: Boolean(gym.league),
     types: (gym.types || []).map((t) => t?.name ?? t).filter(Boolean),
     zone: zonesByGym.get(String(gym._id)) || null,
     trainers: (gym.trainers || []).filter(Boolean).map((t) => ({
@@ -521,8 +523,14 @@ const gymData = async (body, current = null) => {
         };
     });
 
+    const league = Boolean(body.league ?? current?.league);
+    if (league) {
+        const other = await Gym.findOne({ league: true, _id: { $ne: current?._id } }, { name: 1 }).lean();
+        if (other) throw new HttpError(409, `La Liga ya es ${other.name}`);
+    }
     return {
         name,
+        league,
         maxLevel: int(body.maxLevel ?? current?.maxLevel ?? 10, "Nivel del gimnasio", 1, 100),
         types: types.map((t) => t._id),
         trainers,
@@ -560,10 +568,11 @@ const linkGymToZone = async (gym, zoneId) => {
 
 export const createGym = async (body) => {
     const data = await gymData(body);
-    await zoneForGym(body.zone);
+    const zone = data.league ? null : body.zone; // la Liga no está en ninguna zona
+    await zoneForGym(zone);
     const gym = new Gym(data);
     await gym.save();
-    await linkGymToZone(gym, body.zone);
+    await linkGymToZone(gym, zone);
     return listGyms();
 };
 
@@ -572,10 +581,11 @@ export const updateGym = async (id, body) => {
     const gym = await Gym.findById(id);
     if (!gym) throw new HttpError(404, "Gimnasio no encontrado");
     const data = await gymData(body, gym);
-    if (body.zone !== undefined) await zoneForGym(body.zone, gym._id);
+    const zone = data.league ? null : body.zone;
+    if (zone !== undefined) await zoneForGym(zone, gym._id);
     gym.set(data);
     await gym.save();
-    if (body.zone !== undefined) await linkGymToZone(gym, body.zone);
+    if (zone !== undefined) await linkGymToZone(gym, zone);
     return listGyms();
 };
 
@@ -586,6 +596,65 @@ export const deleteGym = async (id) => {
     await Zone.updateMany({ gym: id }, { $unset: { gym: 1 } });
     await Gym.deleteOne({ _id: id });
     return listGyms();
+};
+
+// ---------------------------------------------------------------------------
+// Eventos programados
+// ---------------------------------------------------------------------------
+
+export const listEvents = async () => GameEvent.find().sort({ start: -1 }).lean();
+
+const eventData = async (body) => {
+    const start = new Date(body.start);
+    const end = new Date(body.end);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw new HttpError(400, "Fechas no válidas");
+    if (end <= start) throw new HttpError(400, "El evento tiene que terminar después de empezar");
+    const multiplier = (value, name) => {
+        const n = Number(value ?? 1);
+        if (!Number.isFinite(n) || n < 0.1 || n > 20) throw new HttpError(400, `Multiplicador de ${name}: entre 0,1 y 20`);
+        return n;
+    };
+    const species = [...new Set((body.species || []).map(String))];
+    if (species.length) {
+        const known = await PokemonTemplate.find({ name: { $in: species } }, { name: 1 }).lean();
+        const missing = species.filter((n) => !known.some((k) => k.name === n));
+        if (missing.length) throw new HttpError(400, `Especies que no existen: ${missing.join(", ")}`);
+    }
+    const zones = [...new Set((body.zones || []).map(String))];
+    for (const zone of zones) if (!(await Zone.exists({ name: zone }))) throw new HttpError(400, `La zona ${zone} no existe`);
+    return {
+        name: text(body.name, "El nombre", { required: true }),
+        description: text(body.description, "La descripción", { max: 300 }),
+        start, end, species, zones,
+        speciesBoost: multiplier(body.speciesBoost ?? 3, "aparición"),
+        multipliers: {
+            xp: multiplier(body.multipliers?.xp, "experiencia"),
+            money: multiplier(body.multipliers?.money, "dinero"),
+            capture: multiplier(body.multipliers?.capture, "captura"),
+            shiny: multiplier(body.multipliers?.shiny, "shiny"),
+        },
+    };
+};
+
+export const createEvent = async (body) => {
+    await GameEvent.create(await eventData(body));
+    clearEventCache();
+    return listEvents();
+};
+
+export const updateEvent = async (id, body) => {
+    if (!isId(id)) throw new HttpError(404, "Evento no encontrado");
+    const updated = await GameEvent.findByIdAndUpdate(id, await eventData(body));
+    if (!updated) throw new HttpError(404, "Evento no encontrado");
+    clearEventCache();
+    return listEvents();
+};
+
+export const deleteEvent = async (id) => {
+    if (!isId(id)) throw new HttpError(404, "Evento no encontrado");
+    await GameEvent.deleteOne({ _id: id });
+    clearEventCache();
+    return listEvents();
 };
 
 // ---------------------------------------------------------------------------

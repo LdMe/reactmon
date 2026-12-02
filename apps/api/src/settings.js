@@ -17,6 +17,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     multipliers: { xp: 1, money: 1, capture: 1 },
     // Probabilidad de que un salvaje sea shiny (0,01 = 1 %)
     shinyChance: 0.01,
+    // Medallas para entrar en la Liga (0 = las de todos los gimnasios que hay en zonas)
+    leagueBadges: 0,
     // Por objeto: { price, enabled } (si falta, el precio del catálogo y a la venta)
     shop: {},
 });
@@ -73,6 +75,7 @@ export const updateSettings = async (patch, { items, zoneExists }) => {
     if (patch.startingMoney !== undefined) next.startingMoney = number(patch.startingMoney, 'Dinero inicial', 0, 999999);
     if (patch.startingMaxLevel !== undefined) next.startingMaxLevel = number(patch.startingMaxLevel, 'Nivel máximo inicial', 1, 100);
     if (patch.shinyChance !== undefined) next.shinyChance = number(patch.shinyChance, 'Probabilidad de shiny', 0, 1, false);
+    if (patch.leagueBadges !== undefined) next.leagueBadges = number(patch.leagueBadges, 'Medallas para la Liga', 0, 50);
     if (patch.gymLevelBonus !== undefined) next.gymLevelBonus = number(patch.gymLevelBonus, 'Niveles por gimnasio', 0, 100);
     if (patch.startingItems !== undefined) {
         const startingItems = {};

@@ -10,7 +10,7 @@ export const BATTLE_TTL_MS = 60 * 60 * 1000;
  */
 const battleSchema = new Schema({
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    kind: { type: String, enum: ['wild', 'trainer', 'gym', 'pvp'], required: true },
+    kind: { type: String, enum: ['wild', 'trainer', 'gym', 'league', 'tower', 'pvp'], required: true },
     status: {
         type: String,
         enum: ['active', 'won', 'lost', 'fled', 'captured', 'abandoned'],
@@ -19,6 +19,10 @@ const battleSchema = new Schema({
     },
     gym: { type: Schema.Types.ObjectId, ref: 'Gym' },
     trainerIndex: { type: Number, default: 0 },
+    /** Revancha de gimnasio: niveles extra de los rivales */
+    levelBoost: { type: Number, default: 0 },
+    /** Torre de combate: entrenadores vencidos seguidos */
+    towerStreak: { type: Number, default: 0 },
     trainerName: String,
     enemyTeam: [{ type: Schema.Types.ObjectId, ref: 'Pokemon' }],
     enemyActive: { type: Number, default: 0 },

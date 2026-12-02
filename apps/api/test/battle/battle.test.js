@@ -18,7 +18,8 @@ const nextEnemy = () => (enemySpec.length > 1 ? enemySpec.shift() : enemySpec[0]
 const fakeGenerators = {
     random: (level) => createPokemon({ level, ...nextEnemy() }),
     bySpecies: (id, level) => createPokemon({ id: Number(id), level, ...nextEnemy() }),
-    trainerSpecies: (name, level) => createPokemon({ name, level }),
+    trainerSpecies: (name, level) => createPokemon({ level, ...nextEnemy(), name }),
+    towerSpecies: async (count) => Array.from({ length: count }, () => 'rattata'),
 };
 
 let ash, cookie;
@@ -390,6 +391,8 @@ describe('objetos, dinero y medallas', () => {
         await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', gym: gym._id });
         for (let i = 0; i < 2; i++) {
             const { body } = await post(`/api/battle/gym/${gym._id}`);
+            // La segunda vez es revancha: ya tiene la medalla
+            expect(body.battle.gym.rematch).toBe(i === 1);
             const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
             const types = res.body.events.map((e) => e.type);
             expect(types).toContain('money');
@@ -399,7 +402,53 @@ describe('objetos, dinero y medallas', () => {
         const user = await User.findById(ash._id);
         expect(user.badges).toHaveLength(1);
         expect(user.badges[0]).toMatchObject({ name: 'Pradera', zone: 'Llanuras Doradas' });
-        expect(user.money).toBe(1000 + 2 * (5 * 30 + 10 * 100));
+        // Revancha: los rivales suben hasta su nivel máximo (20 tras la medalla) y el premio es el de nivel 10 + 10
+        expect(user.money).toBe(1000 + (5 * 30 + 10 * 100) + (5 * 30 + 20 * 100));
+    });
+
+    test('Liga: hacen falta las medallas; al ganarla, campeón y salón de la fama', async () => {
+        await team({ level: 20 });
+        enemySpec = [{ hp: 1, level: 5 }];
+        const gym = await Gym.create({ name: 'Pradera', maxLevel: 10, trainers: [{ name: 'Toni', pokemons: [{ id: '19', level: 5 }] }] });
+        await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', gym: gym._id });
+        await Gym.create({ name: 'Liga Añil', league: true, maxLevel: 50, trainers: [{ name: 'Lance', pokemons: [{ id: '149', level: 50 }] }] });
+
+        const closed = await post('/api/battle/league');
+        expect(closed.status).toBe(403);
+        expect(closed.body.error).toMatch(/1 medallas/);
+        expect((await api().get('/api/battle/league').set('Cookie', cookie)).body).toMatchObject({ exists: true, required: 1, unlocked: false });
+
+        await User.updateOne({ _id: ash._id }, { $push: { badges: { gym: gym._id, name: 'Pradera' } } });
+        const { body } = await post('/api/battle/league');
+        expect(body.battle.gym).toMatchObject({ name: 'Liga Añil', league: true });
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'champion', times: 1 }));
+        const user = await User.findById(ash._id);
+        expect(user.championships).toBe(1);
+        expect(user.hallOfFame[0].team[0]).toMatchObject({ name: 'pikachu', level: 20 });
+    });
+
+    test('Torre: entrenadores seguidos, racha y récord; perder no reinicia a un Iron Man', async () => {
+        const [mine] = await team({ level: 10 });
+        await User.updateOne({ _id: ash._id }, { ironMan: true });
+        enemySpec = [{ hp: 1, level: 10 }];
+        const { body } = await post('/api/battle/tower');
+        expect(body.battle).toMatchObject({ kind: 'tower', tower: { streak: 0 } });
+        const r1 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        // Tres rivales con 1 PS: el primero cae y sale el siguiente del mismo entrenador
+        expect(r1.body.events.some((e) => e.type === 'enemy-switch')).toBe(true);
+        await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        enemySpec = [{ level: 60, baseStat: 200 }];
+        const r3 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(r3.body.events).toContainEqual(expect.objectContaining({ type: 'next-trainer', streak: 1 }));
+        // El siguiente entrenador es muy fuerte: el jugador acaba perdiendo
+        await Pokemon.updateOne({ _id: mine._id }, { hp: 1 });
+        const lost = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(lost.body.events).toContainEqual(expect.objectContaining({ type: 'tower-end', streak: 1, record: 1 }));
+        expect(lost.body.events.find((e) => e.type === 'lost').ironMan).toBe(false);
+        const user = await User.findById(ash._id);
+        expect(user.towerRecord).toBe(1);
+        expect(user.pokemons).toHaveLength(1); // no se ha reiniciado
     });
 
     test('tienda: comprar con dinero suficiente', async () => {

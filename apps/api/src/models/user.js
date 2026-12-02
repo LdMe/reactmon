@@ -84,6 +84,18 @@ const userSchema = new Schema({
         zone: String,
         date: { type: Date, default: Date.now },
     }],
+    /** Liga ganada: veces y salón de la fama [{ date, team: [nombres] }] */
+    championships: { type: Number, default: 0 },
+    hallOfFame: { type: [Schema.Types.Mixed], default: [] },
+    /** Guardería: { pokemon, since, eggAt } y huevos [{ species, id, progress, needed, since }] (ver daycare.js) */
+    daycare: { type: Schema.Types.Mixed, default: null },
+    eggs: { type: [Schema.Types.Mixed], default: [] },
+    /** Premios de la Pokédex cobrados (número de especies) */
+    pokedexRewards: { type: [Number], default: [] },
+    /** Mejor racha en la Torre de combate */
+    towerRecord: { type: Number, default: 0 },
+    /** Misiones del día (ver missions.js) */
+    missions: { type: Schema.Types.Mixed, default: null },
     ironMan: {
         type: Boolean,
         default: false

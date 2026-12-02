@@ -5,12 +5,13 @@ import Battle from '../models/battle.js';
 const router = Router();
 
 /**
- * Clasificación: medallas, después pokemon distintos capturados y después victorias PvP.
+ * Clasificación: Ligas ganadas, medallas, pokemon distintos capturados y victorias PvP.
+ * También el récord de la Torre de combate.
  * Solo datos públicos (nombre y contadores).
  */
 router.get('/', async (req, res) => {
     const [users, pvp] = await Promise.all([
-        User.find({}, { username: 1, badges: 1, capturedPokemons: 1, maxLevel: 1, ironMan: 1 }).lean(),
+        User.find({}, { username: 1, badges: 1, capturedPokemons: 1, maxLevel: 1, ironMan: 1, championships: 1, towerRecord: 1 }).lean(),
         Battle.aggregate([
             { $match: { kind: 'pvp', status: 'won', winner: { $ne: null } } },
             { $group: { _id: '$winner', wins: { $sum: 1 } } },
@@ -24,8 +25,10 @@ router.get('/', async (req, res) => {
         pvpWins: wins.get(u.username) || 0,
         maxLevel: u.maxLevel,
         ironMan: Boolean(u.ironMan),
+        championships: u.championships || 0,
+        towerRecord: u.towerRecord || 0,
     }));
-    rows.sort((a, b) => b.badges - a.badges || b.captured - a.captured || b.pvpWins - a.pvpWins
+    rows.sort((a, b) => b.championships - a.championships || b.badges - a.badges || b.captured - a.captured || b.pvpWins - a.pvpWins
         || a.username.localeCompare(b.username));
     res.json(rows.slice(0, 50).map((row, i) => ({ position: i + 1, ...row })));
 });
