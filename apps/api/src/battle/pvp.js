@@ -5,7 +5,7 @@ import { givePack, packSources } from '../packs.js';
 import HttpError from '../utils/httpError.js';
 import { getMaxHp } from '../controllers/pokemon/statsController.js';
 import { resolveTurn, pickPlayerMove, isLocked } from './engine.js';
-import { toCombatant, loadPokemons } from './snapshot.js';
+import { toCombatant, loadPokemons, metronomePoolFor } from './snapshot.js';
 
 /**
  * PvP del estadio, resuelto en el servidor con el mismo motor que los combates contra la máquina.
@@ -169,7 +169,7 @@ const end = (battle, winnerIndex, reason, events) => {
 };
 
 /** Resuelve el turno cuando los dos jugadores han elegido. Devuelve los eventos (con índice de jugador). */
-const resolve = (battle) => {
+const resolve = async (battle) => {
     const events = [];
     const [a, b] = battle.players;
 
@@ -202,6 +202,7 @@ const resolve = (battle) => {
         enemyMove: moveOf(b),
         rng,
         field: battle.field,
+        metronomePool: await metronomePoolFor(activeOf(a).combatant, activeOf(b).combatant),
     });
     battle.field = result.field;
     battle.markModified('field');
@@ -269,7 +270,7 @@ export const submitPvpAction = async (username, battleId, action = {}) => {
             // Rendirse no espera al rival
             battle.players[other(me)].pending = battle.players[other(me)].pending || { type: 'wait' };
         }
-        events = resolve(battle);
+        events = await resolve(battle);
         battle.players.forEach((p) => { p.pending = null; });
         battle.turn += 1;
         battle.log.push({ turn: battle.turn, events });

@@ -825,3 +825,8 @@
     font-size: 0.82rem;
   }
 }
+
+/* Aviso de "no tendría efecto": a todo el ancho, no en una casilla de la rejilla */
+.target-list > .muted {
+  grid-column: 1 / -1;
+}

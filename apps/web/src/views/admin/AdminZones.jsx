@@ -46,7 +46,7 @@ const ImageField = ({ label, hint, value, onChange, placeholder }) => {
 
 const EMPTY_ZONE = {
     name: "", description: "", image: "", nightImage: "", habitat: "", species: [],
-    requiredLevel: null, requiredBadges: 0, wildLevel: { min: null, max: null },
+    requiredLevel: null, requiredBadges: 0, requiredChampion: false, wildLevel: { min: null, max: null },
     generations: null, rarity: {}, timeRarity: { day: {}, night: {} }, trainers: [], spawn: [],
 };
 
@@ -133,7 +133,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
         const body = {
             name: form.name, description: form.description, image: imageFor(form), nightImage: form.nightImage, habitat: form.habitat,
             species: ownList ? form.species : [],
-            requiredLevel: form.requiredLevel || null, requiredBadges: form.requiredBadges || 0,
+            requiredLevel: form.requiredLevel || null, requiredBadges: form.requiredBadges || 0, requiredChampion: Boolean(form.requiredChampion),
             wildLevel: { min: form.wildLevel.min || null, max: form.wildLevel.max || null },
             generations: form.generations, rarity: form.rarity, timeRarity: form.timeRarity,
             trainers: form.trainers.map(({ title, name, species }) => ({ title, name, species })),
@@ -194,6 +194,10 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
                     <Field label="Medallas necesarias">
                         <NumberInput value={form.requiredBadges} onChange={set("requiredBadges")} min={0} max={50} />
                     </Field>
+                    <label className="check-row wide-check">
+                        <input type="checkbox" checked={Boolean(form.requiredChampion)} onChange={(e) => set("requiredChampion")(e.target.checked)} />
+                        Hay que haber ganado la Liga (zonas de la siguiente generación)
+                    </label>
                 </div>
                 {zone && (
                     <p className="form-note">

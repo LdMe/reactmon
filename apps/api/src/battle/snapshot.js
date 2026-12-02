@@ -1,4 +1,6 @@
 import Pokemon from '../models/pokemon.js';
+import PokemonTemplate from '../models/templates/pokemon.js';
+import MoveTemplate from '../models/templates/move.js';
 import { backfillMeta } from '../controllers/pokemon/moveController.js';
 import { emptyStages } from './engine.js';
 
@@ -97,6 +99,7 @@ export const toCombatant = (pokemon, pp, stages, volatile) => {
         level: pokemon.level,
         hp: pokemon.hp,
         maxHp: pokemon.maxHp,
+        weight: pokemon.weight || null,
         types: names(pokemon.types),
         stats: {
             attack: statValue(pokemon.stats, 1, pokemon.level),
@@ -114,6 +117,20 @@ export const toCombatant = (pokemon, pp, stages, volatile) => {
     };
 };
 
+/**
+ * Movimientos que puede sacar Metrónomo: todos los guardados (con su tipo), en formato del motor.
+ * Se cargan una vez, solo si algún combatiente sabe Metrónomo.
+ */
+let metronomeCache = null;
+export const metronomePoolFor = async (...combatants) => {
+    if (!combatants.some((c) => c?.moves?.some((m) => m.name === 'metronome'))) return null;
+    if (!metronomeCache) {
+        const docs = await MoveTemplate.find({ 'damage_class.name': { $in: ['physical', 'special', 'status'] } });
+        metronomeCache = docs.map((m) => toEngineMove(m));
+    }
+    return metronomeCache;
+};
+
 /** Carga pokemons con sus movimientos y tipos, en el orden de `ids`. */
 export const loadPokemons = async (ids) => {
     const docs = await Pokemon.find({ _id: { $in: ids } })
@@ -129,6 +146,17 @@ export const loadPokemons = async (ids) => {
                 const filled = missing.find((x) => x.name === m?.name);
                 if (filled && m.meta === undefined) m.meta = filled.meta;
             }
+        }
+    }
+    // Pokemon creados antes de guardar el peso: se toma de su plantilla (no se guarda aquí)
+    const noWeight = docs.filter((d) => !d.weight && d.id);
+    if (noWeight.length) {
+        const ids = [...new Set(noWeight.map((d) => d.id))];
+        const templates = await PokemonTemplate.find({ id: { $in: [...ids, ...ids.map(String)] } }, { id: 1, weight: 1 }).lean();
+        const weights = new Map(templates.filter((t) => t.weight).map((t) => [String(t.id), t.weight]));
+        for (const doc of noWeight) {
+            const weight = weights.get(String(doc.id));
+            if (weight) doc.weight = weight;
         }
     }
     const byId = new Map(docs.map((d) => [String(d._id), d]));

@@ -109,7 +109,92 @@ export const STRUGGLE = Object.freeze({
     drain: -25,
 });
 
-const isStatusMove = (move) => move.damageClass === 'status' || !(move.power > 0 || fixedDamageMove(move) || move.category === 'ohko');
+/**
+ * Movimientos de daño sin potencia fija en PokeAPI (power null): la potencia se calcula en cada uso.
+ * Peso (Patada baja, Hierba lazo), vida (Azote, Erupción), velocidad (Giro bola), etapas (Poder reserva),
+ * azar (Magnitud, Presente)... Ver variablePower.
+ */
+const VARIABLE_POWER_MOVES = new Set([
+    'low-kick', 'grass-knot', 'heavy-slam', 'heat-crash', 'flail', 'reversal', 'eruption', 'water-spout',
+    'dragon-energy', 'wring-out', 'crush-grip', 'return', 'frustration', 'magnitude', 'present', 'gyro-ball',
+    'electro-ball', 'stored-power', 'power-trip', 'punishment', 'trump-card', 'hidden-power', 'beat-up',
+    'natural-gift', 'fling', 'spit-up',
+]);
+/** Movimientos de daño con un cálculo propio en specialMove (no por potencia). */
+const OWN_DAMAGE_MOVES = ['counter', 'mirror-coat', 'metal-burst', 'bide'];
+const isDamagingClass = (move) => move.damageClass === 'physical' || move.damageClass === 'special';
+export const hasVariablePower = (move) => !(move.power > 0) && isDamagingClass(move)
+    && (VARIABLE_POWER_MOVES.has(move.name) || !OWN_DAMAGE_MOVES.includes(move.name) && !fixedDamageMove(move) && move.category !== 'ohko');
+const isStatusMove = (move) => move.damageClass === 'status' || !(move.power > 0 || fixedDamageMove(move) || move.category === 'ohko' || hasVariablePower(move));
+
+/** Potencia por tramos: el primer tramo cuyo límite no se supera. */
+const byTier = (value, tiers, last) => (tiers.find(([limit]) => value < limit) || [null, last])[1];
+const MAGNITUDES = [[0.05, 4, 10], [0.15, 5, 30], [0.35, 6, 50], [0.65, 7, 70], [0.85, 8, 90], [0.95, 9, 110], [1, 10, 150]];
+const positiveStages = (c) => Object.values(c.stages || {}).reduce((sum, v) => sum + Math.max(0, v || 0), 0);
+
+/**
+ * Potencia de un movimiento sin potencia fija. Devuelve { power, magnitude? }.
+ * El peso viene de PokeAPI en hectogramos. Sin peso conocido se usa 60.
+ * No hay amistad en el juego: Retribución y Frustración valen como con amistad media (70).
+ */
+export const variablePower = (attacker, defender, move, rng) => {
+    const speed = (c) => Math.max(1, effectiveStat(c, 'speed'));
+    switch (move.name) {
+        case 'low-kick':
+        case 'grass-knot': {
+            if (!defender.weight) return { power: 60 };
+            return { power: byTier(defender.weight / 10, [[10, 20], [25, 40], [50, 60], [100, 80], [200, 100]], 120) };
+        }
+        case 'heavy-slam':
+        case 'heat-crash': {
+            if (!attacker.weight || !defender.weight) return { power: 60 };
+            const ratio = attacker.weight / defender.weight;
+            return { power: ratio >= 5 ? 120 : ratio >= 4 ? 100 : ratio >= 3 ? 80 : ratio >= 2 ? 60 : 40 };
+        }
+        case 'flail':
+        case 'reversal': {
+            const p = Math.floor(48 * attacker.hp / attacker.maxHp);
+            return { power: p <= 1 ? 200 : p <= 4 ? 150 : p <= 9 ? 100 : p <= 16 ? 80 : p <= 32 ? 40 : 20 };
+        }
+        case 'eruption':
+        case 'water-spout':
+        case 'dragon-energy':
+            return { power: Math.max(1, Math.floor(150 * attacker.hp / attacker.maxHp)) };
+        case 'wring-out':
+        case 'crush-grip':
+            return { power: Math.max(1, Math.floor(120 * defender.hp / defender.maxHp)) };
+        case 'return':
+        case 'frustration':
+            return { power: 70 };
+        case 'magnitude': {
+            const roll = rng();
+            const [, magnitude, power] = MAGNITUDES.find(([limit]) => roll < limit) || MAGNITUDES.at(-1);
+            return { power, magnitude };
+        }
+        case 'present': {
+            const roll = rng();
+            return { power: roll < 0.4 ? 40 : roll < 0.7 ? 80 : roll < 0.8 ? 120 : 40 };
+        }
+        case 'gyro-ball':
+            return { power: Math.min(150, Math.floor(25 * speed(defender) / speed(attacker)) + 1) };
+        case 'electro-ball': {
+            const ratio = speed(attacker) / speed(defender);
+            return { power: ratio >= 4 ? 150 : ratio >= 3 ? 120 : ratio >= 2 ? 80 : ratio >= 1 ? 60 : 40 };
+        }
+        case 'stored-power':
+        case 'power-trip':
+            return { power: 20 + 20 * positiveStages(attacker) };
+        case 'punishment':
+            return { power: Math.min(200, 60 + 20 * positiveStages(defender)) };
+        case 'trump-card': {
+            // PP que quedan después de usarlo (los PP ya se han gastado al llegar aquí)
+            const left = attacker.moves?.find((m) => m.name === move.name)?.ppLeft ?? 4;
+            return { power: left <= 0 ? 200 : left === 1 ? 80 : left === 2 ? 60 : left === 3 ? 50 : 40 };
+        }
+        default:
+            return { power: 60 };
+    }
+};
 
 export const emptyStages = () => Object.fromEntries(STAGE_STATS.map((s) => [s, 0]));
 export const emptyField = () => ({ weather: null, player: {}, enemy: {} });
@@ -213,7 +298,13 @@ export const calcDamage = (attacker, defender, move, rng, field = null, defender
     const screens = defenderSide && field?.[defenderSide];
     const screen = !result.critical && screens && (special ? screens.lightScreen : screens.reflect) ? 0.5 : 1;
 
-    const base = ((2 * attacker.level / 5 + 2) * move.power * attack / Math.max(1, defense)) / 50 + 2;
+    let power = move.power;
+    if (hasVariablePower(move)) {
+        const variable = variablePower(attacker, defender, move, rng);
+        power = variable.power;
+        if (variable.magnitude) result.magnitude = variable.magnitude;
+    }
+    const base = ((2 * attacker.level / 5 + 2) * power * attack / Math.max(1, defense)) / 50 + 2;
     let damage = base
         * (result.stab ? STAB_MULTIPLIER : 1)
         * (result.critical ? CRIT_MULTIPLIER : 1)
@@ -266,7 +357,8 @@ export const chooseEnemyMove = (enemy, target, rng, { smart = false } = {}) => {
         const score = (m) => {
             if (isStatusMove(m)) return statusMoveUseful(m, enemy, target) ? 15 : 0;
             if (fixedDamageMove(m)) return 40;
-            return m.power * effectiveness(m, target.types) * (enemy.types.includes(m.type) ? STAB_MULTIPLIER : 1);
+            // Los de potencia variable cuentan como 60 al elegir
+            return (m.power > 0 ? m.power : hasVariablePower(m) ? 60 : 0) * effectiveness(m, target.types) * (enemy.types.includes(m.type) ? STAB_MULTIPLIER : 1);
         };
         return moves.reduce((best, m) => (score(m) > score(best) ? m : best));
     }
@@ -294,7 +386,7 @@ const clone = (c) => ({
     sleepTurns: c.sleepTurns || 0,
     stats: { ...c.stats },
     stages: { ...emptyStages(), ...c.stages },
-    volatile: { ...(c.volatile || {}) },
+    volatile: { ...(c.volatile || {}), ...(c.volatile?.bide ? { bide: { ...c.volatile.bide } } : {}) },
     moves: c.moves.map((m) => ({ ...m })),
 });
 
@@ -502,11 +594,46 @@ const specialMove = (attacker, defender, move, side, rng, events, field, ctx) =>
             v.ingrain = true;
             events.push({ type: 'volatile', side, pokemon: attacker.name, effect: 'ingrain' });
             return true;
+        case 'conversion': {
+            // Pasa a ser del tipo de su primer movimiento que no sea de su tipo actual
+            const type = attacker.moves.map((m) => m.type).find((t) => t && t !== 'typeless' && !attacker.types.includes(t));
+            if (!type) return false;
+            attacker.types = [type];
+            v.typeOverride = [type];
+            events.push({ type: 'conversion', side, pokemon: attacker.name, newType: type });
+            return true;
+        }
+        case 'bide': {
+            // Venganza: aguanta dos turnos y después devuelve el doble del daño recibido
+            if (!v.bide) {
+                v.bide = { turns: 2, damage: 0 };
+                events.push({ type: 'bide', side, pokemon: attacker.name, phase: 'start' });
+                return true;
+            }
+            v.bide.turns -= 1;
+            if (v.bide.turns > 0) {
+                events.push({ type: 'bide', side, pokemon: attacker.name, phase: 'store' });
+                return true;
+            }
+            const stored = v.bide.damage;
+            delete v.bide;
+            if (stored <= 0) return false;
+            const damage = Math.min(defender.hp, stored * 2);
+            defender.hp -= damage;
+            ctx.moveEvent.damage = damage;
+            ctx.moveEvent.targetHp = defender.hp;
+            events.push({ type: 'bide', side, pokemon: attacker.name, phase: 'release' });
+            if (defender.hp === 0) events.push({ type: 'faint', side: other(side), pokemon: defender.name });
+            return true;
+        }
         case 'counter':
-        case 'mirror-coat': {
-            const wanted = move.name === 'counter' ? 'physical' : 'special';
-            if (!v.lastDamage || v.lastDamage.damageClass !== wanted) return false;
-            const damage = Math.min(defender.hp, v.lastDamage.amount * 2);
+        case 'mirror-coat':
+        case 'metal-burst': {
+            // Contraataque y Manto espejo devuelven el doble del daño físico o especial recibido este turno;
+            // Repr. metal, 1,5 veces el de cualquier tipo
+            const wanted = { counter: 'physical', 'mirror-coat': 'special' }[move.name];
+            if (!v.lastDamage || (wanted && v.lastDamage.damageClass !== wanted)) return false;
+            const damage = Math.min(defender.hp, Math.floor(v.lastDamage.amount * (wanted ? 2 : 1.5)));
             defender.hp -= damage;
             ctx.moveEvent.damage = damage;
             ctx.moveEvent.targetHp = defender.hp;
@@ -561,18 +688,64 @@ const hitCount = (move, rng) => {
     return Math.max(move.minHits || 2, Math.min(move.maxHits, count));
 };
 
+/** Movimientos que usan otro movimiento (ver useMove). */
+const CALLING_MOVES = ['mirror-move', 'metronome', 'mimic'];
+// Metrónomo no puede sacar estos (se llamarían a sí mismos o no tienen sentido aquí)
+const METRONOME_BANNED = ['metronome', 'mirror-move', 'mimic', 'struggle', 'sketch', 'transform', 'substitute', 'bide', 'counter', 'mirror-coat', 'metal-burst', 'protect', 'detect', 'endure'];
+
+/** El movimiento que usa un movimiento "llamador", o null si falla. */
+const calledMove = (attacker, defender, move, rng, ctx) => {
+    if (move.name === 'mirror-move') {
+        const last = defender.volatile.lastMove;
+        if (!last || CALLING_MOVES.includes(last)) return null;
+        return defender.moves?.find((m) => m.name === last) || null;
+    }
+    if (move.name === 'metronome') {
+        const pool = (ctx.metronomePool || []).filter((m) => !METRONOME_BANNED.includes(m.name));
+        return pool.length ? pool[Math.floor(rng() * pool.length)] : null;
+    }
+    // Mimético: si ya copió un movimiento en este combate, usa ese
+    return attacker.volatile.mimic || null;
+};
+
+/** Mimético: copia el último movimiento del rival para el resto del combate (sustituye a Mimético). */
+const mimic = (attacker, defender, move, side, events) => {
+    const last = defender.moves?.find((m) => m.name === defender.volatile.lastMove);
+    const ok = last && !CALLING_MOVES.includes(last.name) && last.name !== 'struggle';
+    if (ok) attacker.volatile.mimic = { ...last, ppLeft: 5, pp: 5 };
+    attacker.volatile.lastMove = move.name;
+    events.push({ type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
+        moveType: move.type, damageClass: 'status', damage: 0, targetHp: defender.hp, noEffect: !ok });
+    if (ok) events.push({ type: 'mimic', side, pokemon: attacker.name, copied: last.label || last.name });
+};
+
 const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     const v = attacker.volatile;
     const charge = CHARGE_MOVES[move.name];
     const continuing = v.charging === move.name;
 
-    // PP: al cargar se gastan en el primer turno
-    if (!continuing) {
+    // PP: al cargar se gastan en el primer turno (los movimientos llamados por otro no gastan)
+    if (!continuing && !ctx.called) {
         const own = attacker.moves.find((m) => m.name === move.name);
         if (own) own.ppLeft -= 1;
     }
-    v.lastMove = move.name;
-    v.lastMoveLabel = move.label || move.name;
+    // Movimientos que usan otro: Mov. espejo (el último del rival), Metrónomo (uno al azar)
+    // y Mimético cuando ya ha copiado uno. El movimiento llamado no gasta PP.
+    if (CALLING_MOVES.includes(move.name) && !ctx.called) {
+        const called = calledMove(attacker, defender, move, rng, ctx);
+        if (!called) {
+            if (move.name === 'mimic') return mimic(attacker, defender, move, side, events);
+            events.push({ type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
+                moveType: move.type, damageClass: 'status', damage: 0, targetHp: defender.hp, noEffect: true });
+            return;
+        }
+        events.push({ type: 'calls', side, pokemon: attacker.name, move: move.label || move.name, called: called.label || called.name });
+        return useMove(attacker, defender, called, side, rng, events, field, { ...ctx, called: true });
+    }
+    if (!ctx.called) {
+        v.lastMove = move.name;
+        v.lastMoveLabel = move.label || move.name;
+    }
     if (!PROTECT_MOVES.includes(move.name)) v.protectStreak = 0;
 
     // Primer turno de un movimiento de carga (Rayo solar con sol no carga)
@@ -626,6 +799,7 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
         moveType: move.type, damageClass: move.damageClass, ...hit, damage: total, targetHp: defender.hp, ...(count > 1 && !hit.missed ? { hits: landed } : {}) };
     events.push(moveEvent);
     if (total > 0) defender.volatile.lastDamage = { amount: total, damageClass: move.damageClass };
+    if (total > 0 && defender.volatile.bide) defender.volatile.bide.damage += total;
 
     if (hit.missed) {
         // Saltar o volar y fallar no pasa nada; los de carga se pierden
@@ -806,12 +980,14 @@ const tickField = (field, events) => {
  * Devuelve copias actualizadas (hp, ppLeft, estado, etapas, efectos temporales), el campo
  * (clima, pantallas), si alguien ha hecho huir al otro (`fled`) y los eventos para animar en el cliente.
  */
-export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: fieldIn = null, allowFlee = false }) => {
+export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: fieldIn = null, allowFlee = false, metronomePool = null }) => {
     const p = clone(player);
     const e = clone(enemy);
     const field = cloneField(fieldIn);
     const events = [];
+    for (const c of [p, e]) if (c.volatile.typeOverride) c.types = [...c.volatile.typeOverride];
     const lockedMove = (c, chosen) => {
+        if (c.volatile.bide) return c.moves.find((m) => m.name === 'bide') || chosen;
         if (c.volatile.charging) return c.moves.find((m) => m.name === c.volatile.charging) || chosen;
         if (c.volatile.recharge) return chosen || STRUGGLE; // no se mueve; canAct lo cuenta
         return chosen;
@@ -840,7 +1016,7 @@ export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: 
             delete attacker.volatile.invulnerable;
             continue;
         }
-        const ctx = { first, defenderActed: !first, fled: false, allowFlee };
+        const ctx = { first, defenderActed: !first, fled: false, allowFlee, metronomePool };
         useMove(attacker, defender, move, side, rng, events, field, ctx);
         if (ctx.fled) fled = side;
     }

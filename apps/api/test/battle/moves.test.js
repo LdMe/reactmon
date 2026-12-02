@@ -165,3 +165,107 @@ describe('clima, pantallas y otros', () => {
         expect(types(turn(status('splash', { target: 'user', accuracy: null }), null).events)).toContain('splash');
     });
 });
+
+describe('potencia variable', () => {
+    const variable = (name, o = {}) => move({ name, power: null, ...o });
+    const damageOf = (m, opts) => 100 - turn(m, null, opts).enemy.hp;
+
+    test('Patada baja hace más daño cuanto más pesa el rival', () => {
+        const kick = variable('low-kick', { type: 'fighting' });
+        const light = damageOf(kick, { enemy: mon({ weight: 40 }) }); // 4 kg
+        const heavy = damageOf(kick, { enemy: mon({ weight: 2100 }) }); // 210 kg
+        expect(light).toBeGreaterThan(0);
+        expect(heavy).toBeGreaterThan(light * 3);
+    });
+
+    test('sin peso conocido, Patada baja usa 60 y no deja de hacer daño', () => {
+        expect(damageOf(variable('low-kick', { type: 'fighting' }), { enemy: mon() })).toBeGreaterThan(0);
+    });
+
+    test('Azote pega más con poca vida', () => {
+        const flail = variable('flail');
+        const full = damageOf(flail, { player: fast({ hp: 100 }) });
+        const low = damageOf(flail, { player: fast({ hp: 2 }) });
+        expect(low).toBeGreaterThan(full * 5);
+    });
+
+    test('Erupción pega menos con poca vida', () => {
+        const eruption = variable('eruption', { type: 'fire', damageClass: 'special' });
+        expect(damageOf(eruption, { player: fast({ hp: 100 }) })).toBeGreaterThan(damageOf(eruption, { player: fast({ hp: 20 }) }));
+    });
+
+    test('Magnitud dice qué magnitud ha salido', () => {
+        const events = turn(variable('magnitude', { type: 'ground' }), null, { rng: seq(0, 0, 0, 0.5, 0.99) }).events;
+        const ev = events.find((e) => e.type === 'move');
+        expect(ev.damage).toBeGreaterThan(0);
+        expect(ev.magnitude).toBeGreaterThanOrEqual(4);
+    });
+
+    test('un movimiento de daño desconocido sin potencia hace daño igualmente', () => {
+        expect(damageOf(variable('natural-gift'))).toBeGreaterThan(0);
+    });
+
+    test('Contraataque sigue sin hacer daño por potencia', () => {
+        expect(damageOf(variable('counter', { type: 'fighting', priority: -5 }))).toBe(0);
+    });
+});
+
+describe('movimientos que usan otros', () => {
+    test('Mov. espejo usa el último movimiento del rival', () => {
+        const ember = move({ name: 'ember', label: 'Ascuas', power: 40, type: 'fire', damageClass: 'special' });
+        // El rival (más lento) usó Ascuas el turno anterior
+        const enemy = mon({ moves: [ember], volatile: { lastMove: 'ember' } });
+        const r = turn(status('mirror-move', { label: 'Mov. espejo', type: 'flying' }), null, { enemy });
+        expect(r.events.find((e) => e.type === 'calls')?.called).toBe('Ascuas');
+        expect(r.enemy.hp).toBeLessThan(100);
+    });
+
+    test('Mov. espejo falla si el rival aún no ha hecho nada', () => {
+        const r = turn(status('mirror-move', { type: 'flying' }), null);
+        expect(r.events.find((e) => e.type === 'move').noEffect).toBe(true);
+    });
+
+    test('Metrónomo usa un movimiento de la lista y no gasta sus PP', () => {
+        const pool = [move({ name: 'ember', label: 'Ascuas', type: 'fire', damageClass: 'special' })];
+        const metronome = status('metronome', { label: 'Metrónomo', ppLeft: 10 });
+        const r = resolveTurn({ player: fast({ moves: [metronome] }), enemy: mon(), playerMove: metronome, enemyMove: null, rng: always, metronomePool: pool });
+        expect(r.events.find((e) => e.type === 'calls')?.called).toBe('Ascuas');
+        expect(r.enemy.hp).toBeLessThan(100);
+        expect(r.player.moves[0].ppLeft).toBe(9);
+    });
+
+    test('Mimético copia el último movimiento del rival y después lo usa', () => {
+        const ember = move({ name: 'ember', label: 'Ascuas', power: 40, type: 'fire', damageClass: 'special' });
+        const mimicMove = status('mimic', { label: 'Mimético' });
+        const enemy = mon({ moves: [ember], volatile: { lastMove: 'ember' } });
+        const first = turn(mimicMove, null, { enemy });
+        expect(first.player.volatile.mimic.name).toBe('ember');
+        expect(first.enemy.hp).toBe(100);
+        const second = turn(mimicMove, null, { player: first.player, enemy: first.enemy });
+        expect(second.enemy.hp).toBeLessThan(100);
+    });
+
+    test('Conversión cambia el tipo al de otro de sus movimientos', () => {
+        const conversion = status('conversion');
+        const player = fast({ moves: [conversion, move({ name: 'ember', type: 'fire' })] });
+        const r = turn(conversion, null, { player });
+        expect(r.player.types).toEqual(['fire']);
+        expect(r.player.volatile.typeOverride).toEqual(['fire']);
+    });
+
+    test('Venganza aguanta dos turnos y devuelve el doble del daño', () => {
+        const bide = move({ name: 'bide', power: null, accuracy: null, priority: 1 });
+        const tackle = move();
+        let player = mon({ name: 'chansey', moves: [bide], hp: 200, maxHp: 200 });
+        let enemy = mon({ moves: [tackle], hp: 300, maxHp: 300 });
+        let taken = 0;
+        for (let i = 0; i < 3; i++) {
+            const before = player.hp;
+            const r = resolveTurn({ player, enemy, playerMove: bide, enemyMove: tackle, rng: always });
+            if (i < 2) taken += before - r.player.hp;
+            player = r.player; enemy = r.enemy;
+        }
+        expect(taken).toBeGreaterThan(0);
+        expect(300 - enemy.hp).toBe(taken * 2);
+    });
+});

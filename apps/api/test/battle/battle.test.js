@@ -451,6 +451,30 @@ describe('objetos, dinero y medallas', () => {
         expect(user.money).toBe(1000 + (5 * 30 + 10 * 100) + (5 * 30 + 20 * 100));
     });
 
+    test('premios propios del gimnasio: solo la primera vez; diálogo del líder; nivel máximo configurable', async () => {
+        await team({ level: 9 });
+        enemySpec = [{ hp: 1, level: 5 }];
+        const gym = await Gym.create({
+            name: 'Pradera', maxLevel: 10, leader: 'Trigo', trainers: [{ name: 'Toni', pokemons: [{ id: '19', level: 5 }] }],
+            dialogue: { before: '¡Bienvenido!', after: 'Te lo has ganado.' },
+            rewards: { levelBonus: 5, items: [{ item: 'tm-dig', quantity: 1 }, { item: 'potion', quantity: 3 }] },
+        });
+        await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', gym: gym._id });
+        for (let i = 0; i < 2; i++) {
+            const { body } = await post(`/api/battle/gym/${gym._id}`);
+            expect(body.battle.gym).toMatchObject({ leader: 'Trigo', intro: '¡Bienvenido!' });
+            const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+            const rewards = res.body.events.filter((e) => e.type === 'reward-item').map((e) => e.item);
+            expect(rewards).toEqual(i === 0 ? ['tm-dig', 'potion'] : []);
+            expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'leader-says', leader: 'Trigo', text: 'Te lo has ganado.' }));
+            if (i === 0) expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level', from: 10, to: 15 }));
+            await api().put('/api/user/pokemons/heal').set('Cookie', cookie);
+        }
+        const user = await User.findById(ash._id);
+        expect(user.maxLevel).toBe(15);
+        expect(user.items.get('tm-dig')).toBe(1);
+    });
+
     test('Liga: hacen falta las medallas; al ganarla, campeón y salón de la fama', async () => {
         await team({ level: 20 });
         enemySpec = [{ hp: 1, level: 5 }];

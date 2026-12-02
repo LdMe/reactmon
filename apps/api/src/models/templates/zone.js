@@ -6,6 +6,7 @@
  * - requiredLevel: nivel máximo de entrenador necesario para entrar.
  *   Sin valor, el nivel del gimnasio de la zona (la regla de siempre).
  * - requiredBadges: medallas necesarias para entrar.
+ * - requiredChampion: hay que haber ganado la Liga (para pasar de una generación a la siguiente).
  * - wildLevel: rango fijo de nivel de los salvajes. Sin valor, depende del equipo del jugador.
  * - order: orden en el mapa de zonas.
  * - generations: generaciones que pueden aparecer. Sin valor (zonas antiguas): solo la 1ª.
@@ -27,6 +28,7 @@ const zoneSchema = new Schema({
     order: { type: Number, default: 0 },
     requiredLevel: { type: Number, default: null },
     requiredBadges: { type: Number, default: 0 },
+    requiredChampion: { type: Boolean, default: false },
     wildLevel: {
         min: { type: Number, default: null },
         max: { type: Number, default: null },
@@ -46,6 +48,7 @@ export const zoneGenerations = (zone) => (zone?.generations?.length ? zone.gener
 export const zoneRequirements = (zone) => ({
     level: zone.requiredLevel ?? zone.gym?.maxLevel ?? 0,
     badges: zone.requiredBadges || 0,
+    champion: Boolean(zone.requiredChampion),
 });
 
 /** Por qué un usuario no puede entrar en una zona, o null si puede. */
@@ -53,6 +56,7 @@ export const zoneLockReason = (zone, user) => {
     const { level, badges } = zoneRequirements(zone);
     if ((user.maxLevel || 0) < level) return `Necesitas nivel máximo ${level} para entrar en ${zone.name}`;
     if ((user.badges?.length || 0) < badges) return `Necesitas ${badges} medalla${badges === 1 ? "" : "s"} para entrar en ${zone.name}`;
+    if (zone.requiredChampion && !(user.championships > 0)) return `Tienes que ganar la Liga para entrar en ${zone.name}`;
     return null;
 };
 

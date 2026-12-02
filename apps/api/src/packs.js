@@ -53,6 +53,22 @@ const packSchema = new Schema({
 export const PackType = mongoose.model('PackType', packSchema);
 
 const prize = (item, min, max, weight) => ({ item, min, max, weight });
+
+/**
+ * Da un pokemon nuevo a un jugador (al equipo o, si está lleno, al PC). No guarda el usuario.
+ * Devuelve { name, id, level, shiny, where } o null si no hay sitio o no se ha podido crear.
+ */
+export const giveNewPokemon = async (user, species, level, { shinyChance = 0 } = {}) => {
+    if (user.pokemons.length >= MAX_TEAM && user.savedPokemons.length >= MAX_PC) return null;
+    const pokemon = await pokemonController.getNewPokemon(species, { level, save: true, canBeShiny: shinyChance > 0, shinyChance, adjustForm: true });
+    if (!pokemon?._id) return null;
+    await Pokemon.updateOne({ _id: pokemon._id }, { $set: { owner: user._id, xp: 0 }, $unset: { origin: 1 } });
+    const where = user.pokemons.length < MAX_TEAM ? 'team' : 'pc';
+    if (where === 'team') user.pokemons.push(pokemon._id); else user.savedPokemons.push(pokemon._id);
+    user.capturedPokemons = [...new Set([...(user.capturedPokemons || []), Number(pokemon.id)])];
+    user.seenPokemons = [...new Set([...(user.seenPokemons || []), Number(pokemon.id)])];
+    return { name: pokemon.name, id: Number(pokemon.id), level: pokemon.level, shiny: Boolean(pokemon.shiny), where };
+};
 /** Sobres que trae el juego (se crean la primera vez; luego se editan en el panel). */
 export const DEFAULT_PACKS = [
     {
@@ -67,7 +83,8 @@ export const DEFAULT_PACKS = [
         description: 'Mejores balls y curas, Elixires y alguna piedra. Más pokemon que el básico.',
         money: { min: 400, max: 700 }, draws: { min: 2, max: 3 },
         prizes: [prize('great-ball', 2, 4, 10), prize('ultra-ball', 1, 2, 6), prize('super-potion', 2, 3, 8), prize('hyper-potion', 1, 2, 5), prize('revive', 1, 2, 5), prize('elixir', 1, 2, 4), prize('full-heal', 1, 2, 5),
-            prize('fire-stone', 1, 1, 1), prize('water-stone', 1, 1, 1), prize('thunder-stone', 1, 1, 1), prize('leaf-stone', 1, 1, 1), prize('moon-stone', 1, 1, 1)],
+            prize('fire-stone', 1, 1, 1), prize('water-stone', 1, 1, 1), prize('thunder-stone', 1, 1, 1), prize('leaf-stone', 1, 1, 1), prize('moon-stone', 1, 1, 1),
+            prize('heart-scale', 1, 1, 2), prize('tm-dig', 1, 1, 1), prize('tm-brick-break', 1, 1, 1), prize('tm-aerial-ace', 1, 1, 1), prize('tm-water-pulse', 1, 1, 1), prize('tm-bullet-seed', 1, 1, 1)],
         pokemon: { chance: 10, source: 'zone', levelOffset: 2, shinyMultiplier: 3 },
     },
     {
@@ -76,7 +93,9 @@ export const DEFAULT_PACKS = [
         money: { min: 1000, max: 1800 }, draws: { min: 3, max: 3 },
         prizes: [prize('ultra-ball', 2, 5, 10), prize('hyper-potion', 2, 3, 8), prize('revive', 2, 3, 6), prize('max-elixir', 1, 2, 5),
             prize('fire-stone', 1, 1, 2), prize('water-stone', 1, 1, 2), prize('thunder-stone', 1, 1, 2), prize('leaf-stone', 1, 1, 2), prize('moon-stone', 1, 1, 2), prize('sun-stone', 1, 1, 2),
-            prize('link-cable', 1, 1, 2), prize('soothe-bell', 1, 1, 2), prize('kings-rock', 1, 1, 1), prize('metal-coat', 1, 1, 1), prize('dragon-scale', 1, 1, 1), prize('up-grade', 1, 1, 1)],
+            prize('link-cable', 1, 1, 2), prize('soothe-bell', 1, 1, 2), prize('kings-rock', 1, 1, 1), prize('metal-coat', 1, 1, 1), prize('dragon-scale', 1, 1, 1), prize('up-grade', 1, 1, 1),
+            prize('heart-scale', 1, 2, 3), prize('tm-thunderbolt', 1, 1, 1), prize('tm-ice-beam', 1, 1, 1), prize('tm-flamethrower', 1, 1, 1), prize('tm-psychic', 1, 1, 1),
+            prize('tm-earthquake', 1, 1, 1), prize('tm-shadow-ball', 1, 1, 1), prize('tm-sludge-bomb', 1, 1, 1)],
         pokemon: { chance: 25, source: 'any', levelOffset: 1, shinyMultiplier: 4 },
     },
     {

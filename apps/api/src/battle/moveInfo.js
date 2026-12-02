@@ -7,7 +7,7 @@ import HttpError from '../utils/httpError.js';
 import { fetchData } from '../controllers/pokemon/utils.js';
 import { toEngineMove } from './snapshot.js';
 import {
-    CHARGE_MOVES, RECHARGE_MOVES, SELF_KO_MOVES, PROTECT_MOVES, FLEE_MOVES, WEATHER_MOVES, SCREEN_MOVES,
+    CHARGE_MOVES, RECHARGE_MOVES, SELF_KO_MOVES, PROTECT_MOVES, FLEE_MOVES, WEATHER_MOVES, SCREEN_MOVES, hasVariablePower,
 } from './engine.js';
 
 const STATUS = { burn: 'quemar', poison: 'envenenar', paralysis: 'paralizar', sleep: 'dormir', freeze: 'congelar' };
@@ -45,7 +45,31 @@ const VOLATILE = {
     'no-type-immunity': 'identificar al rival: los ataques normal y lucha le dan aunque sea fantasma',
 };
 /** Movimientos que el motor todavía no simula. */
-const NOT_IMPLEMENTED = ['metronome', 'substitute', 'transform', 'mimic', 'mirror-move', 'bide', 'conversion', 'sketch'];
+/** Cómo se calcula la potencia de los movimientos sin potencia fija (ver variablePower en engine.js). */
+const VARIABLE = {
+    'low-kick': 'Más potencia cuanto más pesa el rival (de 20 a 120).', 'grass-knot': 'Más potencia cuanto más pesa el rival (de 20 a 120).',
+    'heavy-slam': 'Más potencia cuanto más pese quien lo usa respecto al rival (de 40 a 120).', 'heat-crash': 'Más potencia cuanto más pese quien lo usa respecto al rival (de 40 a 120).',
+    flail: 'Más potencia cuanta menos vida le quede a quien lo usa (de 20 a 200).', reversal: 'Más potencia cuanta menos vida le quede a quien lo usa (de 20 a 200).',
+    eruption: 'Más potencia cuanta más vida le quede a quien lo usa (hasta 150).', 'water-spout': 'Más potencia cuanta más vida le quede a quien lo usa (hasta 150).',
+    'wring-out': 'Más potencia cuanta más vida le quede al rival (hasta 120).', 'crush-grip': 'Más potencia cuanta más vida le quede al rival (hasta 120).',
+    return: 'Potencia 70.', frustration: 'Potencia 70.',
+    magnitude: 'Potencia al azar según la magnitud (de 10 a 150).', present: 'Potencia al azar: 40, 80 o 120.',
+    'gyro-ball': 'Más potencia cuanto más lento sea quien lo usa respecto al rival (hasta 150).',
+    'electro-ball': 'Más potencia cuanto más rápido sea quien lo usa respecto al rival (de 40 a 150).',
+    'stored-power': 'Potencia 20 más 20 por cada nivel que haya subido sus estadísticas.', 'power-trip': 'Potencia 20 más 20 por cada nivel que haya subido sus estadísticas.',
+    punishment: 'Más potencia cuanto más haya subido el rival sus estadísticas (hasta 200).',
+    'trump-card': 'Más potencia cuantos menos PP le queden (hasta 200).',
+};
+
+const NOT_IMPLEMENTED = ['substitute', 'transform', 'sketch'];
+const OWN_EFFECT = {
+    metronome: 'Usa un movimiento cualquiera al azar.',
+    'mirror-move': 'Usa el último movimiento que haya usado el rival.',
+    mimic: 'Copia el último movimiento del rival y lo puede usar en lugar de Mimético hasta que cambie de pokemon.',
+    conversion: 'Cambia su tipo al de uno de sus movimientos.',
+    bide: 'Aguanta dos turnos y después devuelve el doble del daño recibido.',
+    'metal-burst': 'Devuelve 1,5 veces el daño recibido en el turno.',
+};
 
 const levels = (n) => (Math.abs(n) === 1 ? '1 nivel' : `${Math.abs(n)} niveles`);
 const chanceText = (chance, always) => (always || !chance || chance >= 100 ? '' : ` (${chance} %)`);
@@ -58,6 +82,8 @@ export const describeEffects = (m) => {
     if (m.priority > 0) lines.push(`Ataca antes que los demás (prioridad +${m.priority}).`);
     if (m.priority < 0) lines.push(`Ataca después que los demás (prioridad ${m.priority}).`);
     if (FIXED[m.name]) lines.push(FIXED[m.name]);
+    if (OWN_EFFECT[m.name]) lines.push(OWN_EFFECT[m.name]);
+    if (hasVariablePower(m)) lines.push(VARIABLE[m.name] || 'Potencia 60.');
     if (m.category === 'ohko') lines.push('Si acierta, debilita al rival de un golpe (falla contra los de más nivel).');
     if (m.minHits && m.maxHits) lines.push(m.minHits === m.maxHits ? `Golpea ${m.minHits} veces.` : `Golpea de ${m.minHits} a ${m.maxHits} veces.`);
     if (CHARGE_MOVES[m.name]) {
@@ -133,6 +159,7 @@ export const moveInfo = async (name) => {
         type: m.type,
         damageClass: m.damageClass,
         power: m.power || null,
+        variablePower: hasVariablePower(m),
         accuracy: m.accuracy,
         pp: m.pp,
         priority: m.priority,

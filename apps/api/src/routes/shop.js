@@ -1,5 +1,9 @@
 import { Router } from 'express';
-import { shopCatalog, itemCatalog, buy, useItemOutsideBattle } from '../items.js';
+import { shopCatalog, itemCatalog, buy, useItemOutsideBattle, relearnableMoves } from '../items.js';
+import Pokemon from '../models/pokemon.js';
+import Move from '../models/templates/move.js';
+import { getMoveData } from '../controllers/pokemon/moveController.js';
+import HttpError from '../utils/httpError.js';
 import { getUserOr404 } from '../controllers/guards.js';
 import { assertNoActiveBattle } from '../battle/service.js';
 
@@ -36,7 +40,26 @@ bagRouter.get('/', async (req, res) => {
 bagRouter.post('/use', async (req, res) => {
     await assertNoActiveBattle(req.user.username);
     const user = await getUserOr404(req.user.username);
-    const result = await useItemOutsideBattle(user, req.body.item, req.body.pokemonId);
+    const result = await useItemOutsideBattle(user, req.body.item, req.body.pokemonId, { move: req.body.move, forget: req.body.forget });
     res.json({ ...result, bag: bagOf(user) });
+});
+
+/** Movimientos que un pokemon puede recordar con la Escama corazón (con su nombre y tipo). */
+bagRouter.get('/relearn/:pokemonId', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const pokemon = await Pokemon.findById(req.params.pokemonId).catch(() => null);
+    if (!pokemon || String(pokemon.owner) !== String(user._id)) throw new HttpError(404, 'Pokemon no encontrado');
+    const options = relearnableMoves(pokemon);
+    const docs = await Move.find({ name: { $in: options.map((m) => m.name) } });
+    const byName = new Map(docs.map((d) => [d.name, d]));
+    // Los que aún no están en la BD se descargan (una vez) para tener su nombre y tipo
+    for (const m of options.filter((o) => !byName.has(o.name))) {
+        const doc = await getMoveData({ name: m.name });
+        if (doc) byName.set(m.name, await Move.findById(doc._id));
+    }
+    res.json(options.map((m) => {
+        const doc = byName.get(m.name);
+        return { ...m, label: doc?.names?.find((n) => n.language?.name === 'es')?.name || m.name, type: doc?.type?.name || null };
+    }));
 });
 

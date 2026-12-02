@@ -43,6 +43,18 @@ if (withoutMeta.length > 0) {
     for (const move of withoutMeta) await backfillMeta(move);
 }
 
+// Peso y altura de las especies descargadas antes de guardarlos (Patada baja, Hierba lazo...)
+const PokemonTemplate = (await import('../src/models/templates/pokemon.js')).default;
+const { fetchData } = await import('../src/controllers/pokemon/utils.js');
+const withoutWeight = await PokemonTemplate.find({ weight: { $exists: false } }, { id: 1, name: 1 }).lean();
+if (withoutWeight.length > 0) {
+    console.log(`Peso de ${withoutWeight.length} especies...`);
+    for (const t of withoutWeight) {
+        const [error, data] = await fetchData(`https://pokeapi.co/api/v2/pokemon/${t.id || t.name}`);
+        if (!error && data?.weight) await PokemonTemplate.updateOne({ _id: t._id }, { $set: { weight: data.weight, height: data.height } });
+    }
+}
+
 // Las zonas de zones.json son de la 1ª generación; las nuevas se crean desde el panel
 const zones = JSON.parse(await readFile(new URL('../zones.json', import.meta.url)));
 for (const zone of zones) {
@@ -51,6 +63,14 @@ for (const zone of zones) {
         console.log(`Zona creada: ${zone.name}`);
     }
 }
+
+// Contenido de la 1ª generación: descripciones, entrenadores, gimnasios y Liga (sin pisar lo que haya)
+const { applyContent } = await import('../src/content.js');
+const { GEN1_ZONES, GEN1_LEAGUE } = await import('../content/gen1.js');
+console.log('Contenido de la 1ª generación...');
+const summary = await applyContent({ zones: GEN1_ZONES, league: GEN1_LEAGUE, generation: 1 }, (m) => console.log(m));
+console.log(`  Zonas creadas: ${summary.zonesCreated}, completadas: ${summary.zonesFilled}, gimnasios creados: ${summary.gymsCreated}${summary.league ? ', Liga creada' : ''}`);
+for (const skipped of summary.gymsSkipped) console.log(`  Sin cambios en el gimnasio de ${skipped}`);
 
 console.log('Listo.');
 await mongoose.disconnect();

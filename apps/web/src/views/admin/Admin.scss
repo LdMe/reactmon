@@ -1833,3 +1833,28 @@ span.admin-row__main {
 }
 
 .admin-row__main .pack-art.xs { flex-shrink: 0; }
+
+/* Objetos de premio de un gimnasio */
+.reward-list {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  input {
+    width: 80px;
+  }
+}

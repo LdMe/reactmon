@@ -1,3 +1,4 @@
+import { typeLabel } from "../components/types/Type";
 /**
  * Eventos de combate que devuelve el servidor (contra la máquina y PvP):
  * texto para el jugador, animaciones y reproducción paso a paso.
@@ -90,6 +91,7 @@ export const describeEvent = (raw) => {
             if (e.missed) return `${text} ¡Pero falla!`;
             if (e.noEffect) return `${text} No tiene ningún efecto.`;
             if (e.ohko) return `${text} ¡Fulminado!`;
+            if (e.magnitude) text += ` ¡Magnitud ${e.magnitude}!`;
             if (e.critical) text += " ¡Golpe crítico!";
             if (e.effectiveness === 0) text += " No afecta al rival...";
             else if (e.effectiveness > 1) text += " ¡Es muy eficaz!";
@@ -98,6 +100,11 @@ export const describeEvent = (raw) => {
             return text;
         }
         case "faint": return `${e.pokemon} se ha debilitado.`;
+        case "learn": return `¡${cap(e.pokemon)} ha aprendido ${e.move}!` + (e.forgot ? ` (ha olvidado ${e.forgot})` : "");
+        case "calls": return `${e.pokemon} usa ${e.move}... ¡y sale ${e.called}!`;
+        case "mimic": return `¡${e.pokemon} ha copiado ${e.copied}!`;
+        case "conversion": return `¡${e.pokemon} ahora es de tipo ${typeLabel(e.newType)}!`;
+        case "bide": return e.phase === "start" ? `¡${e.pokemon} está aguantando!` : e.phase === "store" ? `${e.pokemon} sigue aguantando...` : `¡${e.pokemon} devuelve el daño!`;
         case "status": return `¡${e.pokemon} está ${STATUS_NAMES[e.status]?.label || e.status}!`;
         case "stat": return describeStat(e);
         case "cant-move":
@@ -153,6 +160,10 @@ export const describeEvent = (raw) => {
             return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS.`;
         case "money": return e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
         case "badge": return `¡Has conseguido la medalla del gimnasio ${e.gym}!`;
+        case "max-level": return `¡Tu nivel máximo sube de ${e.from} a ${e.to}!`;
+        case "reward-item": return `¡Premio: ${e.quantity > 1 ? `${e.quantity} × ` : ""}${e.name}!`;
+        case "reward-pokemon": return `¡Te regalan un ${cap(e.name)} de nivel ${e.level}!${e.where === "pc" ? " Lo tienes en el PC." : ""}`;
+        case "leader-says": return `${e.leader}: «${e.text}»`;
         case "mission": return `¡Misión completada: ${e.title}!`;
         case "pack": return `¡Consigues un ${e.name}! Ábrelo en la mochila.`;
         case "escaped": return `${e.pokemon} se ha escapado.`;

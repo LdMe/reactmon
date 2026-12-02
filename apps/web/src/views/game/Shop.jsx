@@ -9,6 +9,7 @@ import "./Game.css";
 const CATEGORIES = [
     { key: "heal", label: "Curación", kinds: ["heal", "revive", "pp", "cure"] },
     { key: "ball", label: "Balls", kinds: ["ball"] },
+    { key: "moves", label: "MT", kinds: ["tm", "hm", "reminder"] },
     { key: "other", label: "Evolución y más", kinds: null },
 ];
 const categoryOf = (item) => (CATEGORIES.find((c) => c.kinds?.includes(item.kind)) || CATEGORIES.at(-1)).key;

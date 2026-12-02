@@ -5,7 +5,8 @@ export const getShop = () => fetchData("/api/shop", "get");
 export const getItems = () => fetchData("/api/shop/items", "get");
 export const buyItem = (item, quantity) => fetchData("/api/shop/buy", "post", { item, quantity });
 export const getBag = () => fetchData("/api/bag", "get");
-export const applyItem = (item, pokemonId) => fetchData("/api/bag/use", "post", { item, pokemonId });
+export const applyItem = (item, pokemonId, extra = {}) => fetchData("/api/bag/use", "post", { item, pokemonId, ...extra });
+export const getRelearnMoves = (pokemonId) => fetchData(`/api/bag/relearn/${pokemonId}`, "get");
 export const getLeaderboard = () => fetchData("/api/leaderboard", "get");
 
 // Misiones diarias

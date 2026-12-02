@@ -2,7 +2,7 @@ import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
 import { getSettings } from '../settings.js';
 import { activeEvents, eventMultiplierSync } from '../events.js';
 import { trackMissions, happeningsFromEvents } from '../missions.js';
-import { givePack, findPackType, packSources } from '../packs.js';
+import { givePack, findPackType, packSources, giveNewPokemon } from '../packs.js';
 import { advanceEggs } from '../daycare.js';
 import Zone from '../models/templates/zone.js';
 import SpeciesTemplate from '../models/templates/species.js';
@@ -15,10 +15,10 @@ import pokemonController from '../controllers/pokemon/pokemonController.js';
 import zoneController from '../controllers/pokemon/zoneController.js';
 import userController from '../controllers/userController.js';
 import { resolveTurn, chooseEnemyMove, pickPlayerMove, isLocked } from './engine.js';
-import { toCombatant, loadPokemons, ppKey } from './snapshot.js';
+import { toCombatant, loadPokemons, ppKey, metronomePoolFor } from './snapshot.js';
 import { gainXp, xpReward } from './experience.js';
 import {
-    getItem, consume, applyHealingItem, moneyForKo, moneyForGym, statusCaptureBonus,
+    getItem, consume, applyHealingItem, moneyForKo, moneyForGym, statusCaptureBonus, addItems, countOf, MAX_ITEM_STACK,
 } from '../items.js';
 
 const MAX_TEAM = 6;
@@ -124,6 +124,25 @@ const awardPack = async (user, key, events) => {
     events.push({ type: 'pack', pack: key, name: pack.name, tier: pack.tier, color: pack.color });
 };
 
+/** Premios propios de un gimnasio la primera vez que se gana (ver models/gym.js). */
+const giveGymRewards = async (user, gym, events) => {
+    const rewards = gym.rewards || {};
+    for (const { item, quantity } of rewards.items || []) {
+        const qty = Math.max(1, quantity || 1);
+        let catalog;
+        try { catalog = getItem(item); } catch { continue; }
+        const room = Math.max(0, MAX_ITEM_STACK - countOf(user, item));
+        if (room > 0) addItems(user, item, Math.min(room, qty));
+        events.push({ type: 'reward-item', item, name: catalog.name, quantity: qty });
+    }
+    if (rewards.pokemon?.species) {
+        const level = rewards.pokemon.level || gym.maxLevel || 10;
+        const given = await giveNewPokemon(user, rewards.pokemon.species, level);
+        if (given) events.push({ type: 'reward-pokemon', ...given });
+    }
+    if (rewards.pack) await awardPack(user, rewards.pack, events);
+};
+
 const generateWild = async (user, team) => {
     const zone = await Zone.findOne({ name: user.zone }, { wildLevel: 1 }).lean();
     const level = wildLevelFor(zone, team);
@@ -199,7 +218,8 @@ const serialize = async (battle, user) => {
     let gym = null;
     if (battle.kind === 'gym' || battle.kind === 'league') {
         const gymDoc = await Gym.findById(battle.gym);
-        gym = { _id: battle.gym, name: gymDoc?.name, trainers: gymDoc?.trainers?.length || 0, rematch: battle.levelBoost > 0, league: battle.kind === 'league' };
+        gym = { _id: battle.gym, name: gymDoc?.name, trainers: gymDoc?.trainers?.length || 0, rematch: battle.levelBoost > 0, league: battle.kind === 'league',
+            leader: gymDoc?.leader || '', intro: battle.turn === 0 && battle.trainerIndex === 0 ? gymDoc?.dialogue?.before || '' : '' };
     }
     return {
         _id: battle._id,
@@ -435,21 +455,37 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         if (gym && battle.kind === 'league') {
             const bonus = moneyForGym(gym.maxLevel) * 2;
             user.money = (user.money || 0) + bonus;
+            const firstTitle = !(user.championships > 0);
             user.championships = (user.championships || 0) + 1;
+            // La Liga solo sube el nivel máximo y da sus premios si se configuran (abre la siguiente generación)
+            if (firstTitle) {
+                const before = user.maxLevel;
+                const levelBonus = gym.rewards?.levelBonus || 0;
+                if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, (gym.maxLevel || 0) + levelBonus));
+                if (user.maxLevel > before) events.push({ type: 'max-level', from: before, to: user.maxLevel });
+                await giveGymRewards(user, gym, events);
+            }
+            if (gym.dialogue?.after) events.push({ type: 'leader-says', leader: gym.leader || gym.name, text: gym.dialogue.after });
             const team = await loadPokemons(user.pokemons);
             user.hallOfFame = [...(user.hallOfFame || []), { date: new Date(), team: team.map((p) => ({ name: p.name, level: p.level, id: p.id })) }];
             events.push({ type: 'money', amount: bonus, total: user.money, gym: true });
             events.push({ type: 'champion', times: user.championships });
             await awardPack(user, packSources().league, events);
         } else if (gym) {
-            user.maxLevel = Math.min(100, Math.max(user.maxLevel, (gym.maxLevel || 0) + getSettings().gymLevelBonus));
+            const levelBonus = gym.rewards?.levelBonus ?? getSettings().gymLevelBonus;
+            const before = user.maxLevel;
+            if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, (gym.maxLevel || 0) + levelBonus));
             const bonus = moneyForGym(gym.maxLevel + (battle.levelBoost || 0));
             user.money = (user.money || 0) + bonus;
             events.push({ type: 'money', amount: bonus, total: user.money, gym: true });
-            if (!user.badges.some((b) => sameId(b.gym, gym._id))) {
+            const firstWin = !user.badges.some((b) => sameId(b.gym, gym._id));
+            if (firstWin) {
                 user.badges.push({ gym: gym._id, name: gym.name, zone: user.zone });
                 events.push({ type: 'badge', gym: gym.name });
+                if (user.maxLevel > before) events.push({ type: 'max-level', from: before, to: user.maxLevel });
+                await giveGymRewards(user, gym, events);
             }
+            if (gym.dialogue?.after) events.push({ type: 'leader-says', leader: gym.leader || gym.name, text: gym.dialogue.after });
             await awardPack(user, packSources().gym, events);
         }
     }
@@ -576,7 +612,8 @@ export const act = async (username, battleId, action = {}) => {
         const player = combatantOf(battle, active);
         const foe = combatantOf(battle, enemy);
         const enemyMove = chooseEnemyMove(foe, player, rng, { smart: battle.kind !== 'wild' });
-        const result = resolveTurn({ player, enemy: foe, playerMove, enemyMove, rng, field: battle.field, allowFlee: battle.kind === 'wild' });
+        const metronomePool = await metronomePoolFor(player, foe);
+        const result = resolveTurn({ player, enemy: foe, playerMove, enemyMove, rng, field: battle.field, allowFlee: battle.kind === 'wild', metronomePool });
         events.push(...result.events);
         savePp(battle, result.player);
         savePp(battle, result.enemy);

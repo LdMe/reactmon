@@ -122,6 +122,11 @@
   .forget-row__main .type__name { display: none; } /* el color del borde ya dice el tipo */
 }
 
+.forget-row__action.learn {
+  background: #dcfce7;
+  color: #166534;
+}
+
 /* Primer toque en "Olvidar": la fila se marca y pide un segundo toque para confirmar */
 .forget-row.armed .forget-row__main {
   background: #fef3c7;

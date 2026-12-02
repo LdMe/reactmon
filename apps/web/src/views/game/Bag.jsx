@@ -9,6 +9,12 @@ import ItemIcon from "./ItemIcon";
 import StatGains from "../../components/pokemon/StatGains";
 import "./Game.css";
 import Sprite from "../../components/pokemon/Sprite";
+import LearnMoveModal from "../../components/pokemon/LearnMoveModal";
+
+const LEARN_KINDS = ["tm", "hm", "reminder"];
+/** ¿Puede aprender el movimiento de la MT/MO? (lo aprende de alguna forma y no lo sabe ya) */
+const canLearn = (p, move) => !(p.activeMoves || []).some((m) => m?.name === move)
+    && (p.moves || []).some((m) => (m.name ?? m.move?.name) === move);
 
 /** "PP 40/75": los que quedan y los máximos sumando todos los movimientos. */
 const ppSummary = (p) => {
@@ -26,6 +32,7 @@ const Bag = ({ onFinish }) => {
     const [selected, setSelected] = useState(null);
     const [message, setMessage] = useState(null);
     const [gains, setGains] = useState(null); // subida de estadísticas tras un caramelo
+    const [learning, setLearning] = useState(null); // { key, item, pokemon }: MT, MO o Escama corazón
 
     const [packs, setPacks] = useState([]);
     useEffect(() => {
@@ -34,12 +41,14 @@ const Bag = ({ onFinish }) => {
         getItems().then((data) => !data.error && setCatalog(Object.fromEntries(data.map((i) => [i.key, i]))));
     }, []);
 
-    const handleUse = async (key, pokemon) => {
-        const data = await applyItem(key, pokemon._id);
+    const handleUse = async (key, pokemon, extra = {}) => {
+        const data = await applyItem(key, pokemon._id, extra);
         if (data.error) {
+            if (learning) return data.error;
             setMessage({ type: "error", text: data.error });
             return;
         }
+        setLearning(null);
         setBag(data.bag);
         setSelected(null);
         const event = data.event;
@@ -65,6 +74,7 @@ const Bag = ({ onFinish }) => {
         if (item.kind === "pp") return (p.activeMoves || []).some((m) => (p.movePp?.[m.name] ?? m.pp) < m.pp);
         if (item.kind === "cure") return p.hp > 0 && p.status;
         if (item.kind === "revive") return p.hp === 0;
+        if (item.kind === "tm" || item.kind === "hm") return canLearn(p, item.move);
         return true;
     });
 
@@ -107,12 +117,12 @@ const Bag = ({ onFinish }) => {
                                 : <small className="muted">Se usan en combate, al capturar.</small>}
                             {selected === key &&
                                 <div className="target-list">
-                                    {targets.length === 0 && <span className="muted">No tendría efecto en ningún pokemon.</span>}
+                                    {targets.length === 0 && <span className="muted">{LEARN_KINDS.includes(item.kind) ? "Ningún pokemon de tu equipo puede aprenderlo." : "No tendría efecto en ningún pokemon."}</span>}
                                     {targets.map((pokemon) => (
-                                        <button key={pokemon._id} className="target" onClick={() => handleUse(key, pokemon)}>
+                                        <button key={pokemon._id} className="target" onClick={() => (LEARN_KINDS.includes(item.kind) ? setLearning({ key, item, pokemon }) : handleUse(key, pokemon))}>
                                             <Sprite pokemon={pokemon} />
                                             <span>{pokemon.name}</span>
-                                            <small>{item.kind === "pp" ? ppSummary(pokemon) : `${pokemon.hp}/${pokemon.maxHp}`}</small>
+                                            <small>{item.kind === "pp" ? ppSummary(pokemon) : LEARN_KINDS.includes(item.kind) ? `Nv. ${pokemon.level}` : `${pokemon.hp}/${pokemon.maxHp}`}</small>
                                         </button>
                                     ))}
                                 </div>
@@ -121,6 +131,10 @@ const Bag = ({ onFinish }) => {
                     );
                 })}
             </ul>
+            {learning &&
+                <LearnMoveModal item={learning.item} pokemon={learning.pokemon} onClose={() => setLearning(null)}
+                    onConfirm={(move, forget) => handleUse(learning.key, learning.pokemon, { move, forget })} />
+            }
             <section className="pokemon-buttons button-footer">
                 <button onClick={() => onFinish("shop")}>Tienda</button>
                 <button onClick={() => onFinish("map")}>Volver</button>

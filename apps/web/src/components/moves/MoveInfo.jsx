@@ -51,7 +51,7 @@ export const MoveCard = ({ name, label, compact = false, ppLeft = null }) => {
                 <span className={"chip class-" + info.damageClass}>{damageClassLabel(info.damageClass)}</span>
             </header>
             <dl className="move-card__stats">
-                <div><dt>Potencia</dt><dd>{status || !info.power ? "—" : info.power}</dd></div>
+                <div><dt>Potencia</dt><dd>{info.variablePower ? "Variable" : status || !info.power ? "—" : info.power}</dd></div>
                 <div><dt>Precisión</dt><dd>{info.accuracy ? `${info.accuracy} %` : "Siempre"}</dd></div>
                 <div><dt>PP</dt><dd>{ppLeft !== null ? `${ppLeft}/${info.pp}` : info.pp}</dd></div>
                 {info.priority !== 0 && <div><dt>Prioridad</dt><dd>{info.priority > 0 ? `+${info.priority}` : info.priority}</dd></div>}

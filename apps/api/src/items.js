@@ -6,6 +6,8 @@ import pokemonController from './controllers/pokemon/pokemonController.js';
 import evolutionController from './controllers/pokemon/evolutionController.js';
 import { gainXp, xpToNext } from './battle/experience.js';
 import { trackMissions, happeningsFromEvents } from './missions.js';
+import { getMoveData } from './controllers/pokemon/moveController.js';
+
 
 /**
  * Catálogo de objetos. `kind`:
@@ -15,12 +17,47 @@ import { trackMissions, happeningsFromEvents } from './missions.js';
  *   level   sube `levels` niveles (fuera de combate, sin pasar del nivel máximo del entrenador)
  *   pp      devuelve `amount` PP a cada movimiento (0 = todos)
  *   ball    para capturar; `multiplier` sobre la probabilidad
+ *   tm      MT: enseña `move` a un pokemon que pueda aprenderlo y se gasta
+ *   hm      MO: como una MT, pero no se gasta
+ *   reminder  Escama corazón: recuerda un movimiento que el pokemon aprendía a su nivel o antes; se gasta
  *   evolve  hace evolucionar a los pokemon que evolucionan con ese objeto. `trigger`:
  *           (ninguno)   piedras: evolución "use-item" con ese objeto
  *           trade       Cable de enlace: evolución por intercambio sin objeto
  *           trade-item  evolución por intercambio llevando ese objeto (Roca del rey...)
  *           friendship  Campana alivio: evolución por amistad (Eevee: Espeon de día, Umbreon de noche)
  */
+/**
+ * MT y MO: [movimiento, nombre, precio]. Precio null = no se vende (solo como premio de gimnasio o sobre).
+ * Las MT se gastan al usarlas; las MO no.
+ */
+const TMS = [
+    ['toxic', 'Tóxico', 3000], ['thunder-wave', 'Onda trueno', 2000], ['protect', 'Protección', 3000],
+    ['double-team', 'Doble equipo', 2000], ['rest', 'Descanso', 3000], ['dig', 'Excavar', 3000],
+    ['water-pulse', 'Hidropulso', 3000], ['bullet-seed', 'Semilladora', 3000], ['aerial-ace', 'Golpe aéreo', 3000],
+    ['brick-break', 'Demolición', 4000], ['rock-slide', 'Avalancha', 4000], ['iron-tail', 'Cola férrea', 4000],
+    ['return', 'Retribución', 4000], ['body-slam', 'Golpe cuerpo', 4000],
+    ['thunderbolt', 'Rayo', null], ['ice-beam', 'Rayo hielo', null], ['flamethrower', 'Lanzallamas', null],
+    ['psychic', 'Psíquico', null], ['earthquake', 'Terremoto', null], ['shadow-ball', 'Bola sombra', null],
+    ['sludge-bomb', 'Bomba lodo', null], ['solar-beam', 'Rayo solar', null], ['hyper-beam', 'Hiperrayo', null],
+];
+const HMS = [
+    ['cut', 'Corte'], ['fly', 'Vuelo'], ['surf', 'Surf'], ['strength', 'Fuerza'], ['flash', 'Destello'],
+    ['rock-smash', 'Golpe roca'], ['waterfall', 'Cascada'],
+];
+// Tipo de cada movimiento, solo para el icono de la MT/MO (sprites tm-<tipo> de PokeAPI)
+const MACHINE_TYPES = {"toxic": "poison", "thunder-wave": "electric", "protect": "normal", "double-team": "normal", "rest": "psychic", "dig": "ground", "water-pulse": "water", "bullet-seed": "grass", "aerial-ace": "flying", "brick-break": "fighting", "rock-slide": "rock", "iron-tail": "steel", "return": "normal", "body-slam": "normal", "thunderbolt": "electric", "ice-beam": "ice", "flamethrower": "fire", "psychic": "psychic", "earthquake": "ground", "shadow-ball": "ghost", "sludge-bomb": "poison", "solar-beam": "grass", "hyper-beam": "normal", "cut": "normal", "fly": "flying", "surf": "water", "strength": "normal", "flash": "normal", "rock-smash": "fighting", "waterfall": "water"};
+const machines = () => Object.fromEntries([
+    ...TMS.map(([move, label, price]) => [`tm-${move}`, {
+        name: `MT ${label}`, price: price ?? 10000, kind: 'tm', move, icon: `tm-${MACHINE_TYPES[move] || 'normal'}`, ...(price ? {} : { notForSale: true }),
+        description: `Enseña ${label} a un pokemon que pueda aprenderlo. Se gasta al usarla.`,
+    }]),
+    ...HMS.map(([move, label]) => [`hm-${move}`, {
+        name: `MO ${label}`, price: 10000, kind: 'hm', move, notForSale: true, icon: `hm-${MACHINE_TYPES[move] || 'normal'}`,
+        description: `Enseña ${label} a un pokemon que pueda aprenderlo. No se gasta.`,
+    }]),
+]);
+export const MACHINE_KINDS = ['tm', 'hm'];
+
 export const ITEMS = {
     'potion': { name: 'Poción', price: 200, kind: 'heal', amount: 20, description: 'Cura 20 PS.' },
     'super-potion': { name: 'Superpoción', price: 600, kind: 'heal', amount: 60, description: 'Cura 60 PS.' },
@@ -37,6 +74,7 @@ export const ITEMS = {
     'poke-ball': { name: 'Poké Ball', price: 200, kind: 'ball', multiplier: 1, description: 'Para capturar pokemon salvajes.' },
     'great-ball': { name: 'Super Ball', price: 600, kind: 'ball', multiplier: 1.5, description: 'Captura mejor que una Poké Ball.' },
     'ultra-ball': { name: 'Ultra Ball', price: 1200, kind: 'ball', multiplier: 2, description: 'Captura mucho mejor que una Poké Ball.' },
+    'heart-scale': { name: 'Escama corazón', price: 2000, kind: 'reminder', description: 'Recuerda a un pokemon un movimiento que podía aprender a su nivel o antes. Se gasta al usarla.' },
     'fire-stone': { name: 'Piedra fuego', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon.' },
     'water-stone': { name: 'Piedra agua', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon.' },
     'thunder-stone': { name: 'Piedra trueno', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon.' },
@@ -52,6 +90,7 @@ export const ITEMS = {
     'deep-sea-tooth': { name: 'Diente marino', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Clamperl evoluciona en Huntail por intercambio con él.' },
     'deep-sea-scale': { name: 'Escama marina', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Clamperl evoluciona en Gorebyss por intercambio con ella.' },
     'prism-scale': { name: 'Escama bella', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Feebas evoluciona en Milotic con ella.' },
+    ...machines(),
 };
 
 export const MAX_ITEM_STACK = 99;
@@ -156,7 +195,7 @@ export const shopEntry = (key) => {
     }
     const item = getItem(key);
     const custom = getSettings().shop?.[key];
-    return { price: custom?.price ?? item.price, enabled: custom?.enabled ?? true };
+    return { price: custom?.price ?? item.price, enabled: custom?.enabled ?? !item.notForSale };
 };
 
 /** Todos los objetos con su precio actual, si están a la venta y su icono (mochila, combate, panel). */
@@ -269,10 +308,59 @@ export const applyHealingItem = (pokemon, key) => {
     throw new HttpError(400, `${item.name} no se usa así`);
 };
 
+/** Nombre del movimiento en castellano (o el de PokeAPI). */
+const getName = (move) => move?.names?.find((n) => n.language?.name === 'es')?.name || move?.name;
+
+/** ¿Puede aprender el movimiento con una MT/MO? (lo aprende por algún método en algún juego y no lo sabe ya) */
+export const canLearnMachine = (pokemon, moveName) => {
+    const known = (pokemon.activeMoves || []).some((m) => (m?.name ?? null) === moveName);
+    return !known && (pokemon.moves || []).some((m) => (m.name ?? m.move?.name) === moveName);
+};
+
+/**
+ * Movimientos que la Escama corazón le puede hacer recordar: los que aprende subiendo de nivel
+ * hasta su nivel actual y no sabe ahora. [{ name, level }]
+ */
+export const relearnableMoves = (pokemon) => {
+    const known = new Set((pokemon.activeMoves || []).map((m) => m?.name).filter(Boolean));
+    const seen = new Set();
+    return (pokemon.moves || [])
+        .map((m) => ({ name: m.name ?? m.move?.name, level: m.level ?? m.version_group_details?.[0]?.level_learned_at ?? 0, method: m.method ?? m.version_group_details?.[0]?.move_learn_method?.name }))
+        .filter((m) => m.name && m.method === 'level-up' && m.level <= pokemon.level && !known.has(m.name) && !seen.has(m.name) && seen.add(m.name))
+        .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+};
+
+/**
+ * Enseña un movimiento: con menos de cuatro se añade; con cuatro hay que decir cuál olvida (`forget`).
+ * Devuelve { label, forgot }. No guarda el usuario.
+ */
+const teachMove = async (pokemon, name, forget) => {
+    const moveData = await getMoveData({ name });
+    if (!moveData) throw new HttpError(503, 'No se ha podido cargar el movimiento');
+    await pokemon.populate('activeMoves');
+    const current = pokemon.activeMoves.filter(Boolean);
+    if (current.some((m) => m.name === name)) throw new HttpError(409, `${pokemon.name} ya sabe ese movimiento`);
+    let forgot = null;
+    const ids = current.map((m) => m._id);
+    if (current.length < 4) {
+        ids.push(moveData._id);
+    } else {
+        const index = current.findIndex((m) => m.name === forget);
+        if (index === -1) throw new HttpError(409, 'Elige qué movimiento olvida');
+        forgot = getName(current[index]);
+        ids[index] = moveData._id;
+        pokemon.movePp?.delete?.(current[index].name);
+    }
+    pokemon.activeMoves = ids;
+    pokemon.pendingMoves = (pokemon.pendingMoves || []).filter((m) => m !== name);
+    await pokemon.save();
+    return { label: getName(moveData), forgot };
+};
+
 /**
  * Usa un objeto fuera de combate sobre un pokemon del usuario: curación o evolución.
  */
-export const useItemOutsideBattle = async (user, key, pokemonId) => {
+export const useItemOutsideBattle = async (user, key, pokemonId, { move = null, forget = null } = {}) => {
     const item = getItem(key);
     if (item.kind === 'ball') throw new HttpError(400, 'Las Poké Balls se usan en combate');
     if (countOf(user, key) <= 0) throw new HttpError(409, `No te quedan ${item.name}`);
@@ -280,7 +368,22 @@ export const useItemOutsideBattle = async (user, key, pokemonId) => {
     if (!pokemon || String(pokemon.owner) !== String(user._id)) throw new HttpError(404, 'Pokemon no encontrado');
 
     let event;
-    if (item.kind === 'level') {
+    if (MACHINE_KINDS.includes(item.kind) || item.kind === 'reminder') {
+        const name = item.kind === 'reminder' ? String(move || '') : item.move;
+        if (item.kind === 'reminder') {
+            const options = relearnableMoves(pokemon);
+            if (!options.some((m) => m.name === name)) throw new HttpError(409, `${pokemon.name} no puede recordar ese movimiento`);
+        } else if (!canLearnMachine(pokemon, item.move)) {
+            throw new HttpError(409, `${pokemon.name} no puede aprender ${item.name.replace(/^M[TO] /, '')}`);
+        }
+        const learned = await teachMove(pokemon, name, forget);
+        event = { type: 'learn', item: key, itemName: item.name, pokemon: pokemon.name, move: learned.label, forgot: learned.forgot };
+        if (item.kind === 'hm') {
+            // Las MO no se gastan
+            await user.save();
+            return { event, pokemon: await Pokemon.findById(pokemon._id) };
+        }
+    } else if (item.kind === 'level') {
         // Experiencia justa para subir `levels` niveles (sin pasar del máximo del entrenador)
         const cap = Math.min(100, user.maxLevel ?? 100);
         if (pokemon.level >= cap) throw new HttpError(409, `${pokemon.name} ya está en tu nivel máximo`);

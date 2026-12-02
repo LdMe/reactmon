@@ -42,6 +42,23 @@ const gymSchema = new Schema({
         },
     ],
     maxLevel: Number,
+    /** Líder (nombre) y lo que dice antes y después del combate */
+    leader: { type: String, default: '' },
+    dialogue: {
+        before: { type: String, default: '' },
+        after: { type: String, default: '' },
+    },
+    /**
+     * Premios al ganarlo por primera vez (además de la medalla y el dinero de siempre):
+     * levelBonus: cuánto sube el nivel máximo sobre el del gimnasio (null = el de Ajustes; 0 = no sube);
+     * items: objetos [{ item, quantity }]; pokemon: un pokemon de regalo { species, level }; pack: un sobre.
+     */
+    rewards: {
+        levelBonus: { type: Number, default: null },
+        items: { type: [{ _id: false, item: String, quantity: Number }], default: [] },
+        pokemon: { species: { type: String, default: '' }, level: { type: Number, default: 0 } },
+        pack: { type: String, default: '' },
+    },
     /** Liga Pokémon: sin zona; se entra con las medallas necesarias (ver Ajustes) */
     league: { type: Boolean, default: false },
     zone: {

@@ -36,9 +36,12 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
             }
             apply(data.battle);
             const enemy = data.battle.enemy;
+            // Gimnasio: lo que dice el líder al empezar, antes de que salga el primer pokemon
+            const gym = data.battle.gym;
+            const intro = !data.resumed && gym?.intro ? `${gym.leader || gym.name}: «${gym.intro}» ` : "";
             setMessage(data.resumed
                 ? "Continúas el combate."
-                : kind === "wild" ? `¡Un ${cap(enemy.name)} salvaje${enemy.shiny ? " ¡y es shiny!" : "!"}` : `${data.battle.trainer?.name || "El entrenador"} saca a ${cap(enemy.name)}.`);
+                : kind === "wild" ? `¡Un ${cap(enemy.name)} salvaje${enemy.shiny ? " ¡y es shiny!" : "!"}` : `${intro}${data.battle.trainer?.name || "El entrenador"} saca a ${cap(enemy.name)}.`);
             setBusy(false);
         });
         return () => { cancelled = true; };

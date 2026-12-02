@@ -39,6 +39,8 @@ const pokemonSchema = new Schema({
     evolutions: Array,
     stats: Array,
     shiny: Boolean,
+    // Peso de PokeAPI en hectogramos (Patada baja, Hierba lazo...). Los antiguos lo toman de la plantilla
+    weight: Number,
     species: Object,
     owner: {
         type: Schema.Types.ObjectId,

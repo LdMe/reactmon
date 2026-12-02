@@ -17,6 +17,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY src ./src
 COPY scripts ./scripts
 COPY zones.json ./
+COPY content ./content
 # Carpeta de imágenes subidas (volumen en docker-compose.prod.yml): del usuario node para poder escribir
 RUN mkdir -p /app/uploads && chown node:node /app/uploads
 USER node

@@ -16,6 +16,7 @@ import Type from "../models/templates/type.js";
 import PokemonTemplate from "../models/templates/pokemon.js";
 import HttpError from "../utils/httpError.js";
 import { allItems, MAX_ITEM_STACK } from "../items.js";
+import { findPackType } from "../packs.js";
 import { getSettings, updateSettings } from "../settings.js";
 import userController from "./userController.js";
 import pokemonController from "./pokemon/pokemonController.js";
@@ -360,6 +361,7 @@ const zoneView = (zone, habitatSpecies, usersByZone, spawn = []) => ({
     order: zone.order || 0,
     requiredLevel: zone.requiredLevel ?? null,
     requiredBadges: zone.requiredBadges || 0,
+    requiredChampion: Boolean(zone.requiredChampion),
     wildLevel: { min: zone.wildLevel?.min ?? null, max: zone.wildLevel?.max ?? null },
     species: (zone.pokemon_species || []).map((p) => p?.name ?? p),
     generations: zoneGenerations(zone),
@@ -487,6 +489,7 @@ const zoneData = async (body, current = null) => {
         order: int(body.order ?? current?.order ?? 0, "El orden", 0, 999),
         requiredLevel: optionalInt(body.requiredLevel !== undefined ? body.requiredLevel : current?.requiredLevel, "Nivel necesario", 1, 100),
         requiredBadges: int(body.requiredBadges ?? current?.requiredBadges ?? 0, "Medallas necesarias", 0, 50),
+        requiredChampion: Boolean(body.requiredChampion ?? current?.requiredChampion ?? false),
         wildLevel: { min, max },
         pokemon_species: names,
         generations,
@@ -555,6 +558,14 @@ const gymView = (gym, zonesByGym) => ({
     league: Boolean(gym.league),
     types: (gym.types || []).map((t) => t?.name ?? t).filter(Boolean),
     zone: zonesByGym.get(String(gym._id)) || null,
+    leader: gym.leader || "",
+    dialogue: { before: gym.dialogue?.before || "", after: gym.dialogue?.after || "" },
+    rewards: {
+        levelBonus: gym.rewards?.levelBonus ?? null,
+        items: (gym.rewards?.items || []).map((i) => ({ item: i.item, quantity: i.quantity || 1 })),
+        pokemon: { species: gym.rewards?.pokemon?.species || "", level: gym.rewards?.pokemon?.level || 0 },
+        pack: gym.rewards?.pack || "",
+    },
     trainers: (gym.trainers || []).filter(Boolean).map((t) => ({
         name: t.name || "",
         pokemons: (t.pokemons || []).map((p) => ({ id: Number(p.id), name: p.name, level: p.level || 5 })),
@@ -568,6 +579,37 @@ export const listGyms = async () => {
     return gyms
         .map((g) => gymView(g, zonesByGym))
         .sort((a, b) => a.maxLevel - b.maxLevel || a.name.localeCompare(b.name));
+};
+
+/** Líder, diálogos y premios de un gimnasio (ver models/gym.js). Lo que no llega se mantiene. */
+const gymStory = async (body, current) => {
+    const leader = text(body.leader ?? current?.leader ?? "", "El líder");
+    const dialogueIn = body.dialogue ?? current?.dialogue ?? {};
+    const say = (value, name) => {
+        const v = typeof value === "string" ? value.trim() : "";
+        if (v.length > 200) throw new HttpError(400, `${name}: como mucho 200 caracteres`);
+        return v;
+    };
+    const dialogue = { before: say(dialogueIn.before, "Lo que dice antes"), after: say(dialogueIn.after, "Lo que dice después") };
+
+    const r = body.rewards ?? current?.rewards ?? {};
+    const levelBonus = r.levelBonus === null || r.levelBonus === undefined || r.levelBonus === "" ? null : int(r.levelBonus, "Subida de nivel máximo", 0, 50);
+    const itemsIn = Array.isArray(r.items) ? r.items : [];
+    if (itemsIn.length > 10) throw new HttpError(400, "Como mucho 10 objetos de premio");
+    const catalog = allItems();
+    const items = itemsIn.map((i) => {
+        if (!catalog[i.item]) throw new HttpError(400, `El objeto ${i.item} no existe`);
+        return { item: i.item, quantity: int(i.quantity ?? 1, `Cantidad de ${catalog[i.item].name}`, 1, 99) };
+    });
+    let pokemon = { species: "", level: 0 };
+    if (r.pokemon?.species) {
+        const template = await PokemonTemplate.findOne({ name: String(r.pokemon.species).toLowerCase() }, { name: 1 }).lean();
+        if (!template) throw new HttpError(400, `La especie ${r.pokemon.species} no existe`);
+        pokemon = { species: template.name, level: r.pokemon.level ? int(r.pokemon.level, "Nivel del pokemon de regalo", 1, 100) : 0 };
+    }
+    const pack = typeof r.pack === "string" ? r.pack.trim() : "";
+    if (pack && !(await findPackType(pack))) throw new HttpError(400, "Ese sobre no existe");
+    return { leader, dialogue, rewards: { levelBonus, items, pokemon, pack } };
 };
 
 const gymData = async (body, current = null) => {
@@ -605,6 +647,7 @@ const gymData = async (body, current = null) => {
     return {
         name,
         league,
+        ...(await gymStory(body, current)),
         maxLevel: int(body.maxLevel ?? current?.maxLevel ?? 10, "Nivel del gimnasio", 1, 100),
         types: types.map((t) => t._id),
         trainers,

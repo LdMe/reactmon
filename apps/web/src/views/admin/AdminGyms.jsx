@@ -8,7 +8,8 @@ import SpeciesPicker from "./SpeciesPicker";
 import Sprite from "../../components/pokemon/Sprite";
 
 const MAX_TEAM = 6;
-const EMPTY_GYM = { name: "", maxLevel: 10, types: [], zone: null, trainers: [], league: false };
+const EMPTY_REWARDS = { levelBonus: null, items: [], pokemon: { species: "", level: 0 }, pack: "" };
+const EMPTY_GYM = { name: "", maxLevel: 10, types: [], zone: null, trainers: [], league: false, leader: "", dialogue: { before: "", after: "" }, rewards: EMPTY_REWARDS };
 
 const TrainerCard = ({ trainer, index, total, isLeader, speciesById, onChange, onMove, onRemove, onAddPokemon }) => {
     const setPokemon = (i, changes) => onChange({ ...trainer, pokemons: trainer.pokemons.map((p, j) => (j === i ? { ...p, ...changes } : p)) });
@@ -52,7 +53,9 @@ const TrainerCard = ({ trainer, index, total, isLeader, speciesById, onChange, o
 
 const GymForm = ({ gym, onSaved, onDeleted, onDraft }) => {
     const { data } = useAdmin();
-    const original = useMemo(() => (gym ? { ...gym, zone: gym.zone?._id || null } : EMPTY_GYM), [gym]);
+    const original = useMemo(() => (gym ? { ...EMPTY_GYM, ...gym, zone: gym.zone?._id || null, rewards: { ...EMPTY_REWARDS, ...gym.rewards } } : EMPTY_GYM), [gym]);
+    const [packs, setPacks] = useState([]);
+    useEffect(() => { adminApi.packs().then((s) => !s?.error && setPacks(s.packs || [])); }, []);
     const [form, setForm] = useState(original);
     const [picking, setPicking] = useState(null); // índice del entrenador al que se añade un pokemon
     const [run, busy] = useAction();
@@ -64,6 +67,11 @@ const GymForm = ({ gym, onSaved, onDeleted, onDraft }) => {
     const types = data.types || [];
     const bonus = data.settings?.gymLevelBonus ?? 10;
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
+    const setDialogue = (key) => (e) => setForm((f) => ({ ...f, dialogue: { ...f.dialogue, [key]: e.target.value } }));
+    const setRewards = (changes) => setForm((f) => ({ ...f, rewards: { ...f.rewards, ...changes } }));
+    const items = data.items || [];
+    const rewardItems = form.rewards.items || [];
+    const setRewardItem = (i, changes) => setRewards({ items: rewardItems.map((r, j) => (j === i ? { ...r, ...changes } : r)) });
 
     const setTrainer = (i, trainer) => setForm((f) => ({ ...f, trainers: f.trainers.map((t, j) => (j === i ? trainer : t)) }));
     const moveTrainer = (i, delta) => setForm((f) => {
@@ -86,6 +94,8 @@ const GymForm = ({ gym, onSaved, onDeleted, onDraft }) => {
     const save = async () => {
         const body = {
             name: form.name, maxLevel: form.maxLevel, types: form.types, zone: form.league ? null : form.zone || null, league: form.league,
+            leader: form.leader, dialogue: form.dialogue,
+            rewards: { ...form.rewards, levelBonus: form.rewards.levelBonus === "" ? null : form.rewards.levelBonus },
             trainers: form.trainers.map((t) => ({ name: t.name, pokemons: t.pokemons.map(({ id, level }) => ({ id, level })) })),
         };
         const gyms = await run(gym ? adminApi.updateGym(gym._id, body) : adminApi.createGym(body), gym ? "Gimnasio guardado" : "Gimnasio creado");
@@ -124,7 +134,7 @@ const GymForm = ({ gym, onSaved, onDeleted, onDraft }) => {
                         Es la Liga Pokémon (Alto Mando y campeón: se entra con las medallas)
                     </label>
                     <Field label="Nivel del gimnasio" wide
-                        hint={`Hace falta este nivel máximo para entrar en su zona (si la zona no pide otro). Al ganarlo, el nivel máximo del jugador sube a ${(Number(form.maxLevel) || 0) + bonus}.`}>
+                        hint={`Hace falta este nivel máximo para entrar en su zona (si la zona no pide otro). Al ganarlo, el nivel máximo del jugador sube a ${(Number(form.maxLevel) || 0) + (form.rewards.levelBonus ?? bonus)}.`}>
                         <NumberInput value={form.maxLevel} onChange={set("maxLevel")} min={1} max={100} />
                     </Field>
                 </div>
@@ -135,6 +145,56 @@ const GymForm = ({ gym, onSaved, onDeleted, onDraft }) => {
                             <span className={t.name + " type__name"}>{t.label}</span>
                         </button>
                     ))}
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Historia y premios</legend>
+                <div className="form-grid">
+                    <Field label="Líder" hint="Nombre que aparece en sus frases">
+                        <input type="text" value={form.leader} onChange={(e) => set("leader")(e.target.value)} maxLength={60} />
+                    </Field>
+                    <Field label="Sube el nivel máximo" hint={`Niveles sobre el del gimnasio. Vacío: ${bonus} (Ajustes); 0: no sube.`}>
+                        <input type="number" min={0} max={50} value={form.rewards.levelBonus ?? ""} placeholder={String(bonus)}
+                            onChange={(e) => setRewards({ levelBonus: e.target.value === "" ? null : Number(e.target.value) })} />
+                    </Field>
+                    <Field label="Dice al empezar" wide>
+                        <input type="text" value={form.dialogue.before} onChange={setDialogue("before")} maxLength={200} />
+                    </Field>
+                    <Field label="Dice al perder" wide>
+                        <input type="text" value={form.dialogue.after} onChange={setDialogue("after")} maxLength={200} />
+                    </Field>
+                </div>
+                <p className="muted small">Premios de la primera victoria, además de la medalla y el dinero:</p>
+                <ul className="reward-list">
+                    {rewardItems.map((r, i) => (
+                        <li key={i}>
+                            <select value={r.item} onChange={(e) => setRewardItem(i, { item: e.target.value })} aria-label="Objeto de premio">
+                                {items.map((it) => <option key={it.key} value={it.key}>{it.name}</option>)}
+                            </select>
+                            <NumberInput value={r.quantity} onChange={(quantity) => setRewardItem(i, { quantity })} min={1} max={99} aria-label="Cantidad" />
+                            <button type="button" className="btn-ghost" onClick={() => setRewards({ items: rewardItems.filter((_, j) => j !== i) })} aria-label="Quitar objeto"><X size={16} /></button>
+                        </li>
+                    ))}
+                </ul>
+                {rewardItems.length < 10 && (
+                    <button type="button" className="btn-ghost add-trainer" onClick={() => setRewards({ items: [...rewardItems, { item: items[0]?.key || "potion", quantity: 1 }] })}>
+                        <Plus size={16} aria-hidden="true" /> Añadir objeto de premio
+                    </button>
+                )}
+                <div className="form-grid">
+                    <Field label="Pokemon de regalo" hint="Nombre en inglés de PokeAPI (p. ej. lapras). Vacío: ninguno.">
+                        <input type="text" value={form.rewards.pokemon?.species || ""} onChange={(e) => setRewards({ pokemon: { ...form.rewards.pokemon, species: e.target.value.trim().toLowerCase() } })} />
+                    </Field>
+                    <Field label="Nivel del regalo" hint="0: el del gimnasio">
+                        <NumberInput value={form.rewards.pokemon?.level || 0} onChange={(level) => setRewards({ pokemon: { ...form.rewards.pokemon, level } })} min={0} max={100} />
+                    </Field>
+                    <Field label="Sobre de premio">
+                        <select value={form.rewards.pack || ""} onChange={(e) => setRewards({ pack: e.target.value })}>
+                            <option value="">Ninguno</option>
+                            {packs.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+                        </select>
+                    </Field>
                 </div>
             </fieldset>
 
