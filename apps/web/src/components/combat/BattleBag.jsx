@@ -40,6 +40,7 @@ const BattleBag = ({ mode, bag, team, disabled, onCapture, onUseItem, onClose })
     }
     return (
         <section className="move-selector">
+            <div className="move-selector__list">
             {available.length === 0 &&
                 <p className="move back">{mode === "balls" ? "No te quedan Poké Balls." : "No tienes objetos que usar."}</p>}
             {!item && available.map(([key, count]) => (
@@ -57,6 +58,7 @@ const BattleBag = ({ mode, bag, team, disabled, onCapture, onUseItem, onClose })
             ))}
             {item && team.filter(canUseOn).length === 0 &&
                 <p className="move back">{catalog[item].name} no tendría efecto en ningún pokemon.</p>}
+            </div>
             <button className="move back" onClick={item ? () => setItem(null) : onClose}>Volver</button>
         </section>
     );

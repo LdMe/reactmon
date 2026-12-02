@@ -1,13 +1,54 @@
 /* Selector de movimientos y de objetos en combate */
+/* Lista arriba (se desplaza si no cabe) y "Volver" siempre fijo abajo */
 .move-selector {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.move-selector__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
+  /* Cada fila mide lo que su contenido: las tarjetas no se encogen al haber muchas */
+  grid-auto-rows: max-content;
+  gap: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Movimientos: las dos filas se reparten el alto disponible, sin desplazamiento */
+.move-selector--moves .move-selector__list {
+  grid-auto-rows: minmax(0, 1fr);
+  align-content: stretch;
+  overflow: hidden;
+}
+
+.move-selector--moves .move-slot > .move {
+  min-height: 0;
+}
+
+/* Contenido pegado arriba: si en algún móvil no cupiera, se recorta lo de abajo y no el nombre */
+.move-selector .move {
+  justify-content: flex-start;
+}
+
+/* Pantallas bajas: el tipo ya se ve en el color del borde, así caben los cuatro sin desplazarse */
+@media (max-height: 700px) {
+  .move-selector--moves .move .type__name {
+    display: none;
+  }
+}
+
+.move-selector > .move.back {
+  flex-shrink: 0;
 }
 
 .move-selector .move {
@@ -96,9 +137,14 @@
 
 /* Móviles estrechos: texto algo menor para que los cuatro movimientos quepan en el hueco fijo */
 @media (max-width: 380px) {
-  .move-selector {
+  .move-selector,
+  .move-selector__list {
     padding: var(--space-2);
     gap: 6px;
+  }
+
+  .move-selector__list {
+    padding: 0;
   }
 
   .move-selector .move {

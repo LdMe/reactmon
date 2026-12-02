@@ -17,6 +17,26 @@
   padding-bottom: var(--space-3);
 }
 
+/* Móvil: el combate ocupa justo el alto de la pantalla. El espacio que sobra se lo reparten
+   la arena y la zona de abajo (esta con tope), y no cambia al abrir paneles */
+@media (max-width: 639px) {
+  .combat-section {
+    min-height: calc(100dvh - var(--header-height) - 2 * var(--space-3));
+  }
+
+  .combat-section .battle-arena {
+    flex: 1 0 auto;
+    align-content: space-around;
+  }
+
+  .combat-section .battle-controls {
+    flex: 1 0 var(--controls-height);
+    height: auto;
+    max-height: 300px;
+    min-height: var(--controls-height);
+  }
+}
+
 @media (min-width: 640px) {
   .combat-section {
     --controls-height: 236px;
@@ -169,11 +189,17 @@
 .battle-controls {
   height: var(--controls-height);
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.battle-controls > * {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 /* Luchar ocupa la fila de arriba; el resto, de dos en dos (si sobra uno, ocupa la fila entera) */
 .battle-actions {
-  height: 100%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
@@ -186,9 +212,7 @@
 }
 
 /* Paneles (movimientos, objetos, equipo) en el mismo hueco que las acciones */
-.battle-controls > .move-selector,
 .battle-controls > .battle-panel {
-  height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

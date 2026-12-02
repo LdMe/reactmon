@@ -10,7 +10,8 @@ const MoveSelector = ({ moves, disabled, onSelect, onClose }) => {
     const [info, setInfo] = useState(null);
     const noPp = moves.every((m) => m.ppLeft <= 0);
     return (
-        <section className="move-selector">
+        <section className="move-selector move-selector--moves">
+            <div className="move-selector__list">
             {noPp ?
                 <button className="move" disabled={disabled} onClick={() => onSelect(0)}>
                     <strong>Forcejeo</strong>
@@ -37,6 +38,7 @@ const MoveSelector = ({ moves, disabled, onSelect, onClose }) => {
                     </div>
                 ))
             }
+            </div>
             <button className="move back" onClick={onClose}>Volver</button>
             {info && <MoveInfoModal name={info.name} label={info.label} ppLeft={info.ppLeft} onClose={() => setInfo(null)} />}
         </section>
