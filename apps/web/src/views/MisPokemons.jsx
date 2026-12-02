@@ -189,6 +189,7 @@ const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onComba
                     disabled={waitingOrDisabled}
                     isView={isView}
                     fullInfo={true}
+                    collapsible={true}
                     isCombat={isCombat}
                     onReorderMoves={handleReorderMoves}
                     className="pokemon-container team"

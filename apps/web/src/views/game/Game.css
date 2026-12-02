@@ -796,3 +796,32 @@
     gap: 2px;
   }
 }
+
+/* --- Tienda en móvil ------------------------------------------------------------- */
+.shop-tabs {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* El aviso de compra queda a la vista aunque se haya bajado por la lista */
+.shop-toast {
+  position: sticky;
+  top: calc(var(--header-height) + var(--space-2));
+  z-index: 5;
+}
+
+@media (max-width: 639px) {
+  .item-card {
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  /* El precio ya sale en el botón de comprar */
+  .item-card__head .price {
+    display: none;
+  }
+
+  .item-card__desc {
+    font-size: 0.82rem;
+  }
+}

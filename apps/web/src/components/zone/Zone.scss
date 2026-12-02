@@ -101,3 +101,10 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* Móvil: tarjetas más apaisadas para ver varias zonas sin tanto desplazamiento */
+@media (max-width: 639px) {
+  .zone-card {
+    aspect-ratio: 16 / 9;
+  }
+}

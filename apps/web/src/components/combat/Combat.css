@@ -260,6 +260,8 @@
 .battle-team > .move.back {
   flex-shrink: 0;
   min-height: 40px;
+  /* Abajo del todo, como en los demás paneles */
+  margin-top: auto;
 }
 
 .battle-action {

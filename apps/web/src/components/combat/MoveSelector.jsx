@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Info } from "lucide-react";
 import Type from "../types/Type";
-import { damageClassLabel } from "../../utils/utils";
 import { MoveInfoModal } from "../moves/MoveInfo";
 import "./MoveSelector.css";
 
-/** Los cuatro movimientos del pokemon activo con su tipo y PP; ⓘ abre la ficha del movimiento. */
+/**
+ * Los movimientos del pokemon activo con su tipo y PP; ⓘ abre la ficha (potencia, clase...).
+ * Siempre en una rejilla de 2×2: con menos de cuatro, cada uno ocupa igualmente un cuarto.
+ */
 const MoveSelector = ({ moves, disabled, onSelect, onClose }) => {
     const [info, setInfo] = useState(null);
     const noPp = moves.every((m) => m.ppLeft <= 0);
@@ -28,9 +30,7 @@ const MoveSelector = ({ moves, disabled, onSelect, onClose }) => {
                         >
                             <strong>{move.label || move.name}</strong>
                             <Type type={move.type} />
-                            <small>
-                                {move.damageClass === "status" ? "Estado" : `${damageClassLabel(move.damageClass)} · pot. ${move.power}`} · PP {move.ppLeft}/{move.pp}
-                            </small>
+                            <small>PP {move.ppLeft}/{move.pp}</small>
                         </button>
                         <button type="button" className="move-info btn-ghost" onClick={() => setInfo(move)} aria-label={`Qué hace ${move.label || move.name}`}>
                             <Info size={18} aria-hidden="true" />

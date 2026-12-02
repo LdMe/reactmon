@@ -115,3 +115,40 @@ span.pokedex-slot__sprite {
     font-size: 0.8rem;
   }
 }
+
+/* Móvil: cuatro por fila y casillas más bajas (con cientos de especies, la lista se hacía eterna) */
+@media (max-width: 480px) {
+  .pokedex-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .pokedex-slot {
+    min-height: 92px;
+    padding: 16px 3px 6px;
+    font-size: 0.7rem;
+    border-radius: var(--radius-sm);
+  }
+
+  .pokedex-slot__number {
+    top: 3px;
+    left: 5px;
+    font-size: 0.6rem;
+  }
+
+  .pokedex-slot__ball {
+    top: 4px;
+    right: 5px;
+    width: 11px;
+    height: 11px;
+  }
+
+  .pokedex-slot__sprite {
+    width: 52px;
+    height: 52px;
+  }
+
+  span.pokedex-slot__sprite {
+    font-size: 1.3rem;
+  }
+}

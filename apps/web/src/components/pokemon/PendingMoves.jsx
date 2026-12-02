@@ -14,18 +14,22 @@ import "./PendingMoves.scss";
  * el jugador elige cuál olvidar o decide no aprenderlo.
  * La ventana cabe en el móvil: el movimiento nuevo resumido y los cuatro que sabe en una línea cada uno.
  */
+const SKIP = "__skip__";
+
 const PendingMoves = () => {
     const { misPokemons, getMisPokemons } = useContext(PokemonContext);
     const [selected, setSelected] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
-    const [skipArmed, setSkipArmed] = useState(false); // "No aprender" pide un segundo toque
+    // Olvidar un movimiento y "No aprender" piden un segundo toque, para no decidir sin querer.
+    // armed: nombre del movimiento a olvidar, SKIP (no aprender) o null
+    const [armed, setArmed] = useState(null);
     const [info, setInfo] = useState(null);
     useEffect(() => {
-        if (!skipArmed) return undefined;
-        const timer = setTimeout(() => setSkipArmed(false), 3500);
+        if (!armed) return undefined;
+        const timer = setTimeout(() => setArmed(null), 3500);
         return () => clearTimeout(timer);
-    }, [skipArmed]);
+    }, [armed]);
 
     const pending = misPokemons.filter((p) => p.pendingMoves?.length > 0);
     if (pending.length === 0) return null;
@@ -33,7 +37,7 @@ const PendingMoves = () => {
     const close = () => {
         setSelected(null);
         setError(null);
-        setSkipArmed(false);
+        setArmed(null);
     };
     const decide = async (forget) => {
         setBusy(true);
@@ -46,9 +50,14 @@ const PendingMoves = () => {
         close();
         await getMisPokemons();
     };
+    const skipArmed = armed === SKIP;
     const skip = () => {
-        if (!skipArmed) return setSkipArmed(true);
+        if (!skipArmed) return setArmed(SKIP);
         decide(null);
+    };
+    const forget = (name) => {
+        if (armed !== name) return setArmed(name);
+        decide(name);
     };
 
     const newLabel = selected ? pendingMoveLabel(selected) : "";
@@ -68,10 +77,11 @@ const PendingMoves = () => {
                     <ul className="forget-list">
                         {selected.activeMoves.map((move) => {
                             const ppLeft = selected.movePp?.[move.name] ?? move.pp;
+                            const isArmed = armed === move.name;
                             return (
-                                <li key={move.name} className="forget-row" data-type={move.type?.name}>
-                                    <button type="button" className="forget-row__main" disabled={busy} onClick={() => decide(move.name)}
-                                        aria-label={`Olvidar ${getName(move)} y aprender ${newLabel}`}>
+                                <li key={move.name} className={"forget-row" + (isArmed ? " armed" : "")} data-type={move.type?.name}>
+                                    <button type="button" className="forget-row__main" disabled={busy} onClick={() => forget(move.name)}
+                                        aria-label={isArmed ? `¿Seguro? Toca otra vez para olvidar ${getName(move)} y aprender ${newLabel}` : `Olvidar ${getName(move)} y aprender ${newLabel}`}>
                                         <span className="forget-row__text">
                                             <strong>{getName(move)}</strong>
                                             <small>
@@ -79,7 +89,7 @@ const PendingMoves = () => {
                                             </small>
                                         </span>
                                         {move.type && <Type type={move.type} />}
-                                        <span className="forget-row__action">Olvidar</span>
+                                        <span className="forget-row__action">{isArmed ? "¿Seguro?" : "Olvidar"}</span>
                                     </button>
                                     <button type="button" className="forget-row__info btn-ghost" onClick={() => setInfo(move)} aria-label={`Qué hace ${getName(move)}`}>
                                         <Info size={18} aria-hidden="true" />

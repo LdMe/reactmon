@@ -121,3 +121,13 @@
 @media (max-width: 420px) {
   .forget-row__main .type__name { display: none; } /* el color del borde ya dice el tipo */
 }
+
+/* Primer toque en "Olvidar": la fila se marca y pide un segundo toque para confirmar */
+.forget-row.armed .forget-row__main {
+  background: #fef3c7;
+}
+
+.forget-row.armed .forget-row__action {
+  background: #f59e0b;
+  color: #fff;
+}

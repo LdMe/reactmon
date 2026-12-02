@@ -5,6 +5,14 @@ import loggedInContext from "../../context/loggedInContext";
 import ItemIcon from "./ItemIcon";
 import "./Game.css";
 
+/** Pestañas de la tienda: así en móvil no hay que bajar por toda la lista. */
+const CATEGORIES = [
+    { key: "heal", label: "Curación", kinds: ["heal", "revive", "pp", "cure"] },
+    { key: "ball", label: "Balls", kinds: ["ball"] },
+    { key: "other", label: "Evolución y más", kinds: null },
+];
+const categoryOf = (item) => (CATEGORIES.find((c) => c.kinds?.includes(item.kind)) || CATEGORIES.at(-1)).key;
+
 /** Tienda: comprar objetos con el dinero ganado en combate. */
 const Shop = ({ onFinish }) => {
     const { refreshUserData } = useContext(loggedInContext);
@@ -12,6 +20,7 @@ const Shop = ({ onFinish }) => {
     const [bag, setBag] = useState(null);
     const [quantities, setQuantities] = useState({});
     const [message, setMessage] = useState(null);
+    const [category, setCategory] = useState("heal");
 
     useEffect(() => {
         getShop().then((data) => !data.error && setCatalog(data));
@@ -42,9 +51,17 @@ const Shop = ({ onFinish }) => {
                 </div>
                 {bag && <span className="money-badge"><Coins size={18} aria-hidden="true" /> {bag.money}</span>}
             </header>
-            {message && <p className={"toast " + message.type} role="status">{message.text}</p>}
+            <div className="segmented full scroll shop-tabs" role="tablist" aria-label="Categorías de la tienda">
+                {CATEGORIES.map((c) => (
+                    <button key={c.key} type="button" role="tab" aria-selected={category === c.key}
+                        className={category === c.key ? "active" : ""} onClick={() => setCategory(c.key)}>
+                        {c.label} <small>{catalog.filter((item) => categoryOf(item) === c.key).length}</small>
+                    </button>
+                ))}
+            </div>
+            {message && <p className={"toast shop-toast " + message.type} role="status">{message.text}</p>}
             <ul className="item-grid">
-                {catalog.map((item) => {
+                {catalog.filter((item) => categoryOf(item) === category).map((item) => {
                     const total = item.price * quantityOf(item.key);
                     const affordable = bag && bag.money >= total;
                     return (

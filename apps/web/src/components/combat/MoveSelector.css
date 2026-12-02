@@ -26,6 +26,7 @@
 
 /* Movimientos: las dos filas se reparten el alto disponible, sin desplazamiento */
 .move-selector--moves .move-selector__list {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
   align-content: stretch;
   overflow: hidden;

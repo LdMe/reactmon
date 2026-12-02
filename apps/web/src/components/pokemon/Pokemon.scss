@@ -331,3 +331,60 @@
   &.low { color: #b45309; }
   &.empty { color: var(--danger); }
 }
+
+/* Tarjeta completa plegable (Mi equipo): en escritorio se ve todo; en móvil, sprite al lado de
+   los datos y los detalles solo al pulsar "Ver detalles", para no tener una lista kilométrica */
+.pokemon-card__toggle {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .pokemon-card.full-info.collapsible {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+
+    .pokemon-card__sprite {
+      width: 80px;
+      height: 80px;
+      flex-shrink: 0;
+    }
+
+    .pokemon-card__body {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    > .pokemon-card__details,
+    > :not(.pokemon-card__sprite):not(.pokemon-card__body) {
+      flex-basis: 100%;
+    }
+
+    .pokemon-card__details {
+      display: none;
+    }
+
+    &.details-open .pokemon-card__details {
+      display: flex;
+    }
+  }
+
+  .pokemon-card.collapsible .pokemon-card__toggle {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 4px;
+    min-height: 32px;
+    margin-top: 4px;
+    padding: 4px 8px 4px 0;
+    font-size: 0.82rem;
+    color: var(--blue);
+
+    svg {
+      transition: transform 0.15s ease;
+    }
+  }
+
+  .pokemon-card.details-open .pokemon-card__toggle svg {
+    transform: rotate(180deg);
+  }
+}
