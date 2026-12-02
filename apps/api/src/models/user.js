@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose";
+import { getSettings } from "../settings.js";
 
 const userSchema = new Schema({
     username: {
@@ -52,7 +53,7 @@ const userSchema = new Schema({
     },
     maxLevel: {
         type: Number,
-        default: 10
+        default: () => getSettings().startingMaxLevel
     },
     seenPokemons: {
         type: Array,
@@ -64,17 +65,17 @@ const userSchema = new Schema({
     },
     zone: {
         type: String,
-        default: 'Llanuras Doradas'
+        default: () => getSettings().startZone
     },
     money: {
         type: Number,
-        default: 1000,
+        default: () => getSettings().startingMoney,
     },
     /** Mochila: clave del objeto (ver src/items.js) -> cantidad */
     items: {
         type: Map,
         of: Number,
-        default: () => ({ 'poke-ball': 5, 'potion': 3 }),
+        default: () => ({ ...getSettings().startingItems }),
     },
     /** Medallas: un gimnasio ganado por primera vez */
     badges: [{
@@ -95,7 +96,7 @@ const userSchema = new Schema({
 
 userSchema.pre("save", function () {
     if(this.zone === null){
-        this.zone = 'Llanuras Doradas';
+        this.zone = getSettings().startZone;
     }
 })
 const User = mongoose.model('User', userSchema);

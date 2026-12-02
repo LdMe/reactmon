@@ -257,6 +257,25 @@ label {
   padding: var(--space-5) var(--space-3);
 }
 
+/* Aviso dentro de la página (tras comprar, al no poder entrar en una zona...) */
+.toast {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+.toast.ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.toast.error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
 /* ------------------------------------------------------------------ */
 /* Barras de botones heredadas (se usan en muchas vistas)             */
 /* ------------------------------------------------------------------ */

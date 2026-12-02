@@ -1,0 +1,226 @@
+import { useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, Crown, Plus, Save, Shield, Trash2, UserPlus, X, MapPin } from "lucide-react";
+import adminApi from "../../utils/api/admin";
+import Modal from "../../components/modal/Modal";
+import { useAction, useAdmin, speciesLabel } from "./adminUtils";
+import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
+import SpeciesPicker from "./SpeciesPicker";
+
+const MAX_TEAM = 6;
+const EMPTY_GYM = { name: "", maxLevel: 10, types: [], zone: null, trainers: [] };
+
+const TrainerCard = ({ trainer, index, total, isLeader, speciesById, onChange, onMove, onRemove, onAddPokemon }) => {
+    const setPokemon = (i, changes) => onChange({ ...trainer, pokemons: trainer.pokemons.map((p, j) => (j === i ? { ...p, ...changes } : p)) });
+    const removePokemon = (i) => onChange({ ...trainer, pokemons: trainer.pokemons.filter((_, j) => j !== i) });
+    return (
+        <article className={"trainer-card" + (isLeader ? " leader" : "")}>
+            <header>
+                <span className="trainer-card__step">{isLeader ? <><Crown size={14} aria-hidden="true" /> Líder</> : `Combate ${index + 1}`}</span>
+                <input type="text" value={trainer.name} placeholder={isLeader ? "Nombre del líder" : "Nombre del entrenador"}
+                    onChange={(e) => onChange({ ...trainer, name: e.target.value })} aria-label="Nombre del entrenador" maxLength={60} />
+                <span className="trainer-card__tools">
+                    <button type="button" className="btn-ghost" disabled={index === 0} onClick={() => onMove(-1)} aria-label="Antes"><ArrowUp size={16} /></button>
+                    <button type="button" className="btn-ghost" disabled={index === total - 1} onClick={() => onMove(1)} aria-label="Después"><ArrowDown size={16} /></button>
+                    <button type="button" className="btn-ghost danger" onClick={onRemove} aria-label="Quitar entrenador"><Trash2 size={16} /></button>
+                </span>
+            </header>
+            <ul className="trainer-team">
+                {trainer.pokemons.map((p, i) => {
+                    const s = speciesById.get(p.id);
+                    return (
+                        <li key={i}>
+                            {s?.sprite ? <img src={s.sprite} alt="" loading="lazy" /> : <span className="species-option__noimg">?</span>}
+                            <span className="trainer-team__name">{speciesLabel(s?.name || p.name)}</span>
+                            <label>
+                                <span>Nv.</span>
+                                <NumberInput value={p.level} onChange={(level) => setPokemon(i, { level })} min={1} max={100} aria-label={`Nivel de ${p.name}`} />
+                            </label>
+                            <button type="button" className="btn-ghost" onClick={() => removePokemon(i)} aria-label={`Quitar ${p.name}`}><X size={16} /></button>
+                        </li>
+                    );
+                })}
+                {trainer.pokemons.length < MAX_TEAM && (
+                    <li className="trainer-team__add">
+                        <button type="button" className="btn-ghost" onClick={onAddPokemon}><Plus size={16} aria-hidden="true" /> Añadir pokemon ({trainer.pokemons.length}/{MAX_TEAM})</button>
+                    </li>
+                )}
+            </ul>
+        </article>
+    );
+};
+
+const GymForm = ({ gym, onSaved, onDeleted }) => {
+    const { data } = useAdmin();
+    const [form, setForm] = useState(gym ? { ...gym, zone: gym.zone?._id || null } : EMPTY_GYM);
+    const [picking, setPicking] = useState(null); // índice del entrenador al que se añade un pokemon
+    const [run, busy] = useAction();
+    useEffect(() => { setForm(gym ? { ...gym, zone: gym.zone?._id || null } : EMPTY_GYM); }, [gym]);
+
+    const speciesById = useMemo(() => new Map((data.species || []).map((s) => [s.id, s])), [data.species]);
+    const zones = data.zones || [];
+    const types = data.types || [];
+    const bonus = data.settings?.gymLevelBonus ?? 10;
+    const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
+
+    const setTrainer = (i, trainer) => setForm((f) => ({ ...f, trainers: f.trainers.map((t, j) => (j === i ? trainer : t)) }));
+    const moveTrainer = (i, delta) => setForm((f) => {
+        const trainers = [...f.trainers];
+        const [moved] = trainers.splice(i, 1);
+        trainers.splice(i + delta, 0, moved);
+        return { ...f, trainers };
+    });
+    const addTrainer = () => setForm((f) => ({ ...f, trainers: [...f.trainers, { name: "", pokemons: [] }] }));
+    const removeTrainer = (i) => setForm((f) => ({ ...f, trainers: f.trainers.filter((_, j) => j !== i) }));
+    const toggleType = (name) => set("types")(form.types.includes(name) ? form.types.filter((t) => t !== name) : [...form.types, name]);
+
+    const addPokemon = (species) => {
+        const trainer = form.trainers[picking];
+        if (!trainer || trainer.pokemons.length >= MAX_TEAM) return;
+        setTrainer(picking, { ...trainer, pokemons: [...trainer.pokemons, { id: species.id, name: species.name, level: form.maxLevel || 10 }] });
+        if (trainer.pokemons.length + 1 >= MAX_TEAM) setPicking(null);
+    };
+
+    const save = async () => {
+        const body = {
+            name: form.name, maxLevel: form.maxLevel, types: form.types, zone: form.zone || null,
+            trainers: form.trainers.map((t) => ({ name: t.name, pokemons: t.pokemons.map(({ id, level }) => ({ id, level })) })),
+        };
+        const gyms = await run(gym ? adminApi.updateGym(gym._id, body) : adminApi.createGym(body), gym ? "Gimnasio guardado" : "Gimnasio creado");
+        if (gyms) onSaved(gyms, form.name);
+    };
+
+    const remove = async () => {
+        if (await run(adminApi.deleteGym(gym._id), "Gimnasio borrado")) onDeleted();
+    };
+
+    const pickingTrainer = picking !== null ? form.trainers[picking] : null;
+
+    return (
+        <form className="panel admin-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
+            <h2 className="admin-form__title"><Shield size={22} aria-hidden="true" /> {form.name || "Gimnasio nuevo"}</h2>
+
+            <fieldset>
+                <legend>Datos</legend>
+                <div className="form-grid">
+                    <Field label="Nombre">
+                        <input type="text" value={form.name} onChange={(e) => set("name")(e.target.value)} required maxLength={60} />
+                    </Field>
+                    <Field label="Zona">
+                        <select value={form.zone || ""} onChange={(e) => set("zone")(e.target.value || null)}>
+                            <option value="">Sin zona (no se puede jugar)</option>
+                            {zones.map((z) => {
+                                const taken = z.gym && z.gym._id !== gym?._id;
+                                return <option key={z._id} value={z._id} disabled={taken}>{z.name}{taken ? ` (ya tiene ${z.gym.name})` : ""}</option>;
+                            })}
+                        </select>
+                    </Field>
+                    <Field label="Nivel del gimnasio" wide
+                        hint={`Hace falta este nivel máximo para entrar en su zona (si la zona no pide otro). Al ganarlo, el nivel máximo del jugador sube a ${(Number(form.maxLevel) || 0) + bonus}.`}>
+                        <NumberInput value={form.maxLevel} onChange={set("maxLevel")} min={1} max={100} />
+                    </Field>
+                </div>
+                <div className="type-toggles" role="group" aria-label="Tipos del gimnasio">
+                    {types.map((t) => (
+                        <button key={t.name} type="button" className={"type-toggle" + (form.types.includes(t.name) ? " active" : "")}
+                            aria-pressed={form.types.includes(t.name)} onClick={() => toggleType(t.name)}>
+                            <span className={t.name + " type__name"}>{t.label}</span>
+                        </button>
+                    ))}
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Entrenadores</legend>
+                <p className="muted small">Se lucha contra ellos en orden; el último es el líder. Entre combate y combate el jugador no se cura.</p>
+                {form.trainers.length === 0 && <p className="form-note warn">Sin entrenadores el gimnasio no se puede jugar.</p>}
+                <div className="trainer-list">
+                    {form.trainers.map((trainer, i) => (
+                        <TrainerCard key={i} trainer={trainer} index={i} total={form.trainers.length} isLeader={i === form.trainers.length - 1 && form.trainers.length > 1}
+                            speciesById={speciesById} onChange={(t) => setTrainer(i, t)} onMove={(d) => moveTrainer(i, d)}
+                            onRemove={() => removeTrainer(i)} onAddPokemon={() => setPicking(i)} />
+                    ))}
+                </div>
+                {form.trainers.length < 10 && (
+                    <button type="button" className="btn-ghost add-trainer" onClick={addTrainer}><UserPlus size={16} aria-hidden="true" /> Añadir entrenador</button>
+                )}
+            </fieldset>
+
+            <div className="form-actions">
+                <button type="submit" className="btn-primary" disabled={busy}><Save size={16} aria-hidden="true" /> {gym ? "Guardar cambios" : "Crear gimnasio"}</button>
+                {gym && <ConfirmButton onConfirm={remove} disabled={busy} icon={Trash2} confirmText="¿Borrar el gimnasio?">Borrar gimnasio</ConfirmButton>}
+            </div>
+
+            {pickingTrainer && (
+                <Modal onClose={() => setPicking(null)}>
+                    <h3>Añadir a {pickingTrainer.name || `Entrenador ${picking + 1}`} <span className="chip">{pickingTrainer.pokemons.length}/{MAX_TEAM}</span></h3>
+                    <p className="muted small">Entra con nivel {form.maxLevel || 10}; luego puedes cambiarlo.</p>
+                    <SpeciesPicker onPick={addPokemon} />
+                </Modal>
+            )}
+        </form>
+    );
+};
+
+/** Gimnasios: lista y editor (datos, zona, tipos y entrenadores). */
+const AdminGyms = ({ focusId }) => {
+    const { data, reload } = useAdmin();
+    const gyms = data.gyms || [];
+    const [selectedId, setSelectedId] = useState(focusId || null);
+    const [creating, setCreating] = useState(false);
+    useEffect(() => { if (focusId) setSelectedId(focusId); }, [focusId]);
+    const selected = gyms.find((g) => g._id === selectedId) || null;
+    const speciesById = useMemo(() => new Map((data.species || []).map((s) => [s.id, s])), [data.species]);
+
+    const afterSave = (list, name) => {
+        reload("gyms", "zones");
+        const saved = list.find((g) => g.name === name);
+        setCreating(false);
+        if (saved) setSelectedId(saved._id);
+    };
+
+    const list = (
+        <div className="panel admin-list">
+            <div className="admin-section-head">
+                <h2>Gimnasios <span className="chip">{gyms.length}</span></h2>
+                <button type="button" className="btn-accent" onClick={() => { setCreating(true); setSelectedId(null); }}>
+                    <Plus size={16} aria-hidden="true" /> Nuevo
+                </button>
+            </div>
+            <ul>
+                {gyms.map((gym) => {
+                    const leader = gym.trainers.at(-1);
+                    const ace = leader?.pokemons.at(-1);
+                    const playable = gym.zone && gym.trainers.length > 0;
+                    return (
+                        <li key={gym._id} className={"admin-row" + (gym._id === selectedId ? " active" : "") + (playable ? "" : " warn")}>
+                            <button type="button" className="admin-row__main" onClick={() => { setSelectedId(gym._id); setCreating(false); }}>
+                                {ace && speciesById.get(ace.id)?.sprite
+                                    ? <img className="admin-row__thumb sprite" src={speciesById.get(ace.id).sprite} alt="" loading="lazy" />
+                                    : <span className="admin-row__thumb icon"><Shield size={20} aria-hidden="true" /></span>}
+                                <span className="admin-row__text">
+                                    <strong>{gym.name}</strong>
+                                    <small>
+                                        Nivel {gym.maxLevel} · {gym.trainers.length} entrenador{gym.trainers.length === 1 ? "" : "es"}
+                                        {" · "}<MapPin size={12} aria-hidden="true" /> {gym.zone?.name || "sin zona"}
+                                    </small>
+                                </span>
+                            </button>
+                        </li>
+                    );
+                })}
+            </ul>
+        </div>
+    );
+
+    const detail = creating || selected
+        ? <GymForm key={selected?._id || "new"} gym={creating ? null : selected} onSaved={afterSave}
+            onDeleted={() => { reload("gyms", "zones"); setSelectedId(null); }} />
+        : <EmptyDetail icon={Shield} title="Elige un gimnasio" text="O crea uno nuevo: zona, nivel y los entrenadores con sus pokemon." />;
+
+    return (
+        <MasterDetail list={list} detail={detail} selected={Boolean(creating || selected)}
+            onBack={() => { setSelectedId(null); setCreating(false); }} backLabel="Todos los gimnasios" />
+    );
+};
+
+export default AdminGyms;

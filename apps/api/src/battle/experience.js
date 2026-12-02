@@ -2,6 +2,7 @@ import Pokemon from '../models/pokemon.js';
 import Move from '../models/templates/move.js';
 import { moveLabel } from './snapshot.js';
 import pokemonController from '../controllers/pokemon/pokemonController.js';
+import { getSettings } from '../settings.js';
 
 /** { nombreInterno: nombre en castellano } de una lista de movimientos. */
 const moveLabels = async (names) => {
@@ -22,7 +23,7 @@ export const xpToNext = (level) => level * level + 10 * level;
 export const xpReward = (enemyLevel, ownLevel, kind) => {
     const ratio = Math.min(2, Math.max(0.5, enemyLevel / Math.max(1, ownLevel)));
     const multiplier = kind === 'wild' ? 1 : 1.5;
-    return Math.max(1, Math.floor(enemyLevel * 12 * ratio * multiplier));
+    return Math.max(1, Math.floor(enemyLevel * 12 * ratio * multiplier * getSettings().multipliers.xp));
 };
 
 /**

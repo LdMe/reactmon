@@ -59,10 +59,6 @@ const removeFromPc = async (pokemon) => {
     return data;
 }
 
-const getUsers = async () => {
-    const data = await fetchData("/api/admin/users", "get");
-    return data;
-}
 
 const getTemplatePokemons = async (idList = null) => {
     const data = await fetchData("/api/pokemon/templates", "get", {ids:idList });
@@ -79,15 +75,7 @@ const getGymByZone = async () => {
     return data;
 }
 
-const createGym = async (gym) => {
-    const data = await fetchData("/api/gyms/", "post", gym);
-    return data;
-}
 
-const updateGym = async (gym) => {
-    const data = await fetchData("/api/gyms/" + gym._id, "put", gym);
-    return data;
-}
 
 const getTypes = async () => {
     const data = await fetchData("/api/pokemon/types", "get");
@@ -125,12 +113,9 @@ export {
     saveToPc,
     getPc,
     removeFromPc,
-    getUsers,
     getTemplatePokemons,
     getGyms,
     getGymByZone,
-    createGym,
-    updateGym,
     getTypes,
     getZones,
     getZone,

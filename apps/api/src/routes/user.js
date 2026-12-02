@@ -3,7 +3,7 @@ import { getUserOr404 } from "../controllers/guards.js";
 import { assertNoActiveBattle, getActiveBattle } from "../battle/service.js";
 import Pokemon from "../models/pokemon.js";
 import HttpError from "../utils/httpError.js";
-import Zone from "../models/templates/zone.js";
+import Zone, { zoneLockReason } from "../models/templates/zone.js";
 import { Router } from "express";
 
 const router = Router();
@@ -60,15 +60,14 @@ router.get("/data/:username", async (req, res) => {
     res.send(user);
 });
 
-/** Cambio de zona: bloqueado si el gimnasio de la zona exige más nivel del que tiene el usuario. */
+/** Cambio de zona: bloqueado si no cumple los requisitos de la zona (nivel máximo y medallas). */
 router.put("/zone", async (req, res) => {
     await assertNoActiveBattle(req.user.username);
     const user = await getUserOr404(req.user.username);
     const zone = await Zone.findOne({ name: req.body.zone }).populate("gym");
     if (!zone) throw new HttpError(404, "Zona no encontrada");
-    if (zone.gym && zone.gym.maxLevel > user.maxLevel) {
-        throw new HttpError(403, `Necesitas nivel máximo ${zone.gym.maxLevel} para entrar en ${zone.name}`);
-    }
+    const locked = zoneLockReason(zone, user);
+    if (locked) throw new HttpError(403, locked);
     await userController.setZone(user.username, zone.name);
     res.json({ message: "ok" });
 });

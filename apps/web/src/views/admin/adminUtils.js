@@ -1,0 +1,45 @@
+import { createContext, useContext, useState } from "react";
+
+/**
+ * Piezas comunes del panel de administración.
+ * AdminContext: { notify(text, type), data: { species, habitats, types, items, zones, settings }, reload(key), goTo(tab, id) }
+ */
+export const AdminContext = createContext(null);
+export const useAdmin = () => useContext(AdminContext);
+
+/** Ejecuta una llamada al API y avisa del resultado. Devuelve los datos o null si hubo error. */
+export const useAction = () => {
+    const { notify } = useAdmin();
+    const [busy, setBusy] = useState(false);
+    const run = async (promise, okText) => {
+        setBusy(true);
+        const data = await promise;
+        setBusy(false);
+        if (data?.error) {
+            notify(data.error, "error");
+            return null;
+        }
+        if (okText) notify(okText, "ok");
+        return data;
+    };
+    return [run, busy];
+};
+
+/** Fecha relativa corta en castellano ("hace 3 h"). */
+export const timeAgo = (date) => {
+    if (!date) return "nunca";
+    const seconds = Math.max(0, (Date.now() - new Date(date).getTime()) / 1000);
+    if (seconds < 60) return "ahora";
+    const units = [[60, "min"], [24, "h"], [30, "d"], [12, "meses"]];
+    let value = seconds / 60;
+    for (const [size, label] of units) {
+        if (value < size) return `hace ${Math.floor(value)} ${label}`;
+        value /= size;
+    }
+    return `hace ${Math.floor(value)} años`;
+};
+
+export const zoneImage = (zone) => zone.image || `/${zone.name.toLowerCase().replace(/\s/g, "-")}.png`;
+
+/** Nombre bonito de una especie (los de PokeAPI van en minúsculas y con guiones). */
+export const speciesLabel = (name = "") => name.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");

@@ -1,4 +1,4 @@
-import { useState, useEffect, useReducer, useRef } from 'react'
+import { Suspense, useState, useEffect, useReducer, useRef } from 'react'
 import './App.scss'
 import gameStates from './utils/gameStates';
 import PokemonContext from './context/pokemonContext';
@@ -212,7 +212,9 @@ function App() {
             <div ref={scrollRef} />
             <AppHeader user={user} isLogged={isLogged} onHome={() => handleStateChange("map")} />
             <main className="app-main">
-              <GameStateComponent onFinish={handleStateChange} />
+              <Suspense fallback={<section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>}>
+                <GameStateComponent onFinish={handleStateChange} />
+              </Suspense>
             </main>
           </ PokemonContext.Provider>
         </SocketContext.Provider>

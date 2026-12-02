@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { ITEMS, buy, useItemOutsideBattle } from '../items.js';
+import { shopCatalog, buy, useItemOutsideBattle } from '../items.js';
 import { getUserOr404 } from '../controllers/guards.js';
 import { assertNoActiveBattle } from '../battle/service.js';
 
@@ -12,7 +12,7 @@ const bagOf = (user) => ({ money: user.money, items: Object.fromEntries(user.ite
 
 /** Catálogo de la tienda */
 shopRouter.get('/', (req, res) => {
-    res.json(Object.entries(ITEMS).map(([key, item]) => ({ key, ...item })));
+    res.json(shopCatalog());
 });
 
 shopRouter.post('/buy', async (req, res) => {

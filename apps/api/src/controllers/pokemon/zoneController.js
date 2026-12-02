@@ -1,21 +1,13 @@
-import Zone from "../../models/templates/zone.js";
+import Zone, { byZoneOrder } from "../../models/templates/zone.js";
 import habitatController from "./habitatController.js";
 import gymController from "../gymController.js";
 import { getName } from "./utils.js";
 const getZones = async () => {
     try {
-        const zones = await Zone.find();
-        const newZones = await Promise.all(zones.map(async (zone) => {
-            await zone.populate("gym");
-
-            const habitat = await habitatController.getHabitatFromDB(zone.habitat);
-            //zone.habitat = habitat ? getName(habitat.names,"es") : zone.habitat;
-            return zone;
-        }))
-        return newZones;
+        return (await Zone.find().populate("gym")).sort(byZoneOrder);
     } catch (error) {
         console.error(error);
-        return { error }
+        return [];
     }
 }
 const getGymByZone = async (zoneName) => {
@@ -55,8 +47,12 @@ const getHabitat = async (name) => {
         return { error }
     }
 }
+/** Especies que salen en una zona: su lista propia o, si no tiene, las de su hábitat. */
 const getPokemonsByZone = async (name) => {
     try {
+        const zone = await Zone.findOne({ name }, { pokemon_species: 1 }).lean();
+        const own = (zone?.pokemon_species || []).map((p) => p?.name ?? p).filter(Boolean);
+        if (own.length > 0) return own;
         const habitat = await getHabitat(name);
         const pokemons = habitat.pokemon_species.map(pokemon => pokemon.name);
         return pokemons;

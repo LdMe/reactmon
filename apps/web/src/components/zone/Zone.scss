@@ -91,3 +91,13 @@
     background: rgba(239, 68, 68, 0.9);
   }
 }
+
+.zone-card__description {
+  font-size: 0.82rem;
+  line-height: 1.3;
+  opacity: 0.92;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

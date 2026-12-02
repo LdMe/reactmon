@@ -3,7 +3,8 @@ const API_URL = import.meta.env.VITE_BACKEND_HOST
 const fetchData = async(route,method,inputData=null)=>{
     const url = new URL(API_URL + route);
     const fetchOptions = {
-        method:method,
+        // fetch solo normaliza algunos métodos (no "patch"): se manda siempre en mayúsculas
+        method: method.toUpperCase(),
         headers:{
             "Content-Type": "application/json"
         },

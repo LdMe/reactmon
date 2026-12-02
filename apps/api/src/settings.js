@@ -1,0 +1,104 @@
+import mongoose, { Schema } from 'mongoose';
+import HttpError from './utils/httpError.js';
+
+/**
+ * Ajustes del juego que se cambian desde el panel de administración.
+ * Se guardan en un único documento (colección `settings`) y se leen de una copia en memoria,
+ * así que `getSettings()` es síncrono. Sin documento (o en los tests) valen los valores por defecto,
+ * que son los que tenía el juego cuando estaban fijos en el código.
+ */
+export const DEFAULT_SETTINGS = Object.freeze({
+    startZone: 'Llanuras Doradas',
+    startingMoney: 1000,
+    startingMaxLevel: 10,
+    startingItems: { 'poke-ball': 5, 'potion': 3 },
+    // Niveles que sube el nivel máximo del entrenador al ganar un gimnasio (sobre el nivel del gimnasio)
+    gymLevelBonus: 10,
+    multipliers: { xp: 1, money: 1, capture: 1 },
+    // Por objeto: { price, enabled } (si falta, el precio del catálogo y a la venta)
+    shop: {},
+});
+
+const settingsSchema = new Schema({
+    _id: { type: String, default: 'game' },
+    data: { type: Schema.Types.Mixed, default: {} },
+}, { minimize: false });
+
+const SettingsModel = mongoose.model('Settings', settingsSchema);
+
+let current = structuredClone(DEFAULT_SETTINGS);
+
+const merge = (data = {}) => ({
+    ...structuredClone(DEFAULT_SETTINGS),
+    ...data,
+    multipliers: { ...DEFAULT_SETTINGS.multipliers, ...(data.multipliers || {}) },
+    startingItems: data.startingItems ? { ...data.startingItems } : { ...DEFAULT_SETTINGS.startingItems },
+    shop: { ...(data.shop || {}) },
+});
+
+export const getSettings = () => current;
+
+/** Carga los ajustes guardados (al arrancar la API). */
+export const loadSettings = async () => {
+    const doc = await SettingsModel.findById('game').lean();
+    current = merge(doc?.data);
+    return current;
+};
+
+/** Vuelve a los valores por defecto en memoria (para los tests). */
+export const resetSettingsCache = () => {
+    current = structuredClone(DEFAULT_SETTINGS);
+};
+
+const number = (value, name, min, max, integer = true) => {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) {
+        throw new HttpError(400, `${name}: tiene que ser un número entre ${min} y ${max}`);
+    }
+    return n;
+};
+
+/**
+ * Valida y guarda un cambio parcial de los ajustes.
+ * `items` es el catálogo (para validar las claves de objetos) y `zoneExists` comprueba la zona inicial.
+ */
+export const updateSettings = async (patch, { items, zoneExists }) => {
+    const next = merge(current);
+    if (patch.startZone !== undefined) {
+        if (!(await zoneExists(patch.startZone))) throw new HttpError(400, 'Esa zona no existe');
+        next.startZone = patch.startZone;
+    }
+    if (patch.startingMoney !== undefined) next.startingMoney = number(patch.startingMoney, 'Dinero inicial', 0, 999999);
+    if (patch.startingMaxLevel !== undefined) next.startingMaxLevel = number(patch.startingMaxLevel, 'Nivel máximo inicial', 1, 100);
+    if (patch.gymLevelBonus !== undefined) next.gymLevelBonus = number(patch.gymLevelBonus, 'Niveles por gimnasio', 0, 100);
+    if (patch.startingItems !== undefined) {
+        const startingItems = {};
+        for (const [key, count] of Object.entries(patch.startingItems || {})) {
+            if (!items[key]) throw new HttpError(400, `El objeto ${key} no existe`);
+            const n = number(count, items[key].name, 0, 99);
+            if (n > 0) startingItems[key] = n;
+        }
+        next.startingItems = startingItems;
+    }
+    if (patch.multipliers !== undefined) {
+        for (const key of Object.keys(DEFAULT_SETTINGS.multipliers)) {
+            if (patch.multipliers[key] !== undefined) {
+                next.multipliers[key] = number(patch.multipliers[key], `Multiplicador de ${key}`, 0.1, 10, false);
+            }
+        }
+    }
+    if (patch.shop !== undefined) {
+        const shop = {};
+        for (const [key, entry] of Object.entries(patch.shop || {})) {
+            if (!items[key]) throw new HttpError(400, `El objeto ${key} no existe`);
+            shop[key] = {
+                price: number(entry.price ?? items[key].price, `Precio de ${items[key].name}`, 0, 999999),
+                enabled: entry.enabled !== false,
+            };
+        }
+        next.shop = shop;
+    }
+    await SettingsModel.updateOne({ _id: 'game' }, { $set: { data: next } }, { upsert: true });
+    current = next;
+    return current;
+};

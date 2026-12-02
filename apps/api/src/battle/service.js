@@ -1,4 +1,6 @@
 import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
+import { getSettings } from '../settings.js';
+import Zone from '../models/templates/zone.js';
 import Pokemon from '../models/pokemon.js';
 import User from '../models/user.js';
 import Gym from '../models/gym.js';
@@ -77,9 +79,21 @@ const markSeen = (user, pokemons) => {
 // Generación de rivales (la lógica de niveles es la que antes tenía el cliente)
 // ---------------------------------------------------------------------------
 
+/** Nivel de un salvaje: el rango fijo de la zona si lo tiene; si no, entre 1 y el máximo del equipo. */
+export const wildLevelFor = (zone, team) => {
+    const { min, max } = zone?.wildLevel || {};
+    if (min || max) {
+        const low = Math.max(1, min || 1);
+        const high = Math.max(low, Math.min(100, max || low));
+        return low + Math.floor(rng() * (high - low + 1));
+    }
+    const teamMax = teamMaxLevel(team);
+    return Math.min(teamMax, Math.floor(rng() * teamMax) + 1);
+};
+
 const generateWild = async (user, team) => {
-    const max = teamMaxLevel(team);
-    const level = Math.min(max, Math.floor(rng() * max) + 1);
+    const zone = await Zone.findOne({ name: user.zone }, { wildLevel: 1 }).lean();
+    const level = wildLevelFor(zone, team);
     const pokemon = await generators.random(level, false, user.zone);
     return pokemon ? [pokemon] : [];
 };
@@ -262,7 +276,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             }
         }
         if (gym) {
-            user.maxLevel = Math.max(user.maxLevel, (gym.maxLevel || 0) + 10);
+            user.maxLevel = Math.min(100, Math.max(user.maxLevel, (gym.maxLevel || 0) + getSettings().gymLevelBonus));
             const bonus = moneyForGym(gym.maxLevel);
             user.money = (user.money || 0) + bonus;
             events.push({ type: 'money', amount: bonus, total: user.money, gym: true });
@@ -314,7 +328,8 @@ export const act = async (username, battleId, action = {}) => {
             if (ball.kind !== 'ball') throw new HttpError(400, `${ball.name} no sirve para capturar`);
             consume(user, ballKey);
             const probability = Math.min(1,
-                (1.05 - enemy.hp / enemy.maxHp) * ball.multiplier * statusCaptureBonus(enemy.status));
+                (1.05 - enemy.hp / enemy.maxHp) * ball.multiplier * statusCaptureBonus(enemy.status)
+                * getSettings().multipliers.capture);
             events.push({ type: 'throw', ball: ballKey, ballName: ball.name });
             if (rng() < probability) {
                 enemy.owner = user._id;

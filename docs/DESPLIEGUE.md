@@ -160,7 +160,13 @@ docker compose -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.prod.yml exec api npm run seed
 ```
 
-Los gimnasios se crean desde la vista de administración. Para que un usuario sea administrador, hay que darle `role: "admin"` en la base de datos.
+Las zonas, los gimnasios y los ajustes del juego (zona y objetos iniciales, multiplicadores, precios de la tienda) se configuran desde el **panel de administración** (botón *Admin* del mapa). El primer administrador hay que crearlo en la base de datos; los siguientes, desde el propio panel (*Jugadores > Rol*):
+
+```bash
+docker compose -f docker-compose.prod.yml exec mongo \
+  sh -c 'mongosh -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin "$DB_NAME" \
+  --eval "db.users.updateOne({ username: \"TU_USUARIO\" }, { \$set: { role: \"admin\" } })"'
+```
 
 ---
 

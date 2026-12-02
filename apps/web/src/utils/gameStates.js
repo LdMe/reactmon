@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import ChoosePokemon from "../views/initial/ChoosePokemon"
 import Map from "../views/Map";
 import WildCombat from "../views/WildCombat";
@@ -8,7 +9,8 @@ import Logout from "../components/Logout";
 import Stadium from "../views/stadium/StadiumComponent";
 import TrainerCombat from "../views/TrainerCombat";
 import GymsView from "../views/GymsView";
-import AdminView from "../views/admin/Admin";
+// El panel de administración solo lo usan los admins: se descarga aparte al entrar
+const AdminView = lazy(() => import("../views/admin/Admin"));
 import Pokedex from "../components/pokedex/Pokedex";
 import Zones from "../components/zone/Zones";
 import Shop from "../views/game/Shop";

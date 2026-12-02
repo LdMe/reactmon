@@ -1,10 +1,14 @@
 import dotenv from 'dotenv';
-import './config/db.js';
+import connection from './config/db.js';
+import { loadSettings } from './settings.js';
 import app, { corsOptions } from './app.js';
 import { createServer } from 'http';
 import createSocketServer from './socket.js';
 
 dotenv.config();
+
+// Ajustes del juego guardados desde el panel de administración
+connection.then(loadSettings).catch((e) => console.error('No se han podido cargar los ajustes', e));
 
 if (!process.env.JWT_SECRET) {
     console.error('Falta JWT_SECRET en el entorno');

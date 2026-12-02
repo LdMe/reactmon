@@ -1,4 +1,5 @@
 import { verifyToken } from "../utils/jwt.js";
+import User from "../models/user.js";
 
 const readUser = (req) => verifyToken(req.cookies?.token);
 
@@ -16,7 +17,9 @@ const isAdmin = async (req, res, next) => {
     if (!user) {
         return res.status(401).json({ error: "Unauthorized" });
     }
-    if (user.role !== "admin") {
+    // El rol se comprueba también en la base de datos: si se le quita a alguien, deja de valer al momento
+    const dbUser = user.role === "admin" ? await User.findOne({ username: user.username }, { role: 1 }).lean() : null;
+    if (dbUser?.role !== "admin") {
         return res.status(403).json({ error: "Forbidden" });
     }
     req.user = user;

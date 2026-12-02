@@ -1,5 +1,6 @@
 import Pokemon from './models/pokemon.js';
 import HttpError from './utils/httpError.js';
+import { getSettings } from './settings.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
 
 /**
@@ -28,13 +29,28 @@ export const ITEMS = {
     'link-cable': { name: 'Cable de enlace', price: 3000, kind: 'evolve', trigger: 'trade', description: 'Hace evolucionar a los pokemon que evolucionan por intercambio.' },
 };
 
-export const STARTING_ITEMS = { 'poke-ball': 5, 'potion': 3 };
-export const STARTING_MONEY = 1000;
 export const MAX_ITEM_STACK = 99;
 
+/** Lo que recibe un usuario nuevo (o al reiniciar): se configura en Ajustes del panel de administración. */
+export const startingItems = () => ({ ...getSettings().startingItems });
+export const startingMoney = () => getSettings().startingMoney;
+
+/** Precio actual y si está a la venta (Ajustes > Tienda; si no, el del catálogo). */
+export const shopEntry = (key) => {
+    const item = getItem(key);
+    const custom = getSettings().shop?.[key];
+    return { price: custom?.price ?? item.price, enabled: custom?.enabled ?? true };
+};
+
+/** Catálogo de la tienda con los precios actuales (solo lo que está a la venta). */
+export const shopCatalog = () => Object.entries(ITEMS)
+    .map(([key, item]) => ({ key, ...item, ...shopEntry(key) }))
+    .filter((item) => item.enabled);
+
 /** Dinero por debilitar a un rival y bonus por ganar un gimnasio. */
-export const moneyForKo = (enemyLevel, kind) => enemyLevel * (kind === 'wild' ? 15 : 30);
-export const moneyForGym = (gymMaxLevel) => (gymMaxLevel || 10) * 100;
+const withMoneyMultiplier = (amount) => Math.round(amount * getSettings().multipliers.money);
+export const moneyForKo = (enemyLevel, kind) => withMoneyMultiplier(enemyLevel * (kind === 'wild' ? 15 : 30));
+export const moneyForGym = (gymMaxLevel) => withMoneyMultiplier((gymMaxLevel || 10) * 100);
 
 /** Bonus de captura por estado alterado. */
 export const statusCaptureBonus = (status) =>
@@ -64,10 +80,12 @@ export const addItems = (user, key, quantity) => {
 
 /** Compra en la tienda. */
 export const buy = async (user, key, quantity) => {
-    const item = getItem(key);
+    getItem(key);
+    const { price, enabled } = shopEntry(key);
+    if (!enabled) throw new HttpError(409, 'Ese objeto no está a la venta');
     const n = Number(quantity);
     if (!Number.isInteger(n) || n < 1 || n > MAX_ITEM_STACK) throw new HttpError(400, 'Cantidad no válida');
-    const cost = item.price * n;
+    const cost = price * n;
     if ((user.money || 0) < cost) throw new HttpError(409, 'No tienes dinero suficiente');
     addItems(user, key, n);
     user.money -= cost;

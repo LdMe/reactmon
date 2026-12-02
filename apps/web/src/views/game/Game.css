@@ -40,25 +40,6 @@
   }
 }
 
-/* Aviso tras comprar o usar algo */
-.toast {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius);
-  font-weight: 700;
-  box-shadow: var(--shadow-sm);
-
-  &.ok {
-    background: #dcfce7;
-    color: #166534;
-  }
-
-  &.error {
-    background: #fee2e2;
-    color: #991b1b;
-  }
-}
-
 /* --- Objetos ------------------------------------------------------------------ */
 .item-grid {
   list-style: none;

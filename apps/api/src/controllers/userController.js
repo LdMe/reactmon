@@ -2,7 +2,8 @@ import User from "../models/user.js";
 import Pokemon from "../models/pokemon.js";
 import pokemonController, { getNewPokemon } from "./pokemon/pokemonController.js";
 import HttpError from "../utils/httpError.js";
-import { STARTING_ITEMS, STARTING_MONEY } from "../items.js";
+import { startingItems, startingMoney } from "../items.js";
+import { getSettings } from "../settings.js";
 import { getMoveData } from "./pokemon/moveController.js";
 const STARTER_IDS = [1, 4, 7];
 
@@ -308,9 +309,9 @@ const resetUser = async (username) => {
     user.pokemons = [];
     user.savedPokemons = [];
     user.enemies = [];
-    user.maxLevel = 10;
-    user.money = STARTING_MONEY;
-    user.items = { ...STARTING_ITEMS };
+    user.maxLevel = getSettings().startingMaxLevel;
+    user.money = startingMoney();
+    user.items = startingItems();
     user.badges = [];
     user.seenPokemons = [];
     user.capturedPokemons = [];
