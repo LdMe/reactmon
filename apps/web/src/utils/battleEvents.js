@@ -144,7 +144,7 @@ export const describeEvent = (raw) => {
                 : `¡Adelante, ${e.pokemon}!`;
         case "throw": return `¡Lanzas una ${e.ballName}!`;
         case "break-free": return `¡${e.pokemon} se ha escapado de la ball!`;
-        case "captured": return `¡Has capturado a ${e.pokemon}!`;
+        case "captured": return e.where === "pc" ? `¡Has capturado a ${e.pokemon}! Como tu equipo está lleno, lo envías al PC.` : `¡Has capturado a ${e.pokemon}!`;
         case "item":
             if (e.revived) return `Usas ${e.itemName}: ${e.pokemon} vuelve a estar en pie.`;
             if (e.pp) return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.pp} PP.`;

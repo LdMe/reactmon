@@ -22,6 +22,7 @@ import {
 } from '../items.js';
 
 const MAX_TEAM = 6;
+const MAX_PC = 30;
 const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
 
 let rng = Math.random;
@@ -499,7 +500,10 @@ export const act = async (username, battleId, action = {}) => {
         }
         case 'capture': {
             if (battle.kind !== 'wild') throw new HttpError(403, 'Solo se pueden capturar pokemon salvajes');
-            if (user.pokemons.length >= MAX_TEAM) throw new HttpError(409, 'No puedes tener más de 6 pokemons');
+            // Con el equipo lleno va al PC; solo se impide si los dos están llenos
+            if (user.pokemons.length >= MAX_TEAM && (user.savedPokemons?.length || 0) >= MAX_PC) {
+                throw new HttpError(409, 'Tienes el equipo y el PC llenos: libera o suelta algún pokemon para capturar más');
+            }
             const ballKey = action.ball || 'poke-ball';
             const ball = getItem(ballKey);
             if (ball.kind !== 'ball') throw new HttpError(400, `${ball.name} no sirve para capturar`);
@@ -513,10 +517,11 @@ export const act = async (username, battleId, action = {}) => {
                 enemy.origin = undefined;
                 enemy.xp = 0;
                 await enemy.save();
-                user.pokemons.push(enemy._id);
+                const toPc = user.pokemons.length >= MAX_TEAM;
+                if (toPc) user.savedPokemons.push(enemy._id); else user.pokemons.push(enemy._id);
                 user.capturedPokemons = [...new Set([...user.capturedPokemons, enemy.id])];
                 battle.status = 'captured';
-                events.push({ type: 'captured', pokemon: enemy.name, shakes: 3 });
+                events.push({ type: 'captured', pokemon: enemy.name, shakes: 3, ...(toPc ? { where: 'pc' } : {}) });
                 happenings.push({ what: 'capture', types: typesOf(enemy), kind: battle.kind, zone: user.zone });
             } else {
                 // Se escapa de la ball, pero sigue el combate: el rival aprovecha el turno

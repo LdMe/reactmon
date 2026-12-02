@@ -121,6 +121,28 @@ describe('salvaje', () => {
         expect(String((await Pokemon.findById(user.pokemons[1])).owner)).toBe(String(ash._id));
     });
 
+    test('con el equipo lleno, lo capturado va al PC; con equipo y PC llenos, no se puede', async () => {
+        const mine = await team({}, {}, {}, {}, {}, {});
+        let { body } = await post('/api/battle/wild');
+        setRandom(() => 0);
+        const res = await act(body.battle._id, { type: 'capture' });
+        expect(res.status).toBe(200);
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'captured', where: 'pc' }));
+        let user = await User.findById(ash._id);
+        expect(user.pokemons).toHaveLength(6);
+        expect(user.savedPokemons).toHaveLength(1);
+
+        // PC lleno (30): no se puede capturar y no se gasta la ball
+        user.savedPokemons = Array(30).fill(mine[0]._id);
+        await user.save();
+        ({ body } = await post('/api/battle/wild'));
+        const balls = user.items.get('poke-ball');
+        const full = await act(body.battle._id, { type: 'capture' });
+        expect(full.status).toBe(409);
+        expect(full.body.error).toMatch(/equipo y el PC llenos/);
+        expect((await User.findById(ash._id)).items.get('poke-ball')).toBe(balls);
+    });
+
     test('captura fallida: se escapa de la ball y el combate sigue', async () => {
         await team({});
         const { body } = await post('/api/battle/wild');
