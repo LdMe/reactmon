@@ -286,7 +286,7 @@ describe('evolución con objetos', () => {
     });
 });
 
-import { evolve } from '../../src/controllers/pokemon/evolutionController.js';
+import { evolve, formForLevel } from '../../src/controllers/pokemon/evolutionController.js';
 
 describe('evolución por nivel', () => {
     const charmander = [
@@ -308,5 +308,49 @@ describe('evolución por nivel', () => {
         expect(evolve({ name: 'ninetales', level: 20, evolutions: vulpix })).toBe('ninetales');
         expect(evolve({ name: 'vulpix', level: 60, evolutions: vulpix })).toBe('vulpix');
         expect(evolve({ name: 'tauros', level: 40, evolutions: [] })).toBe('tauros');
+    });
+});
+
+describe('forma de un pokemon que aparece (salvaje o entrenador)', () => {
+    const bulbasaur = [
+        { name: 'bulbasaur', id: 1, level: 0, trigger: 'level-up' },
+        { name: 'ivysaur', id: 2, level: 16, trigger: 'level-up' },
+        { name: 'venusaur', id: 3, level: 32, trigger: 'level-up' },
+    ];
+    const vulpix = [
+        { name: 'vulpix', id: 37, level: 0, trigger: 'level-up' },
+        { name: 'ninetales', id: 38, level: null, trigger: 'use-item', item: { name: 'fire-stone' } },
+    ];
+    const pichu = [
+        { name: 'pichu', id: 172, level: 0, trigger: 'level-up', isBaby: true },
+        { name: 'pikachu', id: 25, level: null, trigger: 'level-up' }, // por amistad
+        { name: 'raichu', id: 26, level: null, trigger: 'use-item' },
+    ];
+    const zubat = [
+        { name: 'zubat', id: 41, level: 0, trigger: 'level-up' },
+        { name: 'golbat', id: 42, level: 22, trigger: 'level-up' },
+        { name: 'crobat', id: 169, level: null, trigger: 'level-up' }, // amistad (2ª generación)
+    ];
+    const at = (name, level, chain) => formForLevel({ name, level, evolutions: chain }, 151);
+
+    test('con nivel bajo baja a la forma anterior (una o varias fases)', () => {
+        expect(at('ivysaur', 4, bulbasaur)).toBe('bulbasaur');
+        expect(at('venusaur', 20, bulbasaur)).toBe('ivysaur');
+        expect(at('venusaur', 10, bulbasaur)).toBe('bulbasaur');
+        expect(at('ivysaur', 16, bulbasaur)).toBe('ivysaur');
+        expect(at('bulbasaur', 50, bulbasaur)).toBe('bulbasaur'); // subir lo hace evolve()
+    });
+
+    test('las formas de piedra, intercambio o amistad salen desde el nivel 35', () => {
+        expect(at('ninetales', 20, vulpix)).toBe('vulpix');
+        expect(at('ninetales', 35, vulpix)).toBe('ninetales');
+        expect(at('raichu', 10, pichu)).toBe('pikachu');
+    });
+
+    test('no baja a bebés ni a especies fuera del juego (MAX_POKEMON)', () => {
+        expect(at('pikachu', 3, pichu)).toBe('pikachu');
+        expect(formForLevel({ name: 'pikachu', level: 3, evolutions: pichu.map((p) => ({ ...p, isBaby: false })) }, 151)).toBe('pikachu');
+        expect(formForLevel({ name: 'crobat', level: 10, evolutions: zubat }, 251)).toBe('zubat');
+        expect(at('tauros', 3, [])).toBe('tauros');
     });
 });

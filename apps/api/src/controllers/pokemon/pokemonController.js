@@ -47,14 +47,27 @@ const fetchPokemon = async (idOrName) => {
 
 
 const getNewPokemon = async (id, options = {}) => {
-    const defaultOptions = { level: 5, stats: null, activeMoves: [], canBeShiny: false, save: false, trainer: false };
-    const { level, stats, activeMoves, canBeShiny, save, trainer } = { ...defaultOptions, ...options };
+    // adjustForm: pokemon que aparece al azar (salvaje o entrenador): se ajusta su forma a su nivel
+    const defaultOptions = { level: 5, stats: null, activeMoves: [], canBeShiny: false, save: false, trainer: false, adjustForm: false };
+    const { level, stats, activeMoves, canBeShiny, save, trainer, adjustForm } = { ...defaultOptions, ...options };
     try {
 
         let pokemon = await fetchPokemon(id);
         pokemon.level = Math.min(level, 100);
         let evolutions = await evolutionController.getEvolutions(pokemon);
         pokemon.evolutions = evolutions;
+
+        if (adjustForm) {
+            const formName = evolutionController.formForLevel(pokemon, MAX_POKEMON);
+            if (formName !== pokemon.name) {
+                const form = await fetchPokemon(formName);
+                if (form) {
+                    pokemon = form;
+                    pokemon.level = Math.min(level, 100);
+                    pokemon.evolutions = evolutions;
+                }
+            }
+        }
 
         const evolvedName = evolutionController.evolve(pokemon);
         if (evolvedName && evolvedName !== pokemon.name) {
@@ -148,7 +161,7 @@ const getNewRandomPokemon = async (level = 5, trainer = false,zone=null) => {
 
         const randomId = possiblePokemons[Math.floor(Math.random() * possiblePokemons.length)];
 
-        const newPokemon = await getNewPokemon(randomId, { level, trainer, save: true });
+        const newPokemon = await getNewPokemon(randomId, { level, trainer, save: true, adjustForm: true });
         return newPokemon;
     }
     let randomId = Math.floor(Math.random() * MAX_POKEMON) + 1;
@@ -157,7 +170,7 @@ const getNewRandomPokemon = async (level = 5, trainer = false,zone=null) => {
         randomId = Math.floor(Math.random() * MAX_POKEMON) + 1;
 
     }
-    const newPokemon = await getNewPokemon(randomId, { level, trainer });
+    const newPokemon = await getNewPokemon(randomId, { level, trainer, adjustForm: true });
     const newPokemonDb = new Pokemon(newPokemon);
     await newPokemonDb.save();
     return newPokemonDb;

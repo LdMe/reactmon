@@ -22,16 +22,20 @@ const getEvolutionChain = async (species) => {
     evolutionChain.save();
     return data;
 }
+/** Número de especie a partir de la URL de PokeAPI (.../pokemon-species/25/). */
+const speciesId = (species) => Number(species?.url?.match(/\/(\d+)\/?$/)?.[1]) || null;
+
 const getEvolutionChainData = (evolutionChain) => {
     const chain = evolutionChain.chain;
     const evolutionChainData = [];
     const firstTrigger = chain.evolution_details.length > 0 ? chain.evolution_details[0].trigger.name : "level-up";
-    evolutionChainData.push({ name: chain.species.name, level: 0, trigger: firstTrigger, isBaby: chain.is_baby });
+    evolutionChainData.push({ name: chain.species.name, id: speciesId(chain.species), level: 0, trigger: firstTrigger, isBaby: chain.is_baby });
     let evolvesTo = chain.evolves_to;
     while (evolvesTo.length > 0) {
         const evolution = evolvesTo[0];
         const evolutionData = {
             name: evolution.species.name,
+            id: speciesId(evolution.species),
             level: evolution.evolution_details[0].min_level,
             trigger: evolution.evolution_details[0].trigger.name,
             item: evolution.evolution_details[0].item,
@@ -82,14 +86,41 @@ const evolve = (pokemon) => {
     return name;
 }
 
+/** Nivel a partir del cual aparecen formas que no evolucionan por nivel (piedra, intercambio, amistad). */
+const ITEM_EVOLUTION_LEVEL = 35;
+
+/**
+ * Forma que le corresponde a un pokemon que APARECE (salvaje o entrenador al azar) con su nivel:
+ * si su nivel no llega al de su evolución, baja a la forma anterior (un Ivysaur de nivel 4 sale
+ * como Bulbasaur). Las formas que evolucionan con piedra, intercambio o amistad solo salen desde
+ * el nivel 35. No baja a formas bebé ni a especies por encima de `maxId` (MAX_POKEMON).
+ * Solo para pokemon nuevos: a los del jugador nunca se les quita una evolución (ver `evolve`).
+ */
+const formForLevel = (pokemon, maxId = Infinity) => {
+    const chain = pokemon.evolutions || [];
+    let i = chain.findIndex((evolution) => evolution.name === pokemon.name);
+    if (i === -1) return pokemon.name;
+    const reachable = (stage) => (stage.trigger === "level-up" && stage.level != null
+        ? pokemon.level >= stage.level
+        : pokemon.level >= ITEM_EVOLUTION_LEVEL);
+    const allowed = (stage) => !stage.isBaby && !(stage.id && stage.id > maxId);
+    while (i > 0 && !reachable(chain[i]) && allowed(chain[i - 1])) {
+        i--;
+    }
+    return chain[i].name;
+}
+
 export {
     isEvolving,
     getEvolutions,
     evolve,
+    formForLevel,
+    ITEM_EVOLUTION_LEVEL,
 }
 
 export default {
     isEvolving,
     getEvolutions,
-    evolve
+    evolve,
+    formForLevel,
 }
