@@ -4,6 +4,7 @@ import {
     Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Home, Moon, PackageOpen,
 } from "lucide-react";
 import MissionsPanel from "./game/MissionsPanel";
+import RivalBanner from "./game/RivalBanner";
 import EventsBanner from "./game/EventsBanner";
 import Logout from "../components/Logout";
 import loggedInContext from "../context/loggedInContext";
@@ -16,7 +17,7 @@ import { cap } from "../utils/battleEvents";
 import { swapPokemons as swapRequest } from "../utils/fetchPokemons";
 
 const MAIN_ACTIONS = [
-    { state: "wild", label: "Buscar salvajes", hint: "Explora la hierba alta", icon: Trees, tone: "green" },
+    { state: "explore", label: "Explorar", hint: "Pokemon salvajes y alguna sorpresa", icon: Trees, tone: "green" },
     { state: "trainer", label: "Buscar entrenador", hint: "Combate y gana experiencia", icon: Swords, tone: "red" },
     { state: "gym", label: "Gimnasio", hint: "Consigue la medalla", icon: Shield, tone: "blue" },
     { state: "heal", label: "Centro Pokémon", hint: "Cura a tu equipo", icon: HeartPulse, tone: "pink" },
@@ -164,6 +165,7 @@ const Map = ({ onFinish }) => {
         <section className="page map-page">
             <PendingMoves />
             <EventsBanner />
+            {!fainted && <RivalBanner zone={user?.zone} onFight={() => onFinish("rival")} />}
 
             {unopened > 0 && (
                 <button type="button" className="packs-banner" onClick={() => onFinish("bag")}>

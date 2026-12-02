@@ -86,6 +86,11 @@ const userSchema = new Schema({
     }],
     /** Liga ganada: veces y salón de la fama [{ date, team: [nombres] }] */
     championships: { type: Number, default: 0 },
+    /** Rival: { key, starter, beaten: [ids de encuentros] } (ver rival.js) */
+    rival: { type: Schema.Types.Mixed, default: null },
+    /** Explorar: hallazgos de hoy { date: AAAA-MM-DD, finds } y rastro activo { zone, left } (ver explore.js) */
+    explore: { type: Schema.Types.Mixed, default: null },
+    trail: { type: Schema.Types.Mixed, default: null },
     hallOfFame: { type: [Schema.Types.Mixed], default: [] },
     /** Guardería: { pokemon, since, eggAt } y huevos [{ species, id, progress, needed, since }] (ver daycare.js) */
     daycare: { type: Schema.Types.Mixed, default: null },

@@ -3,6 +3,8 @@ import { getSettings } from '../settings.js';
 import { activeEvents, eventMultiplierSync } from '../events.js';
 import { trackMissions, happeningsFromEvents } from '../missions.js';
 import { givePack, findPackType, packSources, giveNewPokemon } from '../packs.js';
+import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById } from '../rival.js';
+import { useTrail } from '../explore.js';
 import { advanceEggs } from '../daycare.js';
 import Zone from '../models/templates/zone.js';
 import SpeciesTemplate from '../models/templates/species.js';
@@ -31,7 +33,7 @@ export const setRandom = (fn) => { rng = fn || Math.random; };
 
 /** Cómo se crean los rivales (documentos Pokemon guardados). Sustituible en tests, que no tienen PokeAPI. */
 const defaultGenerators = {
-    random: (level, trainer, zone) => pokemonController.getNewRandomPokemon(level, trainer, zone),
+    random: (level, trainer, zone, options) => pokemonController.getNewRandomPokemon(level, trainer, zone, options),
     bySpecies: (id, level) => pokemonController.getNewPokemon(id, { level, save: true, trainer: true }),
     // Especie de un entrenador de zona: con la forma que le toca por nivel
     trainerSpecies: (name, level) => pokemonController.getNewPokemon(name, { level, save: true, trainer: true, adjustForm: true }),
@@ -146,7 +148,10 @@ const giveGymRewards = async (user, gym, events) => {
 const generateWild = async (user, team) => {
     const zone = await Zone.findOne({ name: user.zone }, { wildLevel: 1 }).lean();
     const level = wildLevelFor(zone, team);
-    const pokemon = await generators.random(level, false, user.zone);
+    // Rastro encontrado al explorar: este encuentro sale con más rareza
+    const trail = useTrail(user);
+    user.$locals.trailUsed = trail;
+    const pokemon = await generators.random(level, false, user.zone, { trail });
     return pokemon ? [pokemon] : [];
 };
 
@@ -221,9 +226,12 @@ const serialize = async (battle, user) => {
         gym = { _id: battle.gym, name: gymDoc?.name, trainers: gymDoc?.trainers?.length || 0, rematch: battle.levelBoost > 0, league: battle.kind === 'league',
             leader: gymDoc?.leader || '', intro: battle.turn === 0 && battle.trainerIndex === 0 ? gymDoc?.dialogue?.before || '' : '' };
     }
+    const encounter = battle.kind === 'rival' && user.rival?.key ? encounterById(battle.rivalEncounter) : null;
+    const rival = encounter ? { name: battle.trainerName, intro: battle.turn === 0 ? rivalLines(user, encounter).intro : '' } : null;
     return {
         _id: battle._id,
         kind: battle.kind,
+        rival,
         status: battle.status,
         turn: battle.turn,
         trainer: battle.kind === 'wild' ? null : { name: battle.trainerName, index: battle.trainerIndex },
@@ -302,6 +310,14 @@ export const startBattle = async (username, kind, { gymId } = {}) => {
         battle.gym = gym._id;
         battle.trainerName = gym.trainers[0].name || 'Alto Mando';
         enemies = await generateGymTrainer(gym, 0);
+    } else if (kind === 'rival') {
+        ensureRival(user);
+        const encounter = pendingEncounter(user);
+        if (!encounter) throw new HttpError(409, 'Tu rival no te espera en esta zona');
+        battle.rivalEncounter = encounter.id;
+        battle.trainerName = rivalName(user);
+        const list = rivalTeam(user.rival, encounter);
+        enemies = (await Promise.all(list.map((p) => generators.trainerSpecies(p.name, p.level)))).filter(Boolean);
     } else if (kind === 'tower') {
         const trainer = await generateTowerTrainer(team, 0);
         battle.trainerName = trainer.name;
@@ -318,7 +334,7 @@ export const startBattle = async (username, kind, { gymId } = {}) => {
     if (firstAlive > 0) swapTeam(user, 0, firstAlive);
     markSeen(user, enemies.slice(0, 1));
     await Promise.all([battle.save(), user.save()]);
-    return { battle: await serialize(battle, user), events: [], resumed: false };
+    return { battle: await serialize(battle, user), events: [], resumed: false, trail: Boolean(user.$locals.trailUsed) };
 };
 
 // ---------------------------------------------------------------------------
@@ -434,6 +450,23 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             markSeen(user, trainer.pokemons.slice(0, 1));
             events.push({ type: 'next-trainer', trainer: trainer.name, pokemon: trainer.pokemons[0].name, streak: battle.towerStreak });
             return;
+        }
+    }
+    if (battle.kind === 'rival') {
+        const encounter = encounterById(battle.rivalEncounter);
+        if (encounter && user.rival && !(user.rival.beaten || []).includes(encounter.id)) {
+            user.rival = { ...user.rival, beaten: [...(user.rival.beaten || []), encounter.id] };
+            user.markModified('rival');
+            user.money = (user.money || 0) + encounter.money;
+            events.push({ type: 'money', amount: encounter.money, total: user.money, rival: true });
+            for (const { item, quantity } of encounter.items || []) {
+                let catalog;
+                try { catalog = getItem(item); } catch { continue; }
+                const room = Math.max(0, MAX_ITEM_STACK - countOf(user, item));
+                if (room > 0) addItems(user, item, Math.min(room, quantity));
+                events.push({ type: 'reward-item', item, name: catalog.name, quantity });
+            }
+            events.push({ type: 'leader-says', leader: battle.trainerName, text: rivalLines(user, encounter).defeated });
         }
     }
     if (battle.kind === 'gym' || battle.kind === 'league') {
@@ -653,6 +686,10 @@ export const act = async (username, battleId, action = {}) => {
                 if (battle.kind === 'tower') {
                     user.towerRecord = Math.max(user.towerRecord || 0, battle.towerStreak);
                     events.push({ type: 'tower-end', streak: battle.towerStreak, record: user.towerRecord });
+                }
+                if (battle.kind === 'rival' && user.rival?.key) {
+                    const encounter = encounterById(battle.rivalEncounter);
+                    if (encounter) events.push({ type: 'leader-says', leader: battle.trainerName, text: rivalLines(user, encounter).victory });
                 }
                 events.push({ type: 'lost', ironMan: user.ironMan && battle.kind !== 'tower' });
             }

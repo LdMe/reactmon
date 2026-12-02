@@ -164,15 +164,16 @@ const canBeFoundInWild = async (pokemonId) => {
     
 }
 
-const getNewRandomPokemon = async (level = 5, trainer = false,zone=null) => {
+const getNewRandomPokemon = async (level = 5, trainer = false, zone = null, { trail = false } = {}) => {
 
     if(zone){
         // Especie según la zona, su rareza, la hora y los eventos (ver spawns.js)
         const { extraNames, boosts } = await eventSpawnOptions(zone);
         const table = await spawnTable(zone, { extraNames });
-        const pick = pickSpawn(table, { boosts });
+        const pick = pickSpawn(table, { boosts, trail });
         if (!pick) return null;
-        const shinyChance = getSettings().shinyChance * eventMultiplierSync('shiny');
+        // Siguiendo un rastro (explorar), también es algo más fácil que sea shiny
+        const shinyChance = getSettings().shinyChance * eventMultiplierSync('shiny') * (trail ? 3 : 1);
         return getNewPokemon(pick.name, { level, trainer, save: true, adjustForm: true, canBeShiny: !trainer, shinyChance });
     }
     let randomId = Math.floor(Math.random() * MAX_POKEMON) + 1;

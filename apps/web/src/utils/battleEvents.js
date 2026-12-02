@@ -158,7 +158,7 @@ export const describeEvent = (raw) => {
             if (e.cured && e.amount) return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS y ya no tiene ningún estado alterado.`;
             if (e.cured) return `Usas ${e.itemName}: ${e.pokemon} ya no tiene ningún estado alterado.`;
             return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS.`;
-        case "money": return e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
+        case "money": return e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : e.rival ? `¡Premio por ganar a tu rival: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
         case "badge": return `¡Has conseguido la medalla del gimnasio ${e.gym}!`;
         case "max-level": return `¡Tu nivel máximo sube de ${e.from} a ${e.to}!`;
         case "reward-item": return `¡Premio: ${e.quantity > 1 ? `${e.quantity} × ` : ""}${e.name}!`;

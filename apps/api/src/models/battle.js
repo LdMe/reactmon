@@ -10,7 +10,7 @@ export const BATTLE_TTL_MS = 60 * 60 * 1000;
  */
 const battleSchema = new Schema({
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    kind: { type: String, enum: ['wild', 'trainer', 'gym', 'league', 'tower', 'pvp'], required: true },
+    kind: { type: String, enum: ['wild', 'trainer', 'gym', 'league', 'tower', 'pvp', 'rival'], required: true },
     status: {
         type: String,
         enum: ['active', 'won', 'lost', 'fled', 'captured', 'abandoned'],
@@ -24,6 +24,8 @@ const battleSchema = new Schema({
     /** Torre de combate: entrenadores vencidos seguidos */
     towerStreak: { type: Number, default: 0 },
     trainerName: String,
+    /** Combate contra el rival: id del encuentro (ver content/rivals.js) */
+    rivalEncounter: String,
     enemyTeam: [{ type: Schema.Types.ObjectId, ref: 'Pokemon' }],
     enemyActive: { type: Number, default: 0 },
     /** Pokemon del jugador que han salido contra el rival actual: se reparten su experiencia. */

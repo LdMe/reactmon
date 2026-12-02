@@ -1,4 +1,5 @@
 import User from "../models/user.js";
+import { ensureRival } from '../rival.js';
 import Pokemon from "../models/pokemon.js";
 import pokemonController, { getNewPokemon } from "./pokemon/pokemonController.js";
 import HttpError from "../utils/httpError.js";
@@ -34,6 +35,8 @@ const addStarter = async (username, speciesId) => {
     }
     const data = await getNewPokemon(Number(speciesId), { level: 5 });
     if (!data) throw new HttpError(503, "No se ha podido crear el pokemon");
+    // Con el inicial llega el rival: elige el que tiene ventaja sobre el tuyo
+    ensureRival(user, Number(speciesId));
     return addOwnedPokemon(user, new Pokemon(data));
 }
 

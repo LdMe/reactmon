@@ -1,8 +1,11 @@
 import { Router } from 'express';
-import { startBattle, act, getCurrent, leagueRequirement } from '../battle/service.js';
+import { startBattle, act, getCurrent, leagueRequirement, assertNoActiveBattle } from '../battle/service.js';
+import { loadPokemons } from '../battle/snapshot.js';
+import { exploreStep } from '../explore.js';
 import Gym from '../models/gym.js';
 import { getUserOr404 } from '../controllers/guards.js';
 import { getActivePvp, viewFor } from '../battle/pvp.js';
+import { ensureRival, rivalView } from '../rival.js';
 
 const router = Router();
 
@@ -29,6 +32,30 @@ router.post('/gym/:gymId', async (req, res) => {
 
 router.post('/league', async (req, res) => {
     res.json(await startBattle(req.user.username, 'league'));
+});
+
+/** Explorar: un evento (objeto, dinero, curación, regalo, rastro) o { kind: 'battle' } (salvaje). */
+router.post('/explore', async (req, res) => {
+    await assertNoActiveBattle(req.user.username);
+    const user = await getUserOr404(req.user.username);
+    const team = await loadPokemons(user.pokemons);
+    const result = await exploreStep(user, team);
+    if (result.kind === 'event') await user.save();
+    res.json({ ...result, trail: user.trail?.zone === user.zone ? user.trail.left : 0 });
+});
+
+router.post('/rival', async (req, res) => {
+    res.json(await startBattle(req.user.username, 'rival'));
+});
+
+/** El rival del jugador: quién es y si le espera en su zona (se le asigna uno si aún no tiene). */
+router.get('/rival', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    if (!user.rival?.key && user.pokemons.length > 0) {
+        ensureRival(user);
+        await user.save();
+    }
+    res.json(rivalView(user));
 });
 
 router.post('/tower', async (req, res) => {

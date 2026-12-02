@@ -392,6 +392,13 @@ label {
   -webkit-text-fill-color: currentColor;
 }
 
+/* La acción principal de la barra (p. ej. "Seguir explorando") mantiene su color */
+.button-footer button.btn-primary {
+  color: var(--text-inverse);
+  background: var(--red);
+  border-color: var(--red-dark);
+}
+
 /* ------------------------------------------------------------------ */
 /* Utilidades heredadas                                               */
 /* ------------------------------------------------------------------ */

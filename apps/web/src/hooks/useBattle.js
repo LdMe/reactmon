@@ -38,10 +38,15 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
             const enemy = data.battle.enemy;
             // Gimnasio: lo que dice el líder al empezar, antes de que salga el primer pokemon
             const gym = data.battle.gym;
-            const intro = !data.resumed && gym?.intro ? `${gym.leader || gym.name}: «${gym.intro}» ` : "";
+            // Rival: lo mismo con su frase de este encuentro
+            const rival = data.battle.rival;
+            const intro = data.resumed ? ""
+                : gym?.intro ? `${gym.leader || gym.name}: «${gym.intro}» `
+                : rival?.intro ? `${rival.name}: «${rival.intro}» ` : "";
+            const trail = data.trail ? "Sigues el rastro... " : "";
             setMessage(data.resumed
                 ? "Continúas el combate."
-                : kind === "wild" ? `¡Un ${cap(enemy.name)} salvaje${enemy.shiny ? " ¡y es shiny!" : "!"}` : `${intro}${data.battle.trainer?.name || "El entrenador"} saca a ${cap(enemy.name)}.`);
+                : kind === "wild" ? `${trail}¡Un ${cap(enemy.name)} salvaje${enemy.shiny ? " ¡y es shiny!" : "!"}` : `${intro}${data.battle.trainer?.name || "El entrenador"} saca a ${cap(enemy.name)}.`);
             setBusy(false);
         });
         return () => { cancelled = true; };

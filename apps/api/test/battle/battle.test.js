@@ -595,3 +595,84 @@ describe('PP', () => {
         expect(res.body.battle.moves[0].ppLeft).toBe(35);
     });
 });
+
+describe('rival', () => {
+    const get = (path) => api().get(path).set('Cookie', cookie);
+    const setRival = (extra = {}) => User.updateOne({ _id: ash._id }, { $set: { rival: { key: 'noa', starter: 'charmander', beaten: [] }, ...extra } });
+
+    test('al elegir el inicial toca un rival con el inicial que tiene ventaja', async () => {
+        const { ensureRival } = await import('../../src/rival.js');
+        const user = { capturedPokemons: [] };
+        ensureRival(user, 7, () => 0);
+        expect(user.rival).toMatchObject({ key: 'alex', starter: 'bulbasaur', beaten: [] });
+        // Cuentas antiguas: según el inicial que capturaron
+        const old = { capturedPokemons: [4, 16] };
+        expect(ensureRival(old, null, () => 0).starter).toBe('squirtle');
+    });
+
+    test('te espera en su zona; su equipo crece; al ganarle da premio una vez y no vuelve a salir', async () => {
+        await team({ level: 30, baseStat: 200 });
+        enemySpec = [{ hp: 1, level: 14 }];
+        await setRival({ zone: 'Bosque Susurrante', badges: [{ name: 'Pradera' }] });
+        const { body: view } = await get('/api/battle/rival');
+        expect(view).toMatchObject({ name: 'Noa', beaten: 0, pending: { id: 'gen1-1', size: 2 } });
+        expect(view.pending.intro).toContain('ash');
+
+        const start = await post('/api/battle/rival');
+        expect(start.body.battle.rival.intro).toBeTruthy();
+        expect(start.body.battle.enemyTeam).toHaveLength(2);
+        expect(start.body.battle.trainer.name).toBe('Noa');
+        let res;
+        for (let i = 0; i < 2; i++) res = await act(start.body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.battle.status).toBe('won');
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'money', amount: 800, rival: true }));
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'leader-says', leader: 'Noa' }));
+
+        const after = await User.findById(ash._id);
+        expect(after.rival.beaten).toEqual(['gen1-1']);
+        expect((await get('/api/battle/rival')).body.pending).toBeNull();
+        expect((await post('/api/battle/rival')).status).toBe(409);
+    });
+
+    test('sin rival en la zona no se puede retar', async () => {
+        await team({});
+        await setRival({ zone: 'Llanuras Doradas' });
+        expect((await post('/api/battle/rival')).status).toBe(409);
+    });
+});
+
+describe('explorar', () => {
+    test('a veces sale un evento: objetos (con máximo diario), curación o rastro; si no, combate', async () => {
+        const { exploreStep } = await import('../../src/explore.js');
+        const [mine] = await team({ hp: 3 });
+        const user = await User.findById(ash._id);
+        const teamDocs = [await Pokemon.findById(mine._id)];
+        // 0.9 > probabilidad de evento: combate
+        expect(await exploreStep(user, teamDocs, () => 0.9)).toEqual({ kind: 'battle' });
+        // 0: evento; el primero de la lista con peso es encontrar un objeto
+        const found = await exploreStep(user, teamDocs, () => 0);
+        expect(found.event).toMatchObject({ type: 'find-item', item: 'potion', quantity: 1 });
+        expect(user.items.get('potion')).toBe(4);
+        // Con el máximo diario gastado ya no hay hallazgos: cura (está herido) o rastro
+        user.explore = { date: new Date().toISOString().slice(0, 10), finds: 999 };
+        const healed = await exploreStep(user, teamDocs, () => 0);
+        expect(healed.event.type).toBe('healer');
+        expect((await Pokemon.findById(mine._id)).hp).toBe(mine.maxHp);
+    });
+
+    test('el rastro hace más raros los siguientes salvajes de la zona y se gasta', async () => {
+        const { useTrail, TRAIL_ENCOUNTERS } = await import('../../src/explore.js');
+        const { spawnWeight } = await import('../../src/spawns.js');
+        const user = { zone: 'Bosque', trail: { zone: 'Bosque', left: TRAIL_ENCOUNTERS } };
+        for (let i = 0; i < TRAIL_ENCOUNTERS; i++) expect(useTrail(user)).toBe(true);
+        expect(useTrail(user)).toBe(false);
+        const rare = { name: 'scyther', rarity: 'rare', types: [] };
+        expect(spawnWeight(rare, { trail: true })).toBe(spawnWeight(rare) * 4);
+    });
+
+    test('la ruta no deja explorar en mitad de un combate', async () => {
+        await team({});
+        await post('/api/battle/wild');
+        expect((await post('/api/battle/explore')).status).toBe(409);
+    });
+});

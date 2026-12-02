@@ -71,7 +71,10 @@ export const spawnTable = async (zoneOrName, { extraNames = [], ignoreGeneration
 };
 
 /** Peso de una entrada de la tabla según su rareza, la hora y los multiplicadores de eventos. */
-export const spawnWeight = (entry, { now = new Date(), time: forcedTime = null, boosts = {} } = {}) => {
+/** Rastro (explorar): las especies menos comunes salen bastante más (los legendarios no). */
+const TRAIL_BOOST = { common: 1, uncommon: 2, rare: 4, 'very-rare': 6, legendary: 1 };
+
+export const spawnWeight = (entry, { now = new Date(), time: forcedTime = null, boosts = {}, trail = false } = {}) => {
     const time = forcedTime || timeOfDay(now);
     const chosen = entry.byTime?.[time] ?? null;
     if (chosen === 'none') return 0;
@@ -79,7 +82,7 @@ export const spawnWeight = (entry, { now = new Date(), time: forcedTime = null, 
     const base = RARITIES[tier]?.weight ?? RARITIES.common.weight;
     // El ajuste por tipo (más fantasma de noche...) solo con la rareza automática
     const byType = chosen ? 1 : entry.types.reduce((w, type) => w * (TIME_BOOSTS[time]?.[type] ?? 1), 1);
-    return base * byType * (boosts[entry.name] ?? 1);
+    return base * byType * (boosts[entry.name] ?? 1) * (trail ? TRAIL_BOOST[tier] ?? 1 : 1);
 };
 
 /** Rareza con la que sale ahora (o a la hora `time`): la elegida, 'none' o la automática. */

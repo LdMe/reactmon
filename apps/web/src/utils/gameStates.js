@@ -8,6 +8,8 @@ import Login from "../views/Login";
 import Logout from "../components/Logout";
 import Stadium from "../views/stadium/StadiumComponent";
 import TrainerCombat from "../views/TrainerCombat";
+import RivalCombat from "../views/RivalCombat";
+import ExploreView from "../views/game/ExploreView";
 import GymsView from "../views/GymsView";
 // El panel de administración solo lo usan los admins: se descarga aparte al entrar
 const AdminView = lazy(() => import("../views/admin/Admin"));
@@ -33,6 +35,12 @@ const gameStates = {
     },
     "trainer":{
         component: TrainerCombat
+    },
+    "rival": {
+        component: RivalCombat
+    },
+    "explore": {
+        component: ExploreView
     },
     "gym":{
         component: GymsView

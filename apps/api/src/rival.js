@@ -1,0 +1,75 @@
+/**
+ * Rival del jugador (contenido en content/rivals.js).
+ * user.rival = { key, starter, beaten: [ids de encuentros ganados] }.
+ * Se asigna al elegir el inicial; a las cuentas anteriores, la primera vez que se consulta.
+ */
+import { RIVALS, STARTER_COUNTER, STARTER_LINES, RIVAL_ENCOUNTERS } from '../content/rivals.js';
+
+const STARTER_IDS = [1, 4, 7];
+const pick = (list, random = Math.random) => list[Math.floor(random() * list.length)];
+
+/** Le asigna un rival si no tiene (sin guardar). `starterId`: el inicial que ha elegido, si se sabe. */
+export const ensureRival = (user, starterId = null, random = Math.random) => {
+    if (user.rival?.key && RIVALS[user.rival.key]) return user.rival;
+    // Cuentas antiguas: el inicial es el primero de los tres que haya capturado
+    const own = Number(starterId) || STARTER_IDS.find((id) => (user.capturedPokemons || []).map(Number).includes(id));
+    user.rival = {
+        key: pick(Object.keys(RIVALS), random),
+        starter: STARTER_COUNTER[own] || pick(Object.values(STARTER_COUNTER), random),
+        beaten: [],
+    };
+    user.markModified?.('rival');
+    return user.rival;
+};
+
+/** Fase de una línea evolutiva a un nivel: la última cuya entrada no pasa de ese nivel. */
+const stageAt = (line, level) => line.filter(([, from]) => from <= level).at(-1)[0];
+
+/** Equipo del rival en un encuentro: [{ name, level }] (su inicial primero, dos niveles más). */
+export const rivalTeam = (rival, encounter) => {
+    const data = RIVALS[rival.key];
+    const companions = data.companions.slice(0, encounter.companions)
+        .map((line, i) => ({ name: stageAt(line, encounter.level), level: Math.max(1, encounter.level - (i % 3)) }));
+    const starterLevel = encounter.level + 2;
+    return [...companions, { name: stageAt(STARTER_LINES[rival.starter], starterLevel), level: starterLevel }];
+};
+
+const fill = (text, user) => String(text || '').replaceAll('{player}', user.username);
+
+/** Encuentro que le espera ahora en su zona (o null): el primero sin ganar cuyos requisitos cumple. */
+export const pendingEncounter = (user) => {
+    if (!user.rival?.key) return null;
+    const beaten = new Set(user.rival.beaten || []);
+    return RIVAL_ENCOUNTERS.find((e) => !beaten.has(e.id) && e.zone === user.zone && (user.badges?.length || 0) >= e.minBadges) || null;
+};
+
+export const encounterById = (id) => RIVAL_ENCOUNTERS.find((e) => e.id === id) || null;
+const indexOf = (encounter) => RIVAL_ENCOUNTERS.indexOf(encounter);
+
+/** Frases del rival para un encuentro. */
+export const rivalLines = (user, encounter) => {
+    const data = RIVALS[user.rival.key];
+    const i = Math.max(0, indexOf(encounter));
+    return {
+        intro: fill(data.intro[i] ?? data.intro.at(-1), user),
+        defeated: fill(data.defeated[i] ?? data.defeated.at(-1), user),
+        victory: fill(data.victory, user),
+    };
+};
+
+/** Lo que ve el cliente: quién es, cuántas veces le has ganado y si te espera en esta zona. */
+export const rivalView = (user) => {
+    if (!user.rival?.key) return null;
+    const data = RIVALS[user.rival.key];
+    const pending = pendingEncounter(user);
+    return {
+        name: data.name,
+        personality: data.personality,
+        starter: user.rival.starter,
+        beaten: (user.rival.beaten || []).length,
+        total: RIVAL_ENCOUNTERS.length,
+        pending: pending ? { id: pending.id, level: pending.level, size: pending.companions + 1, intro: rivalLines(user, pending).intro } : null,
+    };
+};
+
+export const rivalName = (user) => RIVALS[user.rival?.key]?.name || 'Rival';
