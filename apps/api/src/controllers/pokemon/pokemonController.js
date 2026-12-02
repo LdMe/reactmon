@@ -6,7 +6,7 @@ import { filterMovesByLevel, getMoveIdFromName, getNRandomUniqueMovesForLevel, g
 import { getMaxHp, randomizeStatValues, copyStatMultipliers } from "./statsController.js";
 import evolutionController,{ evolve, getEvolutions } from "./evolutionController.js";
 import speciesController from "./speciesController.js";
-import { fetchData } from "./utils.js";
+import { fetchData, findOrCreate } from "./utils.js";
 import zoneController from "./zoneController.js";
 import { spawnTable, pickSpawn } from "../../spawns.js";
 import { eventSpawnOptions, eventMultiplierSync } from "../../events.js";
@@ -41,14 +41,14 @@ const fetchPokemon = async (idOrName) => {
         if (existingPokemon) {
             return existingPokemon;
         }
-        const url = `${pokemonUrl}/${idOrName}`;
-        const [error, data] = await fetchData(url);
-        if (error) throw error;
-
-        const reducedPokemon = getReducedPokemonData(data);
-        const shortPokemon = await PokemonTemplate.create(reducedPokemon);
-        await shortPokemon.save();
-        return shortPokemon;
+        // Sin índice único: si dos peticiones la piden a la vez, solo una la descarga y la guarda
+        return await findOrCreate(`pokemon:${idOrName}`,
+            () => PokemonTemplate.findOne({ $or: [{ id: idOrName }, { name: idOrName }] }),
+            async () => {
+                const [error, data] = await fetchData(`${pokemonUrl}/${idOrName}`);
+                if (error) throw error;
+                return PokemonTemplate.create(getReducedPokemonData(data));
+            });
     } catch (error) {
         console.error(error);
         return null;

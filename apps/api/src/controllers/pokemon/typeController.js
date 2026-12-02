@@ -1,5 +1,5 @@
 import {getName} from "./utils.js";
-import {fetchData} from "./utils.js";
+import {fetchData, findOrCreate} from "./utils.js";
 import TypeTemplate from "../../models/templates/type.js";
 const typeUrl = 'https://pokeapi.co/api/v2/type';
 const getTypesData = async (pokemon,reduced=false) => {
@@ -35,13 +35,13 @@ const getTypeData = async(type,reduced=false) =>{
         }
         return existingType;
     }
-    const url = `${typeUrl}/${type.name}`;
-    const [error,data] = await fetchData(url);
-    if(error){
-        throw error;
-    }
-    const typeData = new TypeTemplate(data);
-    await typeData.save();
+    const typeData = await findOrCreate(`type:${type.name}`, () => TypeTemplate.findOne({ name: type.name }), async () => {
+        const [error,data] = await fetchData(`${typeUrl}/${type.name}`);
+        if(error){
+            throw error;
+        }
+        return TypeTemplate.create(data);
+    });
     if(reduced){
         return getReducedTypeData(typeData);
     }

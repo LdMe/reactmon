@@ -1,6 +1,6 @@
 import { getName } from './utils.js';
 import { getTypeData,getReducedTypeData } from './typeController.js';
-import { fetchData } from './utils.js';
+import { fetchData, findOrCreate } from './utils.js';
 import Pokemon from '../../models/pokemon.js';
 import MoveTemplate from '../../models/templates/move.js';
 import { get } from 'mongoose';
@@ -120,19 +120,19 @@ const getMoveData = async(move,reduced=false) =>{
             }
             return existingMove;
         }
-        const url = `${moveUrl}/${move.name}`;
-        const [error,data] = await fetchData(url);
-        if(error){
-            throw error;
-        }
-        data.power = data.power || 0;
-        const typeData = await getTypeData(data.type);
-    
-        const newMove = new MoveTemplate(data);
-        newMove.type = typeData;
-        await newMove.save();
-        
-        return newMove;
+        const newMove = await findOrCreate(`move:${move.name}`, () => MoveTemplate.findOne({ name: move.name }), async () => {
+            const [error,data] = await fetchData(`${moveUrl}/${move.name}`);
+            if(error){
+                throw error;
+            }
+            data.power = data.power || 0;
+            const typeData = await getTypeData(data.type);
+            const doc = new MoveTemplate(data);
+            doc.type = typeData;
+            await doc.save();
+            return doc;
+        });
+        return reduced ? getReducedMoveData(newMove) : newMove;
     } catch (error) {
         console.error(error);
         return null;
