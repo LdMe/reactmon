@@ -111,6 +111,20 @@ describe('fichas de movimientos y especies', () => {
         expect((await as(ashCookie).get('/game/moves/no-existe')).status).toBe(404);
     });
 
+    test('los textos de "este movimiento no se puede usar" (juegos nuevos) no se usan como descripción', async () => {
+        const { pickDescription } = await import('../src/battle/moveInfo.js');
+        const es = (flavor_text) => ({ language: { name: 'es' }, flavor_text });
+        expect(pickDescription([
+            es('Lanza burbujas a los contrincantes y puede reducir su Velocidad.'),
+            { language: { name: 'en' }, flavor_text: 'A spray of bubbles.' },
+            es('Este movimiento no se puede usar, por lo que sería mejor olvidarlo, aunque eso implique que no se pueda recordar posteriormente.'),
+        ])).toBe('Lanza burbujas a los contrincantes y puede reducir su Velocidad.');
+        // Uno guardado con ese texto se vuelve a pedir (sin red, queda vacío en vez del texto malo)
+        await createMove({ name: 'bubble', es: 'Burbuja' });
+        await Move.updateOne({ name: 'bubble' }, { description_es: 'Este movimiento no se puede usar, por lo que sería mejor olvidarlo.' });
+        expect((await as(ashCookie).get('/game/moves/bubble')).body.description).toBe('');
+    });
+
     test('configuración: especies y generaciones', async () => {
         const { body } = await as(ashCookie).get('/game/config');
         expect(body.maxPokemon).toBe(386);

@@ -99,13 +99,26 @@ export const describeEffects = (m) => {
     return lines;
 };
 
-/** Descripción de PokeAPI en castellano (la más reciente); se guarda la primera vez. */
+/**
+ * Textos de los juegos nuevos para los movimientos que quitaron ("Este movimiento no se puede usar,
+ * por lo que sería mejor olvidarlo..."): en este juego sí se usan, así que no sirven como descripción.
+ */
+const REMOVED_MOVE_TEXT = /no se puede usar|no puede usarse|no se puede utilizar|mejor olvidarlo/i;
+
+/** Descripción de PokeAPI en castellano: la más reciente que describa el movimiento. Se guarda la primera vez. */
+export const pickDescription = (entries = []) => {
+    const texts = entries.filter((e) => e.language?.name === 'es')
+        .map((e) => (e.flavor_text || '').replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+    return [...texts].reverse().find((t) => !REMOVED_MOVE_TEXT.test(t)) || '';
+};
+
 const spanishDescription = async (doc) => {
-    if (typeof doc.description_es === 'string') return doc.description_es;
+    // Guardada y buena: se usa (las guardadas con el texto de "no se puede usar" se vuelven a pedir)
+    if (typeof doc.description_es === 'string' && !REMOVED_MOVE_TEXT.test(doc.description_es)) return doc.description_es;
     const [error, data] = await fetchData(`https://pokeapi.co/api/v2/move/${doc.name}`);
     if (error || !data) return '';
-    const entries = (data.flavor_text_entries || []).filter((e) => e.language?.name === 'es');
-    const text = (entries.at(-1)?.flavor_text || '').replace(/\s+/g, ' ').trim();
+    const text = pickDescription(data.flavor_text_entries);
     await Move.updateOne({ _id: doc._id }, { $set: { description_es: text, ...(doc.meta === undefined ? { meta: data.meta || null } : {}) } });
     return text;
 };
