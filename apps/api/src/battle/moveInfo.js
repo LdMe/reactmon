@@ -5,6 +5,7 @@
 import Move from '../models/templates/move.js';
 import HttpError from '../utils/httpError.js';
 import { fetchData } from '../controllers/pokemon/utils.js';
+import { getMoveData } from '../controllers/pokemon/moveController.js';
 import { toEngineMove } from './snapshot.js';
 import {
     CHARGE_MOVES, RECHARGE_MOVES, SELF_KO_MOVES, PROTECT_MOVES, FLEE_MOVES, WEATHER_MOVES, SCREEN_MOVES, hasVariablePower,
@@ -150,7 +151,13 @@ const spanishDescription = async (doc) => {
 };
 
 export const moveInfo = async (name) => {
-    const doc = await Move.findOne({ name: String(name || '') });
+    const key = String(name || '');
+    // Los que aún no están guardados (p. ej. el de una MT que nadie ha aprendido) se descargan una vez
+    let doc = await Move.findOne({ name: key });
+    if (!doc && /^[a-z0-9-]{1,40}$/.test(key)) {
+        const fetched = await getMoveData({ name: key });
+        if (fetched) doc = await Move.findById(fetched._id);
+    }
     if (!doc) throw new HttpError(404, 'Ese movimiento no existe');
     const m = toEngineMove(doc);
     return {

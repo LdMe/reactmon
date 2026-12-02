@@ -19,7 +19,12 @@ export const useMoveInfo = (name) => {
         let cancelled = false;
         setInfo(null);
         getMoveInfo(name).then((data) => {
-            if (cancelled || data?.error) return;
+            if (cancelled) return;
+            // Si falla se avisa (antes se quedaba en "Cargando..." para siempre); no se guarda en caché
+            if (!data || data.error) {
+                setInfo({ failed: true });
+                return;
+            }
             cache.set(name, data);
             setInfo(data);
         });
@@ -34,6 +39,14 @@ export const useMoveInfo = (name) => {
  */
 export const MoveCard = ({ name, label, compact = false, ppLeft = null }) => {
     const info = useMoveInfo(name);
+    if (info?.failed) {
+        return (
+            <article className="move-card">
+                <h3>{label || name}</h3>
+                <p className="muted small">No se ha podido cargar la ficha del movimiento.</p>
+            </article>
+        );
+    }
     if (!info) {
         return (
             <article className="move-card loading" aria-busy="true">

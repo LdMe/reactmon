@@ -2,6 +2,7 @@ import { describe, test, expect, afterEach, jest } from '@jest/globals';
 import { getMoveData } from '../src/controllers/pokemon/moveController.js';
 import speciesController from '../src/controllers/pokemon/speciesController.js';
 import { findOrCreate } from '../src/controllers/pokemon/utils.js';
+import { api, userWithSession } from './helpers/factories.js';
 import Move from '../src/models/templates/move.js';
 import Type from '../src/models/templates/type.js';
 import SpeciesTemplate from '../src/models/templates/species.js';
@@ -57,3 +58,19 @@ describe('datos de PokeAPI pedidos a la vez', () => {
 });
 
 const createExisting = () => Move.create({ name: 'growl' });
+
+describe('ficha de un movimiento que aún no está guardado (MT que nadie ha aprendido)', () => {
+    test('se descarga de PokeAPI y se devuelve; uno que no existe da 404', async () => {
+        fakePokeApi({
+            '/move/thunderbolt': { name: 'thunderbolt', power: 90, accuracy: 100, pp: 15, priority: 0, damage_class: { name: 'special' }, type: { name: 'electric', url: '' }, meta: null, names: [{ language: { name: 'es' }, name: 'Rayo' }], flavor_text_entries: [] },
+            '/type/electric': { name: 'electric', damage_relations: emptyRelations },
+            '/move/no-existe': { detail: 'Not found' },
+        });
+        const { cookie } = await userWithSession();
+        const res = await api().get('/api/game/moves/thunderbolt').set('Cookie', cookie);
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({ name: 'thunderbolt', label: 'Rayo', power: 90, type: 'electric' });
+        expect(await Move.countDocuments({ name: 'thunderbolt' })).toBe(1);
+        expect((await api().get('/api/game/moves/no-existe').set('Cookie', cookie)).status).toBe(404);
+    });
+});
