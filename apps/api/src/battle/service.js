@@ -2,6 +2,7 @@ import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
 import { getSettings } from '../settings.js';
 import { activeEvents, eventMultiplierSync } from '../events.js';
 import { trackMissions, happeningsFromEvents } from '../missions.js';
+import { givePack, findPackType, packSources } from '../packs.js';
 import { advanceEggs } from '../daycare.js';
 import Zone from '../models/templates/zone.js';
 import SpeciesTemplate from '../models/templates/species.js';
@@ -111,6 +112,15 @@ export const wildLevelFor = (zone, team) => {
     }
     const teamMax = teamMaxLevel(team);
     return Math.min(teamMax, Math.floor(rng() * teamMax) + 1);
+};
+
+/** Da un sobre (si la fuente tiene uno) y lo anuncia en el combate. */
+const awardPack = async (user, key, events) => {
+    if (!key) return;
+    const pack = await findPackType(key);
+    if (!pack) return;
+    givePack(user, key);
+    events.push({ type: 'pack', pack: key, name: pack.name, tier: pack.tier, color: pack.color });
 };
 
 const generateWild = async (user, team) => {
@@ -390,6 +400,8 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         const prize = moneyForGym(Math.min(100, 10 + battle.towerStreak * 2)) / 4;
         user.money = (user.money || 0) + Math.round(prize);
         events.push({ type: 'money', amount: Math.round(prize), total: user.money });
+        const tower = packSources().tower;
+        if (tower?.pack && battle.towerStreak % tower.every === 0) await awardPack(user, tower.pack, events);
         await deleteEnemies(battle);
         const team = await loadPokemons(user.pokemons);
         const trainer = await generateTowerTrainer(team, battle.towerStreak);
@@ -427,6 +439,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             user.hallOfFame = [...(user.hallOfFame || []), { date: new Date(), team: team.map((p) => ({ name: p.name, level: p.level, id: p.id })) }];
             events.push({ type: 'money', amount: bonus, total: user.money, gym: true });
             events.push({ type: 'champion', times: user.championships });
+            await awardPack(user, packSources().league, events);
         } else if (gym) {
             user.maxLevel = Math.min(100, Math.max(user.maxLevel, (gym.maxLevel || 0) + getSettings().gymLevelBonus));
             const bonus = moneyForGym(gym.maxLevel + (battle.levelBoost || 0));
@@ -436,6 +449,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
                 user.badges.push({ gym: gym._id, name: gym.name, zone: user.zone });
                 events.push({ type: 'badge', gym: gym.name });
             }
+            await awardPack(user, packSources().gym, events);
         }
     }
     await finish(battle, 'won');

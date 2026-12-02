@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Coins, Gift, Save, Target } from "lucide-react";
+import { PackageOpen, Save, Target } from "lucide-react";
 import adminApi from "../../utils/api/admin";
 import { useAction, useUnsaved } from "./adminUtils";
 import { Field, NumberInput } from "./ui";
@@ -61,11 +61,13 @@ const AdminMissions = () => {
                 </div>
             </section>
 
+            <p className="form-note"><PackageOpen size={16} aria-hidden="true" /> La recompensa de cada misión es un sobre: qué sobre da cada tramo del día se elige en la pestaña Sobres › De dónde salen.</p>
+
             <section className="panel admin-form">
                 <h2>Tipos de misión</h2>
                 <p className="muted small">
-                    «Cuánto sale» es el peso: una con 10 sale el doble que una con 5. El objetivo se elige entre el mínimo y el máximo;
-                    el dinero es por cada unidad del objetivo (y sube con el nivel máximo del jugador).
+                    «Cuánto sale» es el peso: una con 10 sale el doble que una con 5. El objetivo se elige entre el mínimo y el máximo
+                    (y sube un poco con cada misión completada en el día).
                 </p>
                 <ul className="mission-kinds">
                     {catalog.kindList.map((k) => {
@@ -86,8 +88,6 @@ const AdminMissions = () => {
                                         <Field label="Cuánto sale"><NumberInput value={value.weight} min={0} max={100} step={0.5} onChange={(v) => setKind(k.key, { weight: v })} /></Field>
                                         <Field label={k.absolute ? "Racha mínima" : "Objetivo mínimo"}><NumberInput value={value.min} min={1} max={999} onChange={(v) => setKind(k.key, { min: v })} /></Field>
                                         <Field label={k.absolute ? "Racha máxima" : "Objetivo máximo"}><NumberInput value={value.max} min={1} max={999} onChange={(v) => setKind(k.key, { max: v })} /></Field>
-                                        <Field label={<><Coins size={13} aria-hidden="true" /> Dinero por unidad</>}><NumberInput value={value.money} min={0} max={100000} step={10} onChange={(v) => setKind(k.key, { money: v })} /></Field>
-                                        <Field label={<><Gift size={13} aria-hidden="true" /> Objeto (%)</>}><NumberInput value={value.itemChance} min={0} max={100} step={5} onChange={(v) => setKind(k.key, { itemChance: v })} /></Field>
                                     </div>
                                 )}
                             </li>

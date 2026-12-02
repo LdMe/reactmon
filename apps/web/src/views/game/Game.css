@@ -775,3 +775,24 @@
 .stat-gains.bag-gains {
   align-self: flex-start;
 }
+
+/* Sobre de la misión (premio) y el aviso al conseguirlo */
+.mission__pack {
+  flex-shrink: 0;
+}
+
+.mission__won {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, #fff7d1, #fde68a);
+  animation: mission-in 0.35s ease;
+
+  > span {
+    flex: 1;
+    display: grid;
+    gap: 2px;
+  }
+}

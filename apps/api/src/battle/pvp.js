@@ -1,6 +1,7 @@
 import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
 import User from '../models/user.js';
-import { trackMissions } from '../missions.js';
+import { trackMissions, todayKey } from '../missions.js';
+import { givePack, packSources } from '../packs.js';
 import HttpError from '../utils/httpError.js';
 import { getMaxHp } from '../controllers/pokemon/statsController.js';
 import { resolveTurn, pickPlayerMove, isLocked } from './engine.js';
@@ -152,6 +153,12 @@ const trackPvpWin = async (username) => {
     const user = await User.findOne({ username });
     if (!user) return;
     trackMissions(user, [{ what: 'pvp' }]);
+    // Sobre por la primera victoria del día en el estadio
+    const key = packSources().pvp;
+    if (key && user.pvpPackDate !== todayKey()) {
+        givePack(user, key);
+        user.pvpPackDate = todayKey();
+    }
     await user.save();
 };
 

@@ -2,7 +2,8 @@ import { useContext, useEffect, useState } from "react";
 import { Coins } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
-import { getBag, getItems, applyItem } from "../../utils/api/game";
+import { getBag, getItems, applyItem, getPacks } from "../../utils/api/game";
+import PackShelf from "../../components/packs/PackShelf";
 import { describeEvent, cap } from "../../utils/battleEvents";
 import ItemIcon from "./ItemIcon";
 import StatGains from "../../components/pokemon/StatGains";
@@ -26,7 +27,9 @@ const Bag = ({ onFinish }) => {
     const [message, setMessage] = useState(null);
     const [gains, setGains] = useState(null); // subida de estadísticas tras un caramelo
 
+    const [packs, setPacks] = useState([]);
     useEffect(() => {
+        getPacks().then((data) => Array.isArray(data) && setPacks(data));
         getBag().then((data) => !data.error && setBag(data));
         getItems().then((data) => !data.error && setCatalog(Object.fromEntries(data.map((i) => [i.key, i]))));
     }, []);
@@ -74,9 +77,16 @@ const Bag = ({ onFinish }) => {
                 </div>
                 {bag && <span className="money-badge"><Coins size={18} aria-hidden="true" /> {bag.money}</span>}
             </header>
+            <PackShelf packs={packs} onChanged={async (next) => {
+                setPacks(next);
+                // Lo que traía: dinero y objetos a la mochila, el pokemon al equipo
+                getBag().then((data) => !data.error && setBag(data));
+                await getMisPokemons();
+                refreshUserData();
+            }} />
             {message && <p className={"toast " + message.type} role="status">{message.text}</p>}
             {gains && <StatGains {...gains} className="bag-gains" />}
-            {bag && owned.length === 0 && <p className="panel empty-state">La mochila está vacía. Puedes comprar objetos en la tienda.</p>}
+            {bag && owned.length === 0 && packs.length === 0 && <p className="panel empty-state">La mochila está vacía. Puedes comprar objetos en la tienda.</p>}
             <ul className="item-grid">
                 {owned.map(([key, count]) => {
                     const item = catalog[key];

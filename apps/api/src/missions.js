@@ -3,7 +3,8 @@
  * - Hay `active` misiones a la vez (3). Al cobrar una sale otra, hasta `dailyMax` misiones en el día.
  * - Se pueden descartar `rerolls` al día: la descartada se cambia por otra (no cuenta para el máximo).
  * - Cuantas más se han completado en el día, algo más difíciles y mejor pagadas.
- * - Avanzan solas con lo que pasa en el juego (`trackMissions`) y se cobran a mano.
+ * - Avanzan solas con lo que pasa en el juego (`trackMissions`) y se cobran a mano: dan un sobre (ver packs.js),
+ *   mejor cuanto más avanzado el día, o el del tipo de la misión. Sin sobres configurados, dinero.
  * - Los tipos de misión y sus números se configuran en el panel (Ajustes > missions).
  *
  * user.missions = { v: 2, date: 'AAAA-MM-DD', list: [misión activa], offered, completed, rerollsUsed, seq }
@@ -12,6 +13,7 @@
 import HttpError from './utils/httpError.js';
 import { addItems, allItems, MAX_ITEM_STACK, countOf } from './items.js';
 import { getSettings } from './settings.js';
+import { givePack, packForMission, getPackCache, packSummary } from './packs.js';
 
 const TIME_ZONE = process.env.GAME_TZ || 'Europe/Madrid';
 export const todayKey = (now = new Date()) =>
@@ -212,13 +214,21 @@ export const generateMission = (user, { level = 0, avoid = [], random = Math.ran
     const hardness = Math.min(2, 1 + 0.06 * level);
     const base = def.min + Math.floor(random() * (def.max - def.min + 1));
     const goal = Math.max(1, Math.round(base * (meta.absolute ? 1 : hardness)));
-    const scale = Math.max(1, (user.maxLevel || 10) / 10);
-    const reward = { money: Math.round(def.money * goal * scale * (meta.absolute ? hardness : 1) / 10) * 10 };
-    if (random() * 100 < def.itemChance) reward.items = { [ITEM_REWARDS[Math.floor(random() * ITEM_REWARDS.length)]]: 1 + Math.floor(random() * 2) };
+    const type = meta.typed ? TYPES[Math.floor(random() * TYPES.length)] : undefined;
+    // Recompensa: un sobre (según las completadas hoy, o el del tipo de la misión). Sin sobres configurados, dinero.
+    const pack = packForMission({ type }, level, getPackCache());
+    let reward;
+    if (pack) {
+        reward = { pack };
+    } else {
+        const scale = Math.max(1, (user.maxLevel || 10) / 10);
+        reward = { money: Math.round(def.money * goal * scale * (meta.absolute ? hardness : 1) / 10) * 10 };
+        if (random() * 100 < def.itemChance) reward.items = { [ITEM_REWARDS[Math.floor(random() * ITEM_REWARDS.length)]]: 1 + Math.floor(random() * 2) };
+    }
     return {
         id: `${todayKey()}-${seq}`,
         kind,
-        ...(meta.typed ? { type: TYPES[Math.floor(random() * TYPES.length)] } : {}),
+        ...(type ? { type } : {}),
         ...(meta.zoned ? { zone: user.zone } : {}),
         goal,
         progress: 0,
@@ -253,6 +263,7 @@ export const missionView = (mission) => ({
     title: missionTitle(mission),
     done: mission.progress >= mission.goal,
     rewardItems: Object.entries(mission.reward.items || {}).map(([key, qty]) => ({ key, name: allItems()[key]?.name || key, qty })),
+    rewardPack: mission.reward.pack ? packSummary(mission.reward.pack) : null,
 });
 
 /** Lo que ve el jugador: las activas y cómo va el día. */
@@ -314,6 +325,7 @@ export const claimMission = async (user, id, random) => {
     if (index === -1) throw new HttpError(404, 'Esa misión ya no está (las misiones cambian cada día)');
     const mission = user.missions.list[index];
     if (mission.progress < mission.goal) throw new HttpError(409, 'Todavía no has completado la misión');
+    if (mission.reward.pack) givePack(user, mission.reward.pack);
     user.money = (user.money || 0) + (mission.reward.money || 0);
     for (const [key, qty] of Object.entries(mission.reward.items || {})) {
         // Si no cabe, se queda en el máximo

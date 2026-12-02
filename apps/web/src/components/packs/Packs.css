@@ -1,0 +1,390 @@
+/* --- Sobre (PackArt.jsx) ------------------------------------------------------- */
+.pack-art {
+  --pack: #2a75bb;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 120px;
+  aspect-ratio: 5 / 7;
+  border-radius: 10px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 38%),
+    linear-gradient(180deg, color-mix(in srgb, var(--pack) 85%, #fff) 0%, var(--pack) 55%, color-mix(in srgb, var(--pack) 70%, #000) 100%);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28), inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+  color: #fff;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+
+  &.xs { width: 34px; border-radius: 5px; }
+  &.sm { width: 64px; border-radius: 7px; }
+  &.lg { width: min(240px, 62vw); border-radius: 14px; }
+}
+
+/* Bordes sellados (dentados) arriba y abajo */
+.pack-art__crimp {
+  height: 9%;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.18) 0 3px, rgba(255, 255, 255, 0.12) 3px 6px);
+  flex-shrink: 0;
+}
+
+.pack-art__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  padding: 6%;
+  text-align: center;
+}
+
+.pack-art__icon {
+  width: 46%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  padding: 8%;
+}
+
+.pack-art__name {
+  font-size: 0.78rem;
+  line-height: 1.15;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.pack-art.lg .pack-art__name { font-size: 1.25rem; }
+.pack-art.sm .pack-art__name { font-size: 0.6rem; }
+
+.pack-art__tier {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+/* Raros con brillo azul; épicos con brillo dorado que pasa por encima */
+.pack-art.tier-rare {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28), 0 0 0 2px rgba(147, 197, 253, 0.9), 0 0 18px rgba(96, 165, 250, 0.55);
+}
+
+.pack-art.tier-epic {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28), 0 0 0 2px #fde68a, 0 0 22px rgba(250, 204, 21, 0.6);
+}
+
+.pack-art.tier-epic::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.45) 50%, transparent 60%);
+  animation: pack-shine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pack-shine {
+  from { transform: translateX(-60%); }
+  to { transform: translateX(60%); }
+}
+
+/* --- Abrir (PackOpener.jsx) ---------------------------------------------------- */
+.pack-opener {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: radial-gradient(circle at 50% 40%, rgba(30, 41, 90, 0.92), rgba(5, 10, 25, 0.96));
+  color: #fff;
+  animation: pack-fade 0.2s ease;
+  overflow-y: auto;
+}
+
+.pack-opener__close {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  color: #fff;
+  min-height: 40px;
+  width: 40px;
+  padding: 0;
+}
+
+.pack-opener__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.pack-opener__hint {
+  margin: 0;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.pack-opener__pack {
+  position: relative;
+  cursor: grab;
+  touch-action: none; /* el dedo rasga, no desplaza la página */
+  animation: pack-float 2.4s ease-in-out infinite alternate;
+
+  &.opening { animation: pack-shake 0.25s linear infinite; }
+  &.torn { animation: none; }
+}
+
+@keyframes pack-float {
+  from { transform: translateY(0) rotate(-1deg); }
+  to { transform: translateY(-8px) rotate(1deg); }
+}
+
+@keyframes pack-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px) rotate(-1deg); }
+  75% { transform: translateX(3px) rotate(1deg); }
+}
+
+/* Línea de corte (discontinua) y lo ya rasgado */
+.pack-tear {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 17%;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.85) 0 8px, transparent 8px 14px);
+  z-index: 2;
+}
+
+.pack-tear__cut {
+  display: block;
+  height: 6px;
+  margin-top: -2px;
+  background: #fff;
+  box-shadow: 0 0 10px #fff, 0 0 18px rgba(255, 255, 255, 0.8);
+  clip-path: polygon(0 40%, 6% 0, 12% 60%, 18% 10%, 24% 70%, 30% 20%, 36% 80%, 42% 10%, 48% 60%, 54% 0, 60% 70%, 66% 20%, 72% 80%, 78% 10%, 84% 60%, 90% 0, 96% 70%, 100% 30%, 100% 100%, 0 100%);
+  transition: width 0.08s linear;
+}
+
+/* La tira de arriba sale volando al rasgarlo */
+.pack-flap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 17.5%;
+  background: inherit;
+  opacity: 0;
+  z-index: 3;
+}
+
+.pack-opener__pack.torn {
+  .pack-flap {
+    opacity: 1;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--pack) 85%, #fff), var(--pack));
+    animation: flap-off 0.7s ease-in forwards;
+  }
+
+  .pack-art {
+    animation: pack-burst 0.75s ease-out forwards;
+  }
+}
+
+@keyframes flap-off {
+  to { transform: translate(60%, -140%) rotate(28deg); opacity: 0; }
+}
+
+@keyframes pack-burst {
+  0% { transform: scale(1); filter: brightness(1); }
+  60% { transform: scale(1.05); filter: brightness(1.6); }
+  100% { transform: scale(0.9) translateY(30px); opacity: 0; filter: brightness(2); }
+}
+
+/* --- Cartas --------------------------------------------------------------------- */
+.pack-opener__cards {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 760px;
+
+  h2 { margin: 0; }
+}
+
+.pack-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.pack-card {
+  width: 128px;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  perspective: 800px;
+  animation: card-in 0.45s ease backwards;
+  animation-delay: calc(var(--i) * 0.12s);
+
+  &:hover:not(:disabled) { transform: translateY(-4px); box-shadow: none; }
+  &:disabled { opacity: 1; cursor: default; }
+}
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(40px) scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
+
+.pack-card__inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.pack-card.revealed .pack-card__inner {
+  transform: rotateY(180deg);
+}
+
+.pack-card__back,
+.pack-card__front {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: var(--space-2);
+  border-radius: 12px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.pack-card__back {
+  background: linear-gradient(145deg, #1e3a8a, #0f172a);
+  border: 3px solid #fbbf24;
+
+  img { width: 44%; opacity: 0.9; }
+}
+
+.pack-card__front {
+  transform: rotateY(180deg);
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 3px solid #cbd5e1;
+  text-align: center;
+
+  strong { font-size: 0.9rem; line-height: 1.15; display: inline-flex; align-items: center; gap: 3px; }
+  small { color: var(--text-muted); font-weight: 600; font-size: 0.75rem; }
+}
+
+.pack-card__coins { color: var(--yellow-dark); }
+
+.pack-card__sprite {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.pack-card__shiny { color: #f59e0b; }
+
+/* Rareza de lo que sale: brillo de la carta al destaparla */
+.pack-card.revealed.rarity-rare .pack-card__front { border-color: #60a5fa; box-shadow: 0 0 18px rgba(96, 165, 250, 0.7); }
+.pack-card.revealed.rarity-epic .pack-card__front { border-color: #fbbf24; box-shadow: 0 0 22px rgba(251, 191, 36, 0.8); }
+.pack-card.revealed.rarity-pokemon .pack-card__front {
+  border-color: #f472b6;
+  box-shadow: 0 0 24px rgba(244, 114, 182, 0.8);
+  background: radial-gradient(circle, #fff 55%, #fdf2f8);
+}
+.pack-card.revealed.rarity-shiny .pack-card__front {
+  border-color: #fbbf24;
+  box-shadow: 0 0 30px rgba(251, 191, 36, 0.95);
+  background: radial-gradient(circle, #fffbeb 50%, #fde68a);
+}
+
+.pack-opener__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 520px) {
+  .pack-card { width: 104px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pack-opener__pack,
+  .pack-art.tier-epic::after,
+  .pack-card { animation: none; }
+  .pack-card__inner { transition: none; }
+}
+
+@keyframes pack-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* --- Estante de sobres (mochila) ---------------------------------------------- */
+.pack-shelf__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-4);
+
+  li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    text-align: center;
+  }
+}
+
+.pack-shelf__item {
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-4px) rotate(-1deg);
+    box-shadow: none;
+  }
+}
+
+.pack-shelf__count {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.pack-shelf__label {
+  padding: 4px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--yellow);
+  color: var(--navy);
+  font-weight: 800;
+  font-size: 0.85rem;
+}

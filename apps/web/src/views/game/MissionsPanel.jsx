@@ -1,7 +1,9 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { Coins, Gift, PartyPopper, RefreshCw, Target } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
-import { claimMission, getMissions, rerollMission } from "../../utils/api/game";
+import { claimMission, getMissions, rerollMission, openPack } from "../../utils/api/game";
+import PackArt from "../../components/packs/PackArt";
+import PackOpener from "../../components/packs/PackOpener";
 import "./Game.css";
 
 /**
@@ -14,6 +16,8 @@ const MissionsPanel = () => {
     const [message, setMessage] = useState(null);
     const [confirming, setConfirming] = useState(null); // id de la misión a descartar (segundo toque)
     const [busy, setBusy] = useState(false);
+    const [justWon, setJustWon] = useState(null); // sobre recién conseguido (para abrirlo ya)
+    const [opening, setOpening] = useState(null);
 
     const load = useCallback(() => getMissions().then((res) => !res.error && setData(res)), []);
     useEffect(() => { load(); }, [load]);
@@ -37,8 +41,13 @@ const MissionsPanel = () => {
         return true;
     };
     const claim = async (mission) => {
-        const text = `¡Cobrado: ${mission.reward.money} monedas${mission.rewardItems.length ? ` y ${mission.rewardItems.map((i) => `${i.qty}× ${i.name}`).join(", ")}` : ""}!`;
-        if (await act(claimMission(mission.id), text)) refreshUserData();
+        const text = mission.rewardPack
+            ? null
+            : `¡Cobrado: ${mission.reward.money} monedas${mission.rewardItems.length ? ` y ${mission.rewardItems.map((i) => `${i.qty}× ${i.name}`).join(", ")}` : ""}!`;
+        if (await act(claimMission(mission.id), text)) {
+            setJustWon(mission.rewardPack || null);
+            refreshUserData();
+        }
     };
     const reroll = (mission) => {
         if (confirming !== mission.id) return setConfirming(mission.id);
@@ -62,16 +71,30 @@ const MissionsPanel = () => {
                 </p>
             )}
             {message && <p className={"toast " + message.type} role="status">{message.text}</p>}
+            {justWon && (
+                <div className="mission__won" role="status">
+                    <PackArt pack={justWon} size="sm" />
+                    <span><strong>¡Has conseguido un {justWon.name}!</strong><small className="muted">Lo tienes en la mochila.</small></span>
+                    <button type="button" className="btn-accent" onClick={() => setOpening(justWon)}>Abrir ahora</button>
+                </div>
+            )}
+            {opening && (
+                <PackOpener pack={opening} open={() => openPack(opening.key)}
+                    onClose={() => { setOpening(null); setJustWon(null); refreshUserData(); }} />
+            )}
             {finished
                 ? <p className="missions__done"><PartyPopper size={20} aria-hidden="true" /> ¡Has completado todas las misiones de hoy! Mañana habrá más.</p>
                 : <ul>
                     {data.missions.map((m) => (
                         <li key={m.id} className={"mission" + (m.done ? " done" : "")}>
+                            {m.rewardPack && <PackArt pack={m.rewardPack} size="xs" className="mission__pack" />}
                             <div className="mission__text">
                                 <strong>{m.title}</strong>
                                 <small>
-                                    <Coins size={13} aria-hidden="true" /> {m.reward.money}
-                                    {m.rewardItems.map((i) => <span key={i.key}> · {i.qty}× {i.name}</span>)}
+                                    {m.rewardPack
+                                        ? <>Premio: {m.rewardPack.name}</>
+                                        : <><Coins size={13} aria-hidden="true" /> {m.reward.money}
+                                            {m.rewardItems.map((i) => <span key={i.key}> · {i.qty}× {i.name}</span>)}</>}
                                 </small>
                                 <span className="mission__bar" aria-label={`${m.progress} de ${m.goal}`}>
                                     <span style={{ width: `${(m.progress / m.goal) * 100}%` }} />

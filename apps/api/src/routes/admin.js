@@ -4,6 +4,8 @@ import * as admin from "../controllers/adminController.js";
 import { allItems, itemCatalog, ITEM_ICONS, CUSTOM_KINDS, normalizeCustomItem, customItemKey } from "../items.js";
 import HttpError from "../utils/httpError.js";
 import { missionCatalog, normalizeMissionSettings } from "../missions.js";
+import { PackType, listPackTypes, normalizePack, packKey, packSources, normalizePackSources, packOdds, rollPack, findPackType, givePack, PACK_TIERS, POKEMON_SOURCES } from "../packs.js";
+import User from "../models/user.js";
 import { getSettings, updateSettings } from "../settings.js";
 import Zone from "../models/templates/zone.js";
 
@@ -98,6 +100,62 @@ router.get("/missions", (req, res) => res.json(missionCatalog()));
 router.put("/missions", async (req, res) => {
     await updateSettings({ missions: normalizeMissionSettings(req.body) }, settingsDeps());
     res.json(missionCatalog());
+});
+
+// Sobres: tipos (crear, editar, borrar, probar) y de dónde salen
+const packsView = async () => ({
+    packs: (await listPackTypes()).map((p) => ({ ...p, odds: packOdds(p) })),
+    sources: packSources(),
+    tiers: PACK_TIERS,
+    pokemonSources: POKEMON_SOURCES,
+});
+router.get("/packs", async (req, res) => res.json(await packsView()));
+router.post("/packs", async (req, res) => {
+    await listPackTypes(); // crea los de serie si aún no existen (si no, ya no se crearían)
+    const data = await normalizePack(req.body);
+    const key = await packKey(data.name);
+    await PackType.create({ ...data, key });
+    res.status(201).json({ key, ...(await packsView()) });
+});
+router.put("/packs/sources", async (req, res) => {
+    await updateSettings({ packSources: await normalizePackSources(req.body) }, settingsDeps());
+    res.json(await packsView());
+});
+router.put("/packs/:key", async (req, res) => {
+    const data = await normalizePack(req.body);
+    const updated = await PackType.findOneAndUpdate({ key: req.params.key }, { $set: data });
+    if (!updated) throw new HttpError(404, "Ese sobre no existe");
+    res.json({ key: req.params.key, ...(await packsView()) });
+});
+/** Borrar: deja de darse y los jugadores que lo tengan lo pierden. No se puede si alguna fuente lo usa. */
+router.delete("/packs/:key", async (req, res) => {
+    const key = req.params.key;
+    const sources = packSources();
+    const used = [...sources.missions.map((m) => m.pack), sources.gym, sources.league, sources.tower.pack, sources.pvp, sources.pokedex].includes(key);
+    if (used) throw new HttpError(409, "Ese sobre se usa en «De dónde salen»: cámbialo allí antes de borrarlo");
+    const removed = await PackType.deleteOne({ key });
+    if (!removed.deletedCount) throw new HttpError(404, "Ese sobre no existe");
+    await User.updateMany({ [`packs.${key}`]: { $exists: true } }, { $unset: { [`packs.${key}`]: 1 } });
+    res.json(await packsView());
+});
+/** Probar: abre uno de mentira (no da nada) con el pokemon de la zona del administrador. */
+router.post("/packs/:key/simulate", async (req, res) => {
+    const pack = await findPackType(req.params.key);
+    if (!pack) throw new HttpError(404, "Ese sobre no existe");
+    const user = await User.findOne({ username: req.user.username });
+    res.json({ contents: await rollPack(pack, user, { apply: false }) });
+});
+/** Regalar sobres a un jugador */
+router.post("/users/:id/packs", async (req, res) => {
+    const pack = await findPackType(req.body.pack);
+    if (!pack) throw new HttpError(400, "Ese sobre no existe");
+    const count = Number(req.body.count ?? 1);
+    if (!Number.isInteger(count) || count < 1 || count > 50) throw new HttpError(400, "Cantidad no válida (1-50)");
+    const user = await User.findById(req.params.id).catch(() => null);
+    if (!user) throw new HttpError(404, "Jugador no encontrado");
+    givePack(user, pack.key, count);
+    await user.save();
+    res.json({ packs: user.packs });
 });
 
 // Ajustes del juego

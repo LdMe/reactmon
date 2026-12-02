@@ -35,3 +35,5 @@ export const depositDaycare = (pokemonId) => fetchData("/api/daycare/deposit", "
 export const withdrawDaycare = () => fetchData("/api/daycare/withdraw", "post");
 export const collectEgg = () => fetchData("/api/daycare/egg", "post");
 export const getMoveInfo = (name) => fetchData(`/api/game/moves/${encodeURIComponent(name)}`, "get");
+export const getPacks = () => fetchData("/api/packs", "get");
+export const openPack = (key) => fetchData(`/api/packs/${encodeURIComponent(key)}/open`, "post");

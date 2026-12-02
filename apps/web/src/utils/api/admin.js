@@ -65,6 +65,13 @@ const adminApi = {
     updateEvent: (id, data) => put(`/events/${id}`, data),
     deleteEvent: (id) => del(`/events/${id}`),
 
+    packs: () => get("/packs"),
+    createPack: (data) => post("/packs", data),
+    updatePack: (key, data) => put(`/packs/${key}`, data),
+    deletePack: (key) => del(`/packs/${key}`),
+    simulatePack: (key) => post(`/packs/${key}/simulate`),
+    savePackSources: (data) => put("/packs/sources", data),
+    giftPack: (userId, pack, count) => post(`/users/${userId}/packs`, { pack, count }),
     missions: () => get("/missions"),
     saveMissions: (data) => put("/missions", data),
     settings: () => get("/settings"),

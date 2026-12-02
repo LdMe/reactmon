@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import {
     Trees, Swords, Shield, HeartPulse, Users, Backpack, Store, BookOpen, Map as MapIcon,
-    Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Home, Moon,
+    Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Home, Moon, PackageOpen,
 } from "lucide-react";
 import MissionsPanel from "./game/MissionsPanel";
 import EventsBanner from "./game/EventsBanner";
@@ -114,6 +114,7 @@ const Map = ({ onFinish }) => {
     const { misPokemons, setPokemons, getMisPokemons } = useContext(pokemonContext);
     const [swapError, setSwapError] = useState(null);
     const night = useNight();
+    const unopened = Object.values(user?.packs || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
 
     // Se cambia en pantalla al momento y se guarda; manda el orden que devuelve el servidor
     const handleSwap = async (a, b) => {
@@ -163,6 +164,13 @@ const Map = ({ onFinish }) => {
         <section className="page map-page">
             <PendingMoves />
             <EventsBanner />
+
+            {unopened > 0 && (
+                <button type="button" className="packs-banner" onClick={() => onFinish("bag")}>
+                    <PackageOpen size={20} aria-hidden="true" />
+                    <span><strong>Tienes {unopened === 1 ? "un sobre" : `${unopened} sobres`} sin abrir</strong><small>Ábrelos en la mochila</small></span>
+                </button>
+            )}
 
             <article className="panel trainer-card">
                 <div className="trainer-card__head">

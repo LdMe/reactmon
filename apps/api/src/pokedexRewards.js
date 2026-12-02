@@ -5,6 +5,7 @@
 import HttpError from './utils/httpError.js';
 import { addItems, allItems, MAX_ITEM_STACK, countOf } from './items.js';
 import { MAX_POKEMON } from './config/pokemon.js';
+import { givePack, packSources } from './packs.js';
 
 export const MILESTONES = [
     { count: 10, money: 1000, items: { 'great-ball': 5 } },
@@ -46,6 +47,7 @@ export const claimPokedexReward = async (user, count) => {
         addItems(user, key, Math.min(qty, MAX_ITEM_STACK - countOf(user, key)) || 0);
     }
     user.pokedexRewards = [...(user.pokedexRewards || []), milestone.count];
+    givePack(user, packSources().pokedex);
     await user.save();
     return pokedexRewardsView(user);
 };

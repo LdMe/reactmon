@@ -154,6 +154,7 @@ export const describeEvent = (raw) => {
         case "money": return e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
         case "badge": return `¡Has conseguido la medalla del gimnasio ${e.gym}!`;
         case "mission": return `¡Misión completada: ${e.title}!`;
+        case "pack": return `¡Consigues un ${e.name}! Ábrelo en la mochila.`;
         case "escaped": return `${e.pokemon} se ha escapado.`;
         case "fled": return "Has huido.";
         case "surrender": return e.side === "player" ? "Te has rendido." : `${e.username} se ha rendido.`;

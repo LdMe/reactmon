@@ -10,7 +10,7 @@ import { trackMissions, happeningsFromEvents } from './missions.js';
 /**
  * Catálogo de objetos. `kind`:
  *   heal    cura `amount` PS (0 = todos; no a un pokemon debilitado); con `cures`, también el estado
- *   cure    quita el estado alterado
+ *   cure    quita el estado alterado (con `status`, solo ese: Antídoto, Antiparalizador...)
  *   revive  revive con `fraction` de los PS (la mitad si no se indica)
  *   level   sube `levels` niveles (fuera de combate, sin pasar del nivel máximo del entrenador)
  *   pp      devuelve `amount` PP a cada movimiento (0 = todos)
@@ -25,6 +25,11 @@ export const ITEMS = {
     'potion': { name: 'Poción', price: 200, kind: 'heal', amount: 20, description: 'Cura 20 PS.' },
     'super-potion': { name: 'Superpoción', price: 600, kind: 'heal', amount: 60, description: 'Cura 60 PS.' },
     'hyper-potion': { name: 'Hiperpoción', price: 1200, kind: 'heal', amount: 200, description: 'Cura 200 PS.' },
+    'antidote': { name: 'Antídoto', price: 100, kind: 'cure', status: 'poison', description: 'Cura el envenenamiento.' },
+    'paralyze-heal': { name: 'Antiparalizador', price: 200, kind: 'cure', status: 'paralysis', description: 'Cura la parálisis.' },
+    'awakening': { name: 'Despertar', price: 150, kind: 'cure', status: 'sleep', description: 'Despierta a un pokemon dormido.' },
+    'burn-heal': { name: 'Antiquemar', price: 200, kind: 'cure', status: 'burn', description: 'Cura las quemaduras.' },
+    'ice-heal': { name: 'Antihielo', price: 150, kind: 'cure', status: 'freeze', description: 'Descongela a un pokemon.' },
     'full-heal': { name: 'Cura total', price: 400, kind: 'cure', description: 'Cura cualquier estado alterado.' },
     'elixir': { name: 'Elixir', price: 1200, kind: 'pp', amount: 10, description: 'Devuelve 10 PP a cada movimiento.' },
     'max-elixir': { name: 'Elixir máximo', price: 3000, kind: 'pp', amount: 0, description: 'Devuelve todos los PP de cada movimiento.' },
@@ -55,6 +60,8 @@ export const MAX_ITEM_STACK = 99;
  * Objetos creados desde el panel (Ajustes > customItems): { clave: { name, kind, ..., icon, price, description } }.
  * Solo de los tipos que no dependen de datos de PokeAPI.
  */
+export const CURE_STATUSES = ['poison', 'paralysis', 'sleep', 'burn', 'freeze'];
+const STATUS_NAMES = { poison: 'el envenenamiento', paralysis: 'la parálisis', sleep: 'el sueño', burn: 'las quemaduras', freeze: 'la congelación' };
 export const CUSTOM_KINDS = ['heal', 'cure', 'revive', 'ball', 'level', 'pp'];
 /** Iconos que se pueden elegir: sprites de objetos de PokeAPI (sprites/items/<nombre>.png). */
 export const ITEM_ICONS = [
@@ -93,7 +100,7 @@ export const describeItem = (item) => {
             const hp = item.amount ? `Cura ${item.amount} PS` : 'Cura todos los PS';
             return item.cures ? `${hp} y cualquier estado alterado.` : `${hp}.`;
         }
-        case 'cure': return 'Cura cualquier estado alterado.';
+        case 'cure': return item.status ? `Cura ${STATUS_NAMES[item.status]}.` : 'Cura cualquier estado alterado.';
         case 'revive': return (item.fraction || 0.5) >= 1 ? 'Revive a un pokemon debilitado con todos sus PS.' : `Revive a un pokemon debilitado con el ${Math.round((item.fraction || 0.5) * 100)} % de sus PS.`;
         case 'ball': return `Para capturar pokemon salvajes (×${item.multiplier} sobre una Poké Ball).`;
         case 'level': return item.levels > 1 ? `Sube ${item.levels} niveles a un pokemon.` : 'Sube un nivel a un pokemon.';
@@ -112,6 +119,10 @@ export const normalizeCustomItem = (body = {}) => {
     if (kind === 'heal') {
         item.amount = num(body.amount ?? 0, 'PS que cura', 0, 999);
         item.cures = Boolean(body.cures);
+    }
+    if (kind === 'cure' && body.status) {
+        if (!CURE_STATUSES.includes(body.status)) throw new HttpError(400, 'Estado no válido');
+        item.status = body.status;
     }
     if (kind === 'revive') item.fraction = num(body.fraction ?? 0.5, 'PS al revivir', 0.1, 1, false);
     if (kind === 'ball') item.multiplier = num(body.multiplier ?? 1, 'Multiplicador de captura', 0.5, 255, false);
@@ -243,6 +254,7 @@ export const applyHealingItem = (pokemon, key) => {
     if (item.kind === 'cure') {
         if (pokemon.hp <= 0) throw new HttpError(409, `${pokemon.name} está debilitado`);
         if (!pokemon.status) throw new HttpError(409, `${pokemon.name} no tiene ningún estado alterado`);
+        if (item.status && pokemon.status !== item.status) throw new HttpError(409, `${item.name} no cura ese estado`);
         pokemon.status = null;
         pokemon.sleepTurns = 0;
         return { type: 'item', item: key, itemName: item.name, pokemon: pokemon.name, cured: true };

@@ -345,3 +345,26 @@
   font-size: 0.85rem;
   font-weight: 600;
 }
+
+/* Aviso de sobres sin abrir */
+.packs-banner {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, #fde68a, var(--yellow));
+  color: var(--navy);
+  text-align: left;
+  box-shadow: var(--shadow);
+
+  span {
+    display: grid;
+    gap: 1px;
+  }
+
+  small {
+    font-weight: 600;
+    opacity: 0.8;
+  }
+}

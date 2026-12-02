@@ -110,6 +110,7 @@ export const updateSettings = async (patch, { items, zoneExists }) => {
     // Ya validados por items.js (normalizeCustomItem)
     if (patch.customItems !== undefined) next.customItems = { ...patch.customItems };
     if (patch.missions !== undefined) next.missions = patch.missions;
+    if (patch.packSources !== undefined) next.packSources = patch.packSources;
     await SettingsModel.updateOne({ _id: 'game' }, { $set: { data: next } }, { upsert: true });
     current = next;
     return current;

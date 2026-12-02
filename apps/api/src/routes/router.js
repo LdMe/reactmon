@@ -11,6 +11,7 @@ import LeaderboardRouter from './leaderboard.js';
 import MissionsRouter from './missions.js';
 import GameRouter from './game.js';
 import { tradesRouter, daycareRouter } from './social.js';
+import PacksRouter from './packs.js';
 
 import {isAuth,isAdmin} from '../middleware/authMiddleware.js';
 
@@ -31,6 +32,7 @@ router.use('/missions', isAuth, MissionsRouter);
 router.use('/game', isAuth, GameRouter);
 router.use('/trades', isAuth, tradesRouter);
 router.use('/daycare', isAuth, daycareRouter);
+router.use('/packs', isAuth, PacksRouter);
 
 export default router;
 

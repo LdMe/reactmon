@@ -94,6 +94,10 @@ const userSchema = new Schema({
     pokedexRewards: { type: [Number], default: [] },
     /** Mejor racha en la Torre de combate */
     towerRecord: { type: Number, default: 0 },
+    /** Sobres sin abrir: { clave: cantidad } (ver packs.js) */
+    packs: { type: Schema.Types.Mixed, default: {} },
+    /** Último día con sobre por ganar en el estadio (AAAA-MM-DD) */
+    pvpPackDate: { type: String, default: null },
     /** Misiones del día (ver missions.js) */
     missions: { type: Schema.Types.Mixed, default: null },
     ironMan: {

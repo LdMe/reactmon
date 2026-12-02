@@ -120,14 +120,14 @@ describe('misiones diarias', () => {
         ]);
     });
 
-    test('las recompensas crecen con el nivel del jugador y con las completadas en el día', () => {
-        const low = generateMission({ maxLevel: 10 }, { random: () => 0.1 });
-        const high = generateMission({ maxLevel: 50 }, { random: () => 0.1 });
-        expect(high.reward.money).toBeGreaterThan(low.reward.money * 3);
-        const late = generateMission({ maxLevel: 10 }, { random: () => 0.1, level: 15 });
-        expect(late.kind).toBe(low.kind);
-        expect(late.goal).toBeGreaterThan(low.goal);
-        expect(late.reward.money).toBeGreaterThan(low.reward.money);
+    test('la recompensa es un sobre, mejor cuanto más misiones se han completado hoy; el objetivo también crece', () => {
+        const early = generateMission({ maxLevel: 10 }, { random: () => 0.1 });
+        expect(early.reward).toEqual({ pack: 'basico' });
+        expect(generateMission({ maxLevel: 10 }, { random: () => 0.1, level: 6 }).reward).toEqual({ pack: 'plata' });
+        const late = generateMission({ maxLevel: 10 }, { random: () => 0.1, level: 18 });
+        expect(late.reward).toEqual({ pack: 'oro' });
+        expect(late.kind).toBe(early.kind);
+        expect(late.goal).toBeGreaterThan(early.goal);
     });
 });
 
