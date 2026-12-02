@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { replayEvents } from "../utils/battleEvents";
+import { replayEvents, cap } from "../utils/battleEvents";
 
 /**
  * Combate PvP. El servidor espera a que los dos jugadores elijan y envía a cada uno
@@ -7,8 +7,8 @@ import { replayEvents } from "../utils/battleEvents";
  */
 const usePvpBattle = (socket, initial, { onEnd } = {}) => {
     const [battle, setBattle] = useState(initial);
-    const [view, setView] = useState({ player: initial.me.active, enemy: initial.rival.active });
-    const [message, setMessage] = useState(`¡${initial.rival.username} saca a ${initial.rival.active.name}!`);
+    const [view, setView] = useState({ player: initial.me.active, enemy: initial.rival.active, weather: initial.field?.weather?.type || null });
+    const [message, setMessage] = useState(`¡${initial.rival.username} saca a ${cap(initial.rival.active.name)}!`);
     const [busy, setBusy] = useState(initial.waitingForRival);
     const [rivalReady, setRivalReady] = useState(false);
     const viewRef = useRef(view);
@@ -19,7 +19,7 @@ const usePvpBattle = (socket, initial, { onEnd } = {}) => {
     useEffect(() => {
         const apply = (state) => {
             setBattle(state);
-            setView({ player: state.me.active, enemy: state.rival.active });
+            setView({ player: state.me.active, enemy: state.rival.active, weather: state.field?.weather?.type || null });
         };
         const handleTurn = async ({ events, battle: final }) => {
             setRivalReady(false);
@@ -74,6 +74,9 @@ const usePvpBattle = (socket, initial, { onEnd } = {}) => {
         message,
         busy,
         rivalReady,
+        fx: view.fx || null,
+        weather: view.weather || null,
+        locked: Boolean(battle?.locked),
         attack: (moveIndex) => act({ type: "move", moveIndex }),
         swap: (index) => act({ type: "swap", index }),
         surrender: () => act({ type: "surrender" }),

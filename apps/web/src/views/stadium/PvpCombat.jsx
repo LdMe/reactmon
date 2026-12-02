@@ -41,7 +41,10 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
                 canExit={true}
                 onRun={handleSurrender}
                 runLabel="Rendirse"
-                onAttack={() => setShowMoves(true)}
+                onAttack={() => (pvp.locked ? pvp.attack(0) : setShowMoves(true))}
+                fx={pvp.fx}
+                weather={pvp.weather}
+                locked={pvp.locked}
                 markMaxLevel={false}
             >
                 <p className="battle-message" aria-live="polite">{pvp.message}</p>

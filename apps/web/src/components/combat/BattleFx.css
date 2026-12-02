@@ -1,0 +1,434 @@
+/* Efectos visuales del combate (BattleFx.jsx y clases de CombatComponent.jsx) */
+
+.battle-fx {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--fx-size, 120px);
+  height: var(--fx-size, 120px);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.battle-side.player .battle-fx {
+  left: 0;
+  right: auto;
+}
+
+@media (min-width: 640px) {
+  .battle-fx {
+    --fx-size: 168px;
+  }
+}
+
+/* --- Partículas ----------------------------------------------------------------- */
+.fx-particles {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+.fx-p {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  width: 20px;
+  height: 20px;
+  box-shadow: 0 0 10px var(--c1);
+  opacity: 0;
+  background: var(--c1);
+  animation-duration: 650ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  animation-fill-mode: forwards;
+  animation-delay: var(--delay);
+
+  &:nth-child(odd) {
+    background: var(--c2);
+  }
+}
+
+.strong .fx-p {
+  width: 26px;
+  height: 26px;
+  animation-duration: 800ms;
+}
+
+/* Formas */
+.shape-blob { border-radius: 50%; filter: blur(0.5px); }
+.shape-drop { border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+.shape-leaf { border-radius: 0 70% 0 70%; }
+.shape-star { clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.shape-sparkle { clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
+.shape-shard { clip-path: polygon(50% 0, 100% 40%, 60% 100%, 0 60%); }
+.shape-bolt { width: 18px; height: 38px; clip-path: polygon(40% 0, 100% 0, 60% 40%, 100% 40%, 20% 100%, 40% 55%, 0 55%); }
+.shape-ring { width: 56px; height: 56px; left: -28px; top: -28px; border-radius: 50%; background: none !important; border: 5px solid var(--c1); }
+.shape-ring:nth-child(odd) { border-color: var(--c2); }
+.shape-slash { width: 64px; height: 6px; left: -32px; border-radius: 4px; }
+.shape-plus { clip-path: polygon(35% 0, 65% 0, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0 65%, 0 35%, 35% 35%); }
+.shape-z {
+  background: none !important;
+  width: auto;
+  height: auto;
+  color: var(--c1);
+  font-style: normal;
+  font-weight: 900;
+  font-size: 26px;
+
+  &::before {
+    content: "Z";
+  }
+}
+
+/* Movimientos */
+.motion-burst .fx-p { animation-name: fx-burst; }
+.motion-rise .fx-p { animation-name: fx-rise; animation-duration: 800ms; }
+.motion-fall .fx-p { animation-name: fx-fall; }
+.motion-spin .fx-p { animation-name: fx-spin; animation-duration: 800ms; }
+.motion-flash .fx-p { animation-name: fx-flash; }
+.motion-rings .fx-p { animation-name: fx-rings; animation-duration: 800ms; animation-delay: calc(var(--i) * 70ms); }
+.motion-shrink .fx-p { animation-name: fx-shrink; animation-duration: 800ms; animation-delay: calc(var(--i) * 50ms); }
+.motion-dust .fx-p { animation-name: fx-dust; animation-duration: 800ms; }
+.motion-slash .fx-p { animation-name: fx-slash; animation-duration: 450ms; animation-delay: calc(var(--i) * 40ms); }
+.motion-orbit .fx-p { animation-name: fx-orbit; animation-duration: 900ms; }
+
+@keyframes fx-burst {
+  0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(0.4); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) scale(1); }
+}
+
+@keyframes fx-rise {
+  0% { opacity: 0; transform: translate(var(--x), 30px) scale(0.5); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(var(--x) * 0.6), -55px) scale(1.2); }
+}
+
+@keyframes fx-fall {
+  0% { opacity: 0; transform: translate(var(--x), -80px) rotate(0); }
+  20% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), 20px) rotate(200deg); }
+}
+
+@keyframes fx-spin {
+  0% { opacity: 1; transform: rotate(var(--a)) translateX(10px) rotate(0) scale(0.5); }
+  100% { opacity: 0; transform: rotate(calc(var(--a) + 160deg)) translateX(var(--d)) rotate(360deg) scale(1.1); }
+}
+
+@keyframes fx-flash {
+  0%, 40%, 80% { opacity: 1; transform: rotate(var(--a)) translateX(calc(var(--d) * 0.6)); }
+  20%, 60% { opacity: 0.2; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)); }
+}
+
+@keyframes fx-rings {
+  0% { opacity: 1; transform: scale(0.2); }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+
+@keyframes fx-shrink {
+  0% { opacity: 0; transform: scale(2.6); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: scale(0.1); }
+}
+
+@keyframes fx-dust {
+  0% { opacity: 0; transform: translate(0, 30px) scale(0.5); }
+  30% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(calc(var(--x) * 1.4), 10px) scale(2); }
+}
+
+@keyframes fx-slash {
+  0% { opacity: 0; transform: rotate(calc(-35deg + var(--i) * 12deg)) translate(-40px, calc(var(--x) * 0.5)) scaleX(0.2); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(calc(-35deg + var(--i) * 12deg)) translate(40px, calc(var(--x) * 0.5)) scaleX(1.2); }
+}
+
+@keyframes fx-orbit {
+  0% { opacity: 1; transform: translateY(-50px) rotate(var(--a)) translateX(26px); }
+  100% { opacity: 0; transform: translateY(-50px) rotate(calc(var(--a) + 360deg)) translateX(26px); }
+}
+
+/* --- Golpe: destello central ------------------------------------------------------ */
+.fx-impact {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 95%;
+  height: 95%;
+  margin: -47.5% 0 0 -47.5%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, var(--c1) 35%, transparent 70%);
+  opacity: 0;
+  animation: fx-impact 380ms ease-out;
+}
+
+.critical .fx-impact {
+  animation-duration: 520ms;
+  width: 110%;
+  height: 110%;
+  margin: -55% 0 0 -55%;
+}
+
+@keyframes fx-impact {
+  0% { opacity: 0.95; transform: scale(0.2); }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+
+.fx-hits {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--navy);
+  color: #fff;
+  font-weight: 900;
+  animation: fx-pop 600ms ease-out;
+}
+
+@keyframes fx-pop {
+  0% { transform: translateX(-50%) scale(0.4); opacity: 0; }
+  40% { transform: translateX(-50%) scale(1.15); opacity: 1; }
+  100% { transform: translateX(-50%) scale(1); }
+}
+
+/* --- Movimiento de estado / carga: aura en quien lo usa ---------------------------- */
+.fx-glow {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c2) 70%, transparent) 0%, color-mix(in srgb, var(--c1) 45%, transparent) 45%, transparent 70%);
+  animation: fx-glow 700ms ease-in-out;
+}
+
+.charge .fx-glow {
+  animation: fx-glow 900ms ease-in-out 2 alternate;
+}
+
+@keyframes fx-glow {
+  0% { opacity: 0; transform: scale(0.6); }
+  50% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.3); }
+}
+
+/* --- Estadísticas: flechas ------------------------------------------------------- */
+.fx-arrow {
+  position: absolute;
+  bottom: 10%;
+  left: calc(12% + var(--i) * 14%);
+  width: 14px;
+  height: 22px;
+  clip-path: polygon(50% 0, 100% 45%, 68% 45%, 68% 100%, 32% 100%, 32% 45%, 0 45%);
+  opacity: 0;
+  animation: fx-arrow-up 800ms ease-out forwards;
+  animation-delay: calc(var(--i) * 60ms);
+}
+
+.stat-up .fx-arrow {
+  background: #ef4444;
+}
+
+.stat-down .fx-arrow {
+  top: 10%;
+  bottom: auto;
+  background: #3b82f6;
+  transform: rotate(180deg);
+  animation-name: fx-arrow-down;
+}
+
+@keyframes fx-arrow-up {
+  0% { opacity: 0; transform: translateY(20px); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-50px); }
+}
+
+@keyframes fx-arrow-down {
+  0% { opacity: 0; transform: rotate(180deg) translateY(20px); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(180deg) translateY(-50px); }
+}
+
+/* --- Protección ---------------------------------------------------------------- */
+.fx-shield {
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  border: 3px solid rgba(125, 211, 252, 0.9);
+  background: radial-gradient(circle, transparent 45%, rgba(125, 211, 252, 0.35) 70%, rgba(186, 230, 253, 0.6) 100%);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.8);
+  animation: fx-shield 800ms ease-out;
+}
+
+@keyframes fx-shield {
+  0% { opacity: 0; transform: scale(0.6); }
+  30% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+/* --- Falla --------------------------------------------------------------------- */
+.fx-miss {
+  position: absolute;
+  top: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text-muted);
+  font-weight: 800;
+  animation: fx-pop 600ms ease-out;
+}
+
+/* --- El pokemon que ataca, recibe, esquiva o cae ------------------------------------- */
+.battle-side .pokemon-card__sprite > img {
+  transition: transform 0.35s ease, opacity 0.35s ease, filter 0.2s ease;
+}
+
+.battle-side.player.fx-attacking .pokemon-card__sprite > img {
+  animation: lunge-up 380ms ease-out;
+}
+
+.battle-side.enemy.fx-attacking .pokemon-card__sprite > img {
+  animation: lunge-down 380ms ease-out;
+}
+
+.battle-side.fx-hurt .pokemon-card__sprite > img {
+  animation: hurt 420ms ease-out;
+}
+
+.battle-side.fx-dodge .pokemon-card__sprite > img {
+  animation: dodge 420ms ease-out;
+}
+
+/* Debilitado: el sprite cae y desaparece */
+.battle-side.down .pokemon-card__sprite > img {
+  opacity: 0;
+  transform: translateY(40%) scale(0.9);
+  filter: grayscale(1);
+}
+
+@keyframes lunge-up {
+  40% { transform: translate(18px, -14px); }
+}
+
+@keyframes lunge-down {
+  40% { transform: translate(-18px, 14px); }
+}
+
+@keyframes hurt {
+  0%, 100% { transform: translateX(0); filter: none; }
+  15%, 55% { transform: translateX(-7px); filter: brightness(2.2); }
+  35%, 75% { transform: translateX(7px); filter: none; }
+}
+
+@keyframes dodge {
+  50% { transform: translateX(22px); opacity: 0.6; }
+}
+
+/* Crítico: destello de toda la arena */
+.arena-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fff;
+  pointer-events: none;
+  z-index: 4;
+  animation: flash 360ms ease-out forwards;
+}
+
+@keyframes flash {
+  0% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+/* --- Clima sobre la arena ---------------------------------------------------------- */
+.weather-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+
+  &.rain {
+    background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(147, 197, 253, 0.45) 14px 15px);
+    background-size: 120px 120px;
+    animation: rain 0.45s linear infinite;
+  }
+
+  &.sun {
+    background: radial-gradient(circle at 85% 0%, rgba(255, 214, 102, 0.55), transparent 55%);
+    animation: sun 2.4s ease-in-out infinite alternate;
+  }
+
+  &.sandstorm {
+    background:
+      radial-gradient(circle, rgba(217, 160, 90, 0.5) 1px, transparent 1.5px) 0 0 / 14px 14px,
+      linear-gradient(rgba(202, 138, 4, 0.18), rgba(202, 138, 4, 0.18));
+    animation: sand 0.8s linear infinite;
+  }
+
+  &.hail {
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 2px, transparent 2.5px) 0 0 / 34px 34px;
+    animation: hail 0.7s linear infinite;
+  }
+}
+
+@keyframes rain {
+  to { background-position: -30px 120px; }
+}
+
+@keyframes sun {
+  from { opacity: 0.6; }
+  to { opacity: 1; }
+}
+
+@keyframes sand {
+  to { background-position: -140px 20px, 0 0; }
+}
+
+@keyframes hail {
+  to { background-position: -10px 68px; }
+}
+
+.weather-chip {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 2;
+  background: rgba(20, 33, 61, 0.75);
+  color: #fff;
+}
+
+/* --- Efectos activos (confuso, atrapado...) ----------------------------------------- */
+.battle-side {
+  position: relative;
+  flex-wrap: wrap;
+}
+
+.battle-side.enemy .effect-chips {
+  justify-content: flex-end;
+}
+
+.effect-chips {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+
+  .chip {
+    padding: 0 8px;
+    font-size: 0.7rem;
+    background: rgba(20, 33, 61, 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-fx,
+  .weather-layer {
+    display: none;
+  }
+}

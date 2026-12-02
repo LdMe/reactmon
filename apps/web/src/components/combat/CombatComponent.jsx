@@ -1,6 +1,8 @@
 import { Swords, Footprints, Flag } from "lucide-react";
 import Pokemon from '../pokemon/PokemonComponent';
 import CaptureFx from './CaptureFx';
+import BattleFx from './BattleFx';
+import { WEATHER_LABELS } from '../../utils/battleEvents';
 import './Combat.css';
 
 /**
@@ -9,9 +11,11 @@ import './Combat.css';
  * runLabel: texto del botón de salir ("Huir" o "Rendirse" en PvP).
  * children: se muestra entre la arena y las acciones (el cuadro de mensajes).
  * capture: animación de captura en curso ({ phase: "throw" | "caught" | "escape", ball, shakes }).
+ * fx: animación del evento actual (ver battleEvents.js); weather: clima; effects: { player, enemy } efectos activos.
+ * locked: el pokemon está cargando o recargando: el botón de luchar sigue sin elegir movimiento.
  * markMaxLevel: marcar en rojo los niveles en el máximo del jugador (no tiene sentido en PvP, que es a nivel 50).
  */
-const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, children }) => {
+const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, fx = null, weather = null, effects = null, locked = false, children }) => {
     const handleAttack = () => {
         if (!isPlayerTurn) {
             return;
@@ -19,21 +23,47 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
         onAttack();
     }
     const RunIcon = runLabel === "Huir" ? Footprints : Flag;
+    // Clases de cada lado según la animación: quien ataca embiste, quien recibe tiembla, quien esquiva se aparta
+    const sideClass = (side, pokemon) => {
+        const classes = [];
+        if (fx?.from === side && (fx.kind === "hit" || fx.kind === "miss")) classes.push("fx-attacking");
+        if (fx?.side === side && (fx.kind === "hit" || fx.kind === "hurt")) classes.push("fx-hurt");
+        if (fx?.side === side && fx.kind === "miss") classes.push("fx-dodge");
+        if (pokemon && pokemon.hp === 0) classes.push("down");
+        return classes.join(" ");
+    };
+    const fxFor = (side) => (fx?.side === side ? <BattleFx key={fx.key} fx={fx} /> : null);
+    const effectChips = (e) => {
+        if (!e) return null;
+        const list = [
+            e.confusion && "Confuso", e.trap && "Atrapado", e.leechSeed && "Drenadoras", e.yawn && "Somnoliento",
+            e.ingrain && "Raíces", e.perish != null && `Canto mortal ${e.perish}`, e.charging && "Cargando",
+            e.recharge && "Recargando", e.disabled && "Anulado",
+        ].filter(Boolean);
+        return list.length ? <div className="effect-chips">{list.map((t) => <span key={t} className="chip">{t}</span>)}</div> : null;
+    };
     return (
         <>
             <section className="battle-arena">
-                <div className={"battle-side enemy" + (capture ? ` capture-${capture.phase}` : "")}>
+                {fx?.kind === "hit" && fx.critical && <span key={fx.key} className="arena-flash" aria-hidden="true" />}
+                {weather && <div className={"weather-layer " + weather} aria-hidden="true" />}
+                {weather && <span className="chip weather-chip">{WEATHER_LABELS[weather]}</span>}
+                <div className={"battle-side enemy " + sideClass("enemy", enemyPokemon) + (capture ? ` capture-${capture.phase}` : "")}>
                     {capture && <CaptureFx {...capture} />}
+                    {fxFor("enemy")}
                     <Pokemon data={enemyPokemon} isEnemy={true} isCombat={true} showPokeball={true} markMaxLevel={markMaxLevel} />
+                    {effectChips(effects?.enemy)}
                 </div>
-                <div className="battle-side player">
+                <div className={"battle-side player " + sideClass("player", playerPokemon)}>
+                    {fxFor("player")}
                     <Pokemon data={playerPokemon} isFront={false} isCombat={true} markMaxLevel={markMaxLevel} />
+                    {effectChips(effects?.player)}
                 </div>
             </section>
             {children}
             <nav className={"battle-actions" + (isPlayerTurn ? "" : " waiting")} aria-label="Acciones de combate">
                 <button className="battle-action fight" onClick={handleAttack} disabled={!isPlayerTurn} aria-label="attack">
-                    <Swords size={22} aria-hidden="true" /> <span>Luchar</span>
+                    <Swords size={22} aria-hidden="true" /> <span>{locked ? "Continuar" : "Luchar"}</span>
                 </button>
                 {buttons.map((button) => {
                     const Icon = button.icon;

@@ -76,10 +76,14 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                 playerPokemon={battle.player}
                 enemyPokemon={battle.enemy}
                 capture={battle.captureFx}
+                fx={battle.fx}
+                weather={battle.weather}
+                effects={battle.busy ? null : battle.effects}
+                locked={battle.locked}
                 isPlayerTurn={!battle.busy}
                 canExit={kind === "wild"}
                 onRun={battle.run}
-                onAttack={() => setPanel("moves")}
+                onAttack={() => (battle.locked ? battle.attack(0) : setPanel("moves"))}
                 buttons={buttons}
             >
                 <p className="battle-message" aria-live="polite">{battle.message}</p>

@@ -9,24 +9,45 @@
  *   status: null | 'burn' | 'poison' | 'paralysis' | 'sleep' | 'freeze',
  *   sleepTurns,                         // turnos de sueño que quedan
  *   stages: { attack: 0, ..., accuracy: 0, evasion: 0 },   // de -6 a +6, solo durante el combate
+ *   volatile: { ... },                  // estado temporal del combate (ver más abajo)
  *   moves: [{ name, power, accuracy, priority, pp, ppLeft, type, damageClass, target,
  *             relations: { double, half, none },
  *             ailment, ailmentChance, statChanges: [{ stat, change }], statChance,
- *             statTarget: 'user' | 'target', drain, healing }]
+ *             statTarget: 'user' | 'target', drain, healing,
+ *             category, minHits, maxHits, minTurns, maxTurns, flinchChance, critRate }]
  * }
+ *
+ * volatile (se pierde al cambiar de pokemon):
+ *   confusion: turnos · trap: { turns, move } · leechSeed · yawn: turnos · ingrain · nightmare
+ *   perish: cuenta atrás · disabled: { move, turns } · identified · focusEnergy · lastMove
+ *   charging: movimiento que se está cargando (Rayo solar, Vuelo...) · invulnerable: 'fly' | 'dig' | ...
+ *   recharge (Hiperrayo) · protect: este turno · protectStreak · flinch: este turno
+ *   lastDamage: { amount, damageClass } recibido este turno (Contraataque)
+ *
+ * field (clima y efectos de cada lado):
+ *   { weather: { type: 'rain' | 'sun' | 'sandstorm' | 'hail', turns } | null,
+ *     player: { reflect, lightScreen, safeguard, mist }, enemy: { ... } }   // turnos que quedan
  *
  * `rng` es una función que devuelve [0, 1). Se inyecta para que los tests sean deterministas.
  *
  * Eventos (side = 'player' | 'enemy'):
- *   move        side = quien ataca; targetHp, damage, effectiveness, critical, missed, noEffect
+ *   move        side = quien ataca; targetHp, damage, effectiveness, critical, missed, noEffect, hits, ohko
  *   faint       side = quien cae
  *   status      side = quien lo sufre; status
  *   stat        side = a quien afecta; stat, change (0 = ya no puede cambiar más)
- *   cant-move   side = quien no puede moverse; reason: 'sleep' | 'freeze' | 'paralysis'
+ *   cant-move   side = quien no puede moverse; reason: 'sleep' | 'freeze' | 'paralysis' | 'flinch' | 'recharge' | 'disabled'
  *   wake/thaw   side = quien se despierta/descongela
  *   residual    side = quien sufre el daño; status, damage, hp
- *   heal        side = quien se cura; amount, hp
+ *   heal        side = quien se cura; amount, hp, reason?
  *   recoil      side = quien se hace daño; damage, hp
+ *   volatile    side = a quien afecta; effect ('confusion', 'trap', 'leech-seed', 'yawn', 'ingrain', 'nightmare',
+ *               'perish', 'disable', 'identified', 'focus-energy'), end?, move?, count?
+ *   confusion-hurt / trap-damage / leech / nightmare-damage / weather-damage   side, damage, hp
+ *   charge      side, move, moveLabel (primer turno de Rayo solar, Vuelo...)
+ *   protect     side (se protege) · protected: side = quien ataca y choca con la protección
+ *   weather     weather, end? · screen: side, screen, end? · blocked: side, reason ('safeguard' | 'mist')
+ *   haze · rest (side) · splash (side) · belly-drum (side, hp) · pain-split (playerHp, enemyHp)
+ *   flee        side = quien hace huir (Teletransporte, Rugido...): en salvajes termina el combate
  */
 
 export const CRIT_CHANCE = 1 / 24;
@@ -34,6 +55,8 @@ export const CRIT_MULTIPLIER = 1.5;
 export const STAB_MULTIPLIER = 1.5;
 export const STATUSES = ['burn', 'poison', 'paralysis', 'sleep', 'freeze'];
 export const STAGE_STATS = ['attack', 'defense', 'spAttack', 'spDefense', 'speed', 'accuracy', 'evasion'];
+/** Probabilidad de crítico por fase (+1 con Foco energía o movimientos de crítico alto). */
+const CRIT_BY_STAGE = [1 / 24, 1 / 8, 1 / 2, 1];
 
 /** Tipos inmunes a cada estado. */
 const STATUS_IMMUNITY = {
@@ -43,6 +66,33 @@ const STATUS_IMMUNITY = {
     freeze: ['ice'],
     sleep: [],
 };
+
+/** Movimientos que se cargan un turno; `invulnerable`: no se le puede dar mientras tanto. */
+export const CHARGE_MOVES = {
+    'solar-beam': { text: 'absorbe luz solar', sunSkip: true },
+    'razor-wind': { text: 'genera un torbellino' },
+    'skull-bash': { text: 'agacha la cabeza', defenseUp: true },
+    'sky-attack': { text: 'se envuelve en una luz intensa' },
+    fly: { text: 'vuela muy alto', invulnerable: 'fly' },
+    bounce: { text: 'salta muy alto', invulnerable: 'fly' },
+    dig: { text: 'se oculta bajo tierra', invulnerable: 'dig' },
+    dive: { text: 'se sumerge', invulnerable: 'dive' },
+};
+/** Movimientos que alcanzan a quien está volando, bajo tierra o bajo el agua. */
+const HITS_INVULNERABLE = {
+    fly: ['gust', 'twister', 'thunder', 'sky-uppercut', 'hurricane', 'smack-down'],
+    dig: ['earthquake', 'magnitude', 'fissure'],
+    dive: ['surf', 'whirlpool'],
+};
+const RECHARGE_MOVES = ['hyper-beam', 'giga-impact', 'blast-burn', 'hydro-cannon', 'frenzy-plant', 'rock-wrecker'];
+const SELF_KO_MOVES = ['self-destruct', 'explosion'];
+const PROTECT_MOVES = ['protect', 'detect'];
+const FLEE_MOVES = ['teleport', 'roar', 'whirlwind'];
+const WEATHER_MOVES = { 'rain-dance': 'rain', 'sunny-day': 'sun', sandstorm: 'sandstorm', hail: 'hail' };
+const SCREEN_MOVES = { reflect: 'reflect', 'light-screen': 'lightScreen', safeguard: 'safeguard', mist: 'mist' };
+/** Tipos a los que no daña el clima. */
+const WEATHER_IMMUNE = { sandstorm: ['rock', 'ground', 'steel'], hail: ['ice'] };
+const VOLATILE_AILMENTS = ['confusion', 'trap', 'leech-seed', 'yawn', 'ingrain', 'nightmare', 'perish-song', 'disable', 'no-type-immunity'];
 
 /** Movimiento de emergencia cuando no quedan PP en ningún movimiento. */
 export const STRUGGLE = Object.freeze({
@@ -59,9 +109,10 @@ export const STRUGGLE = Object.freeze({
     drain: -25,
 });
 
-const isStatusMove = (move) => move.damageClass === 'status' || !(move.power > 0);
+const isStatusMove = (move) => move.damageClass === 'status' || !(move.power > 0 || fixedDamageMove(move) || move.category === 'ohko');
 
 export const emptyStages = () => Object.fromEntries(STAGE_STATS.map((s) => [s, 0]));
+export const emptyField = () => ({ weather: null, player: {}, enemy: {} });
 
 /** Multiplicador de una etapa de estadística (-6..+6). */
 export const stageMultiplier = (stage = 0) => (stage >= 0 ? (2 + stage) / 2 : 2 / (2 - stage));
@@ -76,9 +127,11 @@ export const effectiveStat = (combatant, stat) => {
 };
 
 /** Multiplicador por tipos del movimiento contra los tipos del defensor (0, 0.25, 0.5, 1, 2, 4). */
-export const effectiveness = (move, defenderTypes) => {
+export const effectiveness = (move, defenderTypes, { identified = false } = {}) => {
     let multiplier = 1;
     for (const type of defenderTypes) {
+        // Profecía / Rastreo: Normal y Lucha dan a los fantasma
+        if (identified && type === 'ghost' && ['normal', 'fighting'].includes(move.type)) continue;
         if (move.relations.none.includes(type)) multiplier *= 0;
         else if (move.relations.double.includes(type)) multiplier *= 2;
         else if (move.relations.half.includes(type)) multiplier *= 0.5;
@@ -86,27 +139,65 @@ export const effectiveness = (move, defenderTypes) => {
     return multiplier;
 };
 
+/** Daño fijo (Bomba sónica, Furia dragón, Tiro vital...) o null. */
+function fixedDamageMove(move) {
+    return ['sonic-boom', 'dragon-rage', 'seismic-toss', 'night-shade', 'psywave', 'super-fang', 'endeavor'].includes(move.name);
+}
+const fixedDamage = (attacker, defender, move, rng) => {
+    switch (move.name) {
+        case 'sonic-boom': return 20;
+        case 'dragon-rage': return 40;
+        case 'seismic-toss':
+        case 'night-shade': return attacker.level;
+        case 'psywave': return Math.max(1, Math.floor(attacker.level * (0.5 + rng())));
+        case 'super-fang': return Math.max(1, Math.floor(defender.hp / 2));
+        case 'endeavor': return Math.max(0, defender.hp - attacker.hp);
+        default: return 0;
+    }
+};
+
 /** ¿Acierta? Precisión del movimiento con las etapas de precisión del atacante y evasión del defensor. */
-const hits = (attacker, defender, move, rng) => {
+const hits = (attacker, defender, move, rng, field) => {
+    const hiding = defender.volatile?.invulnerable;
+    if (hiding && !HITS_INVULNERABLE[hiding]?.includes(move.name)) return false;
     if (move.accuracy == null) return true;
-    const stage = Math.max(-6, Math.min(6, (attacker.stages?.accuracy || 0) - (defender.stages?.evasion || 0)));
-    return rng() * 100 < move.accuracy * accuracyMultiplier(stage);
+    let accuracy = move.accuracy;
+    if (move.name === 'thunder' && field?.weather?.type === 'rain') return true;
+    if (move.name === 'thunder' && field?.weather?.type === 'sun') accuracy = 50;
+    const evasion = defender.volatile?.identified ? Math.min(0, defender.stages?.evasion || 0) : (defender.stages?.evasion || 0);
+    const stage = Math.max(-6, Math.min(6, (attacker.stages?.accuracy || 0) - evasion));
+    return rng() * 100 < accuracy * accuracyMultiplier(stage);
+};
+
+const weatherMultiplier = (move, field) => {
+    const weather = field?.weather?.type;
+    if (weather === 'rain') return move.type === 'water' ? 1.5 : move.type === 'fire' ? 0.5 : 1;
+    if (weather === 'sun') return move.type === 'fire' ? 1.5 : move.type === 'water' ? 0.5 : 1;
+    if (move.name === 'solar-beam' && weather && weather !== 'sun') return 0.5;
+    return 1;
 };
 
 /**
  * Daño de un movimiento. Fórmula de la versión anterior del juego
  * ((2·nivel/5 + 2) · potencia · A/D / 50 + 2) con:
  * ataque/defensa físicos o especiales (con etapas), quemadura, STAB, crítico,
- * factor aleatorio 0,85–1 y precisión.
+ * factor aleatorio 0,85–1, precisión, clima y Reflejo / Pantalla de luz del defensor.
+ * `field` y `defenderSide` son opcionales.
  */
-export const calcDamage = (attacker, defender, move, rng) => {
+export const calcDamage = (attacker, defender, move, rng, field = null, defenderSide = null) => {
     const result = { damage: 0, effectiveness: 1, critical: false, stab: false, missed: false, noEffect: false };
 
-    if (!hits(attacker, defender, move, rng)) {
+    if (!hits(attacker, defender, move, rng, field)) {
         result.missed = true;
         return result;
     }
     if (isStatusMove(move)) {
+        return result;
+    }
+
+    result.effectiveness = effectiveness(move, defender.types, { identified: defender.volatile?.identified });
+    if (fixedDamageMove(move)) {
+        result.damage = result.effectiveness > 0 ? fixedDamage(attacker, defender, move, rng) : 0;
         return result;
     }
 
@@ -115,17 +206,21 @@ export const calcDamage = (attacker, defender, move, rng) => {
     const defense = effectiveStat(defender, special ? 'spDefense' : 'defense');
     if (!special && attacker.status === 'burn') attack *= 0.5;
 
-    result.effectiveness = effectiveness(move, defender.types);
     result.stab = attacker.types.includes(move.type);
-    result.critical = rng() < CRIT_CHANCE;
+    const critStage = Math.min(3, (move.critRate || 0) + (attacker.volatile?.focusEnergy ? 2 : 0));
+    result.critical = rng() < CRIT_BY_STAGE[critStage];
     const random = 0.85 + rng() * 0.15;
+    const screens = defenderSide && field?.[defenderSide];
+    const screen = !result.critical && screens && (special ? screens.lightScreen : screens.reflect) ? 0.5 : 1;
 
     const base = ((2 * attacker.level / 5 + 2) * move.power * attack / Math.max(1, defense)) / 50 + 2;
     let damage = base
         * (result.stab ? STAB_MULTIPLIER : 1)
         * (result.critical ? CRIT_MULTIPLIER : 1)
         * random
-        * result.effectiveness;
+        * result.effectiveness
+        * weatherMultiplier(move, field)
+        * screen;
     damage = Math.round(damage);
     if (result.effectiveness > 0) damage = Math.max(1, damage);
     result.damage = damage;
@@ -143,12 +238,14 @@ export const goesFirst = (a, moveA, b, moveB, rng) => {
     return rng() < 0.5;
 };
 
-const usableMoves = (combatant) => combatant.moves.filter((m) => m.ppLeft > 0);
+const usableMoves = (combatant) => combatant.moves.filter((m) => m.ppLeft > 0 && combatant.volatile?.disabled?.move !== m.name);
 
 /** ¿Tendría algún efecto este movimiento de estado ahora mismo? */
 const statusMoveUseful = (move, user, target) => {
     if (move.ailment && STATUSES.includes(move.ailment) && !target.status
         && !STATUS_IMMUNITY[move.ailment].some((t) => target.types.includes(t))) return true;
+    if (move.ailment === 'confusion' && !target.volatile?.confusion) return true;
+    if (move.ailment === 'leech-seed' && !target.volatile?.leechSeed && !target.types.includes('grass')) return true;
     for (const { stat, change } of move.statChanges || []) {
         const who = move.statTarget === 'user' ? user : target;
         const stage = who.stages?.[stat] || 0;
@@ -168,6 +265,7 @@ export const chooseEnemyMove = (enemy, target, rng, { smart = false } = {}) => {
     if (smart && rng() < 0.7) {
         const score = (m) => {
             if (isStatusMove(m)) return statusMoveUseful(m, enemy, target) ? 15 : 0;
+            if (fixedDamageMove(m)) return 40;
             return m.power * effectiveness(m, target.types) * (enemy.types.includes(m.type) ? STAB_MULTIPLIER : 1);
         };
         return moves.reduce((best, m) => (score(m) > score(best) ? m : best));
@@ -175,12 +273,18 @@ export const chooseEnemyMove = (enemy, target, rng, { smart = false } = {}) => {
     return moves[Math.floor(rng() * moves.length)];
 };
 
+/** ¿Tiene el movimiento elegido por adelantado (cargando o recargando)? */
+export const isLocked = (combatant) => Boolean(combatant.volatile?.charging || combatant.volatile?.recharge);
+
 /** Movimiento del jugador por índice; si no quedan PP en ninguno, Forcejeo. */
 export const pickPlayerMove = (player, moveIndex) => {
+    // Cargando o recargando: el motor decide (ver resolveTurn)
+    if (isLocked(player)) return player.moves.find((m) => m.name === player.volatile.charging) || STRUGGLE;
     if (usableMoves(player).length === 0) return STRUGGLE;
     const move = player.moves[moveIndex];
     if (!move) throw new Error('Movimiento no válido');
     if (move.ppLeft <= 0) throw new Error('No quedan PP para ese movimiento');
+    if (player.volatile?.disabled?.move === move.name) throw new Error('Ese movimiento está anulado');
     return move;
 };
 
@@ -190,15 +294,26 @@ const clone = (c) => ({
     sleepTurns: c.sleepTurns || 0,
     stats: { ...c.stats },
     stages: { ...emptyStages(), ...c.stages },
+    volatile: { ...(c.volatile || {}) },
     moves: c.moves.map((m) => ({ ...m })),
+});
+
+const cloneField = (f) => ({
+    weather: f?.weather ? { ...f.weather } : null,
+    player: { ...(f?.player || {}) },
+    enemy: { ...(f?.enemy || {}) },
 });
 
 const other = (side) => (side === 'player' ? 'enemy' : 'player');
 
 /** Intenta provocar un estado. Devuelve true si se aplica. */
-export const applyStatus = (target, status, side, rng, events) => {
+export const applyStatus = (target, status, side, rng, events, field = null) => {
     if (!STATUSES.includes(status) || target.hp === 0 || target.status) return false;
     if (STATUS_IMMUNITY[status].some((t) => target.types.includes(t))) return false;
+    if (field?.[side]?.safeguard) {
+        events.push({ type: 'blocked', side, pokemon: target.name, reason: 'safeguard' });
+        return false;
+    }
     target.status = status;
     if (status === 'sleep') target.sleepTurns = 1 + Math.floor(rng() * 3);
     events.push({ type: 'status', side, pokemon: target.name, status });
@@ -213,16 +328,87 @@ const applyStat = (who, stat, change, side, events) => {
     return after !== before;
 };
 
-const heal = (who, amount, side, events) => {
+const heal = (who, amount, side, events, reason) => {
     const healed = Math.min(who.maxHp - who.hp, Math.max(1, Math.floor(amount)));
     if (healed <= 0) return false;
     who.hp += healed;
-    events.push({ type: 'heal', side, pokemon: who.name, amount: healed, hp: who.hp });
+    events.push({ type: 'heal', side, pokemon: who.name, amount: healed, hp: who.hp, ...(reason ? { reason } : {}) });
     return true;
 };
 
-/** ¿Puede moverse este turno? (sueño, congelación, parálisis) */
-const canAct = (attacker, side, rng, events) => {
+const hurt = (who, damage, side, events, type, extra = {}) => {
+    const amount = Math.min(who.hp, Math.max(1, Math.floor(damage)));
+    who.hp -= amount;
+    events.push({ type, side, pokemon: who.name, damage: amount, hp: who.hp, ...extra });
+    if (who.hp === 0) events.push({ type: 'faint', side, pokemon: who.name });
+    return amount;
+};
+
+/**
+ * Efectos temporales (confusión, atrapar, Drenadoras...). Devuelve true si se aplica.
+ * `move` es el movimiento que lo provoca.
+ */
+const applyVolatile = (target, ailment, side, move, rng, events) => {
+    const v = target.volatile;
+    const turns = () => {
+        const min = move.minTurns || 2;
+        const max = move.maxTurns || min + 3;
+        return min + Math.floor(rng() * (max - min + 1));
+    };
+    const push = (effect, extra = {}) => events.push({ type: 'volatile', side, pokemon: target.name, effect, ...extra });
+    switch (ailment) {
+        case 'confusion':
+            if (v.confusion) return false;
+            v.confusion = 1 + Math.floor(rng() * 4); // 1-4 turnos tras este
+            push('confusion');
+            return true;
+        case 'trap':
+            if (v.trap) return false;
+            v.trap = { turns: move.minTurns ? turns() : 4 + Math.floor(rng() * 2), move: move.label || move.name };
+            push('trap', { move: move.label || move.name });
+            return true;
+        case 'leech-seed':
+            if (v.leechSeed || target.types.includes('grass')) return false;
+            v.leechSeed = true;
+            push('leech-seed');
+            return true;
+        case 'yawn':
+            if (v.yawn || target.status) return false;
+            v.yawn = 2;
+            push('yawn');
+            return true;
+        case 'nightmare':
+            if (v.nightmare || target.status !== 'sleep') return false;
+            v.nightmare = true;
+            push('nightmare');
+            return true;
+        case 'disable':
+            if (!v.lastMove || v.disabled) return false;
+            v.disabled = { move: v.lastMove, turns: 4 };
+            push('disable', { move: v.lastMoveLabel || v.lastMove });
+            return true;
+        case 'no-type-immunity':
+            if (v.identified) return false;
+            v.identified = true;
+            push('identified');
+            return true;
+        default:
+            return false;
+    }
+};
+
+/** ¿Puede moverse este turno? (recarga, retroceso, sueño, congelación, parálisis, confusión) */
+const canAct = (attacker, side, rng, events, move) => {
+    const v = attacker.volatile;
+    if (v.recharge) {
+        v.recharge = false;
+        events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'recharge' });
+        return false;
+    }
+    if (v.flinch) {
+        events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'flinch' });
+        return false;
+    }
     if (attacker.status === 'sleep') {
         if (attacker.sleepTurns > 0) {
             attacker.sleepTurns -= 1;
@@ -230,6 +416,7 @@ const canAct = (attacker, side, rng, events) => {
             return false;
         }
         attacker.status = null;
+        v.nightmare = false;
         events.push({ type: 'wake', side, pokemon: attacker.name });
     }
     if (attacker.status === 'freeze') {
@@ -245,32 +432,228 @@ const canAct = (attacker, side, rng, events) => {
         events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'paralysis' });
         return false;
     }
+    if (v.disabled && v.disabled.move === move?.name) {
+        events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'disabled', move: move.label || move.name });
+        return false;
+    }
+    if (v.confusion) {
+        v.confusion -= 1;
+        if (v.confusion <= 0) {
+            delete v.confusion;
+            events.push({ type: 'volatile', side, pokemon: attacker.name, effect: 'confusion', end: true });
+        } else if (rng() < 1 / 3) {
+            // Se golpea a sí mismo: 40 de potencia, físico y sin tipo
+            const self = { name: 'confusion-hit', power: 40, accuracy: null, damageClass: 'physical', type: 'typeless', relations: { double: [], half: [], none: [] } };
+            const { damage } = calcDamage({ ...attacker, volatile: {} }, { ...attacker, volatile: {}, types: [] }, self, () => 0.99);
+            hurt(attacker, damage, side, events, 'confusion-hurt');
+            return false;
+        }
+    }
     return true;
 };
 
-const useMove = (attacker, defender, move, side, rng, events) => {
-    const own = attacker.moves.find((m) => m.name === move.name);
-    if (own) own.ppLeft -= 1;
-    const hit = calcDamage(attacker, defender, move, rng);
-    defender.hp = Math.max(0, defender.hp - hit.damage);
-    const moveEvent = { type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name, ...hit, targetHp: defender.hp };
-    events.push(moveEvent);
-    if (hit.missed) return;
+/** Movimientos con un efecto propio que no describe la categoría de PokeAPI. */
+const specialMove = (attacker, defender, move, side, rng, events, field, ctx) => {
+    const v = attacker.volatile;
+    switch (move.name) {
+        case 'rest':
+            if (attacker.hp === attacker.maxHp) return false;
+            attacker.hp = attacker.maxHp;
+            attacker.status = 'sleep';
+            attacker.sleepTurns = 2;
+            events.push({ type: 'rest', side, pokemon: attacker.name, hp: attacker.hp });
+            return true;
+        case 'haze':
+            attacker.stages = emptyStages();
+            defender.stages = emptyStages();
+            events.push({ type: 'haze' });
+            return true;
+        case 'focus-energy':
+            if (v.focusEnergy) return false;
+            v.focusEnergy = true;
+            events.push({ type: 'volatile', side, pokemon: attacker.name, effect: 'focus-energy' });
+            return true;
+        case 'belly-drum':
+            if (attacker.hp <= attacker.maxHp / 2 || attacker.stages.attack >= 6) return false;
+            attacker.hp -= Math.floor(attacker.maxHp / 2);
+            attacker.stages.attack = 6;
+            events.push({ type: 'belly-drum', side, pokemon: attacker.name, hp: attacker.hp });
+            return true;
+        case 'pain-split': {
+            const average = Math.floor((attacker.hp + defender.hp) / 2);
+            attacker.hp = Math.min(attacker.maxHp, average);
+            defender.hp = Math.min(defender.maxHp, average);
+            events.push({ type: 'pain-split', side, [side + 'Hp']: attacker.hp, [other(side) + 'Hp']: defender.hp });
+            return true;
+        }
+        case 'splash':
+            events.push({ type: 'splash', side, pokemon: attacker.name });
+            return true;
+        case 'perish-song':
+            for (const [who, whoSide] of [[attacker, side], [defender, other(side)]]) {
+                if (who.volatile.perish == null && who.hp > 0) {
+                    who.volatile.perish = 3;
+                    events.push({ type: 'volatile', side: whoSide, pokemon: who.name, effect: 'perish', count: 3 });
+                }
+            }
+            return true;
+        case 'ingrain':
+            if (v.ingrain) return false;
+            v.ingrain = true;
+            events.push({ type: 'volatile', side, pokemon: attacker.name, effect: 'ingrain' });
+            return true;
+        case 'counter':
+        case 'mirror-coat': {
+            const wanted = move.name === 'counter' ? 'physical' : 'special';
+            if (!v.lastDamage || v.lastDamage.damageClass !== wanted) return false;
+            const damage = Math.min(defender.hp, v.lastDamage.amount * 2);
+            defender.hp -= damage;
+            ctx.moveEvent.damage = damage;
+            ctx.moveEvent.targetHp = defender.hp;
+            if (defender.hp === 0) events.push({ type: 'faint', side: other(side), pokemon: defender.name });
+            return true;
+        }
+        default:
+            break;
+    }
+    if (PROTECT_MOVES.includes(move.name)) {
+        // Cada uso seguido tiene la mitad de probabilidad
+        const chance = 1 / 2 ** (v.protectStreak || 0);
+        if (!ctx.first || rng() >= chance) {
+            v.protectStreak = 0;
+            return false;
+        }
+        v.protect = true;
+        v.protectStreak = (v.protectStreak || 0) + 1;
+        events.push({ type: 'protect', side, pokemon: attacker.name });
+        return true;
+    }
+    if (WEATHER_MOVES[move.name]) {
+        const weather = WEATHER_MOVES[move.name];
+        if (field.weather?.type === weather) return false;
+        field.weather = { type: weather, turns: 5 };
+        events.push({ type: 'weather', weather });
+        return true;
+    }
+    if (SCREEN_MOVES[move.name]) {
+        const key = SCREEN_MOVES[move.name];
+        if (field[side][key]) return false;
+        field[side][key] = 5;
+        events.push({ type: 'screen', side, screen: key });
+        return true;
+    }
+    if (FLEE_MOVES.includes(move.name)) {
+        // Solo contra salvajes (contra entrenadores y en PvP no hace nada)
+        if (!ctx.allowFlee) return false;
+        events.push({ type: 'flee', side, pokemon: attacker.name, move: move.label || move.name, target: move.name === 'teleport' ? side : other(side) });
+        ctx.fled = true;
+        return true;
+    }
+    return null; // no es especial
+};
+
+const hitCount = (move, rng) => {
+    if (!move.maxHits || move.maxHits <= 1) return 1;
+    if (move.minHits === move.maxHits) return move.maxHits;
+    // 2-5 golpes: 2 y 3 más probables
+    const roll = rng();
+    const count = roll < 0.35 ? 2 : roll < 0.7 ? 3 : roll < 0.85 ? 4 : 5;
+    return Math.max(move.minHits || 2, Math.min(move.maxHits, count));
+};
+
+const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
+    const v = attacker.volatile;
+    const charge = CHARGE_MOVES[move.name];
+    const continuing = v.charging === move.name;
+
+    // PP: al cargar se gastan en el primer turno
+    if (!continuing) {
+        const own = attacker.moves.find((m) => m.name === move.name);
+        if (own) own.ppLeft -= 1;
+    }
+    v.lastMove = move.name;
+    v.lastMoveLabel = move.label || move.name;
+    if (!PROTECT_MOVES.includes(move.name)) v.protectStreak = 0;
+
+    // Primer turno de un movimiento de carga (Rayo solar con sol no carga)
+    if (charge && !continuing && !(charge.sunSkip && field.weather?.type === 'sun')) {
+        v.charging = move.name;
+        if (charge.invulnerable) v.invulnerable = charge.invulnerable;
+        events.push({ type: 'charge', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name, moveType: move.type, text: charge.text });
+        if (charge.defenseUp) applyStat(attacker, 'defense', 1, side, events);
+        return;
+    }
+    if (continuing) {
+        delete v.charging;
+        delete v.invulnerable;
+    }
+
+    // Protección del rival (no para los movimientos que se usan sobre uno mismo)
+    const targetsOther = !['user', 'users-field', 'entire-field', 'user-and-allies'].includes(move.target);
+    if (defender.volatile.protect && targetsOther) {
+        events.push({ type: 'protected', side, pokemon: attacker.name, target: defender.name, move: move.name, moveLabel: move.label || move.name });
+        return;
+    }
+
+    // Golpe directo (Fisura, Guillotina...): falla contra rivales de más nivel
+    if (move.category === 'ohko') {
+        const immune = effectiveness(move, defender.types) === 0;
+        const chance = 30 + attacker.level - defender.level;
+        const success = !immune && attacker.level >= defender.level && rng() * 100 < chance
+            && (!defender.volatile.invulnerable || HITS_INVULNERABLE[defender.volatile.invulnerable]?.includes(move.name));
+        const damage = success ? defender.hp : 0;
+        defender.hp -= damage;
+        events.push({ type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
+            moveType: move.type, damageClass: move.damageClass, damage, effectiveness: immune ? 0 : 1, critical: false, missed: !success && !immune, noEffect: immune, ohko: success, targetHp: defender.hp });
+        if (defender.hp === 0) events.push({ type: 'faint', side: other(side), pokemon: defender.name });
+        return;
+    }
 
     const status = isStatusMove(move);
+    const count = status ? 1 : hitCount(move, rng);
+    let hit = calcDamage(attacker, defender, move, rng, field, other(side));
+    let total = hit.damage;
+    defender.hp = Math.max(0, defender.hp - hit.damage);
+    let landed = hit.missed ? 0 : 1;
+    for (let i = 1; i < count && !hit.missed && defender.hp > 0; i++) {
+        const next = calcDamage(attacker, defender, { ...move, accuracy: null }, rng, field, other(side));
+        defender.hp = Math.max(0, defender.hp - next.damage);
+        total += next.damage;
+        landed += 1;
+        hit = { ...next, critical: hit.critical || next.critical };
+    }
+    const moveEvent = { type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
+        moveType: move.type, damageClass: move.damageClass, ...hit, damage: total, targetHp: defender.hp, ...(count > 1 && !hit.missed ? { hits: landed } : {}) };
+    events.push(moveEvent);
+    if (total > 0) defender.volatile.lastDamage = { amount: total, damageClass: move.damageClass };
+
+    if (hit.missed) {
+        // Saltar o volar y fallar no pasa nada; los de carga se pierden
+        return;
+    }
+
+    // Explosión / Autodestrucción: el atacante cae siempre
+    if (SELF_KO_MOVES.includes(move.name)) {
+        attacker.hp = 0;
+    }
+    if (RECHARGE_MOVES.includes(move.name) && defender.hp > 0) v.recharge = true;
+
     let effect = false;
+    ctx.moveEvent = moveEvent;
+    const special = specialMove(attacker, defender, move, side, rng, events, field, ctx);
+    if (special !== null) effect = special;
 
     // Drenaje (positivo) o daño de retroceso (negativo), en % del daño hecho
     if (!status && move.drain) {
         if (move.drain > 0) {
-            effect = heal(attacker, hit.damage * move.drain / 100, side, events) || effect;
-        } else {
-            const recoil = Math.max(1, Math.floor(hit.damage * -move.drain / 100));
+            effect = heal(attacker, total * move.drain / 100, side, events) || effect;
+        } else if (attacker.hp > 0) {
+            const recoil = Math.max(1, Math.floor(total * -move.drain / 100));
             attacker.hp = Math.max(0, attacker.hp - recoil);
             events.push({ type: 'recoil', side, pokemon: attacker.name, damage: recoil, hp: attacker.hp });
         }
     }
-    if (defender.hp === 0) {
+    if (defender.hp === 0 && total > 0) {
         events.push({ type: 'faint', side: other(side), pokemon: defender.name });
     }
     if (attacker.hp === 0) {
@@ -278,21 +661,38 @@ const useMove = (attacker, defender, move, side, rng, events) => {
         return;
     }
 
-    // Estado alterado: en los de estado siempre (chance 0 = siempre); en los de daño, con su probabilidad
+    // Retroceso (el rival no se mueve este turno si aún no lo ha hecho)
+    if (!status && move.flinchChance && defender.hp > 0 && !ctx.defenderActed && rng() * 100 < move.flinchChance) {
+        defender.volatile.flinch = true;
+    }
+
+    // Estado alterado o efecto temporal: en los de estado siempre (chance 0 = siempre); en los de daño,
+    // con su probabilidad (atrapar siempre)
     if (move.ailment && defender.hp > 0) {
-        const chance = move.ailmentChance || (status ? 100 : 0);
+        const always = status || move.ailment === 'trap';
+        const chance = move.ailmentChance || (always ? 100 : 0);
         if (chance > 0 && rng() * 100 < chance) {
-            effect = applyStatus(defender, move.ailment, other(side), rng, events) || effect;
+            if (STATUSES.includes(move.ailment)) {
+                effect = applyStatus(defender, move.ailment, other(side), rng, events, field) || effect;
+            } else if (VOLATILE_AILMENTS.includes(move.ailment) && move.ailment !== 'perish-song' && move.ailment !== 'ingrain') {
+                effect = applyVolatile(defender, move.ailment, other(side), move, rng, events) || effect;
+            }
         }
     }
-    // Cambios de estadísticas
+    // Cambios de estadísticas (Neblina protege de los que bajan los del rival)
     if (move.statChanges?.length) {
         const chance = move.statChance || (status ? 100 : 0);
         const toUser = move.statTarget === 'user';
         const who = toUser ? attacker : defender;
+        const whoSide = toUser ? side : other(side);
         if ((toUser || defender.hp > 0) && chance > 0 && rng() * 100 < chance) {
-            for (const { stat, change } of move.statChanges) {
-                effect = applyStat(who, stat, change, toUser ? side : other(side), events) || effect;
+            const lowering = !toUser && move.statChanges.some((c) => c.change < 0);
+            if (lowering && field[whoSide]?.mist) {
+                events.push({ type: 'blocked', side: whoSide, pokemon: who.name, reason: 'mist' });
+            } else {
+                for (const { stat, change } of move.statChanges) {
+                    effect = applyStat(who, stat, change, whoSide, events) || effect;
+                }
             }
         }
     }
@@ -303,36 +703,152 @@ const useMove = (attacker, defender, move, side, rng, events) => {
     if (status && !effect) moveEvent.noEffect = true;
 };
 
-/** Daño de veneno y quemadura al final del turno. */
-const residual = (combatant, side, events) => {
-    if (combatant.hp === 0 || !['burn', 'poison'].includes(combatant.status)) return;
-    const damage = Math.max(1, Math.floor(combatant.maxHp / (combatant.status === 'poison' ? 8 : 16)));
-    combatant.hp = Math.max(0, combatant.hp - damage);
-    events.push({ type: 'residual', side, pokemon: combatant.name, status: combatant.status, damage, hp: combatant.hp });
-    if (combatant.hp === 0) events.push({ type: 'faint', side, pokemon: combatant.name });
+/** Daños y efectos al final del turno de un combatiente. */
+const endOfTurn = (combatant, side, opponent, events, field, rng) => {
+    const v = combatant.volatile;
+    if (combatant.hp === 0) return;
+    // Veneno y quemadura
+    if (['burn', 'poison'].includes(combatant.status)) {
+        const damage = Math.max(1, Math.floor(combatant.maxHp / (combatant.status === 'poison' ? 8 : 16)));
+        combatant.hp = Math.max(0, combatant.hp - damage);
+        events.push({ type: 'residual', side, pokemon: combatant.name, status: combatant.status, damage, hp: combatant.hp });
+        if (combatant.hp === 0) {
+            events.push({ type: 'faint', side, pokemon: combatant.name });
+            return;
+        }
+    }
+    // Clima
+    const weather = field.weather?.type;
+    if ((weather === 'sandstorm' || weather === 'hail') && !WEATHER_IMMUNE[weather].some((t) => combatant.types.includes(t))
+        && !combatant.volatile.invulnerable) {
+        hurt(combatant, combatant.maxHp / 16, side, events, 'weather-damage', { weather });
+        if (combatant.hp === 0) return;
+    }
+    // Drenadoras: el rival se cura lo que pierde
+    if (v.leechSeed && opponent.hp > 0) {
+        const lost = hurt(combatant, combatant.maxHp / 8, side, events, 'leech');
+        heal(opponent, lost, other(side), events, 'leech-seed');
+        if (combatant.hp === 0) return;
+    }
+    // Atrapado (Atadura, Constricción, Giro fuego...)
+    if (v.trap) {
+        hurt(combatant, combatant.maxHp / 16, side, events, 'trap-damage', { move: v.trap.move });
+        v.trap.turns -= 1;
+        if (v.trap.turns <= 0) {
+            events.push({ type: 'volatile', side, pokemon: combatant.name, effect: 'trap', end: true });
+            delete v.trap;
+        }
+        if (combatant.hp === 0) return;
+    }
+    // Pesadilla
+    if (v.nightmare && combatant.status === 'sleep') {
+        hurt(combatant, combatant.maxHp / 4, side, events, 'nightmare-damage');
+        if (combatant.hp === 0) return;
+    }
+    // Arraigo
+    if (v.ingrain) heal(combatant, combatant.maxHp / 16, side, events, 'ingrain');
+    // Bostezo: se duerme al final del turno siguiente
+    if (v.yawn) {
+        v.yawn -= 1;
+        if (v.yawn <= 0) {
+            delete v.yawn;
+            if (!combatant.status) {
+                combatant.status = 'sleep';
+                combatant.sleepTurns = 1 + Math.floor(rng() * 3);
+                events.push({ type: 'status', side, pokemon: combatant.name, status: 'sleep' });
+            }
+        }
+    }
+    // Anulación
+    if (v.disabled) {
+        v.disabled.turns -= 1;
+        if (v.disabled.turns <= 0) {
+            events.push({ type: 'volatile', side, pokemon: combatant.name, effect: 'disable', end: true, move: v.disabled.move });
+            delete v.disabled;
+        }
+    }
+    // Canto mortal
+    if (v.perish != null) {
+        v.perish -= 1;
+        events.push({ type: 'volatile', side, pokemon: combatant.name, effect: 'perish', count: v.perish });
+        if (v.perish <= 0) {
+            combatant.hp = 0;
+            events.push({ type: 'faint', side, pokemon: combatant.name });
+        }
+    }
+};
+
+/** Pasa un turno del clima y de las pantallas. */
+const tickField = (field, events) => {
+    if (field.weather) {
+        field.weather.turns -= 1;
+        if (field.weather.turns <= 0) {
+            events.push({ type: 'weather', weather: field.weather.type, end: true });
+            field.weather = null;
+        }
+    }
+    for (const side of ['player', 'enemy']) {
+        for (const key of Object.keys(field[side])) {
+            field[side][key] -= 1;
+            if (field[side][key] <= 0) {
+                delete field[side][key];
+                events.push({ type: 'screen', side, screen: key, end: true });
+            }
+        }
+    }
 };
 
 /**
  * Resuelve un turno completo.
  * `playerMove` (o `enemyMove`) es null cuando ese lado ha gastado el turno en otra cosa
- * (cambio de pokemon, objeto...): entonces solo actúa el otro.
- * Devuelve copias actualizadas (hp, ppLeft, estado, etapas) y la lista de eventos para animar en el cliente.
+ * (cambio de pokemon, objeto...): entonces solo actúa el otro. Si un lado está cargando o
+ * recargando, el motor usa su movimiento pendiente aunque se haya elegido otro.
+ * Devuelve copias actualizadas (hp, ppLeft, estado, etapas, efectos temporales), el campo
+ * (clima, pantallas), si alguien ha hecho huir al otro (`fled`) y los eventos para animar en el cliente.
  */
-export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng }) => {
+export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: fieldIn = null, allowFlee = false }) => {
     const p = clone(player);
     const e = clone(enemy);
+    const field = cloneField(fieldIn);
     const events = [];
-
-    const order = playerMove && goesFirst(p, playerMove, e, enemyMove, rng)
-        ? [['player', p, e, playerMove], ['enemy', e, p, enemyMove]]
-        : [['enemy', e, p, enemyMove], ['player', p, e, playerMove]];
-
-    for (const [side, attacker, defender, move] of order) {
-        if (!move || attacker.hp === 0 || defender.hp === 0) continue;
-        if (!canAct(attacker, side, rng, events)) continue;
-        useMove(attacker, defender, move, side, rng, events);
+    const lockedMove = (c, chosen) => {
+        if (c.volatile.charging) return c.moves.find((m) => m.name === c.volatile.charging) || chosen;
+        if (c.volatile.recharge) return chosen || STRUGGLE; // no se mueve; canAct lo cuenta
+        return chosen;
+    };
+    const pMove = lockedMove(p, playerMove);
+    const eMove = lockedMove(e, enemyMove);
+    for (const c of [p, e]) {
+        delete c.volatile.protect;
+        delete c.volatile.flinch;
+        delete c.volatile.lastDamage;
     }
-    residual(p, 'player', events);
-    residual(e, 'enemy', events);
-    return { player: p, enemy: e, events };
+
+    const order = pMove && goesFirst(p, pMove, e, eMove, rng)
+        ? [['player', p, e, pMove], ['enemy', e, p, eMove]]
+        : [['enemy', e, p, eMove], ['player', p, e, pMove]];
+
+    let fled = null;
+    let acted = 0;
+    for (const [side, attacker, defender, move] of order) {
+        const first = acted === 0;
+        acted += 1;
+        if (!move || attacker.hp === 0 || defender.hp === 0 || fled) continue;
+        if (!canAct(attacker, side, rng, events, move)) {
+            // Si no puede moverse, se pierde la carga
+            delete attacker.volatile.charging;
+            delete attacker.volatile.invulnerable;
+            continue;
+        }
+        const ctx = { first, defenderActed: !first, fled: false, allowFlee };
+        useMove(attacker, defender, move, side, rng, events, field, ctx);
+        if (ctx.fled) fled = side;
+    }
+    if (!fled) {
+        endOfTurn(p, 'player', e, events, field, rng);
+        endOfTurn(e, 'enemy', p, events, field, rng);
+        tickField(field, events);
+    }
+    for (const c of [p, e]) delete c.volatile.flinch;
+    return { player: p, enemy: e, events, field, fled };
 };

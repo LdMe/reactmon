@@ -26,6 +26,10 @@ const battleSchema = new Schema({
     participants: { type: [Schema.Types.ObjectId], default: [] },
     /** `${pokemonId}:${movimiento}` -> PP restantes */
     pp: { type: Map, of: Number, default: {} },
+    /** pokemonId -> estado temporal (confusión, Drenadoras, cargando...; ver engine.js) */
+    volatiles: { type: Schema.Types.Mixed, default: {} },
+    /** Clima y pantallas (Reflejo, Velo sagrado...) de cada lado (ver engine.js) */
+    field: { type: Schema.Types.Mixed, default: null },
     /** pokemonId -> etapas de estadísticas (se pierden al cambiar de pokemon) */
     stages: { type: Schema.Types.Mixed, default: {} },
     /** PvP: [{ user, username, team: [...], active, pending }] */

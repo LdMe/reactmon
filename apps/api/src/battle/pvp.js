@@ -2,7 +2,7 @@ import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
 import User from '../models/user.js';
 import HttpError from '../utils/httpError.js';
 import { getMaxHp } from '../controllers/pokemon/statsController.js';
-import { resolveTurn, pickPlayerMove } from './engine.js';
+import { resolveTurn, pickPlayerMove, isLocked } from './engine.js';
 import { toCombatant, loadPokemons } from './snapshot.js';
 
 /**
@@ -115,6 +115,8 @@ export const viewFor = (battle, username) => {
         moves: activeOf(mine).combatant.moves.map(({ name, label, type, power, accuracy, pp, ppLeft, damageClass }) =>
             ({ name, label, type, power, accuracy, pp, ppLeft, damageClass })),
         waitingForRival: Boolean(mine.pending) && !battle.players[other(me)].pending,
+        locked: isLocked(activeOf(mine).combatant),
+        field: battle.field ? { ...battle.field, player: battle.field[me === 0 ? 'player' : 'enemy'], enemy: battle.field[me === 0 ? 'enemy' : 'player'] } : null,
     };
 };
 
@@ -124,6 +126,11 @@ export const eventsFor = (battle, username, events) => {
     return events.map(({ player, ...event }) => {
         const out = { ...event };
         if (player !== undefined) out.side = player === me ? 'player' : 'enemy';
+        // Divide dolor: los PS van por lado del motor ("player" = jugador 0)
+        if (event.playerHp !== undefined && me === 1) {
+            out.playerHp = event.enemyHp;
+            out.enemyHp = event.playerHp;
+        }
         if (event.type === 'end') {
             return { type: battle.winner === username ? 'won' : 'lost', reason: event.reason, rival: battle.players[other(me)].username };
         }
@@ -155,6 +162,7 @@ const resolve = (battle) => {
         const player = battle.players[i];
         if (player.pending.type === 'swap') {
             activeOf(player).combatant.stages = {};
+            activeOf(player).combatant.volatile = {};
             player.active = player.pending.index;
             events.push({ type: 'swap', player: i, pokemon: activeOf(player).display.name, username: player.username });
         }
@@ -169,7 +177,10 @@ const resolve = (battle) => {
         playerMove: moveOf(a),
         enemyMove: moveOf(b),
         rng,
+        field: battle.field,
     });
+    battle.field = result.field;
+    battle.markModified('field');
     activeOf(a).combatant = result.player;
     activeOf(b).combatant = result.enemy;
     // En 'move' side es quien ataca; en 'faint', quien cae. En los dos casos 'player' = jugador 0.

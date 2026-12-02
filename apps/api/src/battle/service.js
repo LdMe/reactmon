@@ -9,7 +9,7 @@ import HttpError from '../utils/httpError.js';
 import pokemonController from '../controllers/pokemon/pokemonController.js';
 import zoneController from '../controllers/pokemon/zoneController.js';
 import userController from '../controllers/userController.js';
-import { resolveTurn, chooseEnemyMove, pickPlayerMove } from './engine.js';
+import { resolveTurn, chooseEnemyMove, pickPlayerMove, isLocked } from './engine.js';
 import { toCombatant, loadPokemons, ppKey } from './snapshot.js';
 import { gainXp, xpReward } from './experience.js';
 import {
@@ -166,8 +166,12 @@ const serialize = async (battle, user) => {
         enemy,
         enemyTeam: enemies.map((p) => ({ _id: p._id, hp: p.hp, maxHp: p.maxHp })),
         team,
-        moves: active ? toCombatant(active, battle.pp).moves.map(({ name, label, type, power, accuracy, pp, ppLeft, damageClass }) =>
+        moves: active ? combatantOf(battle, active).moves.map(({ name, label, type, power, accuracy, pp, ppLeft, damageClass }) =>
             ({ name, label, type, power, accuracy, pp, ppLeft, damageClass })) : [],
+        // Cargando (Rayo solar, Vuelo...) o recargando (Hiperrayo): el siguiente turno no se elige movimiento
+        locked: active ? isLocked(combatantOf(battle, active)) : false,
+        effects: { player: effectsOf(battle, active), enemy: effectsOf(battle, enemy) },
+        field: battle.field || null,
         maxLevel: user.maxLevel,
         bag: { money: user.money, items: Object.fromEntries(user.items || []) },
     };
@@ -242,11 +246,33 @@ const swapTeam = (user, i, j) => {
 };
 
 const stagesOf = (battle, pokemonId) => battle.stages?.[String(pokemonId)];
+const volatileOf = (battle, pokemonId) => battle.volatiles?.[String(pokemonId)];
+/** Combatiente con sus etapas y su estado temporal del combate. */
+const combatantOf = (battle, pokemon) => toCombatant(pokemon, battle.pp, stagesOf(battle, pokemon._id), volatileOf(battle, pokemon._id));
+const saveVolatile = (battle, combatant) => {
+    battle.volatiles = { ...battle.volatiles, [combatant.id]: combatant.volatile };
+    battle.markModified('volatiles');
+};
+
+/** Resumen de los efectos visibles de un combatiente (para la interfaz). */
+const effectsOf = (battle, pokemon) => {
+    const v = pokemon ? volatileOf(battle, pokemon._id) || {} : {};
+    return {
+        confusion: Boolean(v.confusion), trap: Boolean(v.trap), leechSeed: Boolean(v.leechSeed), yawn: Boolean(v.yawn),
+        ingrain: Boolean(v.ingrain), perish: v.perish ?? null, charging: v.charging || null, recharge: Boolean(v.recharge),
+        invulnerable: v.invulnerable || null, disabled: v.disabled?.move || null,
+    };
+};
 /** Las etapas de estadísticas se pierden al salir del combate (cambio o debilitado). */
 const resetStages = (battle, pokemonId) => {
     if (battle.stages?.[String(pokemonId)]) {
         delete battle.stages[String(pokemonId)];
         battle.markModified('stages');
+    }
+    // El estado temporal (confusión, atrapado...) también se pierde
+    if (battle.volatiles?.[String(pokemonId)]) {
+        delete battle.volatiles[String(pokemonId)];
+        battle.markModified('volatiles');
     }
 };
 const saveStages = (battle, combatant) => {
@@ -351,10 +377,15 @@ export const act = async (username, battleId, action = {}) => {
     const events = [];
     let playerMove = null;
     addParticipant(battle, active);
+    // Cargando o recargando: este turno solo puede seguir atacando (o cambiar de pokemon)
+    if (isLocked(combatantOf(battle, active)) && ['item', 'capture'].includes(action.type)) {
+        throw new HttpError(409, `${active.name} no puede hacer otra cosa este turno`);
+    }
 
     switch (action.type) {
         case 'run': {
             if (battle.kind !== 'wild') throw new HttpError(403, 'No puedes huir de este combate');
+            if (volatileOf(battle, active._id)?.trap) throw new HttpError(409, `${active.name} está atrapado y no puede huir`);
             await finish(battle, 'fled');
             events.push({ type: 'fled' });
             break;
@@ -410,7 +441,7 @@ export const act = async (username, battleId, action = {}) => {
         }
         case 'move': {
             try {
-                playerMove = pickPlayerMove(toCombatant(active, battle.pp), Number(action.moveIndex));
+                playerMove = pickPlayerMove(combatantOf(battle, active), Number(action.moveIndex));
             } catch (e) {
                 throw new HttpError(400, e.message);
             }
@@ -422,21 +453,31 @@ export const act = async (username, battleId, action = {}) => {
 
     // Turno (ataque del jugador, si lo hay, y del rival). Huir y capturar terminan el combate.
     if (battle.status === 'active') {
-        const player = toCombatant(active, battle.pp, stagesOf(battle, active._id));
-        const foe = toCombatant(enemy, battle.pp, stagesOf(battle, enemy._id));
+        const player = combatantOf(battle, active);
+        const foe = combatantOf(battle, enemy);
         const enemyMove = chooseEnemyMove(foe, player, rng, { smart: battle.kind !== 'wild' });
-        const result = resolveTurn({ player, enemy: foe, playerMove, enemyMove, rng });
+        const result = resolveTurn({ player, enemy: foe, playerMove, enemyMove, rng, field: battle.field, allowFlee: battle.kind === 'wild' });
         events.push(...result.events);
         savePp(battle, result.player);
         savePp(battle, result.enemy);
         saveStages(battle, result.player);
         saveStages(battle, result.enemy);
+        saveVolatile(battle, result.player);
+        saveVolatile(battle, result.enemy);
+        battle.field = result.field;
+        battle.markModified('field');
 
         applyCombatant(active, result.player);
         applyCombatant(enemy, result.enemy);
         await Promise.all([active.save(), enemy.save()]);
 
-        if (enemy.hp === 0) {
+        // Teletransporte, Rugido, Remolino: el combate contra el salvaje termina
+        if (result.fled && active.hp > 0 && enemy.hp > 0) {
+            await finish(battle, 'fled');
+            events.push(result.fled === 'player' ? { type: 'fled' } : { type: 'escaped', pokemon: enemy.name });
+        }
+
+        if (enemy.hp === 0 && battle.status === 'active') {
             resetStages(battle, enemy._id);
             await reward(battle, user, team, enemy, events);
             await advanceEnemy(battle, user, enemies, events);

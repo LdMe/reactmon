@@ -58,6 +58,20 @@ describe('salvaje', () => {
         expect(again.body.battle._id).toBe(first.body.battle._id);
     });
 
+    test('atrapado no puede huir; el estado temporal se guarda entre turnos y se ve en el combate', async () => {
+        const [mine] = await team({});
+        const { body } = await post('/api/battle/wild');
+        await Battle.updateOne({ _id: body.battle._id }, { $set: { volatiles: { [String(mine._id)]: { trap: { turns: 3, move: 'Atadura' } } } } });
+        const run = await act(body.battle._id, { type: 'run' });
+        expect(run.status).toBe(409);
+        expect(run.body.error).toMatch(/atrapado/);
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.events.some((e) => e.type === 'trap-damage' && e.side === 'player')).toBe(true);
+        expect(res.body.battle.effects.player.trap).toBe(true);
+        const saved = await Battle.findById(body.battle._id);
+        expect(saved.volatiles[String(mine._id)].trap.turns).toBe(2);
+    });
+
     test('cada acción resuelve el turno completo: no se puede atacar dos veces seguidas', async () => {
         const [mine] = await team({});
         enemySpec = [{ name: 'rattata', level: 5, baseStat: 200 }]; // aguanta varios golpes

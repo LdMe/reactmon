@@ -54,6 +54,14 @@ export const toEngineMove = (move, ppLeft) => {
         statTarget: toUser ? 'user' : 'target',
         drain: meta?.drain || 0,
         healing: meta?.healing || 0,
+        // Efectos extra (ver engine.js): categoría de PokeAPI, golpes, turnos, retroceso y crítico
+        category: meta?.category?.name || null,
+        minHits: meta?.min_hits || null,
+        maxHits: meta?.max_hits || null,
+        minTurns: meta?.min_turns || null,
+        maxTurns: meta?.max_turns || null,
+        flinchChance: meta?.flinch_chance || 0,
+        critRate: meta?.crit_rate || 0,
         relations: {
             double: names(rel.double_damage_to),
             half: names(rel.half_damage_to),
@@ -66,7 +74,7 @@ export const toEngineMove = (move, ppLeft) => {
  * Documento Pokemon (con activeMoves.type poblado) -> combatiente del motor.
  * `pp` es el Map del combate con los PP gastados; `stages`, las etapas de estadísticas del combate.
  */
-export const toCombatant = (pokemon, pp, stages) => {
+export const toCombatant = (pokemon, pp, stages, volatile) => {
     const id = String(pokemon._id);
     return {
         id,
@@ -85,6 +93,8 @@ export const toCombatant = (pokemon, pp, stages) => {
         status: pokemon.status || null,
         sleepTurns: pokemon.sleepTurns || 0,
         stages: { ...emptyStages(), ...stages },
+        // Estado temporal del combate (confusión, Drenadoras, atrapado, cargando...; ver engine.js)
+        volatile: { ...(volatile || {}) },
         moves: (pokemon.activeMoves || []).filter(Boolean).map((m) => toEngineMove(m, pp?.get(ppKey(id, m.name)))),
     };
 };

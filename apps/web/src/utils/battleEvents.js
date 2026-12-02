@@ -1,6 +1,6 @@
 /**
  * Eventos de combate que devuelve el servidor (contra la máquina y PvP):
- * texto para el jugador y reproducción paso a paso.
+ * texto para el jugador, animaciones y reproducción paso a paso.
  */
 
 export const EVENT_DELAY = 900;
@@ -30,36 +30,100 @@ const CANT_MOVE = {
     sleep: "está dormido",
     freeze: "está congelado",
     paralysis: "está paralizado y no se puede mover",
+    flinch: "retrocede y no se mueve",
+    recharge: "necesita recuperarse",
 };
+const WEATHER = {
+    rain: { start: "¡Empieza a llover!", end: "Ha dejado de llover." },
+    sun: { start: "¡El sol pega con fuerza!", end: "El sol vuelve a la normalidad." },
+    sandstorm: { start: "¡Se levanta una tormenta de arena!", end: "La tormenta de arena amaina." },
+    hail: { start: "¡Empieza a granizar!", end: "Ha dejado de granizar." },
+};
+export const WEATHER_LABELS = { rain: "Lluvia", sun: "Sol intenso", sandstorm: "Tormenta de arena", hail: "Granizo" };
+const SCREENS = { reflect: "Reflejo", lightScreen: "Pantalla de luz", safeguard: "Velo sagrado", mist: "Neblina" };
+const whose = (side) => (side === "player" ? "tu equipo" : "el equipo rival");
+
+const MASCULINE_STATS = ["attack", "spAttack"];
 const describeStat = ({ pokemon, stat, change }) => {
-    const name = STAT_NAMES[stat] || stat;
-    if (change === 0) return `La ${name} de ${pokemon} no puede cambiar más.`;
+    const name = `${MASCULINE_STATS.includes(stat) ? "El" : "La"} ${STAT_NAMES[stat] || stat}`;
+    if (change === 0) return `${name} de ${pokemon} no puede cambiar más.`;
     const amount = Math.abs(change) > 1 ? " mucho" : "";
-    return `La ${name} de ${pokemon} ${change > 0 ? "sube" : "baja"}${amount}.`;
+    return `${name} de ${pokemon} ${change > 0 ? "sube" : "baja"}${amount}.`;
 };
+
+const describeVolatile = (e) => {
+    const p = e.pokemon;
+    switch (e.effect) {
+        case "confusion": return e.end ? `${p} ya no está confuso.` : `¡${p} está confuso!`;
+        case "trap": return e.end ? `${p} se ha liberado.` : `¡${p} ha quedado atrapado por ${e.move}!`;
+        case "leech-seed": return `¡${p} ha sido infectado por las Drenadoras!`;
+        case "yawn": return `${p} tiene sueño...`;
+        case "nightmare": return `¡${p} tiene pesadillas!`;
+        case "ingrain": return `${p} ha echado raíces.`;
+        case "perish": return e.count === 3 ? `¡${p} caerá debilitado en 3 turnos!` : e.count > 0 ? `Cuenta atrás de ${p}: ${e.count}.` : "";
+        case "disable": return e.end ? `${e.move} de ${p} ya no está anulado.` : `¡${e.move} de ${p} ha sido anulado!`;
+        case "identified": return `¡${p} ha sido identificado!`;
+        case "focus-energy": return `¡${p} se está concentrando!`;
+        default: return "";
+    }
+};
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export const describeEvent = (e) => {
+/** "charmander" -> "Charmander" (los nombres de PokeAPI van en minúsculas y con guiones). */
+export const cap = (name) => (typeof name === "string" && name
+    ? name.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+    : name);
+const NAME_FIELDS = ["pokemon", "target", "from", "to"];
+
+export const describeEvent = (raw) => {
+    const e = { ...raw };
+    for (const key of NAME_FIELDS) if (e[key]) e[key] = cap(e[key]);
     switch (e.type) {
         case "move": {
             let text = `${e.pokemon} usa ${e.moveLabel || e.move}.`;
             if (e.missed) return `${text} ¡Pero falla!`;
             if (e.noEffect) return `${text} No tiene ningún efecto.`;
+            if (e.ohko) return `${text} ¡Fulminado!`;
             if (e.critical) text += " ¡Golpe crítico!";
             if (e.effectiveness === 0) text += " No afecta al rival...";
             else if (e.effectiveness > 1) text += " ¡Es muy eficaz!";
             else if (e.effectiveness < 1) text += " No es muy eficaz...";
+            if (e.hits > 1) text += ` ¡${e.hits} golpes!`;
             return text;
         }
         case "faint": return `${e.pokemon} se ha debilitado.`;
         case "status": return `¡${e.pokemon} está ${STATUS_NAMES[e.status]?.label || e.status}!`;
         case "stat": return describeStat(e);
-        case "cant-move": return `${e.pokemon} ${CANT_MOVE[e.reason] || "no se puede mover"}.`;
+        case "cant-move":
+            if (e.reason === "disabled") return `${e.pokemon} no puede usar ${e.move}: está anulado.`;
+            return `${e.pokemon} ${CANT_MOVE[e.reason] || "no se puede mover"}.`;
         case "wake": return `${e.pokemon} se ha despertado.`;
         case "thaw": return `${e.pokemon} se ha descongelado.`;
         case "residual": return `${e.pokemon} sufre por estar ${STATUS_NAMES[e.status]?.label || e.status}.`;
-        case "heal": return `${e.pokemon} recupera ${e.amount} PS.`;
+        case "heal":
+            if (e.reason === "leech-seed") return "";
+            if (e.reason === "ingrain") return `${e.pokemon} absorbe nutrientes con sus raíces.`;
+            return `${e.pokemon} recupera ${e.amount} PS.`;
         case "recoil": return `${e.pokemon} se hace daño con el retroceso.`;
+        case "volatile": return describeVolatile(e);
+        case "confusion-hurt": return "¡Está tan confuso que se hiere a sí mismo!";
+        case "trap-damage": return `${e.pokemon} sufre el daño de ${e.move}.`;
+        case "leech": return `Las Drenadoras quitan PS a ${e.pokemon}.`;
+        case "nightmare-damage": return `${e.pokemon} sufre una pesadilla.`;
+        case "weather-damage": return e.weather === "hail" ? `El granizo golpea a ${e.pokemon}.` : `La tormenta de arena golpea a ${e.pokemon}.`;
+        case "charge": return `¡${e.pokemon} ${e.text}!`;
+        case "protect": return `¡${e.pokemon} se protege!`;
+        case "protected": return `${e.pokemon} usa ${e.moveLabel}. ¡${e.target} se ha protegido!`;
+        case "weather": return (e.end ? WEATHER[e.weather]?.end : WEATHER[e.weather]?.start) || "";
+        case "screen": return e.end ? `${SCREENS[e.screen]} de ${whose(e.side)} se ha agotado.` : `¡${SCREENS[e.screen]} protege a ${whose(e.side)}!`;
+        case "blocked": return `¡${SCREENS[e.reason] || "Algo"} protege a ${e.pokemon}!`;
+        case "haze": return "¡Se han anulado todos los cambios de estadísticas!";
+        case "rest": return `¡${e.pokemon} se ha dormido y ha recuperado toda su salud!`;
+        case "splash": return "¡Pero no ha pasado nada!";
+        case "belly-drum": return `¡${e.pokemon} pierde la mitad de sus PS y maximiza su ataque!`;
+        case "pain-split": return "¡Comparten el dolor!";
+        case "flee": return `${e.pokemon} usa ${e.move}.`;
         case "xp": return `${e.pokemon} gana ${e.amount} puntos de experiencia.`;
         case "level-up": return `${e.pokemon} sube al nivel ${e.level}.`;
         case "learn-move": return `${e.pokemon} quiere aprender ${e.moveLabel || e.move}. Decide en el mapa qué movimiento olvidar.`;
@@ -79,6 +143,7 @@ export const describeEvent = (e) => {
             return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS.`;
         case "money": return e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
         case "badge": return `¡Has conseguido la medalla del gimnasio ${e.gym}!`;
+        case "mission": return `¡Misión completada: ${e.title}!`;
         case "escaped": return `${e.pokemon} se ha escapado.`;
         case "fled": return "Has huido.";
         case "surrender": return e.side === "player" ? "Te has rendido." : `${e.username} se ha rendido.`;
@@ -92,74 +157,104 @@ export const describeEvent = (e) => {
     }
 };
 
+/** Eventos en los que cambia la vida del pokemon de `side` (llevan `hp`). */
+const HP_EVENTS = ["residual", "heal", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage", "rest", "belly-drum"];
+const DAMAGE_EVENTS = ["residual", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage"];
+
 /**
- * Reproduce los eventos uno a uno: actualiza la vida y los cambios de pokemon de `view`
- * ({ player, enemy }) y muestra cada mensaje.
+ * Animación de un evento (ver BattleFx.jsx): { kind, side, type?, ... } o null.
+ * `side` es el pokemon sobre el que se dibuja.
+ */
+const fxFor = (e) => {
+    const target = e.side === "player" ? "enemy" : "player";
+    switch (e.type) {
+        case "move":
+            if (e.missed) return { kind: "miss", side: target, from: e.side };
+            if (e.damage > 0 || e.ohko) {
+                return { kind: "hit", side: target, from: e.side, type: e.moveType || "normal",
+                    critical: e.critical, strong: e.effectiveness > 1, weak: e.effectiveness < 1, hits: e.hits || 1 };
+            }
+            return e.noEffect ? null : { kind: "cast", side: e.side, type: e.moveType || "normal" };
+        case "charge": return { kind: "charge", side: e.side, type: e.moveType || "normal" };
+        case "stat": return e.change ? { kind: e.change > 0 ? "stat-up" : "stat-down", side: e.side } : null;
+        case "status": return { kind: "status", side: e.side, status: e.status };
+        case "heal": case "rest": return { kind: "heal", side: e.side };
+        case "faint": return { kind: "faint", side: e.side };
+        case "protect": return { kind: "protect", side: e.side };
+        case "protected": return { kind: "protect", side: target };
+        case "volatile": return e.end ? null : { kind: "status", side: e.side, status: e.effect };
+        case "leech": return { kind: "drain", side: e.side };
+        default:
+            if (DAMAGE_EVENTS.includes(e.type)) return { kind: "hurt", side: e.side };
+            return null;
+    }
+};
+
+/**
+ * Reproduce los eventos uno a uno: actualiza la vida, el estado, el clima y los cambios de pokemon
+ * de `view` ({ player, enemy, weather }) y muestra cada mensaje con su animación (`view.fx`).
  * `findPokemon(side, name)` devuelve el pokemon que entra en un cambio (del estado final).
  */
 export const replayEvents = async (events, { view, setView, setMessage, findPokemon }) => {
     let current = view;
+    const update = (changes) => {
+        current = { ...current, ...changes };
+        setView(current);
+    };
+    const setSide = (side, changes) => update({ [side]: { ...current[side], ...changes } });
+    let fxKey = 0;
     for (const [index, event] of events.entries()) {
         // La ball rota desaparece en cuanto pasa el siguiente evento
-        if (current.capture?.phase === "escape") {
-            current = { ...current, capture: null };
-            setView(current);
-        }
+        if (current.capture?.phase === "escape") update({ capture: null });
         // Captura: lanzar (con los balanceos que vendrán), capturado o escapado
         if (event.type === "throw") {
             const result = events[index + 1];
             const shakes = result?.shakes ?? 0;
-            current = { ...current, capture: { phase: "throw", ball: event.ball, shakes } };
-            setView(current);
+            update({ capture: { phase: "throw", ball: event.ball, shakes }, fx: null });
             setMessage(describeEvent(event));
             await sleep(captureDuration(shakes));
             continue;
         }
         if (event.type === "captured" || event.type === "break-free") {
             const phase = event.type === "captured" ? "caught" : "escape";
-            current = { ...current, capture: { ...current.capture, phase } };
-            setView(current);
+            update({ capture: { ...current.capture, phase } });
             setMessage(describeEvent(event));
             await sleep(phase === "caught" ? CAUGHT_DELAY : EVENT_DELAY);
             continue;
         }
-        if (event.type === "move") {
+
+        const fx = fxFor(event);
+        update({ fx: fx ? { ...fx, key: `${Date.now()}-${fxKey++}` } : null });
+
+        if (event.type === "move" || event.type === "protected") {
             const target = event.side === "player" ? "enemy" : "player";
-            current = { ...current, [target]: { ...current[target], hp: event.targetHp } };
-            setView(current);
+            if (event.targetHp !== undefined) setSide(target, { hp: event.targetHp });
         }
-        // Eventos que cambian la vida o el estado del propio pokemon afectado
-        if (["residual", "heal", "recoil"].includes(event.type)) {
-            current = { ...current, [event.side]: { ...current[event.side], hp: event.hp } };
-            setView(current);
+        if (HP_EVENTS.includes(event.type) && event.side) setSide(event.side, { hp: event.hp, ...(event.type === "rest" ? { status: "sleep" } : {}) });
+        if (event.type === "pain-split") {
+            setSide("player", { hp: event.playerHp });
+            setSide("enemy", { hp: event.enemyHp });
         }
         // Objeto usado sobre el pokemon que está luchando
         if (event.type === "item" && event.active) {
             const changes = event.cured || event.revived ? { status: null } : {};
             if (event.hp !== undefined) changes.hp = event.hp;
-            current = { ...current, player: { ...current.player, ...changes } };
-            setView(current);
+            setSide("player", changes);
         }
-        if (event.type === "status") {
-            current = { ...current, [event.side]: { ...current[event.side], status: event.status } };
-            setView(current);
-        }
-        if (event.type === "wake" || event.type === "thaw") {
-            current = { ...current, [event.side]: { ...current[event.side], status: null } };
-            setView(current);
-        }
+        if (event.type === "status") setSide(event.side, { status: event.status });
+        if (event.type === "wake" || event.type === "thaw") setSide(event.side, { status: null });
+        if (event.type === "weather") update({ weather: event.end ? null : event.weather });
         if (event.type === "swap") {
             const next = findPokemon(event.side, event.pokemon);
-            if (next) {
-                const side = event.side === "enemy" ? "enemy" : "player";
-                current = { ...current, [side]: next };
-                setView(current);
-            }
+            if (next) setSide(event.side === "enemy" ? "enemy" : "player", next);
         }
         const text = describeEvent(event);
         if (text) {
             setMessage(text);
             await sleep(EVENT_DELAY);
+        } else if (fx) {
+            await sleep(500);
         }
     }
+    update({ fx: null });
 };

@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import PokemonContext from "../context/pokemonContext";
 import { startBattle, sendAction } from "../utils/api/battle";
-import { replayEvents } from "../utils/battleEvents";
+import { replayEvents, cap } from "../utils/battleEvents";
 
 /**
  * Combate contra la máquina. El servidor resuelve cada turno y devuelve una lista de eventos;
@@ -22,7 +22,7 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
 
     const apply = useCallback((state) => {
         setBattle(state);
-        setView({ player: state.team[0], enemy: state.enemy });
+        setView({ player: state.team[0], enemy: state.enemy, weather: state.field?.weather?.type || null });
         setPokemonsRef.current(state.team);
     }, []);
 
@@ -38,7 +38,7 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
             const enemy = data.battle.enemy;
             setMessage(data.resumed
                 ? "Continúas el combate."
-                : kind === "wild" ? `¡Un ${enemy.name} salvaje!` : `${data.battle.trainer?.name || "El entrenador"} saca a ${enemy.name}.`);
+                : kind === "wild" ? `¡Un ${cap(enemy.name)} salvaje${enemy.shiny ? " ¡y es shiny!" : "!"}` : `${data.battle.trainer?.name || "El entrenador"} saca a ${cap(enemy.name)}.`);
             setBusy(false);
         });
         return () => { cancelled = true; };
@@ -80,6 +80,10 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         player: view?.player,
         enemy: view?.enemy,
         captureFx: view?.capture || null,
+        fx: view?.fx || null,
+        weather: view?.weather || null,
+        locked: Boolean(battle?.locked),
+        effects: battle?.effects || null,
         message,
         busy,
         error,
