@@ -3,6 +3,7 @@ import { getUserOr404 } from "../controllers/guards.js";
 import { assertNoActiveBattle, getActiveBattle } from "../battle/service.js";
 import Pokemon from "../models/pokemon.js";
 import HttpError from "../utils/httpError.js";
+import { allItems, addItems } from "../items.js";
 import Zone, { zoneLockReason } from "../models/templates/zone.js";
 import { Router } from "express";
 
@@ -52,6 +53,19 @@ router.post("/pokemons/:id/learn", async (req, res) => {
     await assertNoActiveBattle(req.user.username);
     const { move, forget = null } = req.body;
     res.json(await userController.learnMove(req.user.username, req.params.id, move, forget));
+});
+
+/** Quitar el objeto equipado: vuelve a la mochila. */
+router.delete("/pokemons/:id/held", async (req, res) => {
+    await assertNoActiveBattle(req.user.username);
+    const user = await getUserOr404(req.user.username);
+    const pokemon = await Pokemon.findById(req.params.id).catch(() => null);
+    if (!pokemon || String(pokemon.owner) !== String(user._id)) throw new HttpError(404, "Pokemon no encontrado");
+    if (!pokemon.heldItem) throw new HttpError(409, `${pokemon.name} no lleva ningún objeto`);
+    if (allItems()[pokemon.heldItem]) addItems(user, pokemon.heldItem, 1);
+    pokemon.heldItem = null;
+    await Promise.all([pokemon.save(), user.save()]);
+    res.json({ pokemon: await Pokemon.findById(pokemon._id), items: Object.fromEntries(user.items || []) });
 });
 
 /** Orden de los movimientos: { order: [nombres] } */

@@ -6,6 +6,7 @@ import { getPc, saveToPc, removeFromPc, reorderMoves } from "../utils/fetchPokem
 import PokemonCarousel from "../components/pokemon/carousel/PokemonCarousel";
 import pokemonContext from "../context/pokemonContext";
 import PendingMoves from "../components/pokemon/PendingMoves";
+import fetchData from "../utils/api/fetch";
 /**
  * onCombatSwap: en combates contra la máquina el cambio de pokemon es una acción del combate
  * (lo resuelve el servidor), no un cambio de orden del equipo.
@@ -37,6 +38,15 @@ const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onComba
         }
         await getMisPokemons();
         return true;
+    };
+    /** Quitar el objeto equipado (vuelve a la mochila). */
+    const handleRemoveItem = async (pokemon) => {
+        const res = await fetchData(`/api/user/pokemons/${pokemon._id}/held`, "delete");
+        if (!res || res.error) {
+            alert(res?.error || "No se ha podido quitar el objeto");
+            return;
+        }
+        await getMisPokemons();
     };
     const handleGetPc = async () => {
         try {
@@ -192,6 +202,7 @@ const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onComba
                     collapsible={true}
                     isCombat={isCombat}
                     onReorderMoves={handleReorderMoves}
+                    onRemoveItem={handleRemoveItem}
                     className="pokemon-container team"
                 >
                     {getPokemonManagementButtons}

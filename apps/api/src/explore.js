@@ -17,9 +17,9 @@ export const TRAIL_ENCOUNTERS = 3;
 
 /** [objeto, mínimo, máximo, peso] por tramo de nivel máximo del jugador. */
 const FINDS = {
-    low: [['potion', 1, 2, 10], ['poke-ball', 1, 3, 10], ['antidote', 1, 1, 4], ['paralyze-heal', 1, 1, 4], ['awakening', 1, 1, 3], ['super-potion', 1, 1, 3], ['great-ball', 1, 1, 2]],
-    mid: [['super-potion', 1, 2, 10], ['great-ball', 1, 2, 10], ['full-heal', 1, 1, 5], ['revive', 1, 1, 4], ['elixir', 1, 1, 3], ['hyper-potion', 1, 1, 2], ['ultra-ball', 1, 1, 2], ['heart-scale', 1, 1, 1]],
-    high: [['hyper-potion', 1, 2, 10], ['ultra-ball', 1, 2, 10], ['revive', 1, 2, 6], ['full-heal', 1, 2, 4], ['max-elixir', 1, 1, 3], ['heart-scale', 1, 1, 2], ['tm-rock-slide', 1, 1, 1], ['tm-brick-break', 1, 1, 1]],
+    low: [['potion', 1, 2, 10], ['poke-ball', 1, 3, 10], ['antidote', 1, 1, 4], ['paralyze-heal', 1, 1, 4], ['awakening', 1, 1, 3], ['super-potion', 1, 1, 3], ['great-ball', 1, 1, 2], ['oran-berry', 1, 2, 5]],
+    mid: [['super-potion', 1, 2, 10], ['great-ball', 1, 2, 10], ['full-heal', 1, 1, 5], ['revive', 1, 1, 4], ['elixir', 1, 1, 3], ['hyper-potion', 1, 1, 2], ['ultra-ball', 1, 1, 2], ['heart-scale', 1, 1, 1], ['sitrus-berry', 1, 1, 4], ['lum-berry', 1, 1, 2]],
+    high: [['hyper-potion', 1, 2, 10], ['ultra-ball', 1, 2, 10], ['revive', 1, 2, 6], ['full-heal', 1, 2, 4], ['max-elixir', 1, 1, 3], ['heart-scale', 1, 1, 2], ['tm-rock-slide', 1, 1, 1], ['tm-brick-break', 1, 1, 1], ['sitrus-berry', 1, 2, 4], ['leftovers', 1, 1, 1]],
 };
 /** Regalos de entrenadores: un tramo por encima, y alguna MT. */
 const GIFTS = {

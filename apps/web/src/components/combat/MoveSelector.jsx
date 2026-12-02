@@ -8,7 +8,7 @@ import "./MoveSelector.css";
  * Los movimientos del pokemon activo con su tipo y PP; ⓘ abre la ficha (potencia, clase...).
  * Siempre en una rejilla de 2×2: con menos de cuatro, cada uno ocupa igualmente un cuarto.
  */
-const MoveSelector = ({ moves, disabled, onSelect, onClose }) => {
+const MoveSelector = ({ moves, disabled, onSelect, onClose, choiceLock = null }) => {
     const [info, setInfo] = useState(null);
     const noPp = moves.every((m) => m.ppLeft <= 0);
     return (
@@ -25,7 +25,8 @@ const MoveSelector = ({ moves, disabled, onSelect, onClose }) => {
                         <button
                             className="move"
                             data-type={move.type}
-                            disabled={disabled || move.ppLeft <= 0}
+                            disabled={disabled || move.ppLeft <= 0 || Boolean(choiceLock && choiceLock !== move.name)}
+                            title={choiceLock && choiceLock !== move.name ? "Su objeto elegido solo le deja usar el primer movimiento" : undefined}
                             onClick={() => onSelect(index)}
                         >
                             <strong>{move.label || move.name}</strong>

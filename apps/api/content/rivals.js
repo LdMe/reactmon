@@ -129,8 +129,8 @@ export const STARTER_LINES = {
 export const RIVAL_ENCOUNTERS = [
     { id: 'gen1-1', zone: 'Bosque Susurrante', minBadges: 1, level: 14, companions: 1, money: 800, items: [{ item: 'great-ball', quantity: 3 }] },
     { id: 'gen1-2', zone: 'Metrópolis Luminosa', minBadges: 3, level: 24, companions: 2, money: 1500, items: [{ item: 'heart-scale', quantity: 1 }, { item: 'super-potion', quantity: 3 }] },
-    { id: 'gen1-3', zone: 'Bahía Coralina', minBadges: 5, level: 34, companions: 3, money: 2500, items: [{ item: 'revive', quantity: 2 }, { item: 'ultra-ball', quantity: 3 }] },
-    { id: 'gen1-4', zone: 'Picos Neblinosos', minBadges: 7, level: 44, companions: 4, money: 3500, items: [{ item: 'tm-rock-slide', quantity: 1 }, { item: 'hyper-potion', quantity: 3 }] },
+    { id: 'gen1-3', zone: 'Bahía Coralina', minBadges: 5, level: 34, companions: 3, money: 2500, items: [{ item: 'revive', quantity: 2 }, { item: 'quick-claw', quantity: 1 }] },
+    { id: 'gen1-4', zone: 'Picos Neblinosos', minBadges: 7, level: 44, companions: 4, money: 3500, items: [{ item: 'tm-rock-slide', quantity: 1 }, { item: 'choice-scarf', quantity: 1 }] },
     // Justo antes de la Liga: en los Picos, después de ganar la octava medalla
-    { id: 'gen1-5', zone: 'Picos Neblinosos', minBadges: 8, level: 56, companions: 5, money: 6000, items: [{ item: 'max-elixir', quantity: 2 }, { item: 'revive', quantity: 3 }] },
+    { id: 'gen1-5', zone: 'Picos Neblinosos', minBadges: 8, level: 56, companions: 5, money: 6000, items: [{ item: 'max-elixir', quantity: 2 }, { item: 'choice-specs', quantity: 1 }] },
 ];

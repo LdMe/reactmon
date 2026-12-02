@@ -4,7 +4,9 @@ import { trackMissions, todayKey } from '../missions.js';
 import { givePack, packSources } from '../packs.js';
 import HttpError from '../utils/httpError.js';
 import { getMaxHp } from '../controllers/pokemon/statsController.js';
-import { resolveTurn, pickPlayerMove, isLocked } from './engine.js';
+import { resolveTurn, pickPlayerMove, isLocked, leaveBattle } from './engine.js';
+import { labelEvents } from './traits.js';
+import { allItems } from '../items.js';
 import { toCombatant, loadPokemons, metronomePoolFor } from './snapshot.js';
 
 /**
@@ -186,7 +188,7 @@ const resolve = async (battle) => {
         const player = battle.players[i];
         if (player.pending.type === 'swap') {
             activeOf(player).combatant.stages = {};
-            activeOf(player).combatant.volatile = {};
+            leaveBattle(activeOf(player).combatant);
             player.active = player.pending.index;
             events.push({ type: 'swap', player: i, pokemon: activeOf(player).display.name, username: player.username, ...entering(player) });
         }
@@ -209,6 +211,7 @@ const resolve = async (battle) => {
     activeOf(a).combatant = result.player;
     activeOf(b).combatant = result.enemy;
     // En 'move' side es quien ataca; en 'faint', quien cae. En los dos casos 'player' = jugador 0.
+    labelEvents(result.events, Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name])));
     for (const { side, ...e } of result.events) {
         events.push({ ...e, player: side === 'player' ? 0 : 1 });
     }

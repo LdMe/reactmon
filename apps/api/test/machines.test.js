@@ -74,3 +74,24 @@ describe('Escama corazón', () => {
         expect(res.body.bag.items['heart-scale']).toBe(0);
     });
 });
+
+describe('objetos equipados', () => {
+    test('equipar desde la mochila (el anterior vuelve), quitar, y la ficha trae la habilidad', async () => {
+        const mon = await monWith(['tackle'], []);
+        await Pokemon.updateOne({ _id: mon._id }, { ability: 'overgrow' });
+        await give({ leftovers: 1, 'sitrus-berry': 1 });
+        let res = await post('/bag/use', { item: 'leftovers', pokemonId: mon._id });
+        expect(res.status).toBe(200);
+        expect(res.body.event).toMatchObject({ type: 'equip', itemName: 'Restos', previous: null });
+        expect(res.body.bag.items.leftovers).toBe(0);
+        res = await post('/bag/use', { item: 'sitrus-berry', pokemonId: mon._id });
+        expect(res.body.event.previous).toBe('Restos');
+        expect(res.body.bag.items.leftovers).toBe(1);
+        expect(res.body.pokemon).toMatchObject({ heldItem: 'sitrus-berry', abilityInfo: { name: 'overgrow', label: 'Espesura', active: true } });
+
+        const removed = await api().delete(`/api/user/pokemons/${mon._id}/held`).set('Cookie', cookie);
+        expect(removed.status).toBe(200);
+        expect(removed.body.items['sitrus-berry']).toBe(1);
+        expect((await Pokemon.findById(mon._id)).heldItem).toBeNull();
+    });
+});

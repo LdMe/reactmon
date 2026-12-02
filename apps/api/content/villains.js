@@ -53,7 +53,7 @@ export const VILLAIN_CHAPTERS = [
                 'Te has ganado mi respeto. Pero Umbra no se detendrá por ti.'),
         ],
         outro: 'Los túneles quedan a salvo y los fósiles, en su sitio. Cuarzo vuelve a su gimnasio.',
-        rewards: { money: 2800, items: [{ item: 'revive', quantity: 2 }, { item: 'heart-scale', quantity: 1 }, { item: 'tm-rock-slide', quantity: 1 }] },
+        rewards: { money: 2800, items: [{ item: 'revive', quantity: 2 }, { item: 'focus-sash', quantity: 1 }, { item: 'tm-rock-slide', quantity: 1 }] },
     },
     {
         id: 'gen1-bahia', zone: 'Bahía Coralina', minBadges: 5, blocksGym: true,
@@ -83,7 +83,7 @@ export const VILLAIN_CHAPTERS = [
                 'Imposible... Has ganado esta vez. Pero las aves son solo el principio. Lo que duerme en el Santuario Arcano despertará, y estaré allí cuando lo haga.'),
         ],
         outro: 'Umbra desaparece entre la niebla y el Equipo Ocaso se disuelve. Las cumbres vuelven a estar en calma. Cima te espera en su gimnasio... y más allá, la Liga.',
-        rewards: { money: 5000, items: [{ item: 'tm-shadow-ball', quantity: 1 }, { item: 'heart-scale', quantity: 3 }, { item: 'ultra-ball', quantity: 10 }] },
+        rewards: { money: 5000, items: [{ item: 'tm-shadow-ball', quantity: 1 }, { item: 'expert-belt', quantity: 1 }, { item: 'ultra-ball', quantity: 10 }] },
     },
     {
         // Post-juego: Umbra vuelve en el Santuario (solo campeones). Al echarle despiertan las leyendas.

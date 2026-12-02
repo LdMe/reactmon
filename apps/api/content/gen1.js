@@ -34,7 +34,7 @@ export const GEN1_ZONES = [
                 t('Joven Dani', [p('rattata', 8), p('pidgey', 8)]),
                 t('Líder Trigo', [p('pidgey', 9), p('meowth', 10), p('eevee', 11)]),
             ],
-            rewards: { levelBonus: 5, items: [{ item: 'great-ball', quantity: 3 }, { item: 'tm-return', quantity: 1 }] },
+            rewards: { levelBonus: 5, items: [{ item: 'great-ball', quantity: 3 }, { item: 'tm-return', quantity: 1 }, { item: 'oran-berry', quantity: 3 }] },
         },
     },
     {
@@ -55,7 +55,7 @@ export const GEN1_ZONES = [
                 t('Cazabichos Leo', [p('caterpie', 13), p('weedle', 13), p('metapod', 14)]),
                 t('Líder Hiedra', [p('butterfree', 14), p('beedrill', 14), p('venonat', 15), p('scyther', 16)]),
             ],
-            rewards: { levelBonus: 5, items: [{ item: 'heart-scale', quantity: 2 }, { item: 'tm-bullet-seed', quantity: 1 }] },
+            rewards: { levelBonus: 5, items: [{ item: 'heart-scale', quantity: 2 }, { item: 'tm-bullet-seed', quantity: 1 }, { item: 'silver-powder', quantity: 1 }] },
         },
     },
     {
@@ -77,7 +77,7 @@ export const GEN1_ZONES = [
                 t('Nadadora Sol', [p('horsea', 18), p('goldeen', 19)]),
                 t('Líder Marea', [p('staryu', 19), p('poliwhirl', 20), p('kingler', 20), p('starmie', 22)]),
             ],
-            rewards: { levelBonus: 5, items: [{ item: 'hm-surf', quantity: 1 }, { item: 'tm-water-pulse', quantity: 1 }] },
+            rewards: { levelBonus: 5, items: [{ item: 'hm-surf', quantity: 1 }, { item: 'tm-water-pulse', quantity: 1 }, { item: 'mystic-water', quantity: 1 }] },
         },
     },
     {
@@ -99,7 +99,7 @@ export const GEN1_ZONES = [
                 t('Mecánica Ada', [p('pikachu', 24), p('magneton', 25)]),
                 t('Líder Voltio', [p('electrode', 24), p('magneton', 26), p('raichu', 26), p('electabuzz', 27)]),
             ],
-            rewards: { levelBonus: 5, items: [{ item: 'tm-thunderbolt', quantity: 1 }, { item: 'thunder-stone', quantity: 1 }] },
+            rewards: { levelBonus: 5, items: [{ item: 'tm-thunderbolt', quantity: 1 }, { item: 'thunder-stone', quantity: 1 }, { item: 'magnet', quantity: 1 }] },
         },
     },
     {
@@ -121,7 +121,7 @@ export const GEN1_ZONES = [
                 t('Excursionista Rosa', [p('sandshrew', 28), p('diglett', 29), p('marowak', 29)]),
                 t('Líder Cuarzo', [p('sandslash', 30), p('omastar', 31), p('kabutops', 32), p('rhydon', 33)]),
             ],
-            rewards: { levelBonus: 5, items: [{ item: 'tm-dig', quantity: 1 }], pokemon: { species: 'aerodactyl', level: 30 } },
+            rewards: { levelBonus: 5, items: [{ item: 'tm-dig', quantity: 1 }, { item: 'hard-stone', quantity: 1 }], pokemon: { species: 'aerodactyl', level: 30 } },
         },
     },
     {
@@ -143,7 +143,7 @@ export const GEN1_ZONES = [
                 t('Buceadora Mar', [p('seadra', 34), p('dewgong', 34)]),
                 t('Líder Coral', [p('cloyster', 35), p('dewgong', 36), p('jynx', 36), p('lapras', 38)]),
             ],
-            rewards: { levelBonus: 5, items: [{ item: 'tm-ice-beam', quantity: 1 }, { item: 'hm-waterfall', quantity: 1 }] },
+            rewards: { levelBonus: 5, items: [{ item: 'tm-ice-beam', quantity: 1 }, { item: 'hm-waterfall', quantity: 1 }, { item: 'never-melt-ice', quantity: 1 }] },
         },
     },
     {
@@ -165,7 +165,7 @@ export const GEN1_ZONES = [
                 t('Luchadora Nerea', [p('primeape', 39), p('hitmonchan', 40)]),
                 t('Líder Tesón', [p('primeape', 40), p('hitmonlee', 41), p('hitmonchan', 41), p('machamp', 43)]),
             ],
-            rewards: { levelBonus: 5, items: [{ item: 'tm-brick-break', quantity: 1 }, { item: 'hm-strength', quantity: 1 }], pack: 'plata' },
+            rewards: { levelBonus: 5, items: [{ item: 'tm-brick-break', quantity: 1 }, { item: 'hm-strength', quantity: 1 }, { item: 'black-belt', quantity: 1 }, { item: 'focus-sash', quantity: 1 }], pack: 'plata' },
         },
     },
     {
@@ -188,7 +188,7 @@ export const GEN1_ZONES = [
                 t('Líder Cima', [p('pidgeot', 45), p('aerodactyl', 46), p('dragonair', 46), p('gyarados', 47), p('dragonite', 48)]),
             ],
             // El último gimnasio sube el nivel máximo 15 (a 60) para llegar a la Liga
-            rewards: { levelBonus: 15, items: [{ item: 'hm-fly', quantity: 1 }, { item: 'tm-psychic', quantity: 1 }, { item: 'ultra-ball', quantity: 5 }] },
+            rewards: { levelBonus: 15, items: [{ item: 'hm-fly', quantity: 1 }, { item: 'tm-psychic', quantity: 1 }, { item: 'dragon-fang', quantity: 1 }, { item: 'leftovers', quantity: 1 }] },
         },
     },
     {
@@ -219,5 +219,5 @@ export const GEN1_LEAGUE = {
         t('Campeona Aurora', [p('snorlax', 60), p('gyarados', 60), p('alakazam', 61), p('arcanine', 61), p('exeggutor', 61), p('dragonite', 62)]),
     ],
     // Ser campeón sube el nivel máximo a 70 y abre la siguiente generación (zonas con requiredChampion)
-    rewards: { levelBonus: 10, items: [{ item: 'heart-scale', quantity: 5 }, { item: 'tm-earthquake', quantity: 1 }, { item: 'tm-hyper-beam', quantity: 1 }] },
+    rewards: { levelBonus: 10, items: [{ item: 'heart-scale', quantity: 5 }, { item: 'tm-earthquake', quantity: 1 }, { item: 'life-orb', quantity: 1 }, { item: 'choice-band', quantity: 1 }] },
 };

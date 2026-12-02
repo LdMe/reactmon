@@ -388,3 +388,74 @@
     transform: rotate(180deg);
   }
 }
+
+/* Objeto equipado: icono junto al nombre */
+.held-item {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface-muted);
+
+  .item-icon__sprite {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* Habilidad y objeto en la ficha completa */
+.pokemon-traits {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    gap: var(--space-2);
+    align-items: baseline;
+  }
+
+  dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  dd {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  small {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+
+  .inactive strong {
+    color: var(--text-muted);
+  }
+}
+
+.pokemon-traits__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  .item-icon__sprite {
+    width: 24px;
+    height: 24px;
+  }
+
+  button {
+    min-height: 28px;
+    padding: 2px 8px;
+    font-size: 0.78rem;
+    color: var(--danger);
+  }
+}

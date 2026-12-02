@@ -19,6 +19,7 @@ import { getMoveData } from './controllers/pokemon/moveController.js';
  *   ball    para capturar; `multiplier` sobre la probabilidad
  *   tm      MT: enseña `move` a un pokemon que pueda aprenderlo y se gasta
  *   hm      MO: como una MT, pero no se gasta
+ *   held    objeto para equipar a un pokemon (efecto en combate, ver battle/traits.js)
  *   reminder  Escama corazón: recuerda un movimiento que el pokemon aprendía a su nivel o antes; se gasta
  *   evolve  hace evolucionar a los pokemon que evolucionan con ese objeto. `trigger`:
  *           (ninguno)   piedras: evolución "use-item" con ese objeto
@@ -58,6 +59,32 @@ const machines = () => Object.fromEntries([
 ]);
 export const MACHINE_KINDS = ['tm', 'hm'];
 
+/** Objetos para equipar: [clave, nombre, precio (null = no se vende), descripción]. */
+const HELD = [
+    ['oran-berry', 'Baya Aranja', 300, 'Equipada: con la mitad de la vida o menos, se la come y recupera 10 PS.'],
+    ['sitrus-berry', 'Baya Zidra', 1500, 'Equipada: con la mitad de la vida o menos, se la come y recupera un cuarto de sus PS.'],
+    ['lum-berry', 'Baya Ziuela', 1500, 'Equipada: se la come para curarse en cuanto sufre un estado alterado.'],
+    ['leftovers', 'Restos', null, 'Equipada: recupera un poco de vida al final de cada turno.'],
+    ['quick-claw', 'Garra Rápida', 4000, 'Equipada: a veces le deja atacar primero.'],
+    ['focus-sash', 'Banda Focus', null, 'Equipada: con la vida llena, aguanta un golpe que le debilitaría (se gasta).'],
+    ['choice-band', 'Cinta Elegida', null, 'Equipada: +50 % de ataque, pero solo puede usar el primer movimiento que elija.'],
+    ['choice-specs', 'Gafas Elegidas', null, 'Equipada: +50 % de ataque especial, pero solo puede usar el primer movimiento que elija.'],
+    ['choice-scarf', 'Pañuelo Elegido', null, 'Equipada: +50 % de velocidad, pero solo puede usar el primer movimiento que elija.'],
+    ['life-orb', 'Vidasfera', null, 'Equipada: sus ataques pegan un 30 % más, pero pierde un poco de vida con cada uno.'],
+    ['expert-belt', 'Cinta Experto', null, 'Equipada: sus ataques muy eficaces pegan un 20 % más.'],
+    ...Object.entries({
+        'silk-scarf': ['Pañuelo Seda', 'normal'], charcoal: ['Carbón', 'fuego'], 'mystic-water': ['Agua Mística', 'agua'],
+        'miracle-seed': ['Semilla Milagro', 'planta'], magnet: ['Imán', 'eléctrico'], 'never-melt-ice': ['Antiderretir', 'hielo'],
+        'black-belt': ['Cinturón Negro', 'lucha'], 'poison-barb': ['Flecha Venenosa', 'veneno'], 'soft-sand': ['Arena Fina', 'tierra'],
+        'sharp-beak': ['Pico Afilado', 'volador'], 'twisted-spoon': ['Cuchara Torcida', 'psíquico'], 'silver-powder': ['Polvo Plata', 'bicho'],
+        'hard-stone': ['Piedra Dura', 'roca'], 'spell-tag': ['Hechizo', 'fantasma'], 'dragon-fang': ['Colmillo Dragón', 'dragón'],
+        'black-glasses': ['Gafas de Sol', 'siniestro'],
+    }).map(([key, [name, type]]) => [key, name, 3000, `Equipada: sus movimientos de tipo ${type} pegan un 20 % más.`]),
+];
+const heldItems = () => Object.fromEntries(HELD.map(([key, name, price, description]) => [key, {
+    name, price: price ?? 10000, kind: 'held', description, ...(price ? {} : { notForSale: true }),
+}]));
+
 export const ITEMS = {
     'potion': { name: 'Poción', price: 200, kind: 'heal', amount: 20, description: 'Cura 20 PS.' },
     'super-potion': { name: 'Superpoción', price: 600, kind: 'heal', amount: 60, description: 'Cura 60 PS.' },
@@ -92,6 +119,7 @@ export const ITEMS = {
     'deep-sea-scale': { name: 'Escama marina', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Clamperl evoluciona en Gorebyss por intercambio con ella.' },
     'prism-scale': { name: 'Escama bella', price: 3000, kind: 'evolve', trigger: 'trade-item', description: 'Feebas evoluciona en Milotic con ella.' },
     ...machines(),
+    ...heldItems(),
 };
 
 export const MAX_ITEM_STACK = 99;
@@ -369,6 +397,20 @@ export const useItemOutsideBattle = async (user, key, pokemonId, { move = null, 
     if (!pokemon || String(pokemon.owner) !== String(user._id)) throw new HttpError(404, 'Pokemon no encontrado');
 
     let event;
+    if (item.kind === 'held') {
+        // Equipar: el que llevaba vuelve a la mochila
+        const previous = pokemon.heldItem;
+        if (previous === key) throw new HttpError(409, `${pokemon.name} ya lleva ${item.name}`);
+        consume(user, key);
+        if (previous && allItems()[previous]) addItems(user, previous, 1);
+        pokemon.heldItem = key;
+        await pokemon.save();
+        await user.save();
+        return {
+            event: { type: 'equip', item: key, itemName: item.name, pokemon: pokemon.name, previous: previous ? allItems()[previous]?.name || previous : null },
+            pokemon: await Pokemon.findById(pokemon._id),
+        };
+    }
     if (MACHINE_KINDS.includes(item.kind) || item.kind === 'reminder') {
         const name = item.kind === 'reminder' ? String(move || '') : item.move;
         if (item.kind === 'reminder') {

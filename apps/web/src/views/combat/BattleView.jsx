@@ -71,6 +71,7 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
         panelNode = (
             <MoveSelector
                 moves={state.moves}
+                choiceLock={state.choiceLock}
                 disabled={battle.busy}
                 onSelect={closeAnd(battle.attack)}
                 onClose={() => setPanel(null)}

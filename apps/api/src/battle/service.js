@@ -5,6 +5,7 @@ import { trackMissions, happeningsFromEvents } from '../missions.js';
 import { givePack, findPackType, packSources, giveNewPokemon } from '../packs.js';
 import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById } from '../rival.js';
 import { useTrail } from '../explore.js';
+import { labelEvents } from './traits.js';
 import { nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
 import { legendHere, legendById } from '../legends.js';
 import { advanceEggs } from '../daycare.js';
@@ -22,8 +23,10 @@ import { resolveTurn, chooseEnemyMove, pickPlayerMove, isLocked } from './engine
 import { toCombatant, loadPokemons, ppKey, metronomePoolFor } from './snapshot.js';
 import { gainXp, xpReward } from './experience.js';
 import {
-    getItem, consume, applyHealingItem, moneyForKo, moneyForGym, statusCaptureBonus, addItems, countOf, MAX_ITEM_STACK,
+    getItem, consume, applyHealingItem, moneyForKo, moneyForGym, statusCaptureBonus, addItems, countOf, MAX_ITEM_STACK, allItems,
 } from '../items.js';
+
+const itemNames = () => Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name]));
 
 const MAX_TEAM = 6;
 const MAX_PC = 30;
@@ -183,9 +186,19 @@ const generateTrainer = async (user, team) => {
 /** Equipo de un entrenador de gimnasio o Liga; en las revanchas, `boost` niveles más. */
 const generateGymTrainer = async (gym, index, boost = 0) => {
     const trainer = gym.trainers[index];
-    const pokemons = await Promise.all((trainer?.pokemons || []).map((p) =>
-        generators.bySpecies(p.id, Math.min(100, (p.level || 5) + boost))));
-    return pokemons.filter(Boolean);
+    const pokemons = (await Promise.all((trainer?.pokemons || []).map((p) =>
+        generators.bySpecies(p.id, Math.min(100, (p.level || 5) + boost))))).filter(Boolean);
+    // El líder (y cada miembro de la Liga) lleva una Baya Zidra en su pokemon estrella
+    if (gym.league || index === gym.trainers.length - 1) await holdAce(pokemons, 'sitrus-berry');
+    return pokemons;
+};
+
+/** El último pokemon de un equipo rival (su estrella) lleva un objeto. */
+const holdAce = async (pokemons, item) => {
+    const ace = pokemons.at(-1);
+    if (!ace?._id) return;
+    ace.heldItem = item;
+    await Pokemon.updateOne({ _id: ace._id }, { $set: { heldItem: item } });
 };
 
 /** Medallas necesarias para la Liga (Ajustes, o una por cada zona con gimnasio). */
@@ -253,6 +266,8 @@ const serialize = async (battle, user) => {
         team,
         moves: active ? combatantOf(battle, active).moves.map(({ name, label, type, power, accuracy, pp, ppLeft, damageClass }) =>
             ({ name, label, type, power, accuracy, pp, ppLeft, damageClass })) : [],
+        // Objeto elegido: solo se puede usar este movimiento hasta cambiar de pokemon
+        choiceLock: active ? volatileOf(battle, active._id)?.choiceLock || null : null,
         // Cargando (Rayo solar, Vuelo...) o recargando (Hiperrayo): el siguiente turno no se elige movimiento
         locked: active ? isLocked(combatantOf(battle, active)) : false,
         effects: { player: effectsOf(battle, active), enemy: effectsOf(battle, enemy) },
@@ -337,6 +352,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
         battle.trainerName = rivalName(user);
         const list = rivalTeam(user.rival, encounter);
         enemies = (await Promise.all(list.map((p) => generators.trainerSpecies(p.name, p.level)))).filter(Boolean);
+        if (encounter.level >= 30) await holdAce(enemies, encounter.level >= 50 ? 'leftovers' : 'sitrus-berry');
     } else if (kind === 'villain') {
         const next = nextStep(user);
         if (!next) throw new HttpError(409, 'El Equipo Ocaso no está en esta zona');
@@ -344,6 +360,8 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
         battle.villainStep = next.index;
         battle.trainerName = next.step.trainer;
         enemies = (await Promise.all(next.step.team.map(([name, level]) => generators.trainerSpecies(name, level)))).filter(Boolean);
+        // Los administradores y el jefe llevan un objeto en su estrella
+        if (next.index === next.chapter.steps.length - 1) await holdAce(enemies, next.step.team.at(-1)[1] >= 50 ? 'leftovers' : 'sitrus-berry');
     } else if (kind === 'tower') {
         const trainer = await generateTowerTrainer(team, 0);
         battle.trainerName = trainer.name;
@@ -412,6 +430,10 @@ const applyCombatant = (doc, combatant) => {
     doc.hp = combatant.hp;
     doc.status = combatant.status;
     doc.sleepTurns = combatant.sleepTurns;
+    // Bayas y Banda focus se gastan
+    if (combatant.heldItem !== undefined) doc.heldItem = combatant.heldItem || null;
+    // Transformado: los PP son de los movimientos copiados, no de los suyos
+    if (combatant.volatile?.transform) return;
     // Los PP gastados se quedan en el pokemon hasta el Centro Pokémon (o un Elixir)
     const pp = new Map(doc.movePp instanceof Map ? doc.movePp : Object.entries(doc.movePp || {}));
     for (const m of combatant.moves) {
@@ -703,7 +725,7 @@ export const act = async (username, battleId, action = {}) => {
         const enemyMove = chooseEnemyMove(foe, player, rng, { smart: battle.kind !== 'wild' });
         const metronomePool = await metronomePoolFor(player, foe);
         const result = resolveTurn({ player, enemy: foe, playerMove, enemyMove, rng, field: battle.field, allowFlee: battle.kind === 'wild', metronomePool });
-        events.push(...result.events);
+        events.push(...labelEvents(result.events, itemNames()));
         savePp(battle, result.player);
         savePp(battle, result.enemy);
         saveStages(battle, result.player);

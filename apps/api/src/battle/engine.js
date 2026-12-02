@@ -50,6 +50,12 @@
  *   flee        side = quien hace huir (Teletransporte, Rugido...): en salvajes termina el combate
  */
 
+import {
+    statModifier, accuracyModifier, ignoresBurn, damageModifier, abilityBlocks, enduresHit, ohkoImmune, noRecoil,
+    blocksFlinch, blocksConfusion, effectChanceMultiplier, blocksStatus, blocksStatDrop, contactStatus, berryHeal,
+    curesStatusAtOnce, entryEffect, leftoversHeal, speedBoostAtEnd, lifeOrbRecoil, quickClaw, isChoiceItem,
+} from './traits.js';
+
 export const CRIT_CHANCE = 1 / 24;
 export const CRIT_MULTIPLIER = 1.5;
 export const STAB_MULTIPLIER = 1.5;
@@ -87,6 +93,8 @@ const HITS_INVULNERABLE = {
 export const RECHARGE_MOVES = ['hyper-beam', 'giga-impact', 'blast-burn', 'hydro-cannon', 'frenzy-plant', 'rock-wrecker'];
 export const SELF_KO_MOVES = ['self-destruct', 'explosion'];
 export const PROTECT_MOVES = ['protect', 'detect'];
+/** Movimientos de sonido: atraviesan el Sustituto. */
+const SOUND_MOVES = ['growl', 'roar', 'sing', 'supersonic', 'screech', 'snore', 'uproar', 'metal-sound', 'grass-whistle', 'hyper-voice', 'perish-song', 'heal-bell'];
 export const FLEE_MOVES = ['teleport', 'roar', 'whirlwind'];
 export const WEATHER_MOVES = { 'rain-dance': 'rain', 'sunny-day': 'sun', sandstorm: 'sandstorm', hail: 'hail' };
 export const SCREEN_MOVES = { reflect: 'reflect', 'light-screen': 'lightScreen', safeguard: 'safeguard', mist: 'mist' };
@@ -205,8 +213,8 @@ export const stageMultiplier = (stage = 0) => (stage >= 0 ? (2 + stage) / 2 : 2 
 const accuracyMultiplier = (stage = 0) => (stage >= 0 ? (3 + stage) / 3 : 3 / (3 - stage));
 
 /** Estadística con etapas y estados aplicados. */
-export const effectiveStat = (combatant, stat) => {
-    let value = combatant.stats[stat] * stageMultiplier(combatant.stages?.[stat]);
+export const effectiveStat = (combatant, stat, field = null) => {
+    let value = combatant.stats[stat] * stageMultiplier(combatant.stages?.[stat]) * statModifier(combatant, stat, field);
     if (stat === 'speed' && combatant.status === 'paralysis') value *= 0.5;
     return value;
 };
@@ -251,7 +259,7 @@ const hits = (attacker, defender, move, rng, field) => {
     if (move.name === 'thunder' && field?.weather?.type === 'sun') accuracy = 50;
     const evasion = defender.volatile?.identified ? Math.min(0, defender.stages?.evasion || 0) : (defender.stages?.evasion || 0);
     const stage = Math.max(-6, Math.min(6, (attacker.stages?.accuracy || 0) - evasion));
-    return rng() * 100 < accuracy * accuracyMultiplier(stage);
+    return rng() * 100 < accuracy * accuracyMultiplier(stage) * accuracyModifier(attacker);
 };
 
 const weatherMultiplier = (move, field) => {
@@ -289,7 +297,7 @@ export const calcDamage = (attacker, defender, move, rng, field = null, defender
     const special = move.damageClass === 'special';
     let attack = effectiveStat(attacker, special ? 'spAttack' : 'attack');
     const defense = effectiveStat(defender, special ? 'spDefense' : 'defense');
-    if (!special && attacker.status === 'burn') attack *= 0.5;
+    if (!special && attacker.status === 'burn' && !ignoresBurn(attacker)) attack *= 0.5;
 
     result.stab = attacker.types.includes(move.type);
     const critStage = Math.min(3, (move.critRate || 0) + (attacker.volatile?.focusEnergy ? 2 : 0));
@@ -311,7 +319,8 @@ export const calcDamage = (attacker, defender, move, rng, field = null, defender
         * random
         * result.effectiveness
         * weatherMultiplier(move, field)
-        * screen;
+        * screen
+        * damageModifier(attacker, defender, move, result.effectiveness);
     damage = Math.round(damage);
     if (result.effectiveness > 0) damage = Math.max(1, damage);
     result.damage = damage;
@@ -319,12 +328,12 @@ export const calcDamage = (attacker, defender, move, rng, field = null, defender
 };
 
 /** ¿Actúa primero `a`? Prioridad del movimiento, después velocidad efectiva; empate a suertes. */
-export const goesFirst = (a, moveA, b, moveB, rng) => {
+export const goesFirst = (a, moveA, b, moveB, rng, field = null) => {
     const prioA = moveA?.priority || 0;
     const prioB = moveB?.priority || 0;
     if (prioA !== prioB) return prioA > prioB;
-    const speedA = effectiveStat(a, 'speed');
-    const speedB = effectiveStat(b, 'speed');
+    const speedA = effectiveStat(a, 'speed', field);
+    const speedB = effectiveStat(b, 'speed', field);
     if (speedA !== speedB) return speedA > speedB;
     return rng() < 0.5;
 };
@@ -402,6 +411,10 @@ const other = (side) => (side === 'player' ? 'enemy' : 'player');
 export const applyStatus = (target, status, side, rng, events, field = null) => {
     if (!STATUSES.includes(status) || target.hp === 0 || target.status) return false;
     if (STATUS_IMMUNITY[status].some((t) => target.types.includes(t))) return false;
+    if (blocksStatus(target, status)) {
+        events.push({ type: 'blocked', side, pokemon: target.name, reason: 'ability', ability: target.ability });
+        return false;
+    }
     if (field?.[side]?.safeguard) {
         events.push({ type: 'blocked', side, pokemon: target.name, reason: 'safeguard' });
         return false;
@@ -409,7 +422,61 @@ export const applyStatus = (target, status, side, rng, events, field = null) => 
     target.status = status;
     if (status === 'sleep') target.sleepTurns = 1 + Math.floor(rng() * 3);
     events.push({ type: 'status', side, pokemon: target.name, status });
+    if (curesStatusAtOnce(target)) {
+        target.status = null;
+        target.sleepTurns = 0;
+        useUpItem(target, side, events, { cured: status });
+    }
     return true;
+};
+
+/** Gasta el objeto equipado (bayas, Banda focus...) y lo cuenta. */
+const useUpItem = (who, side, events, extra = {}) => {
+    events.push({ type: 'item-used', side, pokemon: who.name, item: who.heldItem, ...extra });
+    who.heldItem = null;
+};
+
+/** Baya de curación: se la come si le queda la mitad de la vida o menos. */
+const checkBerry = (who, side, events) => {
+    const amount = berryHeal(who);
+    if (!amount) return;
+    const item = who.heldItem;
+    who.heldItem = null;
+    const healed = Math.min(who.maxHp - who.hp, amount);
+    who.hp += healed;
+    events.push({ type: 'item-used', side, pokemon: who.name, item, amount: healed, hp: who.hp });
+};
+
+/**
+ * Sale a luchar (o aún no había hecho efecto): Intimidación, Llovizna, Sequía, Chorro Arena.
+ * Se apunta en `volatile.entered` para que pase una sola vez por pokemon.
+ */
+const enterBattle = (c, side, opponent, events, field) => {
+    if (c.volatile.entered || c.hp === 0) return;
+    c.volatile.entered = true;
+    const effect = entryEffect(c);
+    if (!effect) return;
+    events.push({ type: 'ability', side, pokemon: c.name, ability: c.ability });
+    if (effect.intimidate && opponent.hp > 0) {
+        if (blocksStatDrop(opponent, 'attack')) events.push({ type: 'blocked', side: other(side), pokemon: opponent.name, reason: 'ability', ability: opponent.ability });
+        else applyStat(opponent, 'attack', -1, other(side), events);
+    }
+    if (effect.weather && field.weather?.type !== effect.weather) {
+        field.weather = { type: effect.weather, turns: 5 };
+        events.push({ type: 'weather', weather: effect.weather });
+    }
+};
+
+/**
+ * Deja de luchar (cambio de pokemon en PvP, donde el combatiente se guarda tal cual):
+ * deshace Transformación y Conversión y borra los efectos temporales.
+ */
+export const leaveBattle = (c) => {
+    const v = c.volatile || {};
+    if (v.transform?.original) Object.assign(c, v.transform.original);
+    if (v.baseTypes) c.types = [...v.baseTypes];
+    c.volatile = {};
+    return c;
 };
 
 const applyStat = (who, stat, change, side, events) => {
@@ -442,6 +509,10 @@ const hurt = (who, damage, side, events, type, extra = {}) => {
  */
 const applyVolatile = (target, ailment, side, move, rng, events) => {
     const v = target.volatile;
+    if (ailment === 'confusion' && blocksConfusion(target)) {
+        events.push({ type: 'blocked', side, pokemon: target.name, reason: 'ability', ability: target.ability });
+        return false;
+    }
     const turns = () => {
         const min = move.minTurns || 2;
         const max = move.maxTurns || min + 3;
@@ -594,10 +665,31 @@ const specialMove = (attacker, defender, move, side, rng, events, field, ctx) =>
             v.ingrain = true;
             events.push({ type: 'volatile', side, pokemon: attacker.name, effect: 'ingrain' });
             return true;
+        case 'substitute': {
+            // Sustituto: gasta un cuarto de la vida; los golpes le dan al muñeco hasta romperlo
+            const cost = Math.floor(attacker.maxHp / 4);
+            if (v.substitute || attacker.hp <= cost) return false;
+            attacker.hp -= cost;
+            v.substitute = cost;
+            events.push({ type: 'substitute', side, pokemon: attacker.name, phase: 'make', hp: attacker.hp });
+            return true;
+        }
+        case 'transform': {
+            // Transformación: copia estadísticas (menos PS), tipos, habilidad, etapas y movimientos (5 PP cada uno)
+            if (v.transform || defender.volatile?.transform) return false;
+            const original = { stats: { ...attacker.stats }, types: [...attacker.types], moves: attacker.moves.map((m) => ({ ...m })), ability: attacker.ability };
+            const copy = { stats: { ...defender.stats }, types: [...defender.types], ability: defender.ability,
+                moves: defender.moves.filter((m) => m.name !== 'transform').map((m) => ({ ...m, pp: 5, ppLeft: 5 })) };
+            v.transform = { ...copy, original };
+            Object.assign(attacker, { stats: copy.stats, types: copy.types, ability: copy.ability, moves: copy.moves, stages: { ...defender.stages } });
+            events.push({ type: 'transform', side, pokemon: attacker.name, into: defender.name });
+            return true;
+        }
         case 'conversion': {
             // Pasa a ser del tipo de su primer movimiento que no sea de su tipo actual
             const type = attacker.moves.map((m) => m.type).find((t) => t && t !== 'typeless' && !attacker.types.includes(t));
             if (!type) return false;
+            if (!v.baseTypes) v.baseTypes = [...attacker.types];
             attacker.types = [type];
             v.typeOverride = [type];
             events.push({ type: 'conversion', side, pokemon: attacker.name, newType: type });
@@ -768,9 +860,29 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
         return;
     }
 
+    // Habilidades que anulan el movimiento (Levitación, Absorbe Agua...)
+    const blockedBy = targetsOther ? abilityBlocks(defender, move) : null;
+    if (blockedBy) {
+        events.push({ type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
+            moveType: move.type, damageClass: move.damageClass, damage: 0, targetHp: defender.hp, noEffect: true });
+        events.push({ type: 'ability', side: other(side), pokemon: defender.name, ability: defender.ability });
+        if (blockedBy === 'absorb') heal(defender, defender.maxHp / 4, other(side), events, 'ability');
+        return;
+    }
+    // Objetos "elegidos": el primer movimiento que usa queda fijado hasta que cambie de pokemon
+    if (isChoiceItem(attacker.heldItem) && !ctx.called && !v.choiceLock && move.name !== 'struggle') v.choiceLock = move.name;
+
+    // Sustituto: los movimientos de estado contra él no hacen nada
+    const behindSub = targetsOther && defender.volatile.substitute > 0 && !SOUND_MOVES.includes(move.name);
+    if (behindSub && isStatusMove(move)) {
+        events.push({ type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
+            moveType: move.type, damageClass: move.damageClass, damage: 0, targetHp: defender.hp, noEffect: true });
+        return;
+    }
+
     // Golpe directo (Fisura, Guillotina...): falla contra rivales de más nivel
     if (move.category === 'ohko') {
-        const immune = effectiveness(move, defender.types) === 0;
+        const immune = effectiveness(move, defender.types) === 0 || ohkoImmune(defender);
         const chance = 30 + attacker.level - defender.level;
         const success = !immune && attacker.level >= defender.level && rng() * 100 < chance
             && (!defender.volatile.invulnerable || HITS_INVULNERABLE[defender.volatile.invulnerable]?.includes(move.name));
@@ -784,20 +896,48 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
 
     const status = isStatusMove(move);
     const count = status ? 1 : hitCount(move, rng);
+    const wasFull = defender.hp === defender.maxHp;
+    let endured = null;
+    let subBroken = false;
+    // Cada golpe: al Sustituto si lo hay; si no, al pokemon (Banda focus / Robustez le dejan con 1 PS)
+    const applyHit = (damage) => {
+        if (behindSub && defender.volatile.substitute > 0) {
+            defender.volatile.substitute -= damage;
+            if (defender.volatile.substitute <= 0) {
+                delete defender.volatile.substitute;
+                subBroken = true;
+            }
+            return;
+        }
+        defender.hp = Math.max(0, defender.hp - damage);
+        if (defender.hp === 0 && damage > 0 && !endured) {
+            const by = enduresHit(defender, wasFull);
+            if (by) {
+                defender.hp = 1;
+                endured = by;
+            }
+        }
+    };
     let hit = calcDamage(attacker, defender, move, rng, field, other(side));
     let total = hit.damage;
-    defender.hp = Math.max(0, defender.hp - hit.damage);
+    applyHit(hit.damage);
     let landed = hit.missed ? 0 : 1;
     for (let i = 1; i < count && !hit.missed && defender.hp > 0; i++) {
         const next = calcDamage(attacker, defender, { ...move, accuracy: null }, rng, field, other(side));
-        defender.hp = Math.max(0, defender.hp - next.damage);
+        applyHit(next.damage);
         total += next.damage;
         landed += 1;
         hit = { ...next, critical: hit.critical || next.critical };
     }
     const moveEvent = { type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
-        moveType: move.type, damageClass: move.damageClass, ...hit, damage: total, targetHp: defender.hp, ...(count > 1 && !hit.missed ? { hits: landed } : {}) };
+        moveType: move.type, damageClass: move.damageClass, ...hit, damage: total, targetHp: defender.hp,
+        ...(count > 1 && !hit.missed ? { hits: landed } : {}), ...(behindSub && total > 0 ? { substitute: true } : {}) };
     events.push(moveEvent);
+    if (behindSub && total > 0) events.push({ type: 'substitute', side: other(side), pokemon: defender.name, phase: subBroken ? 'broken' : 'hit' });
+    if (endured) {
+        events.push({ type: 'endure', side: other(side), pokemon: defender.name, by: endured, item: endured === 'item' ? defender.heldItem : null, ability: endured === 'ability' ? defender.ability : null });
+        if (endured === 'item') defender.heldItem = null;
+    }
     if (total > 0) defender.volatile.lastDamage = { amount: total, damageClass: move.damageClass };
     if (total > 0 && defender.volatile.bide) defender.volatile.bide.damage += total;
 
@@ -821,22 +961,40 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     if (!status && move.drain) {
         if (move.drain > 0) {
             effect = heal(attacker, total * move.drain / 100, side, events) || effect;
-        } else if (attacker.hp > 0) {
+        } else if (attacker.hp > 0 && !noRecoil(attacker)) {
             const recoil = Math.max(1, Math.floor(total * -move.drain / 100));
             attacker.hp = Math.max(0, attacker.hp - recoil);
             events.push({ type: 'recoil', side, pokemon: attacker.name, damage: recoil, hp: attacker.hp });
         }
     }
-    if (defender.hp === 0 && total > 0) {
+    // Vidasfera: un 10 % de la vida por cada ataque que hace daño
+    if (!status && total > 0 && attacker.hp > 0 && lifeOrbRecoil(attacker)) {
+        const recoil = Math.min(attacker.hp, lifeOrbRecoil(attacker));
+        attacker.hp -= recoil;
+        events.push({ type: 'recoil', side, pokemon: attacker.name, damage: recoil, hp: attacker.hp, item: 'life-orb' });
+    }
+    // Electricidad Estática, Punto Tóxico, Cuerpo Llama: al golpear con un ataque físico (30 %)
+    const contact = !behindSub && move.damageClass === 'physical' && total > 0 && contactStatus(defender);
+    if (contact && attacker.hp > 0 && !attacker.status && rng() < 0.3) {
+        events.push({ type: 'ability', side: other(side), pokemon: defender.name, ability: defender.ability });
+        applyStatus(attacker, contact, side, rng, events, field);
+    }
+    if (defender.hp === 0 && total > 0 && !behindSub) {
         events.push({ type: 'faint', side: other(side), pokemon: defender.name });
     }
     if (attacker.hp === 0) {
         events.push({ type: 'faint', side, pokemon: attacker.name });
         return;
     }
+    // Bayas: si el golpe le ha dejado con la mitad de la vida o menos
+    if (!behindSub) checkBerry(defender, other(side), events);
+    checkBerry(attacker, side, events);
+    // Detrás del Sustituto no le llegan los efectos secundarios
+    if (behindSub) return;
 
+    const chanceBoost = effectChanceMultiplier(attacker);
     // Retroceso (el rival no se mueve este turno si aún no lo ha hecho)
-    if (!status && move.flinchChance && defender.hp > 0 && !ctx.defenderActed && rng() * 100 < move.flinchChance) {
+    if (!status && move.flinchChance && defender.hp > 0 && !ctx.defenderActed && !blocksFlinch(defender) && rng() * 100 < move.flinchChance * chanceBoost) {
         defender.volatile.flinch = true;
     }
 
@@ -844,7 +1002,7 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     // con su probabilidad (atrapar siempre)
     if (move.ailment && defender.hp > 0) {
         const always = status || move.ailment === 'trap';
-        const chance = move.ailmentChance || (always ? 100 : 0);
+        const chance = (move.ailmentChance || (always ? 100 : 0)) * (status ? 1 : chanceBoost);
         if (chance > 0 && rng() * 100 < chance) {
             if (STATUSES.includes(move.ailment)) {
                 effect = applyStatus(defender, move.ailment, other(side), rng, events, field) || effect;
@@ -855,7 +1013,7 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     }
     // Cambios de estadísticas (Neblina protege de los que bajan los del rival)
     if (move.statChanges?.length) {
-        const chance = move.statChance || (status ? 100 : 0);
+        const chance = (move.statChance || (status ? 100 : 0)) * (status ? 1 : chanceBoost);
         const toUser = move.statTarget === 'user';
         const who = toUser ? attacker : defender;
         const whoSide = toUser ? side : other(side);
@@ -865,6 +1023,11 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
                 events.push({ type: 'blocked', side: whoSide, pokemon: who.name, reason: 'mist' });
             } else {
                 for (const { stat, change } of move.statChanges) {
+                    // Cuerpo Puro, Vista Lince...: el rival no le puede bajar estas estadísticas
+                    if (!toUser && change < 0 && blocksStatDrop(who, stat)) {
+                        events.push({ type: 'blocked', side: whoSide, pokemon: who.name, reason: 'ability', ability: who.ability });
+                        continue;
+                    }
                     effect = applyStat(who, stat, change, whoSide, events) || effect;
                 }
             }
@@ -921,6 +1084,16 @@ const endOfTurn = (combatant, side, opponent, events, field, rng) => {
     }
     // Arraigo
     if (v.ingrain) heal(combatant, combatant.maxHp / 16, side, events, 'ingrain');
+    // Restos
+    const leftovers = leftoversHeal(combatant);
+    if (leftovers) heal(combatant, leftovers, side, events, 'leftovers');
+    // Baya de curación (tras el veneno, la arena...)
+    checkBerry(combatant, side, events);
+    // Impulso
+    if (speedBoostAtEnd(combatant) && combatant.stages.speed < 6) {
+        events.push({ type: 'ability', side, pokemon: combatant.name, ability: combatant.ability });
+        applyStat(combatant, 'speed', 1, side, events);
+    }
     // Bostezo: se duerme al final del turno siguiente
     if (v.yawn) {
         v.yawn -= 1;
@@ -986,7 +1159,13 @@ export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: 
     const field = cloneField(fieldIn);
     const events = [];
     for (const c of [p, e]) if (c.volatile.typeOverride) c.types = [...c.volatile.typeOverride];
+    // Al salir a luchar: Intimidación, clima...
+    enterBattle(p, 'player', e, events, field);
+    enterBattle(e, 'enemy', p, events, field);
     const lockedMove = (c, chosen) => {
+        // Objeto elegido: solo el movimiento fijado (mientras le queden PP)
+        const lock = c.volatile.choiceLock && c.moves.find((m) => m.name === c.volatile.choiceLock && m.ppLeft > 0);
+        if (lock && chosen && chosen.name !== lock.name && !c.volatile.charging && !c.volatile.bide) return lock;
         if (c.volatile.bide) return c.moves.find((m) => m.name === 'bide') || chosen;
         if (c.volatile.charging) return c.moves.find((m) => m.name === c.volatile.charging) || chosen;
         if (c.volatile.recharge) return chosen || STRUGGLE; // no se mueve; canAct lo cuenta
@@ -1000,7 +1179,14 @@ export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: 
         delete c.volatile.lastDamage;
     }
 
-    const order = pMove && goesFirst(p, pMove, e, eMove, rng)
+    // Garra rápida: a veces (20 %) actúa primero, si los dos movimientos tienen la misma prioridad
+    const samePriority = pMove && eMove && (pMove.priority || 0) === (eMove.priority || 0);
+    const pClaw = samePriority && quickClaw(p) && rng() < 0.2;
+    const eClaw = samePriority && !pClaw && quickClaw(e) && rng() < 0.2;
+    if (pClaw) events.push({ type: 'item-activated', side: 'player', pokemon: p.name, item: p.heldItem });
+    if (eClaw) events.push({ type: 'item-activated', side: 'enemy', pokemon: e.name, item: e.heldItem });
+    const playerFirst = pClaw || (!eClaw && pMove && goesFirst(p, pMove, e, eMove, rng, field));
+    const order = playerFirst
         ? [['player', p, e, pMove], ['enemy', e, p, eMove]]
         : [['enemy', e, p, eMove], ['player', p, e, pMove]];
 

@@ -15,6 +15,12 @@ import { getSettings } from "../../settings.js";
 dotenv.config();
 
 const pokemonUrl = 'https://pokeapi.co/api/v2/pokemon';
+
+/** Habilidad al azar entre las no ocultas de la especie (o null). */
+const pickAbility = (abilities = []) => {
+    const normal = abilities.filter((a) => !a.is_hidden && a.ability?.name);
+    return normal.length ? normal[Math.floor(Math.random() * normal.length)].ability.name : null;
+};
 import { MAX_POKEMON } from "../../config/pokemon.js";
 
 /** Descarga (lo que falte de) las especies 1..MAX_POKEMON con sus tipos, especie y cadena evolutiva. */
@@ -125,6 +131,8 @@ const getNewPokemon = async (id, options = {}) => {
             hp: getMaxHp(pokemon),
             id: pokemon.id,
             weight: pokemon.weight,
+            // Una de las habilidades normales de su especie, al azar
+            ability: pickAbility(pokemon.abilities),
             shiny: isShiny,
             types: types,
             species: species._id,

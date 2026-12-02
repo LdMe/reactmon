@@ -15,6 +15,7 @@ uniqueId
 */
 
 import mongoose,{Schema} from "mongoose";
+import { ABILITIES, abilityOf } from "../battle/traits.js";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -41,6 +42,10 @@ const pokemonSchema = new Schema({
     shiny: Boolean,
     // Peso de PokeAPI en hectogramos (Patada baja, Hierba lazo...). Los antiguos lo toman de la plantilla
     weight: Number,
+    // Habilidad (nombre de PokeAPI); los antiguos usan la primera no oculta de su especie (ver battle/traits.js)
+    ability: { type: String, default: null },
+    // Objeto equipado (clave de items.js) o null
+    heldItem: { type: String, default: null },
     species: Object,
     owner: {
         type: Schema.Types.ObjectId,
@@ -75,6 +80,14 @@ const pokemonSchema = new Schema({
 /** Experiencia necesaria para el siguiente nivel (la usa el cliente para la barra). */
 pokemonSchema.virtual('xpNext').get(function () {
     return this.level ? xpToNext(this.level) : null;
+});
+
+/** Habilidad con su nombre y descripción en castellano (ver battle/traits.js); `active`: si tiene efecto. */
+pokemonSchema.virtual('abilityInfo').get(function () {
+    const name = abilityOf(this);
+    if (!name) return null;
+    const known = ABILITIES[name];
+    return { name, label: known?.[0] || name.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' '), description: known?.[1] || 'Sin efecto en este juego por ahora.', active: Boolean(known) };
 });
 
 /** Datos (nombre y traducciones) de los movimientos pendientes, para mostrarlos en castellano. */

@@ -3,6 +3,7 @@ import PokemonTemplate from '../models/templates/pokemon.js';
 import MoveTemplate from '../models/templates/move.js';
 import { backfillMeta } from '../controllers/pokemon/moveController.js';
 import { emptyStages } from './engine.js';
+import { abilityOf } from './traits.js';
 
 const STAT_KEYS = {
     attack: 'attack',
@@ -93,7 +94,7 @@ export const toEngineMove = (move, ppLeft) => {
  */
 export const toCombatant = (pokemon, pp, stages, volatile) => {
     const id = String(pokemon._id);
-    return {
+    const base = {
         id,
         name: pokemon.name,
         level: pokemon.level,
@@ -114,7 +115,16 @@ export const toCombatant = (pokemon, pp, stages, volatile) => {
         // Estado temporal del combate (confusión, Drenadoras, atrapado, cargando...; ver engine.js)
         volatile: { ...(volatile || {}) },
         moves: (pokemon.activeMoves || []).filter(Boolean).map((m) => toEngineMove(m, pp?.get(ppKey(id, m.name)) ?? savedPp(pokemon, m.name))),
+        heldItem: pokemon.heldItem || null,
+        ability: abilityOf(pokemon),
     };
+    // Transformado (Transformación): estadísticas, tipos, habilidad y movimientos copiados del rival
+    const t = volatile?.transform;
+    if (t) {
+        return { ...base, stats: { ...t.stats }, types: [...t.types], ability: t.ability,
+            moves: t.moves.map((m) => ({ ...m, ppLeft: pp?.get(ppKey(id, m.name)) ?? m.ppLeft ?? 5 })) };
+    }
+    return base;
 };
 
 /**

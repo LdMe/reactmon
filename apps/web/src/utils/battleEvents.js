@@ -138,8 +138,22 @@ export const describeEvent = (raw) => {
         case "heal":
             if (e.reason === "leech-seed") return "";
             if (e.reason === "ingrain") return `${e.pokemon} absorbe nutrientes con sus raíces.`;
+            if (e.reason === "leftovers") return `${e.pokemon} recupera un poco de vida con sus Restos.`;
+            if (e.reason === "ability") return `${e.pokemon} recupera ${e.amount} PS.`;
             return `${e.pokemon} recupera ${e.amount} PS.`;
-        case "recoil": return `${e.pokemon} se hace daño con el retroceso.`;
+        case "recoil": return e.item ? `${e.pokemon} pierde algo de vida por la ${e.itemName || "Vidasfera"}.` : `${e.pokemon} se hace daño con el retroceso.`;
+        case "item-used":
+            if (e.cured) return `¡${e.pokemon} se come su ${e.itemName || "baya"} y se cura!`;
+            return `¡${e.pokemon} se come su ${e.itemName || "baya"} y recupera ${e.amount} PS!`;
+        case "item-activated": return `¡La ${e.itemName || "Garra Rápida"} de ${e.pokemon} le deja moverse primero!`;
+        case "endure": return e.by === "item" ? `¡${e.pokemon} aguanta el golpe gracias a su ${e.itemName || "Banda Focus"}!` : `¡${e.pokemon} aguanta el golpe gracias a ${e.abilityLabel || "su habilidad"}!`;
+        case "ability": return `[${e.abilityLabel || e.ability} de ${e.pokemon}]`;
+        case "substitute":
+            if (e.phase === "make") return `¡${e.pokemon} ha creado un sustituto!`;
+            if (e.phase === "broken") return `¡El sustituto de ${e.pokemon} se ha roto!`;
+            return `El sustituto recibe el golpe en lugar de ${e.pokemon}.`;
+        case "transform": return `¡${e.pokemon} se ha transformado en ${cap(e.into)}!`;
+        case "equip": return `${cap(e.pokemon)} lleva ahora ${e.itemName}.${e.previous ? ` ${e.previous} vuelve a la mochila.` : ""}`;
         case "volatile": return describeVolatile(e);
         case "confusion-hurt": return "¡Está tan confuso que se hiere a sí mismo!";
         case "trap-damage": return `${e.pokemon} sufre el daño de ${e.move}.`;
@@ -151,7 +165,7 @@ export const describeEvent = (raw) => {
         case "protected": return `${e.pokemon} usa ${e.moveLabel}. ¡${e.target} se ha protegido!`;
         case "weather": return (e.end ? WEATHER[e.weather]?.end : WEATHER[e.weather]?.start) || "";
         case "screen": return e.end ? `${SCREENS[e.screen]} de ${whose(e.side)} se ha agotado.` : `¡${SCREENS[e.screen]} protege a ${whose(e.side)}!`;
-        case "blocked": return `¡${SCREENS[e.reason] || "Algo"} protege a ${e.pokemon}!`;
+        case "blocked": return e.reason === "ability" ? `¡${e.abilityLabel || "Su habilidad"} protege a ${e.pokemon}!` : `¡${SCREENS[e.reason] || "Algo"} protege a ${e.pokemon}!`;
         case "haze": return "¡Se han anulado todos los cambios de estadísticas!";
         case "rest": return `¡${e.pokemon} se ha dormido y ha recuperado toda su salud!`;
         case "splash": return "¡Pero no ha pasado nada!";
@@ -204,7 +218,7 @@ export const describeEvent = (raw) => {
 };
 
 /** Eventos en los que cambia la vida del pokemon de `side` (llevan `hp`). */
-const HP_EVENTS = ["residual", "heal", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage", "rest", "belly-drum"];
+const HP_EVENTS = ["residual", "heal", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage", "rest", "belly-drum", "item-used", "substitute"];
 const DAMAGE_EVENTS = ["residual", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage"];
 
 /**
@@ -314,7 +328,9 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
             const target = event.side === "player" ? "enemy" : "player";
             if (event.targetHp !== undefined) setSide(target, { hp: event.targetHp });
         }
-        if (HP_EVENTS.includes(event.type) && event.side) setSide(event.side, { hp: event.hp, ...(event.type === "rest" ? { status: "sleep" } : {}) });
+        if (HP_EVENTS.includes(event.type) && event.side && event.hp !== undefined) setSide(event.side, { hp: event.hp, ...(event.type === "rest" ? { status: "sleep" } : {}) });
+        // Baya Ziuela: se cura el estado al momento
+        if (event.type === "item-used" && event.cured) setSide(event.side, { status: null });
         if (event.type === "pain-split") {
             setSide("player", { hp: event.playerHp });
             setSide("enemy", { hp: event.enemyHp });

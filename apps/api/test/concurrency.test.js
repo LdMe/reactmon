@@ -47,6 +47,8 @@ describe('datos de PokeAPI pedidos a la vez', () => {
     });
 
     test('si otro proceso lo guardó antes (clave duplicada), se devuelve el que ya existe', async () => {
+        // El índice único tiene que existir ya (en una BD recién creada se construye en segundo plano)
+        await Move.init();
         await createExisting();
         let tries = 0;
         const doc = await findOrCreate('move:growl',

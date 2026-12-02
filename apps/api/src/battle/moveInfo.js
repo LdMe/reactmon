@@ -62,7 +62,7 @@ const VARIABLE = {
     'trump-card': 'Más potencia cuantos menos PP le queden (hasta 200).',
 };
 
-const NOT_IMPLEMENTED = ['substitute', 'transform', 'sketch'];
+const NOT_IMPLEMENTED = ['sketch'];
 const OWN_EFFECT = {
     metronome: 'Usa un movimiento cualquiera al azar.',
     'mirror-move': 'Usa el último movimiento que haya usado el rival.',
@@ -70,6 +70,8 @@ const OWN_EFFECT = {
     conversion: 'Cambia su tipo al de uno de sus movimientos.',
     bide: 'Aguanta dos turnos y después devuelve el doble del daño recibido.',
     'metal-burst': 'Devuelve 1,5 veces el daño recibido en el turno.',
+    substitute: 'Gasta un cuarto de su vida en un muñeco que recibe los golpes por él hasta romperse. Los movimientos de estado no le afectan mientras dure.',
+    transform: 'Se convierte en el rival: copia sus estadísticas (menos los PS), tipos, habilidad, cambios de estadísticas y movimientos (con 5 PP cada uno).',
 };
 
 const levels = (n) => (Math.abs(n) === 1 ? '1 nivel' : `${Math.abs(n)} niveles`);

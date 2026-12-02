@@ -75,6 +75,7 @@ const Bag = ({ onFinish }) => {
         if (item.kind === "cure") return p.hp > 0 && p.status;
         if (item.kind === "revive") return p.hp === 0;
         if (item.kind === "tm" || item.kind === "hm") return canLearn(p, item.move);
+        if (item.kind === "held") return p.heldItem !== item.key;
         return true;
     });
 
@@ -122,7 +123,9 @@ const Bag = ({ onFinish }) => {
                                         <button key={pokemon._id} className="target" onClick={() => (LEARN_KINDS.includes(item.kind) ? setLearning({ key, item, pokemon }) : handleUse(key, pokemon))}>
                                             <Sprite pokemon={pokemon} />
                                             <span>{pokemon.name}</span>
-                                            <small>{item.kind === "pp" ? ppSummary(pokemon) : LEARN_KINDS.includes(item.kind) ? `Nv. ${pokemon.level}` : `${pokemon.hp}/${pokemon.maxHp}`}</small>
+                                            <small>{item.kind === "pp" ? ppSummary(pokemon)
+                                                : item.kind === "held" ? (pokemon.heldItem ? `Lleva ${catalog[pokemon.heldItem]?.name || pokemon.heldItem}` : "Sin objeto")
+                                                : LEARN_KINDS.includes(item.kind) ? `Nv. ${pokemon.level}` : `${pokemon.hp}/${pokemon.maxHp}`}</small>
                                         </button>
                                     ))}
                                 </div>

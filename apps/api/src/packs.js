@@ -84,7 +84,7 @@ export const DEFAULT_PACKS = [
         money: { min: 400, max: 700 }, draws: { min: 2, max: 3 },
         prizes: [prize('great-ball', 2, 4, 10), prize('ultra-ball', 1, 2, 6), prize('super-potion', 2, 3, 8), prize('hyper-potion', 1, 2, 5), prize('revive', 1, 2, 5), prize('elixir', 1, 2, 4), prize('full-heal', 1, 2, 5),
             prize('fire-stone', 1, 1, 1), prize('water-stone', 1, 1, 1), prize('thunder-stone', 1, 1, 1), prize('leaf-stone', 1, 1, 1), prize('moon-stone', 1, 1, 1),
-            prize('heart-scale', 1, 1, 2), prize('tm-dig', 1, 1, 1), prize('tm-brick-break', 1, 1, 1), prize('tm-aerial-ace', 1, 1, 1), prize('tm-water-pulse', 1, 1, 1), prize('tm-bullet-seed', 1, 1, 1)],
+            prize('heart-scale', 1, 1, 2), prize('oran-berry', 2, 3, 4), prize('sitrus-berry', 1, 1, 2), prize('tm-dig', 1, 1, 1), prize('tm-brick-break', 1, 1, 1), prize('tm-aerial-ace', 1, 1, 1), prize('tm-water-pulse', 1, 1, 1), prize('tm-bullet-seed', 1, 1, 1)],
         pokemon: { chance: 10, source: 'zone', levelOffset: 2, shinyMultiplier: 3 },
     },
     {
@@ -94,7 +94,7 @@ export const DEFAULT_PACKS = [
         prizes: [prize('ultra-ball', 2, 5, 10), prize('hyper-potion', 2, 3, 8), prize('revive', 2, 3, 6), prize('max-elixir', 1, 2, 5),
             prize('fire-stone', 1, 1, 2), prize('water-stone', 1, 1, 2), prize('thunder-stone', 1, 1, 2), prize('leaf-stone', 1, 1, 2), prize('moon-stone', 1, 1, 2), prize('sun-stone', 1, 1, 2),
             prize('link-cable', 1, 1, 2), prize('soothe-bell', 1, 1, 2), prize('kings-rock', 1, 1, 1), prize('metal-coat', 1, 1, 1), prize('dragon-scale', 1, 1, 1), prize('up-grade', 1, 1, 1),
-            prize('heart-scale', 1, 2, 3), prize('tm-thunderbolt', 1, 1, 1), prize('tm-ice-beam', 1, 1, 1), prize('tm-flamethrower', 1, 1, 1), prize('tm-psychic', 1, 1, 1),
+            prize('heart-scale', 1, 2, 3), prize('sitrus-berry', 1, 2, 4), prize('leftovers', 1, 1, 1), prize('choice-scarf', 1, 1, 1), prize('life-orb', 1, 1, 1), prize('tm-thunderbolt', 1, 1, 1), prize('tm-ice-beam', 1, 1, 1), prize('tm-flamethrower', 1, 1, 1), prize('tm-psychic', 1, 1, 1),
             prize('tm-earthquake', 1, 1, 1), prize('tm-shadow-ball', 1, 1, 1), prize('tm-sludge-bomb', 1, 1, 1)],
         pokemon: { chance: 25, source: 'any', levelOffset: 1, shinyMultiplier: 4 },
     },
