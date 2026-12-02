@@ -56,9 +56,11 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
     }
 
     const state = battle.battle;
+    // Los legendarios de la historia son salvajes: se capturan y se puede huir
+    const wildLike = kind === "wild" || kind === "legendary";
     const buttons = [
         { name: "Objetos", onClick: () => setPanel("items"), icon: Backpack, tone: "items" },
-        ...(kind === "wild" ? [{ name: "Capturar", onClick: () => setPanel("balls"), image: "/pokeball.svg", tone: "capture" }] : []),
+        ...(wildLike ? [{ name: "Capturar", onClick: () => setPanel("balls"), image: "/pokeball.svg", tone: "capture" }] : []),
         ...(state.team?.length > 1 ? [{ name: "Cambiar", onClick: () => setPanel("team"), icon: ArrowLeftRight, tone: "team" }] : []),
     ];
     const closeAnd = (fn) => (...args) => { setPanel(null); fn(...args); };
@@ -104,7 +106,7 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
 
     return (
         <section className="combat-section">
-            {kind !== "wild" &&
+            {!wildLike &&
                 <section className="pokeballs-section">
                     {state.trainer?.name && <strong>{state.trainer.name}</strong>}
                     {state.gym?.rematch && <span className="chip">Revancha</span>}
@@ -125,7 +127,7 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                 effects={battle.busy ? null : battle.effects}
                 locked={battle.locked}
                 isPlayerTurn={!battle.busy}
-                canExit={kind === "wild"}
+                canExit={wildLike}
                 onRun={battle.run}
                 onAttack={() => (battle.locked ? battle.attack(0) : setPanel("moves"))}
                 buttons={buttons}

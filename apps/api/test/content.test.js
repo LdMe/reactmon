@@ -61,7 +61,8 @@ describe('contenido de la 1ª generación', () => {
         const santuario = await Zone.findOne({ name: 'Santuario Arcano' });
         expect(santuario.gym).toBeFalsy();
         expect(santuario.requiredChampion).toBe(true);
-        expect(santuario.pokemon_species).toContain('mewtwo');
+        // Los legendarios no salen al azar: son encuentros de la historia
+        expect(santuario.pokemon_species).not.toContain('mewtwo');
     });
 
     test('no toca la zona que ya tiene gimnasio', async () => {

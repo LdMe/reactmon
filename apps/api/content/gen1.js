@@ -195,8 +195,8 @@ export const GEN1_ZONES = [
         // Post-juego: solo para campeones. Sin gimnasio; aquí duermen los legendarios.
         name: 'Santuario Arcano', order: 9, requiredBadges: 8, requiredChampion: true,
         description: 'Ruinas antiguas donde el aire vibra. Solo los campeones pueden entrar: dicen que aquí duermen pokemon de leyenda.',
-        spawn: ['abra', 'kadabra', 'drowzee', 'hypno', 'gastly', 'haunter', 'slowpoke', 'mr-mime', 'jynx', 'exeggcute', 'porygon', 'ditto',
-            'articuno', 'zapdos', 'moltres', 'mewtwo', 'mew'],
+        // Los legendarios no salen al azar: son encuentros de la historia (content/legendaries.js)
+        spawn: ['abra', 'kadabra', 'drowzee', 'hypno', 'gastly', 'haunter', 'slowpoke', 'mr-mime', 'jynx', 'exeggcute', 'porygon', 'ditto'],
         trainers: [
             { title: 'Médium', name: 'Luna', species: ['haunter', 'gengar', 'hypno', 'mr-mime'] },
             { title: 'Psíquico', name: 'Teo', species: ['kadabra', 'alakazam', 'slowbro', 'exeggutor'] },

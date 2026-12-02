@@ -73,6 +73,7 @@ export const ITEMS = {
     'revive': { name: 'Revivir', price: 1500, kind: 'revive', description: 'Revive a un pokemon debilitado con la mitad de sus PS.' },
     'poke-ball': { name: 'Poké Ball', price: 200, kind: 'ball', multiplier: 1, description: 'Para capturar pokemon salvajes.' },
     'great-ball': { name: 'Super Ball', price: 600, kind: 'ball', multiplier: 1.5, description: 'Captura mejor que una Poké Ball.' },
+    'master-ball': { name: 'Master Ball', price: 50000, kind: 'ball', multiplier: 255, notForSale: true, description: 'Captura cualquier pokemon sin fallar. Solo hay una.' },
     'ultra-ball': { name: 'Ultra Ball', price: 1200, kind: 'ball', multiplier: 2, description: 'Captura mucho mejor que una Poké Ball.' },
     'heart-scale': { name: 'Escama corazón', price: 2000, kind: 'reminder', description: 'Recuerda a un pokemon un movimiento que podía aprender a su nivel o antes. Se gasta al usarla.' },
     'fire-stone': { name: 'Piedra fuego', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon.' },

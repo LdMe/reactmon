@@ -323,10 +323,15 @@ const clearFight = async (username) => {
     }
 }
 
-const resetUser = async (username) => {
+/**
+ * Empezar de cero: borra los pokemon (equipo, PC, guardería) y todo el progreso; se conservan
+ * la cuenta y sus datos de acceso. `ironMan`: el modo de la partida nueva (si no se indica, el mismo).
+ */
+const resetUser = async (username, { ironMan } = {}) => {
     const user = await User.findOne({ username });
     if (!user) throw new HttpError(404, "Usuario no encontrado");
-    await Pokemon.deleteMany({ _id: { $in: [...user.pokemons, ...user.savedPokemons, ...user.enemies] } });
+    const daycarePokemon = user.daycare?.pokemon ? [user.daycare.pokemon] : [];
+    await Pokemon.deleteMany({ _id: { $in: [...user.pokemons, ...user.savedPokemons, ...user.enemies, ...daycarePokemon] } });
     user.pokemons = [];
     user.savedPokemons = [];
     user.enemies = [];
@@ -336,6 +341,19 @@ const resetUser = async (username) => {
     user.badges = [];
     user.seenPokemons = [];
     user.capturedPokemons = [];
+    user.championships = 0;
+    user.hallOfFame = [];
+    user.rival = null;
+    user.villain = null;
+    user.explore = null;
+    user.trail = null;
+    user.daycare = null;
+    user.eggs = [];
+    user.pokedexRewards = [];
+    user.towerRecord = 0;
+    user.packs = {};
+    user.missions = null;
+    if (ironMan !== undefined) user.ironMan = Boolean(ironMan);
     user.zone = null; // el hook pre-save la devuelve a la zona inicial
     await user.save();
     return user;

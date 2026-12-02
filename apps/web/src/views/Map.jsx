@@ -6,6 +6,8 @@ import {
 import MissionsPanel from "./game/MissionsPanel";
 import RivalBanner from "./game/RivalBanner";
 import VillainBanner from "./game/VillainBanner";
+import LegendBanner from "./game/LegendBanner";
+import RestartGame from "./game/RestartGame";
 import EventsBanner from "./game/EventsBanner";
 import Logout from "../components/Logout";
 import loggedInContext from "../context/loggedInContext";
@@ -168,6 +170,7 @@ const Map = ({ onFinish }) => {
             <EventsBanner />
             {!fainted && <VillainBanner zone={user?.zone} onFight={() => onFinish("villain")} />}
             {!fainted && <RivalBanner zone={user?.zone} onFight={() => onFinish("rival")} />}
+            {!fainted && <LegendBanner zone={user?.zone} onApproach={() => onFinish("legendary")} />}
 
             {unopened > 0 && (
                 <button type="button" className="packs-banner" onClick={() => onFinish("bag")}>
@@ -225,6 +228,7 @@ const Map = ({ onFinish }) => {
             </nav>
 
             <div className="map-page__logout">
+                <RestartGame onFinish={onFinish} />
                 <Logout onFinish={onFinish} auto={false} />
             </div>
         </section>

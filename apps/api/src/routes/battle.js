@@ -7,6 +7,7 @@ import { getUserOr404 } from '../controllers/guards.js';
 import { getActivePvp, viewFor } from '../battle/pvp.js';
 import { ensureRival, rivalView } from '../rival.js';
 import { villainView } from '../villains.js';
+import { legendsView } from '../legends.js';
 
 const router = Router();
 
@@ -43,6 +44,15 @@ router.post('/explore', async (req, res) => {
     const result = await exploreStep(user, team);
     if (result.kind === 'event') await user.save();
     res.json({ ...result, trail: user.trail?.zone === user.zone ? user.trail.left : 0 });
+});
+
+router.post('/legendary', async (req, res) => {
+    res.json(await startBattle(req.user.username, 'wild', { legendary: true }));
+});
+
+/** Leyendas: la que espera en la zona del jugador y las pistas de las demás. */
+router.get('/legends', async (req, res) => {
+    res.json(legendsView(await getUserOr404(req.user.username)));
 });
 
 router.post('/villain', async (req, res) => {

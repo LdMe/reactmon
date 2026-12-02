@@ -29,6 +29,8 @@ const battleSchema = new Schema({
     /** Combate contra el Equipo Ocaso: capítulo y paso (ver content/villains.js) */
     villainChapter: String,
     villainStep: Number,
+    /** Encuentro con un legendario (ver content/legendaries.js): combate salvaje especial */
+    legendary: String,
     enemyTeam: [{ type: Schema.Types.ObjectId, ref: 'Pokemon' }],
     enemyActive: { type: Number, default: 0 },
     /** Pokemon del jugador que han salido contra el rival actual: se reparten su experiencia. */

@@ -85,4 +85,24 @@ export const VILLAIN_CHAPTERS = [
         outro: 'Umbra desaparece entre la niebla y el Equipo Ocaso se disuelve. Las cumbres vuelven a estar en calma. Cima te espera en su gimnasio... y más allá, la Liga.',
         rewards: { money: 5000, items: [{ item: 'tm-shadow-ball', quantity: 1 }, { item: 'heart-scale', quantity: 3 }, { item: 'ultra-ball', quantity: 10 }] },
     },
+    {
+        // Post-juego: Umbra vuelve en el Santuario (solo campeones). Al echarle despiertan las leyendas.
+        id: 'gen1-santuario', zone: 'Santuario Arcano', minBadges: 8, blocksGym: false,
+        title: 'Lo que duerme en el Santuario',
+        story: 'Umbra ha vuelto con lo que queda del Equipo Ocaso. Quiere despertar al pokemon que duerme bajo las ruinas del Santuario y controlarlo.',
+        taunt: 'El Santuario es mío. Vuelve cuando seas algo más que un campeón.',
+        steps: [
+            step('Sílex, exadministradora de Ocaso', [['golem', 58], ['kabutops', 59], ['omastar', 59], ['aerodactyl', 60]],
+                'Pensé que con la Liga te olvidarías de nosotros. Umbra no se olvida de nada.',
+                'Tenías que ser tú... Umbra está en la cámara del fondo. Ten cuidado: esa cosa no es un pokemon cualquiera.'),
+            step('Marga, exadministradora de Ocaso', [['tentacruel', 59], ['cloyster', 60], ['dewgong', 60], ['gyarados', 61]],
+                'Las aves fueron solo una prueba. Lo de aquí abajo es de verdad.',
+                'Vale. Me rindo. Pero no podrás detener lo que ya ha empezado.'),
+            step('Umbra, jefe de Ocaso', [['persian', 62], ['kangaskhan', 63], ['nidoking', 63], ['gengar', 64], ['rhydon', 65]],
+                'Campeón, ¿eh? Mejor. Así sabrás lo que se siente al perderlo todo. Cuando esta cámara se abra, ni la Liga podrá pararme.',
+                'No... La máquina... ¡Se ha sobrecargado! ¡Corre!'),
+        ],
+        outro: 'La máquina de Umbra estalla y él huye para siempre. Entre los restos queda una Master Ball sin usar. En el mapa de la máquina brillan tres puntos: la Bahía Coralina, la Metrópolis Luminosa y el Cañón Escarpado. Algo ha despertado en ellos.',
+        rewards: { money: 8000, items: [{ item: 'master-ball', quantity: 1 }, { item: 'ultra-ball', quantity: 10 }] },
+    },
 ];

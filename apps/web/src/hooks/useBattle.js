@@ -44,9 +44,11 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
             if (!data.resumed && gym?.intro) setSpeech({ speaker: gym.leader || gym.name, text: gym.intro });
             else if (!data.resumed && rival?.intro) setSpeech({ speaker: rival.name, text: rival.intro });
             else if (!data.resumed && data.battle.villain?.intro) setSpeech({ speaker: data.battle.villain.name, text: data.battle.villain.intro });
+            else if (!data.resumed && data.battle.legendary?.intro) setSpeech({ speaker: "Leyenda", text: data.battle.legendary.intro, story: true });
             const trail = data.trail ? "Sigues el rastro... " : "";
             setMessage(data.resumed
                 ? "Continúas el combate."
+                : kind === "legendary" ? `¡${cap(enemy.name)} aparece ante ti!`
                 : kind === "wild" ? `${trail}¡Un ${cap(enemy.name)} salvaje${enemy.shiny ? " ¡y es shiny!" : "!"}` : `${data.battle.trainer?.name || "El entrenador"} saca a ${cap(enemy.name)}.`);
             setBusy(false);
         });

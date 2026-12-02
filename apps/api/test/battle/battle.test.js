@@ -19,6 +19,7 @@ const fakeGenerators = {
     random: (level) => createPokemon({ level, ...nextEnemy() }),
     bySpecies: (id, level) => createPokemon({ id: Number(id), level, ...nextEnemy() }),
     trainerSpecies: (name, level) => createPokemon({ level, ...nextEnemy(), name }),
+    legend: (name, level) => createPokemon({ level, ...nextEnemy(), name }),
     towerSpecies: async (count) => Array.from({ length: count }, () => 'rattata'),
 };
 
@@ -526,7 +527,7 @@ describe('objetos, dinero y medallas', () => {
         const ok = await post('/api/shop/buy', { item: 'great-ball', quantity: 1 });
         expect(ok.body).toMatchObject({ money: 400, items: { 'great-ball': 1, 'poke-ball': 5 } });
         expect((await post('/api/shop/buy', { item: 'great-ball', quantity: 1 })).status).toBe(409);
-        expect((await post('/api/shop/buy', { item: 'master-ball', quantity: 1 })).status).toBe(400);
+        expect((await post('/api/shop/buy', { item: 'bola-inexistente', quantity: 1 })).status).toBe(400);
         expect((await post('/api/shop/buy', { item: 'potion', quantity: -3 })).status).toBe(400);
     });
 
@@ -737,5 +738,65 @@ describe('Equipo Ocaso', () => {
         expect(res.body.battle.status).toBe('lost');
         expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'leader-says', leader: 'Recluta de Ocaso' }));
         expect((await User.findById(ash._id)).villain).toBeFalsy();
+    });
+});
+
+describe('leyendas', () => {
+    const get = (path) => api().get(path).set('Cookie', cookie);
+    const champion = (extra = {}) => User.updateOne({ _id: ash._id }, { $set: {
+        championships: 1, badges: Array.from({ length: 8 }, (_, i) => ({ name: `M${i}` })), ...extra } });
+
+    test('no aparecen hasta echar a Umbra del Santuario; después, las aves en su zona y pistas del resto', async () => {
+        await team({});
+        await champion({ zone: 'Bahía Coralina' });
+        expect((await get('/api/battle/legends')).body).toMatchObject({ here: null, clues: [] });
+        expect((await post('/api/battle/legendary')).status).toBe(409);
+
+        await User.updateOne({ _id: ash._id }, { $set: { villain: { progress: { 'gen1-santuario': 3 } } } });
+        const view = (await get('/api/battle/legends')).body;
+        expect(view.here).toMatchObject({ id: 'articuno', level: 60 });
+        expect(view.clues.map((c) => c.zone)).toEqual(['Metrópolis Luminosa', 'Cañón Escarpado']);
+    });
+
+    test('combate salvaje especial: se puede capturar (cuesta más) y entonces deja de esperar', async () => {
+        await team({ level: 60 });
+        enemySpec = [{ name: 'articuno', id: 144, level: 60, hp: 1 }];
+        await champion({ zone: 'Bahía Coralina', villain: { progress: { 'gen1-santuario': 3 } }, items: { 'master-ball': 1 } });
+        const start = await post('/api/battle/legendary');
+        expect(start.body.error).toBeUndefined();
+        expect(start.status).toBe(200);
+        expect(start.body.battle.kind).toBe('wild');
+        expect(start.body.battle.legendary.intro).toMatch(/pájaro de cristal/);
+        const res = await act(start.body.battle._id, { type: 'capture', ball: 'master-ball' });
+        expect(res.body.battle.status).toBe('captured');
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'story', title: 'Leyenda' }));
+        expect((await get('/api/battle/legends')).body.here).toBeNull();
+    });
+
+    test('Mewtwo espera en el Santuario cuando tienes las tres aves', async () => {
+        await team({});
+        await champion({ zone: 'Santuario Arcano', villain: { progress: { 'gen1-santuario': 3 } }, capturedPokemons: [144, 145, 146] });
+        expect((await get('/api/battle/legends')).body.here).toMatchObject({ id: 'mewtwo', level: 70 });
+    });
+});
+
+describe('empezar de cero', () => {
+    test('borra los pokemon y el progreso, conserva la cuenta y deja cambiar el modo Ironman', async () => {
+        const [mine] = await team({});
+        await User.updateOne({ _id: ash._id }, { $set: { money: 99999, championships: 2, rival: { key: 'noa', starter: 'squirtle', beaten: ['gen1-1'] }, villain: { progress: { x: 1 } }, ironMan: true } });
+        const res = await api().put('/api/user/reset').set('Cookie', cookie).send({ ironMan: false });
+        expect(res.status).toBe(200);
+        expect(res.body.ironMan).toBe(false);
+        const user = await User.findById(ash._id);
+        expect(user.pokemons).toHaveLength(0);
+        expect(user.championships).toBe(0);
+        expect(user.rival).toBeNull();
+        expect(user.villain).toBeNull();
+        expect(user.money).toBe(1000);
+        expect(user.ironMan).toBe(false);
+        expect(await Pokemon.findById(mine._id)).toBeNull();
+        // Sin indicar el modo, se queda como estaba
+        await api().put('/api/user/reset').set('Cookie', cookie).send({});
+        expect((await User.findById(ash._id)).ironMan).toBe(false);
     });
 });

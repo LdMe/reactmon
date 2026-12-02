@@ -6,6 +6,7 @@ import { givePack, findPackType, packSources, giveNewPokemon } from '../packs.js
 import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById } from '../rival.js';
 import { useTrail } from '../explore.js';
 import { nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
+import { legendHere, legendById } from '../legends.js';
 import { advanceEggs } from '../daycare.js';
 import Zone from '../models/templates/zone.js';
 import SpeciesTemplate from '../models/templates/species.js';
@@ -38,6 +39,8 @@ const defaultGenerators = {
     bySpecies: (id, level) => pokemonController.getNewPokemon(id, { level, save: true, trainer: true }),
     // Especie de un entrenador de zona: con la forma que le toca por nivel
     trainerSpecies: (name, level) => pokemonController.getNewPokemon(name, { level, save: true, trainer: true, adjustForm: true }),
+    // Legendario de la historia: salvaje (se puede capturar), sin shiny
+    legend: (name, level) => pokemonController.getNewPokemon(name, { level, save: true, adjustForm: true }),
     // Especies al azar para la Torre (sin legendarios ni míticos)
     towerSpecies: async (count) => {
         const species = await SpeciesTemplate.aggregate([
@@ -231,12 +234,15 @@ const serialize = async (battle, user) => {
     const rival = encounter ? { name: battle.trainerName, intro: battle.turn === 0 ? rivalLines(user, encounter).intro : '' } : null;
     const chapter = battle.kind === 'villain' ? chapterById(battle.villainChapter) : null;
     const villainStep = chapter?.steps[battle.villainStep];
+    const legend = battle.legendary ? legendById(battle.legendary) : null;
+    const legendary = legend ? { intro: battle.turn === 0 ? legend.intro : '' } : null;
     const villain = villainStep ? { name: battle.trainerName, intro: battle.turn === 0 ? villainStep.before : '', chapter: chapter.title, step: battle.villainStep + 1, steps: chapter.steps.length } : null;
     return {
         _id: battle._id,
         kind: battle.kind,
         rival,
         villain,
+        legendary,
         status: battle.status,
         turn: battle.turn,
         trainer: battle.kind === 'wild' ? null : { name: battle.trainerName, index: battle.trainerIndex },
@@ -265,7 +271,7 @@ const serialize = async (battle, user) => {
  * Un salvaje en curso se abandona si se pide otra cosa (equivale a huir);
  * un combate de entrenador o gimnasio no: hay que terminarlo.
  */
-export const startBattle = async (username, kind, { gymId } = {}) => {
+export const startBattle = async (username, kind, { gymId, legendary = false } = {}) => {
     await activeEvents();
     const user = await getUser(username);
     const existing = await getActiveBattle(user._id);
@@ -287,7 +293,13 @@ export const startBattle = async (username, kind, { gymId } = {}) => {
 
     const battle = new Battle({ user: user._id, kind });
     let enemies = [];
-    if (kind === 'wild') {
+    if (kind === 'wild' && legendary) {
+        const legend = legendHere(user);
+        if (!legend) throw new HttpError(409, 'Aquí no hay ninguna leyenda esperando');
+        battle.legendary = legend.id;
+        const pokemon = await generators.legend(legend.species, legend.level);
+        enemies = pokemon ? [pokemon] : [];
+    } else if (kind === 'wild') {
         enemies = await generateWild(user, team);
     } else if (kind === 'trainer') {
         const trainer = await generateTrainer(user, team);
@@ -444,6 +456,10 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         markSeen(user, [enemies[next]]);
         events.push({ type: 'enemy-switch', pokemon: enemies[next].name });
         return;
+    }
+    if (battle.legendary) {
+        // Debilitado no se captura: se marcha, pero sigue esperando en su zona
+        events.push({ type: 'story', title: 'Leyenda', text: 'El legendario se marcha malherido. Seguro que vuelve a aparecer por aquí: la próxima vez, intenta capturarlo.' });
     }
     if (battle.kind === 'tower') {
         // Torre: siempre hay otro entrenador; cada uno vencido suma a la racha y da dinero
@@ -616,7 +632,9 @@ export const act = async (username, battleId, action = {}) => {
             consume(user, ballKey);
             const probability = Math.min(1,
                 (1.05 - enemy.hp / enemy.maxHp) * ball.multiplier * statusCaptureBonus(enemy.status)
-                * getSettings().multipliers.capture * eventMultiplierSync('capture'));
+                * getSettings().multipliers.capture * eventMultiplierSync('capture')
+                // Los legendarios cuestan bastante más (la Master Ball los captura igualmente)
+                * (battle.legendary ? 0.3 : 1));
             events.push({ type: 'throw', ball: ballKey, ballName: ball.name });
             if (rng() < probability) {
                 enemy.owner = user._id;
@@ -628,6 +646,7 @@ export const act = async (username, battleId, action = {}) => {
                 user.capturedPokemons = [...new Set([...user.capturedPokemons, enemy.id])];
                 battle.status = 'captured';
                 events.push({ type: 'captured', pokemon: enemy.name, shakes: 3, ...(toPc ? { where: 'pc' } : {}) });
+                if (battle.legendary) events.push({ type: 'story', title: 'Leyenda', text: `${enemy.name.charAt(0).toUpperCase() + enemy.name.slice(1)} ha decidido acompañarte. Pocos entrenadores pueden decir lo mismo.` });
                 happenings.push({ what: 'capture', types: typesOf(enemy), kind: battle.kind, zone: user.zone });
             } else {
                 // Se escapa de la ball, pero sigue el combate: el rival aprovecha el turno

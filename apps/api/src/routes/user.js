@@ -87,8 +87,10 @@ router.put("/reset", async (req, res) => {
         battle.status = 'abandoned';
         await battle.save();
     }
-    await userController.resetUser(req.user.username);
-    res.json({ message: "ok" });
+    // Se puede cambiar de modo (Ironman o normal) al empezar de nuevo
+    const ironMan = typeof req.body?.ironMan === 'boolean' ? req.body.ironMan : undefined;
+    const reset = await userController.resetUser(req.user.username, { ironMan });
+    res.json({ message: "ok", ironMan: Boolean(reset.ironMan) });
 });
 
 export default router;

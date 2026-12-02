@@ -301,7 +301,9 @@
 
 .map-page__logout {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: var(--space-2);
 
   button {
     background: rgba(255, 255, 255, 0.15);
@@ -459,4 +461,80 @@
   align-items: center;
   gap: 6px;
   color: #fde68a;
+}
+
+
+/* Leyendas (post-juego): aviso dorado si hay una en la zona; pistas de las demás */
+.legend-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: linear-gradient(150deg, #fffbeb, #fef3c7);
+  border: 1px solid #fcd34d;
+
+  p {
+    margin: 0;
+  }
+
+  &.here {
+    background: linear-gradient(150deg, #422006, #14213d);
+    color: var(--text-inverse);
+    border-color: #fbbf24;
+    box-shadow: 0 0 24px rgba(251, 191, 36, 0.35), var(--shadow);
+  }
+}
+
+.legend-banner__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #b45309;
+
+  span {
+    margin-left: auto;
+    letter-spacing: 0;
+  }
+
+  .here & {
+    color: #fcd34d;
+  }
+}
+
+.legend-banner__clue {
+  font-style: italic;
+}
+
+.legend-banner__hint {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.legend-banner__clues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: 0.88rem;
+
+  li {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+  }
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 3px;
+    color: #b45309;
+  }
+
+  strong {
+    display: block;
+  }
 }

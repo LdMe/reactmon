@@ -10,6 +10,7 @@ import Stadium from "../views/stadium/StadiumComponent";
 import TrainerCombat from "../views/TrainerCombat";
 import RivalCombat from "../views/RivalCombat";
 import VillainCombat from "../views/VillainCombat";
+import LegendaryCombat from "../views/LegendaryCombat";
 import ExploreView from "../views/game/ExploreView";
 import GymsView from "../views/GymsView";
 // El panel de administración solo lo usan los admins: se descarga aparte al entrar
@@ -42,6 +43,9 @@ const gameStates = {
     },
     "villain": {
         component: VillainCombat
+    },
+    "legendary": {
+        component: LegendaryCombat
     },
     "explore": {
         component: ExploreView

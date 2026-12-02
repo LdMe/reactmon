@@ -183,7 +183,7 @@ describe('usuarios', () => {
         expect(res.body).toMatchObject({ money: 5000, items: { 'ultra-ball': 3 }, role: 'admin' });
         expect(res.body.badges.map((b) => b.name)).toEqual(['Cascada']);
 
-        expect((await admin().patch(`/users/${ash._id}`, { items: { 'master-ball': 1 } })).status).toBe(400);
+        expect((await admin().patch(`/users/${ash._id}`, { items: { 'bola-inexistente': 1 } })).status).toBe(400);
         expect((await admin().patch(`/users/${ash._id}`, { maxLevel: 500 })).status).toBe(400);
         expect((await admin().patch(`/users/${oak._id}`, { role: 'user' })).status).toBe(409);
     });
@@ -241,7 +241,7 @@ describe('ajustes', () => {
 
         expect((await admin().put('/settings', { startZone: 'Atlantis' })).status).toBe(400);
         expect((await admin().put('/settings', { multipliers: { xp: 0 } })).status).toBe(400);
-        expect((await admin().put('/settings', { startingItems: { 'master-ball': 1 } })).status).toBe(400);
+        expect((await admin().put('/settings', { startingItems: { 'bola-inexistente': 1 } })).status).toBe(400);
     });
 });
 
