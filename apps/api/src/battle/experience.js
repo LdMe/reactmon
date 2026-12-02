@@ -15,9 +15,10 @@ const moveLabels = async (names) => {
 /**
  * Experiencia.
  * - Para pasar del nivel L al L+1 hacen falta L² + 10·L puntos (75 a nivel 5, 3000 a nivel 50).
- * - Debilitar a un rival da 12 · nivel del rival, multiplicado por la diferencia de nivel
- *   (entre ×0,5 y ×2) y por 1,5 si es de entrenador o gimnasio.
- * Se reparte entre los pokemon que han luchado contra el rival y siguen en pie (ver service.js).
+ * - Debilitar a un rival da 12 · nivel del rival, multiplicado por la diferencia de nivel con el pokemon
+ *   que lo debilita (entre ×0,5 y ×2) y por 1,5 si es de entrenador o gimnasio.
+ * Se reparte a partes iguales entre los que han luchado contra él y siguen en pie; quien lleva
+ * Repartir Exp. sin haber luchado recibe la mitad (ver reward en service.js).
  */
 export const xpToNext = (level) => level * level + 10 * level;
 
@@ -39,13 +40,13 @@ const statChanges = (before, after) => STAT_ORDER.map((key) => ({ stat: key, val
  * Con el nivel máximo del entrenador alcanzado, la experiencia se queda en la barra llena.
  * Añade a `events`: xp, level-up, evolve, learn-move (lo que corresponda).
  */
-export const gainXp = async (pokemonId, amount, events) => {
+export const gainXp = async (pokemonId, amount, events, { share = false } = {}) => {
     const pokemon = await Pokemon.findById(pokemonId).populate('owner');
     if (!pokemon) return null;
     const cap = Math.min(100, pokemon.owner?.maxLevel ?? 100);
     // `bar`: tramos de la barra de experiencia para animarla (uno por cada nivel que atraviesa)
     const bar = [];
-    const xpEvent = { type: 'xp', pokemon: pokemon.name, id: String(pokemon._id), amount, bar };
+    const xpEvent = { type: 'xp', pokemon: pokemon.name, id: String(pokemon._id), amount, bar, ...(share ? { share: true } : {}) };
     events.push(xpEvent);
 
     let from = Math.min(pokemon.xp || 0, xpToNext(pokemon.level));

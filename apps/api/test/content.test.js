@@ -6,6 +6,7 @@ import Zone, { zoneLockReason } from '../src/models/templates/zone.js';
 import Gym from '../src/models/gym.js';
 import PokemonTemplate from '../src/models/templates/pokemon.js';
 import { allItems } from '../src/items.js';
+import { PackType, updateDefaultPacks, DEFAULT_PACKS } from '../src/packs.js';
 
 /** Contenido por defecto de la 1ª generación (content/gen1.js) y su aplicación sin pisar nada. */
 
@@ -79,5 +80,50 @@ describe('contenido de la 1ª generación', () => {
         expect(zoneLockReason(zone, user)).toMatch(/ganar la Liga/);
         user.championships = 1;
         expect(zoneLockReason(zone, user)).toBeNull();
+    });
+});
+
+describe('seed con opciones para actualizar', () => {
+    test('--update-gyms: sobrescribe el gimnasio de prueba (mismo _id), quita el del Santuario y actualiza la Liga', async () => {
+        const test = await Gym.create({ name: 'Mi prueba', maxLevel: 5, trainers: [] });
+        const arcano = await Gym.create({ name: 'Gimnasio Arcano', maxLevel: 50, trainers: [] });
+        await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', gym: test._id });
+        await Zone.create({ name: 'Santuario Arcano', habitat: 'rare', gym: arcano._id });
+        await Gym.create({ name: 'Liga vieja', league: true, maxLevel: 40, trainers: [] });
+
+        // Simulación: cuenta los cambios pero no guarda
+        const dry = await applyContent({ zones: GEN1_ZONES, league: GEN1_LEAGUE }, quiet, { updateGyms: true, dryRun: true });
+        expect(dry.gymsUpdated).toBe(1);
+        expect(dry.gymsRemoved).toBe(1);
+        expect((await Gym.findById(test._id)).name).toBe('Mi prueba');
+        expect(await Gym.exists({ _id: arcano._id })).toBeTruthy();
+
+        const summary = await applyContent({ zones: GEN1_ZONES, league: GEN1_LEAGUE }, quiet, { updateGyms: true });
+        expect(summary).toMatchObject({ gymsUpdated: 1, gymsRemoved: 1, leagueUpdated: true });
+        const updated = await Gym.findById(test._id);
+        expect(updated).toMatchObject({ name: 'Gimnasio Pradera', leader: 'Trigo', maxLevel: 10 });
+        expect(await Gym.exists({ _id: arcano._id })).toBeFalsy();
+        expect((await Zone.findOne({ name: 'Santuario Arcano' })).gym).toBeFalsy();
+        expect((await Gym.findOne({ league: true })).name).toBe(GEN1_LEAGUE.name);
+    });
+
+    test('--update-zones: sobrescribe descripción y entrenadores; sin la opción se respetan', async () => {
+        await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', description: 'Mía', trainers: [{ name: 'X', title: 'Y', species: ['pidgey'] }] });
+        await applyContent({ zones: GEN1_ZONES.slice(0, 1) }, quiet);
+        expect((await Zone.findOne({ name: 'Llanuras Doradas' })).description).toBe('Mía');
+        const s = await applyContent({ zones: GEN1_ZONES.slice(0, 1) }, quiet, { updateZones: true });
+        expect(s.zonesUpdated).toBe(1);
+        const zone = await Zone.findOne({ name: 'Llanuras Doradas' });
+        expect(zone.description).toBe(GEN1_ZONES[0].description);
+        expect(zone.trainers.map((t) => t.name)).toEqual(['Dani', 'Lola']);
+    });
+
+    test('--update-packs: los sobres por defecto vuelven a sus valores; los propios no se tocan', async () => {
+        await PackType.create({ ...DEFAULT_PACKS[0], prizes: [{ item: 'potion', min: 1, max: 1, weight: 1 }] });
+        await PackType.create({ key: 'mio', name: 'Mi sobre', prizes: [] });
+        const actions = await updateDefaultPacks();
+        expect(actions).toHaveLength(DEFAULT_PACKS.length);
+        expect((await PackType.findOne({ key: DEFAULT_PACKS[0].key })).prizes).toHaveLength(DEFAULT_PACKS[0].prizes.length);
+        expect(await PackType.exists({ key: 'mio' })).toBeTruthy();
     });
 });

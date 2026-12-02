@@ -30,6 +30,8 @@ const itemNames = () => Object.fromEntries(Object.entries(allItems()).map(([key,
 
 const MAX_TEAM = 6;
 const MAX_PC = 30;
+/** Objeto equipable que da experiencia sin luchar (ver reward). */
+const EXP_SHARE = 'exp-share';
 const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
 
 let rng = Math.random;
@@ -455,14 +457,21 @@ const addParticipant = (battle, pokemon) => {
 };
 
 /**
- * Experiencia del rival debilitado, a partes iguales entre los pokemon del jugador que han luchado
- * contra él y siguen en pie (como en los juegos originales), y dinero para el jugador.
+ * Experiencia del rival debilitado y dinero para el jugador.
+ * La experiencia se calcula una vez (con el nivel del pokemon que lo debilita) y se reparte a partes
+ * iguales entre los que han luchado contra él y siguen en pie. Los que llevan Repartir Exp. y no han
+ * luchado reciben, además, la mitad cada uno (como en los juegos).
  */
 const reward = async (battle, user, team, enemy, events) => {
-    const fighters = team.filter((p) => p.hp > 0 && battle.participants.some((id) => sameId(id, p._id)));
+    const isFighter = (p) => battle.participants.some((id) => sameId(id, p._id));
+    const fighters = team.filter((p) => p.hp > 0 && isFighter(p));
+    const finisher = team[0]?.hp > 0 ? team[0] : fighters[0];
+    const total = xpReward(enemy.level, finisher?.level || enemy.level, battle.kind);
     for (const pokemon of fighters) {
-        const amount = Math.max(1, Math.floor(xpReward(enemy.level, pokemon.level, battle.kind) / fighters.length));
-        await gainXp(pokemon._id, amount, events);
+        await gainXp(pokemon._id, Math.max(1, Math.floor(total / fighters.length)), events);
+    }
+    for (const pokemon of team.filter((p) => p.hp > 0 && !isFighter(p) && p.heldItem === EXP_SHARE)) {
+        await gainXp(pokemon._id, Math.max(1, Math.floor(total / 2)), events, { share: true });
     }
     const money = moneyForKo(enemy.level, battle.kind);
     user.money = (user.money || 0) + money;

@@ -66,6 +66,7 @@ const HELD = [
     ['lum-berry', 'Baya Ziuela', 1500, 'Equipada: se la come para curarse en cuanto sufre un estado alterado.'],
     ['leftovers', 'Restos', null, 'Equipada: recupera un poco de vida al final de cada turno.'],
     ['quick-claw', 'Garra Rápida', 4000, 'Equipada: a veces le deja atacar primero.'],
+    ['exp-share', 'Repartir Exp.', 3000, 'Equipado: aunque no luche, recibe la mitad de la experiencia de cada rival debilitado.'],
     ['focus-sash', 'Banda Focus', null, 'Equipada: con la vida llena, aguanta un golpe que le debilitaría (se gasta).'],
     ['choice-band', 'Cinta Elegida', null, 'Equipada: +50 % de ataque, pero solo puede usar el primer movimiento que elija.'],
     ['choice-specs', 'Gafas Elegidas', null, 'Equipada: +50 % de ataque especial, pero solo puede usar el primer movimiento que elija.'],

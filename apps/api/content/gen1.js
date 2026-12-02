@@ -34,7 +34,7 @@ export const GEN1_ZONES = [
                 t('Joven Dani', [p('rattata', 8), p('pidgey', 8)]),
                 t('Líder Trigo', [p('pidgey', 9), p('meowth', 10), p('eevee', 11)]),
             ],
-            rewards: { levelBonus: 5, items: [{ item: 'great-ball', quantity: 3 }, { item: 'tm-return', quantity: 1 }, { item: 'oran-berry', quantity: 3 }] },
+            rewards: { levelBonus: 5, items: [{ item: 'exp-share', quantity: 1 }, { item: 'tm-return', quantity: 1 }, { item: 'oran-berry', quantity: 3 }] },
         },
     },
     {

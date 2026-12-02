@@ -19,6 +19,30 @@ import pokemonController from '../src/controllers/pokemon/pokemonController.js';
 import { syncHabitats } from '../src/controllers/pokemon/habitatController.js';
 import { MAX_POKEMON } from '../src/config/pokemon.js';
 
+/*
+ * Opciones (npm run seed -- --opción):
+ *   --update-zones  sobrescribe las zonas por defecto con content/gen1.js (descripción, especies, entrenadores, requisitos)
+ *   --update-gyms   sobrescribe los gimnasios de esas zonas y la Liga (y quita el de las zonas que ya no deben tenerlo)
+ *   --update-packs  devuelve los sobres por defecto (básico, plata, oro) a sus valores actuales
+ *   --force         las tres anteriores
+ *   --dry-run       enseña lo que cambiaría, sin guardar nada
+ * Sin opciones no se pisa nada: solo se crea lo que falta.
+ */
+const args = new Set(process.argv.slice(2));
+const known = ['--update-zones', '--update-gyms', '--update-packs', '--force', '--dry-run'];
+const unknown = [...args].filter((a) => !known.includes(a));
+if (unknown.length) {
+    console.error(`Opciones desconocidas: ${unknown.join(', ')}. Válidas: ${known.join(' ')}`);
+    process.exit(1);
+}
+const force = args.has('--force');
+const options = {
+    updateZones: force || args.has('--update-zones'),
+    updateGyms: force || args.has('--update-gyms'),
+    updatePacks: force || args.has('--update-packs'),
+    dryRun: args.has('--dry-run'),
+};
+
 await connection;
 
 console.log(`Pokemon 1-${MAX_POKEMON} desde PokeAPI (los que falten)...`);
@@ -58,7 +82,7 @@ if (withoutWeight.length > 0) {
 // Las zonas de zones.json son de la 1ª generación; las nuevas se crean desde el panel
 const zones = JSON.parse(await readFile(new URL('../zones.json', import.meta.url)));
 for (const zone of zones) {
-    if (!(await Zone.exists({ name: zone.name }))) {
+    if (!options.dryRun && !(await Zone.exists({ name: zone.name }))) {
         await Zone.create({ generations: [1], ...zone });
         console.log(`Zona creada: ${zone.name}`);
     }
@@ -67,10 +91,21 @@ for (const zone of zones) {
 // Contenido de la 1ª generación: descripciones, entrenadores, gimnasios y Liga (sin pisar lo que haya)
 const { applyContent } = await import('../src/content.js');
 const { GEN1_ZONES, GEN1_LEAGUE } = await import('../content/gen1.js');
-console.log('Contenido de la 1ª generación...');
-const summary = await applyContent({ zones: GEN1_ZONES, league: GEN1_LEAGUE, generation: 1 }, (m) => console.log(m));
-console.log(`  Zonas creadas: ${summary.zonesCreated}, completadas: ${summary.zonesFilled}, gimnasios creados: ${summary.gymsCreated}${summary.league ? ', Liga creada' : ''}`);
-for (const skipped of summary.gymsSkipped) console.log(`  Sin cambios en el gimnasio de ${skipped}`);
+console.log(`Contenido de la 1ª generación${options.dryRun ? ' (simulación: no se guarda nada)' : ''}...`);
+// El hábitat de cada zona está en zones.json
+const habitats = Object.fromEntries(zones.map((z) => [z.name, z.habitat]));
+const contentZones = GEN1_ZONES.map((z) => ({ habitat: habitats[z.name], ...z }));
+const summary = await applyContent({ zones: contentZones, league: GEN1_LEAGUE, generation: 1 }, (m) => console.log(m), options);
+for (const action of summary.actions) console.log(`  ${action}`);
+for (const skipped of summary.gymsSkipped) console.log(`  Sin cambios en el gimnasio de ${skipped} (usa --update-gyms para sobrescribirlo)`);
+if (summary.actions.length === 0 && summary.gymsSkipped.length === 0) console.log('  Nada que cambiar');
+
+// Sobres por defecto (básico, plata, oro): solo con --update-packs
+if (options.updatePacks) {
+    const { updateDefaultPacks } = await import('../src/packs.js');
+    console.log('Sobres por defecto...');
+    for (const action of await updateDefaultPacks(options)) console.log(`  ${action}`);
+}
 
 console.log('Listo.');
 await mongoose.disconnect();

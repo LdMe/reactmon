@@ -172,7 +172,7 @@ export const describeEvent = (raw) => {
         case "belly-drum": return `¡${e.pokemon} pierde la mitad de sus PS y maximiza su ataque!`;
         case "pain-split": return "¡Comparten el dolor!";
         case "flee": return `${e.pokemon} usa ${e.move}.`;
-        case "xp": return `${e.pokemon} gana ${e.amount} puntos de experiencia.`;
+        case "xp": return e.share ? `${e.pokemon} gana ${e.amount} puntos de experiencia gracias a Repartir Exp.` : `${e.pokemon} gana ${e.amount} puntos de experiencia.`;
         case "level-up": return `${e.pokemon} sube al nivel ${e.level}.`;
         case "learn-move": return `${e.pokemon} quiere aprender ${e.moveLabel || e.move}. Decide en el mapa qué movimiento olvidar.`;
         case "evolve": return `¡${e.from} ha evolucionado en ${e.to}!`;

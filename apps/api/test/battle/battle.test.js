@@ -282,6 +282,32 @@ describe('entrenadores y gimnasio', () => {
         expect((await Pokemon.findById(first._id)).xp).toBe(30);
     });
 
+    test('con niveles distintos se reparte a partes iguales (antes el de menos nivel se llevaba mucho más)', async () => {
+        const [, low] = await team({ level: 20 }, { name: 'eevee', id: 133, level: 5 });
+        enemySpec = [{ name: 'pidgey', level: 10, hp: 1, baseStat: 10 }];
+        await User.updateOne({ _id: ash._id }, { maxLevel: 50 });
+        const { body } = await post('/api/battle/wild');
+        // Pikachu (nivel 20) empieza, entra Eevee (nivel 5) y vuelve Pikachu, que lo debilita: los dos han luchado
+        await act(body.battle._id, { type: 'swap', pokemonId: String(low._id) });
+        const pikachu = (await User.findById(ash._id)).pokemons[1];
+        const res = await act(body.battle._id, { type: 'swap', pokemonId: String(pikachu) });
+        expect(res.body.battle.status).toBe('active');
+        const fin = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        const xp = fin.body.events.filter((e) => e.type === 'xp');
+        // Lo debilita Pikachu (nivel 20): 10·12·0,5 = 60, la mitad para cada uno. Antes Eevee se llevaba 120
+        expect(xp.map((e) => [e.pokemon, e.amount]).sort()).toEqual([['eevee', 30], ['pikachu', 30]]);
+    });
+
+    test('Repartir Exp.: quien lo lleva sin luchar recibe la mitad, sin quitársela a los demás', async () => {
+        const [, holder] = await team({}, { name: 'eevee', id: 133 });
+        await Pokemon.updateOne({ _id: holder._id }, { heldItem: 'exp-share' });
+        enemySpec = [{ name: 'pidgey', level: 5, hp: 1, baseStat: 10 }];
+        const { body } = await post('/api/battle/wild');
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        const xp = res.body.events.filter((e) => e.type === 'xp');
+        expect(xp.map((e) => [e.pokemon, e.amount, Boolean(e.share)]).sort()).toEqual([['eevee', 30, true], ['pikachu', 60, false]]);
+    });
+
     test('mientras hay un combate de entrenador no se puede empezar otro', async () => {
         await team({});
         await post('/api/battle/trainer');

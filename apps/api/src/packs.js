@@ -155,6 +155,21 @@ let packCache = [];
 export const getPackCache = () => packCache;
 
 /** Tipos de sobre (crea los de serie si no hay ninguno). */
+/**
+ * Devuelve los sobres por defecto (básico, plata, oro) a su contenido de DEFAULT_PACKS (npm run seed --
+ * --update-packs). Los creados en el panel no se tocan. Con dryRun no guarda. Devuelve lo que cambia.
+ */
+export const updateDefaultPacks = async ({ dryRun = false } = {}) => {
+    const actions = [];
+    for (const pack of DEFAULT_PACKS) {
+        const current = await PackType.exists({ key: pack.key });
+        actions.push(current ? `Sobre devuelto a sus valores por defecto: ${pack.name} (${pack.prizes.length} premios posibles)` : `Sobre creado: ${pack.name}`);
+        if (!dryRun) await PackType.updateOne({ key: pack.key }, { $set: pack }, { upsert: true });
+    }
+    if (!dryRun) packCache = await PackType.find().sort({ order: 1, name: 1 }).lean();
+    return actions;
+};
+
 export const listPackTypes = async () => {
     if ((await PackType.estimatedDocumentCount()) === 0) {
         await PackType.insertMany(DEFAULT_PACKS).catch(() => {}); // otro proceso puede haberlos creado a la vez
