@@ -1,16 +1,20 @@
 import { useContext, useEffect, useState } from "react";
+import { Coins } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
+import loggedInContext from "../../context/loggedInContext";
 import { getBag, getShop, applyItem } from "../../utils/api/game";
 import { describeEvent } from "../../utils/battleEvents";
+import ItemIcon from "./ItemIcon";
 import "./Game.css";
 
 /** Mochila: usar objetos fuera de combate (curar, piedras evolutivas...). */
 const Bag = ({ onFinish }) => {
     const { misPokemons, getMisPokemons } = useContext(PokemonContext);
+    const { refreshUserData } = useContext(loggedInContext);
     const [bag, setBag] = useState(null);
     const [catalog, setCatalog] = useState({});
     const [selected, setSelected] = useState(null);
-    const [message, setMessage] = useState("");
+    const [message, setMessage] = useState(null);
 
     useEffect(() => {
         getBag().then((data) => !data.error && setBag(data));
@@ -20,16 +24,17 @@ const Bag = ({ onFinish }) => {
     const handleUse = async (key, pokemon) => {
         const data = await applyItem(key, pokemon._id);
         if (data.error) {
-            setMessage(data.error);
+            setMessage({ type: "error", text: data.error });
             return;
         }
         setBag(data.bag);
         setSelected(null);
-        setMessage(describeEvent(data.event.type === "evolve" ? data.event : { ...data.event, pokemon: pokemon.name }));
+        setMessage({ type: "ok", text: describeEvent(data.event.type === "evolve" ? data.event : { ...data.event, pokemon: pokemon.name }) });
         await getMisPokemons();
+        refreshUserData();
     };
 
-    const owned = Object.entries(bag?.items || {}).filter(([, count]) => count > 0);
+    const owned = Object.entries(bag?.items || {}).filter(([key, count]) => count > 0 && catalog[key]);
     /** Pokemon sobre los que tendría efecto (las piedras las valida el servidor). */
     const targetsFor = (item) => misPokemons.filter((p) => {
         if (item.kind === "heal") return p.hp > 0 && p.hp < p.maxHp;
@@ -37,30 +42,44 @@ const Bag = ({ onFinish }) => {
         if (item.kind === "revive") return p.hp === 0;
         return true;
     });
+
     return (
-        <section className="game-panel">
-            <h1>Mochila</h1>
-            {bag && <p className="money">Dinero: {bag.money} monedas</p>}
-            <p className="game-message">{message}</p>
-            {owned.length === 0 && <p>La mochila está vacía. Puedes comprar objetos en la tienda.</p>}
-            <ul className="item-list">
+        <section className="page game-page">
+            <header className="panel game-head">
+                <div>
+                    <h1>Mochila</h1>
+                    <p className="muted">Usa objetos sobre los pokemon de tu equipo.</p>
+                </div>
+                {bag && <span className="money-badge"><Coins size={18} aria-hidden="true" /> {bag.money}</span>}
+            </header>
+            {message && <p className={"toast " + message.type} role="status">{message.text}</p>}
+            {bag && owned.length === 0 && <p className="panel empty-state">La mochila está vacía. Puedes comprar objetos en la tienda.</p>}
+            <ul className="item-grid">
                 {owned.map(([key, count]) => {
                     const item = catalog[key];
-                    if (!item) return null;
                     const usable = item.kind !== "ball";
+                    const targets = targetsFor(item);
                     return (
-                        <li key={key}>
-                            <div className="item-info">
-                                <strong>{item.name}</strong> × {count}
-                                <small>{item.description}{!usable && " Se usan en combate."}</small>
+                        <li key={key} className={"item-card" + (selected === key ? " open" : "")}>
+                            <div className="item-card__head">
+                                <span className={"item-icon kind-" + item.kind}><ItemIcon kind={item.kind} /></span>
+                                <div>
+                                    <strong>{item.name}</strong>
+                                    <small className="muted">{item.description}</small>
+                                </div>
+                                <span className="count">× {count}</span>
                             </div>
-                            {usable && <button onClick={() => setSelected(selected === key ? null : key)}>Usar</button>}
+                            {usable
+                                ? <button onClick={() => setSelected(selected === key ? null : key)}>{selected === key ? "Cancelar" : "Usar"}</button>
+                                : <small className="muted">Se usan en combate, al capturar.</small>}
                             {selected === key &&
                                 <div className="target-list">
-                                    {targetsFor(item).length === 0 && <span>No tendría efecto en ningún pokemon.</span>}
-                                    {targetsFor(item).map((pokemon) => (
-                                        <button key={pokemon._id} onClick={() => handleUse(key, pokemon)}>
-                                            {pokemon.name} ({pokemon.hp}/{pokemon.maxHp})
+                                    {targets.length === 0 && <span className="muted">No tendría efecto en ningún pokemon.</span>}
+                                    {targets.map((pokemon) => (
+                                        <button key={pokemon._id} className="target" onClick={() => handleUse(key, pokemon)}>
+                                            <img src={pokemon.sprites?.front_default} alt="" />
+                                            <span>{pokemon.name}</span>
+                                            <small>{pokemon.hp}/{pokemon.maxHp}</small>
                                         </button>
                                     ))}
                                 </div>

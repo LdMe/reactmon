@@ -10,7 +10,7 @@ import PendingMoves from "../components/pokemon/PendingMoves";
  * onCombatSwap: en combates contra la máquina el cambio de pokemon es una acción del combate
  * (lo resuelve el servidor), no un cambio de orden del equipo.
  */
-const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onCombatSwap, disabled = false ,isCombat = false}) => {
+const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onCombatSwap, disabled = false ,isCombat = false, hint = null}) => {
     const { getMaxLevel } = useContext(pokemonContext);
     const { misPokemons, swapPokemons, removePokemon, getMisPokemons } = useContext(PokemonContext);
     const [selectedPokemon, setSelectedPokemon] = useState(null);
@@ -136,36 +136,65 @@ const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onComba
         return null;
     }
    
-    return (
-        <div className={"mis-pokemons" + (isView ? " view" : "")}>
-            {isView && <PendingMoves />}
-            {misPokemons.length !== 1 &&
-                <section className="pokemons--title">
-                    <h2>Mis pokemons</h2>
-                    <p>{misPokemons.length} / 6</p>
-                    <p>Nivel máximo:{getMaxLevel()}</p>
-                </section>
-            }
-            <PokemonCarousel
-                pokemons={filteredPokemons}
-                onSelect={handlePokemonClick}
-                selected={selectedPokemon}
-                disabled={waitingOrDisabled}
-                isView={isView}
-                fullInfo={isView}
-                isCombat={isCombat}
-                className={"pokemon-container" + (isCombat ? " combat" : "")}
-            >
-                {getPokemonManagementButtons}
-            </PokemonCarousel>
-            
-            {isView &&
-                <section className="pc-pokemons">
+    if (!isView) {
+        // En combate: banquillo compacto
+        return (
+            <div className="mis-pokemons">
+                {misPokemons.length !== 1 &&
                     <section className="pokemons--title">
-                        <h2>PC</h2>
-                        <p>{pcPokemons.length} / 30</p>
+                        <h2>Mis pokemons</h2>
+                        <p>{misPokemons.length} / 6</p>
+                        <p>Nivel máximo: {getMaxLevel()}</p>
+                        {hint && <p className="bench-hint">{hint}</p>}
                     </section>
-                    <section className="pc-pokemons">
+                }
+                <PokemonCarousel
+                    pokemons={filteredPokemons}
+                    onSelect={handlePokemonClick}
+                    selected={selectedPokemon}
+                    disabled={waitingOrDisabled}
+                    isView={isView}
+                    fullInfo={false}
+                    isCombat={isCombat}
+                    className={"pokemon-container" + (isCombat ? " combat" : "")}
+                />
+            </div>
+        )
+    }
+
+    return (
+        <div className="mis-pokemons view page">
+            <PendingMoves />
+            <section className="panel team-panel">
+                <header className="pokemons--title">
+                    <h1>Mi equipo</h1>
+                    <span className="chip">{misPokemons.length} / 6</span>
+                    <span className="chip">Nivel máximo {getMaxLevel()}</span>
+                </header>
+                <p className="muted team-panel__hint">Toca un pokemon y después otro para cambiarlos de orden: el primero es el que sale a combatir.</p>
+                <PokemonCarousel
+                    pokemons={filteredPokemons}
+                    onSelect={handlePokemonClick}
+                    selected={selectedPokemon}
+                    disabled={waitingOrDisabled}
+                    isView={isView}
+                    fullInfo={true}
+                    isCombat={isCombat}
+                    className="pokemon-container team"
+                >
+                    {getPokemonManagementButtons}
+                </PokemonCarousel>
+            </section>
+
+            <section className="panel pc-pokemons">
+                <header className="pokemons--title">
+                    <h2>PC</h2>
+                    <span className="chip">{pcPokemons.length} / 30</span>
+                </header>
+                {pcPokemons.length === 0
+                    ? <p className="empty-state">El PC está vacío. Guarda aquí los pokemon que no lleves en el equipo.</p>
+                    : <>
+                        <p className="muted team-panel__hint">Toca dos veces un pokemon del PC para pasarlo al equipo, o uno del PC y otro del equipo para intercambiarlos.</p>
                         <PokemonCarousel
                             pokemons={pcPokemons}
                             onSelect={handlePokemonClick}
@@ -175,13 +204,12 @@ const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onComba
                             showHp={false}
                             isCombat={isCombat}
                         />
-                        
-                    </section>
-                    <section className="pokemon-buttons button-footer">
-                        <button onClick={() => onFinish("map")}>Volver</button>
-                    </section>
-                </section>
-            }
+                    </>
+                }
+            </section>
+            <section className="pokemon-buttons button-footer">
+                <button onClick={() => onFinish("map")}>Volver</button>
+            </section>
         </div>
     )
 }

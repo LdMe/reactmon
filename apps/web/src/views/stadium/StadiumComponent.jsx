@@ -75,38 +75,50 @@ const Stadium = ({ onFinish }) => {
         return <PvpCombat key={battle._id} socket={socket} initial={battle} onFinish={() => setBattle(null)} />;
     }
     return (
-        <section className="stadium">
-            <h1>Estadio</h1>
-            <p>En el estadio se lucha con la vida llena y tus pokemon no pierden vida ni se debilitan.</p>
-            <fieldset className="pvp-mode">
-                <legend>Modo de los combates que propongas</legend>
-                {Object.entries(MODES).map(([value, label]) => (
-                    <label key={value}>
-                        <input type="radio" name="pvp-mode" value={value} checked={mode === value} onChange={() => setMode(value)} />
-                        {label}
-                    </label>
-                ))}
-            </fieldset>
-            <h2>Mis pokemons</h2>
-            <section className="pokemons-container">
-                {misPokemons.map((pokemon) => (
-                    <Pokemon
-                        key={pokemon._id}
-                        data={pokemon}
-                        showJustLevel={true}
-                        isCombat={false}
-                    />
-                ))}
+        <section className="page stadium">
+            <section className="panel stadium__intro">
+                <h1>Estadio</h1>
+                <p className="muted">Reta a otros entrenadores conectados. Se lucha con la vida llena y tus pokemon no pierden vida ni se debilitan.</p>
+                <div className="segmented" role="radiogroup" aria-label="Modo de los combates que propongas">
+                    {Object.entries(MODES).map(([value, label]) => (
+                        <label key={value} className={mode === value ? "active" : ""}>
+                            <input type="radio" name="pvp-mode" value={value} checked={mode === value} onChange={() => setMode(value)} />
+                            {label}
+                        </label>
+                    ))}
+                </div>
             </section>
-            <h2>Usuarios</h2>
-            {users.length === 0 && <p>No hay nadie más en el estadio.</p>}
-            {users.map((user) => (
-                <StadiumUserComponent
-                    key={user}
-                    username={user}
-                    onClick={(e) => { e.stopPropagation(); handleChallenge(user); }}
-                />
-            ))}
+
+            <section className="panel">
+                <h2>Entrenadores conectados</h2>
+                {users.length === 0
+                    ? <p className="empty-state">No hay nadie más en el estadio ahora mismo.</p>
+                    : <div className="user-list">
+                        {users.map((user) => (
+                            <StadiumUserComponent
+                                key={user}
+                                username={user}
+                                onClick={(e) => { e.stopPropagation(); handleChallenge(user); }}
+                            />
+                        ))}
+                    </div>
+                }
+            </section>
+
+            <section className="panel">
+                <h2>Mi equipo</h2>
+                <section className="pokemon-container">
+                    {misPokemons.map((pokemon) => (
+                        <Pokemon
+                            key={pokemon._id}
+                            data={pokemon}
+                            showJustLevel={true}
+                            showHp={false}
+                            isCombat={false}
+                        />
+                    ))}
+                </section>
+            </section>
             <section className="pokemon-buttons button-footer">
                 <button onClick={() => onFinish("map")}>Volver</button>
             </section>

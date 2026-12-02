@@ -40,10 +40,12 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
                 isPlayerTurn={!pvp.busy}
                 canExit={true}
                 onRun={handleSurrender}
+                runLabel="Rendirse"
                 onAttack={() => setShowMoves(true)}
                 markMaxLevel={false}
-            />
-            <p className="battle-message">{pvp.message}</p>
+            >
+                <p className="battle-message" aria-live="polite">{pvp.message}</p>
+            </Combat>
             {showMoves && !pvp.busy &&
                 <MoveSelector
                     moves={battle.moves}
@@ -55,7 +57,7 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
             {battle.me.team.length > 1 &&
             <section className="mis-pokemons">
                 <h2>Cambiar de pokemon</h2>
-                <section className="pokemons-container">
+                <section className="pokemon-container combat">
                     {battle.me.team.map((pokemon) => pokemon.index !== battle.me.active.index && (
                         <Pokemon
                             key={pokemon._id}

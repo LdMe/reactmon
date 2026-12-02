@@ -16,6 +16,7 @@ const MoveSelector = ({ moves, disabled, onSelect, onClose }) => {
                     <button
                         key={move.name}
                         className="move"
+                        data-type={move.type}
                         disabled={disabled || move.ppLeft <= 0}
                         onClick={() => onSelect(index)}
                         title={move.damageClass === "status" ? "Movimiento de estado" : `Potencia ${move.power}`}

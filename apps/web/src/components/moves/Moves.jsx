@@ -1,4 +1,5 @@
 import { getName } from "../../utils/utils"
+import Type from "../types/Type"
 
 const Moves = ({ moves }) => {
     const movesPad = [];
@@ -15,8 +16,8 @@ const Moves = ({ moves }) => {
         <table >
             <thead>
                 <tr>
-                    <th>nombre</th>
-                    <th>valor</th>
+                    <th>movimiento</th>
+                    <th>potencia</th>
                     <th>tipo</th>
                 </tr>
             </thead>
@@ -26,7 +27,7 @@ const Moves = ({ moves }) => {
                         <tr key={move.name}>
                             <td>{getName(move, "es")}</td>
                             <td>{move.power}</td>
-                            <td className={move.type.name}>{getName(move.type, "es")}</td>
+                            <td><Type type={move.type} /></td>
                         </tr>
                     )
                 }

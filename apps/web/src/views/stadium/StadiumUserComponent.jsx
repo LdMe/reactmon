@@ -1,4 +1,5 @@
 import Pokemon from "../../components/pokemon/PokemonComponent";
+import { Swords, ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getUserData } from "../../utils/fetchPokemons";
 const StadiumUserComponent = ({ username, onClick }) => {
@@ -15,26 +16,34 @@ const StadiumUserComponent = ({ username, onClick }) => {
         setUser(user);
     }
     if (user === null) {
-        return <div></div>
+        return null;
     }
     return (
-        <section className="user-card" key={user.username} onClick={toggleShowPokemons}>
-            <h2>{user.username}</h2>
-            <img className="pokeball-button" src="/swords.svg" alt="attack" onClick={onClick} />
+        <article className="user-card">
+            <div className="user-card__row">
+                <button className="btn-ghost user-card__name" onClick={toggleShowPokemons} aria-expanded={showPokemons}>
+                    <ChevronDown size={18} aria-hidden="true" className={showPokemons ? "open" : ""} />
+                    {user.username}
+                    <span className="chip">{user.pokemons.length} pokemon</span>
+                </button>
+                <button className="btn-primary" onClick={onClick} aria-label={`Retar a ${user.username}`}>
+                    <Swords size={18} aria-hidden="true" /> Retar
+                </button>
+            </div>
             {showPokemons &&
-                <section className="pokemons-container">
+                <section className="pokemon-container">
                     {user.pokemons.map((pokemon) => (
                         <Pokemon
                             key={pokemon._id}
                             data={pokemon}
                             showJustLevel={true}
+                            showHp={false}
                             isCombat={false}
                         />
                     ))}
-
                 </section>
             }
-        </section>
+        </article>
     );
 }
 

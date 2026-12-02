@@ -1,26 +1,18 @@
-
 .health-bar {
-    height:10px;
     width: 100%;
-    border: 1px solid black;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: rgba(20, 33, 61, 0.12);
+    overflow: hidden;
 }
 
 .health-bar-fill {
-    height:100%;
+    height: 100%;
+    border-radius: inherit;
     background-color: var(--from-color);
 }
 
-.medium-health {
-    background-color: yellow;
-}
-
-.low-health {
-    background-color: red;
-}
-
-/*
-animate the health bar using --from-width 
-*/
+/* Anima de la vida anterior a la nueva (--from-width -> --to-width) */
 .health-bar-fill.animated {
     animation: health-bar-fill var(--duration) ease-out;
     animation-fill-mode: forwards;

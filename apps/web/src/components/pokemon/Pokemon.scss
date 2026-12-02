@@ -1,261 +1,266 @@
+/*
+ * Tarjeta de pokemon y sus contenedores.
+ * Variantes: .hp (con vida, por defecto en combate y equipo), .no-hp (Pokédex, PC, iniciales),
+ * .full-info (detalle con tipos, movimientos y estadísticas), .combat (dentro de un combate).
+ */
 
-
-.selected {
-  background-color: rgb(209, 216, 215) !important;
-}
-
-
-.pokemon-container {
-  display: flex;
-  gap:1rem;
-  width: 100%;
-  //flex-direction: column;
-  overflow-y: auto;
-  &.combat {
-    flex-direction: column;
-    height:40vh;
-    padding: 1rem;
-    padding-bottom: 2rem;
-    gap:0.2rem;
-    box-sizing: border-box;
-    & .pokemon-card {
-      width: 100%;
-    }
-  }
-  &.column{
-    flex-direction: column;
-    height: 40vh;
-  }
-  
-}
-.pokemon-card
-
-.pokemon-card.combat .combat{
-  background-color: #ffffffc1
-}
-.pc-pokemons {
-  padding-bottom: 2rem;
-}
 .pokemon-card {
-  margin: 0.2rem 0;
-  box-sizing: border-box;
-  padding: 0.5rem;
-  border-radius: 5px;
-  text-align: center;
-  transition: transform 0.3s ease-in-out;
-  display: flex;
-  flex-wrap: wrap;
-  vertical-align: middle;
-  justify-content: end;
-  flex-shrink: 0;
-  
-  background-color: #ffffffd5;
-  
-  &.full-info {
-    padding: 1rem;
-  }
-  &.reverse {
-    flex-direction: row-reverse;
-    justify-content: start;
-  }
-  &.combat {
-    width: 100%;
-  }
-  
-  & h3 {
-    margin-bottom: 10px;
-    display: flex;
-    gap: 1rem;
-
-  }
-  & img {
-    max-width: 100%;
-    height: auto;
-    border-radius: 8px;
-
-  }
-  &:hover {
-    transform: scale(0.95);
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3); 
-  }
-  &.no-hp {
-    flex-direction: column;
-    justify-content: space-between;
-    flex-wrap: nowrap;
-    // width: 100%;
-    background-color: #ffffffd5;
-    & .combat-info {
-      // width: 20vw;
-      width: 100%;
-      & h2{
-        width: 100%;
-        text-align: center;
-        padding-top:0;
-        margin: 0;
-      }
-    }
-  }
-  &.combat {
-      padding: 10px;
-      box-sizing: border-box;
-  }
-  &.disabled {
-    filter: grayscale(100%);
-  }
-  @media screen and (max-width: 640px) {
-
-    min-width:35%;
-    &.full-info{
-      width: 80%;
-    }
-    
-  }
-  @media screen and (min-width: 640px) {
-
-    min-width:20%;
-    &.full-info{
-      width: 50%;
-    }
-    
-  }
-  @media screen and (min-width: 1024px) {
-
-    min-width:10%;
-    &.full-info{
-      width: 30%;
-    }
-    
-  }
-}
-
-.disabled {
-  cursor: not-allowed;
-}
-
-.combat-info {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-top:0;
-  width: 50%;
-  & > img {
-    width:5rem;
-    height: auto;
-    margin: auto;
-    border-radius: 8px;
-  }
-  & h2{
-    width: 100%;
-    text-align: center;
-    padding-top:0;
-    margin: 0;
-  }
-  &.image {
-
-  }
-}
-
-
-.combat-info__stats {
-  width: 100%;
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-top:0;
-}
-.pokemon-actions {
-  width:60%;
   position: relative;
-}
-
-.pokemon-actions.full {
-  width:100%;
-}
-.pokemon-actions table {
-  width: 100%;
-
-}
-.pokemon-actions table td {
-  height: 15px;
-}
-.pokemon-stats div{
-  width: 100%;
-  text-align: right;
-  padding-top:0;
-}
-
-
-
-.pokemons--title {
-  background-color: #ffffffd5;
-  width: 100%;
   display: flex;
-  justify-content: space-evenly;
-  gap: 10px;
   align-items: center;
-  padding-top:0;
-  & h2, & p {
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+  min-width: 0;
+
+  &.loaded {
+    opacity: 1;
+  }
+
+  &:hover {
+    box-shadow: var(--shadow);
+  }
+
+  &.disabled {
+    cursor: not-allowed;
+  }
+
+  &.selected {
+    outline: 3px solid var(--yellow);
+    outline-offset: 0;
+    background: #fffbea;
+  }
+}
+
+.pokemon-card__sprite {
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: radial-gradient(circle at 50% 60%, #ffffff 0%, var(--surface-muted) 70%);
+
+  img {
+    max-width: 88%;
+    max-height: 88%;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+}
+
+.pokemon-card__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pokemon-card__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  h3 {
     margin: 0;
-    padding: 2px;
+    font-size: 1rem;
+    text-transform: capitalize;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
   }
 }
 
-.type__name {
-  padding: 2px 5px;
-  border-radius: 5px;
-  margin-left: 2px;
-}
+.level-chip {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--navy);
+  color: var(--text-inverse);
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
 
-.button-footer {
-  position: fixed;
-  bottom: 0;
-  padding:0;
-  left:0;
-  width: 100%;
-  background-color: #f5f5f5;
-  z-index: 100;
-}
-
-
-/* @media screen and (max-width: 640px) {
-  .no-combat .combat-info h2 {
-    font-size: 0.8em;
+  &.max {
+    background: var(--danger);
+    color: var(--text-inverse);
   }
-} */
+}
+
+.pokemon-card__vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pokemon-card__hp {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: right;
+}
 
 .status-badge {
-    display: inline-block;
-    margin-left: 0.4em;
-    padding: 0 0.4em;
-    border-radius: 4px;
-    font-size: 0.7em;
-    vertical-align: middle;
-    color: #fff;
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff;
 
-    &.burn { background-color: #e25822; }
-    &.poison { background-color: #a040a0; }
-    &.paralysis { background-color: #c8a800; }
-    &.sleep { background-color: #7a7a7a; }
-    &.freeze { background-color: #5ab4d6; }
+  &.burn { background-color: #e25822; }
+  &.poison { background-color: #a040a0; }
+  &.paralysis { background-color: #c8a800; }
+  &.sleep { background-color: #7a7a7a; }
+  &.freeze { background-color: #3aa0c8; }
 }
 
 .xp-bar {
-    // dentro de .combat-info (flex): sin esto mide 0 de ancho
-    width: 100%;
-    flex-basis: 100%;
-    height: 4px;
-    margin-top: 2px;
-    background-color: #ddd;
-    border-radius: 2px;
-    overflow: hidden;
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(42, 117, 187, 0.15);
+  overflow: hidden;
 
-    .xp-bar__fill {
-        height: 100%;
-        background-color: #3b82f6;
-        transition: width 0.6s ease;
+  .xp-bar__fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--blue);
+    transition: width 0.6s ease;
+  }
+}
+
+/* --- Sin vida: tarjeta vertical (Pokédex, PC, iniciales) ----------------- */
+.pokemon-card.no-hp {
+  flex-direction: column;
+  text-align: center;
+  gap: var(--space-2);
+
+  .pokemon-card__sprite {
+    width: 100%;
+    height: 110px;
+  }
+
+  .pokemon-card__title {
+    justify-content: center;
+  }
+
+  .level-chip {
+    margin-left: 0;
+  }
+}
+
+/* --- Detalle completo ------------------------------------------------------ */
+.pokemon-card.full-info {
+  flex-direction: column;
+  align-items: stretch;
+  cursor: default;
+
+  .pokemon-card__sprite {
+    width: 100%;
+    height: 120px;
+  }
+}
+
+/* Los sprites de PokeAPI son pequeños: en cajas grandes se amplían sin suavizar */
+.pokemon-card.no-hp .pokemon-card__sprite img,
+.pokemon-card.full-info .pokemon-card__sprite img {
+  width: auto;
+  height: 80%;
+  max-width: 90%;
+}
+
+.pokemon-card__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: 0.9rem;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 4px 6px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+
+  td:first-child {
+    text-transform: capitalize;
+  }
+}
+
+/* Botones dentro de la tarjeta (Guardar en el PC, Soltar...) */
+.pokemon-card .pokemon-buttons {
+  width: 100%;
+
+  button {
+    min-height: 38px;
+    font-size: 0.85rem;
+    padding: 6px 10px;
+  }
+}
+
+/* --- Contenedores ----------------------------------------------------------- */
+.pokemon-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+
+  /* Equipo y PC en "Mis pokemons": tarjetas completas más anchas */
+  &.team {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+
+  /* Banquillo en combate: fila desplazable de tarjetas compactas */
+  &.combat {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-2);
+
+    .pokemon-card {
+      flex: 0 0 auto;
+      width: 210px;
+      scroll-snap-align: start;
+      padding: var(--space-2);
     }
+
+    .pokemon-card__sprite {
+      width: 48px;
+      height: 48px;
+    }
+  }
+
+  &.column {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pc-pokemons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }

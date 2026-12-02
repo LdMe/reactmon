@@ -1,14 +1,61 @@
-
-.gym,.gyms {
-    background-color: #ffffffc1;
-    overflow-y: auto;
-    padding-bottom: 5rem;
+.gyms-page {
+  max-width: 560px;
 }
 
-.gym-instance{
-    cursor: pointer;
+.gym-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+
+  h1 {
+    margin: 0;
+  }
+
+  > p {
+    margin: 0;
+    max-width: 420px;
+  }
+
+  .types {
+    justify-content: center;
+  }
 }
 
-.gym-instance:hover{
-    background-color: #ffffff;
+.gym-card__icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #3b82d6, #1e5aa0);
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+
+.gym-card__label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+
+.gym-card__facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.gym-card__enter {
+  min-width: 240px;
+}
+
+/* Vista de administración de gimnasios */
+.gym,
+.gym-instance {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: var(--space-3);
 }

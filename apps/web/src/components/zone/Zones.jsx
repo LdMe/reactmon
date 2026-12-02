@@ -3,6 +3,7 @@ import { getZones, setZone } from '../../utils/fetchPokemons';
 import pokemonContext from '../../context/pokemonContext';
 import loggedInContext from '../../context/loggedInContext';
 import ZoneCard from './ZoneCard';
+import './Zone.scss';
 const Zones = ({ onFinish }) => {
     const [zones, setZones] = useState([]);
     const {getMaxLevel} = useContext(pokemonContext);
@@ -28,7 +29,11 @@ const Zones = ({ onFinish }) => {
     }
     
     return (
-        <section className="zones">
+        <section className="page zones">
+            <header className="panel zones__head">
+                <h1>Zonas</h1>
+                <p className="muted">Cada zona tiene sus propios pokemon salvajes y su gimnasio. Para entrar en una zona necesitas haber llegado a su nivel.</p>
+            </header>
             <section className="zone-list">
                 {zones.map((zone) => (
                     <ZoneCard key={zone.name} zone={zone} onClick={handleSelect} />
@@ -37,7 +42,6 @@ const Zones = ({ onFinish }) => {
             <section className="pokemon-buttons button-footer">
                 <button onClick={() => onFinish("map")}>Volver</button>
             </section>
-
         </section>
     )
 }

@@ -1,57 +1,80 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { Coins, Minus, Plus, ShoppingCart } from "lucide-react";
 import { getShop, buyItem, getBag } from "../../utils/api/game";
+import loggedInContext from "../../context/loggedInContext";
+import ItemIcon from "./ItemIcon";
 import "./Game.css";
 
 /** Tienda: comprar objetos con el dinero ganado en combate. */
 const Shop = ({ onFinish }) => {
+    const { refreshUserData } = useContext(loggedInContext);
     const [catalog, setCatalog] = useState([]);
     const [bag, setBag] = useState(null);
     const [quantities, setQuantities] = useState({});
-    const [message, setMessage] = useState("");
+    const [message, setMessage] = useState(null);
 
     useEffect(() => {
         getShop().then((data) => !data.error && setCatalog(data));
         getBag().then((data) => !data.error && setBag(data));
     }, []);
 
+    const quantityOf = (key) => quantities[key] || 1;
+    const setQuantity = (key, value) => setQuantities({ ...quantities, [key]: Math.max(1, Math.min(99, value)) });
+
     const handleBuy = async (item) => {
-        const quantity = Number(quantities[item.key] || 1);
+        const quantity = quantityOf(item.key);
         const data = await buyItem(item.key, quantity);
         if (data.error) {
-            setMessage(data.error);
+            setMessage({ type: "error", text: data.error });
             return;
         }
         setBag(data);
-        setMessage(`Has comprado ${quantity} × ${item.name}.`);
+        setMessage({ type: "ok", text: `Has comprado ${quantity} × ${item.name}.` });
+        refreshUserData();
     };
 
     return (
-        <section className="game-panel">
-            <h1>Tienda</h1>
-            {bag && <p className="money">Dinero: {bag.money} monedas</p>}
-            <p className="game-message">{message}</p>
-            <ul className="item-list">
-                {catalog.map((item) => (
-                    <li key={item.key}>
-                        <div className="item-info">
-                            <strong>{item.name}</strong> — {item.price} monedas
-                            <small>{item.description} Tienes: {bag?.items?.[item.key] || 0}</small>
-                        </div>
-                        <input
-                            type="number" min={1} max={99}
-                            value={quantities[item.key] || 1}
-                            onChange={(e) => setQuantities({ ...quantities, [item.key]: e.target.value })}
-                        />
-                        <button
-                            onClick={() => handleBuy(item)}
-                            disabled={!bag || bag.money < item.price * Number(quantities[item.key] || 1)}
-                        >
-                            Comprar
-                        </button>
-                    </li>
-                ))}
+        <section className="page game-page">
+            <header className="panel game-head">
+                <div>
+                    <h1>Tienda</h1>
+                    <p className="muted">Pociones, balls y objetos evolutivos.</p>
+                </div>
+                {bag && <span className="money-badge"><Coins size={18} aria-hidden="true" /> {bag.money}</span>}
+            </header>
+            {message && <p className={"toast " + message.type} role="status">{message.text}</p>}
+            <ul className="item-grid">
+                {catalog.map((item) => {
+                    const total = item.price * quantityOf(item.key);
+                    const affordable = bag && bag.money >= total;
+                    return (
+                        <li key={item.key} className="item-card">
+                            <div className="item-card__head">
+                                <span className={"item-icon kind-" + item.kind}><ItemIcon kind={item.kind} /></span>
+                                <div>
+                                    <strong>{item.name}</strong>
+                                    <small className="muted">Tienes {bag?.items?.[item.key] || 0}</small>
+                                </div>
+                                <span className="price"><Coins size={14} aria-hidden="true" /> {item.price}</span>
+                            </div>
+                            <p className="item-card__desc">{item.description}</p>
+                            <div className="item-card__buy">
+                                <div className="stepper">
+                                    <button className="btn-ghost" onClick={() => setQuantity(item.key, quantityOf(item.key) - 1)} aria-label="Menos"><Minus size={16} /></button>
+                                    <input type="number" min={1} max={99} value={quantityOf(item.key)}
+                                        onChange={(e) => setQuantity(item.key, Number(e.target.value) || 1)} aria-label={`Cantidad de ${item.name}`} />
+                                    <button className="btn-ghost" onClick={() => setQuantity(item.key, quantityOf(item.key) + 1)} aria-label="Más"><Plus size={16} /></button>
+                                </div>
+                                <button className="btn-primary" onClick={() => handleBuy(item)} disabled={!affordable}>
+                                    <ShoppingCart size={16} aria-hidden="true" /> {total}
+                                </button>
+                            </div>
+                        </li>
+                    );
+                })}
             </ul>
             <section className="pokemon-buttons button-footer">
+                <button onClick={() => onFinish("bag")}>Mochila</button>
                 <button onClick={() => onFinish("map")}>Volver</button>
             </section>
         </section>

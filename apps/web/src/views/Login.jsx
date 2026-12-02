@@ -81,26 +81,43 @@ const Login = ({ onFinish }) => {
             alert(e.message || "Error al conectar con el servidor");
         }
     }
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        isRegister ? handleRegister() : handleLogin();
+    };
     return (
-        <section className="login">
-            <h2>{isRegister ? "Registro" : "Login"}</h2>
-            <form className="login-form">
-                <label htmlFor="username">Nombre de usuario</label>
-                <input type="text" id="username" value={username} onChange={(e) => setUsername(e.target.value)} />
-                <label htmlFor="password">Contraseña</label>
-                <input type="password" id="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <section className="page login-page">
+            <form className="panel login-card" onSubmit={handleSubmit}>
+                <img className="login-card__logo" src="/reactmon.png" alt="Reactmon" />
+                <h1>{isRegister ? "Crea tu cuenta" : "Bienvenido, entrenador"}</h1>
+                <p className="muted">{isRegister ? "Elige un nombre y una contraseña de al menos 8 caracteres." : "Entra para seguir tu aventura."}</p>
+
+                <div className="field">
+                    <label htmlFor="username">Nombre de usuario</label>
+                    <input type="text" id="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+                </div>
+                <div className="field">
+                    <label htmlFor="password">Contraseña</label>
+                    <input type="password" id="password" autoComplete={isRegister ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
+                </div>
                 {isRegister &&
                     <>
-                        <label htmlFor="passwordConfirm">Confirmar Contraseña</label>
-                        <input type="password" id="passwordConfirm" value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} />
-                        <label htmlFor="ironMan" title="Si tus pokemons se debilitan, empiezas de 0">Iron Man</label>
-                        <input type="checkbox" id="ironMan" checked={ironMan} onChange={(e) => setIronMan(e.target.checked)} />
+                        <div className="field">
+                            <label htmlFor="passwordConfirm">Confirmar contraseña</label>
+                            <input type="password" id="passwordConfirm" autoComplete="new-password" value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} />
+                        </div>
+                        <label className="check" htmlFor="ironMan" title="Si tus pokemons se debilitan, empiezas de 0">
+                            <input type="checkbox" id="ironMan" checked={ironMan} onChange={(e) => setIronMan(e.target.checked)} />
+                            <span>
+                                Modo Iron Man
+                                <small className="muted">Si todo tu equipo se debilita, empiezas de cero.</small>
+                            </span>
+                        </label>
                     </>
                 }
-                <button type="button" onClick={isRegister ? handleRegister : handleLogin}>{isRegister ? "Registrarse" : "Login"}</button>
+                <button type="submit" className="btn-primary">{isRegister ? "Registrarse" : "Entrar"}</button>
                 <button type="button" onClick={() => setIsRegister(!isRegister)}>{isRegister ? "Ya tengo cuenta" : "Crear cuenta"}</button>
-                <button type="button" onClick={() => onFinish("map")}>Volver</button>
-
+                <button type="button" className="btn-ghost" onClick={() => onFinish("map")}>Volver</button>
             </form>
         </section>
     )

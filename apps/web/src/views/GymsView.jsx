@@ -1,4 +1,5 @@
 import Gyms from "../components/gym/Gyms";
+import "../components/gym/Gym.css";
 import GymCombat from "../components/gym/GymCombat";
 import { useEffect, useState } from "react";
 import { getCurrentBattle } from "../utils/api/battle";
@@ -23,12 +24,12 @@ const GymsView = ({onFinish}) => {
         return <GymCombat gym={selectedGym} onFinish={onFinish} />
     }
     return (
-        <>
+        <section className="page gyms-page">
             <Gyms onSelect={onSelect} />
             <section className="pokemon-buttons button-footer">
                 <button onClick={() => onFinish("map")}>Volver</button>
             </section>
-        </>
+        </section>
     )
 }
 

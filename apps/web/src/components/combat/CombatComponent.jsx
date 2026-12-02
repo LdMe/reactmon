@@ -1,55 +1,54 @@
-
+import { Swords, Footprints, Flag } from "lucide-react";
 import Pokemon from '../pokemon/PokemonComponent';
 import './Combat.css';
-/** markMaxLevel: marcar en rojo los niveles en el máximo del jugador (no tiene sentido en PvP, que es a nivel 50). */
-const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true }) => {
-    /* const style = {
-        backgroundImage: "url(/forest.jpg)"
-    } */
+
+/**
+ * Arena de combate (rival arriba a la derecha, jugador abajo a la izquierda) y barra de acciones.
+ * buttons: acciones extra [{ name, onClick, icon, tone }] (capturar, objetos...).
+ * runLabel: texto del botón de salir ("Huir" o "Rendirse" en PvP).
+ * children: se muestra entre la arena y las acciones (el cuadro de mensajes).
+ * markMaxLevel: marcar en rojo los niveles en el máximo del jugador (no tiene sentido en PvP, que es a nivel 50).
+ */
+const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", children }) => {
     const handleAttack = () => {
         if (!isPlayerTurn) {
             return;
         }
         onAttack();
     }
+    const RunIcon = runLabel === "Huir" ? Footprints : Flag;
     return (
-        <section className="combat" >
-            <Pokemon data={enemyPokemon} isEnemy={true} isCombat={true} showPokeball={true} markMaxLevel={markMaxLevel}/>
-            <Pokemon data={playerPokemon} isFront={false} isCombat={true} markMaxLevel={markMaxLevel}/>
-            <section className="button-footer">
-                <section className={"action-buttons" + (!canExit && buttons.length === 0 ? " center" : "")}>
-                    {canExit && <img onClick={() => isPlayerTurn && onRun?.()} className={"pokeball-button " + (isPlayerTurn ? "yellow" : "disabled")} src="/running.png" alt="run" />}
-                    <img onClick={handleAttack} className={"pokeball-button " + (isPlayerTurn ? "" : "disabled")} src="/swords.svg" alt="attack" />
-                    <>
-                        {buttons.map((button) => {
-                            return <img className={"pokeball-button"+(isPlayerTurn ? "" : " disabled")} key={button.name} onClick={() => isPlayerTurn && button.onClick(playerPokemon, enemyPokemon)} src={button.image} alt={button.name} />
-                        })}
-                    </>
-                </section>
-                {/* {isPlayerTurn ?
-                    <section className={"action-buttons" + (!canExit && buttons.length === 0 ? " center" : "")}>
-                        {canExit && <img onClick={() => onFinish("map")} className="pokeball-button yellow" src="/running.png" alt="run" />}
-                        <img onClick={handleAttack} className="pokeball-button" src="/swords.svg" alt="attack" />
-                        <>
-                            {buttons.map((button) => {
-                                return <img className="pokeball-button" key={button.name} onClick={() => button.onClick(playerPokemon, enemyPokemon)} src={button.image} alt={button.name} />
-                            })}
-                        </>
-                    </section>
-                    :
-                    <section className={"action-buttons" + (!canExit && buttons.length === 0 ? " center" : "")}>
-                        {canExit && <img className="pokeball-button disabled" src="/running.png" alt="run" />}
-                        <img className="pokeball-button disabled" src="/swords.svg" alt="attack" />
-
-                        <>
-                            {buttons.map((button) => {
-                                return <img className="pokeball-button disabled" key={button.name} onClick={() => button.onClick(playerPokemon, enemyPokemon)} src={button.image} alt={button.name} />
-                            })}
-                        </>
-                    </section>
-                } */}
+        <>
+            <section className="battle-arena">
+                <div className="battle-side enemy">
+                    <Pokemon data={enemyPokemon} isEnemy={true} isCombat={true} showPokeball={true} markMaxLevel={markMaxLevel} />
+                </div>
+                <div className="battle-side player">
+                    <Pokemon data={playerPokemon} isFront={false} isCombat={true} markMaxLevel={markMaxLevel} />
+                </div>
             </section>
-        </section>
+            {children}
+            <nav className={"battle-actions" + (isPlayerTurn ? "" : " waiting")} aria-label="Acciones de combate">
+                <button className="battle-action fight" onClick={handleAttack} disabled={!isPlayerTurn} aria-label="attack">
+                    <Swords size={22} aria-hidden="true" /> <span>Luchar</span>
+                </button>
+                {buttons.map((button) => {
+                    const Icon = button.icon;
+                    return (
+                        <button key={button.name} className={"battle-action " + (button.tone || "")} disabled={!isPlayerTurn}
+                            onClick={() => isPlayerTurn && button.onClick(playerPokemon, enemyPokemon)} aria-label={button.name}>
+                            {Icon ? <Icon size={22} aria-hidden="true" /> : <img src={button.image} alt="" />}
+                            <span>{button.name}</span>
+                        </button>
+                    );
+                })}
+                {canExit &&
+                    <button className="battle-action run" onClick={() => isPlayerTurn && onRun?.()} disabled={!isPlayerTurn} aria-label={runLabel === "Huir" ? "run" : runLabel}>
+                        <RunIcon size={22} aria-hidden="true" /> <span>{runLabel}</span>
+                    </button>
+                }
+            </nav>
+        </>
     )
 }
 

@@ -1,42 +1,64 @@
+/* Selector de movimientos y de objetos en combate */
 .move-selector {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.5em;
-    width: 100%;
-    max-width: 600px;
-    margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .move-selector .move {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.2em;
-    padding: 0.5em;
-    border-radius: 8px;
-    border: 2px solid #333;
-    background-color: #fffffff0;
-    cursor: pointer;
-    text-transform: capitalize;
-}
+  --type: #a8a878;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 72px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--type);
+  background: var(--surface-solid);
+  text-align: left;
+  text-transform: capitalize;
 
-.move-selector .move:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+  strong {
+    font-size: 0.98rem;
+  }
+
+  small {
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: none;
+  }
 }
 
 .move-selector .move.back {
-    grid-column: 1 / -1;
-    text-transform: none;
+  grid-column: 1 / -1;
+  min-height: 44px;
+  align-items: center;
+  border-left-width: 1px;
+  background: var(--surface-muted);
+  text-transform: none;
 }
 
-.battle-message {
-    min-height: 2.5em;
-    margin: 0.5em auto;
-    padding: 0.5em 1em;
-    max-width: 600px;
-    border: 3px solid #333;
-    border-radius: 8px;
-    background-color: #fffffff0;
-    font-weight: bold;
-}
+/* Color de cada tipo en el borde del movimiento */
+.move[data-type="normal"] { --type: #a8a878; }
+.move[data-type="fire"] { --type: #f08030; }
+.move[data-type="water"] { --type: #6890f0; }
+.move[data-type="grass"] { --type: #78c850; }
+.move[data-type="electric"] { --type: #f8d030; }
+.move[data-type="ice"] { --type: #98d8d8; }
+.move[data-type="fighting"] { --type: #c03028; }
+.move[data-type="poison"] { --type: #a040a0; }
+.move[data-type="ground"] { --type: #e0c068; }
+.move[data-type="flying"] { --type: #a890f0; }
+.move[data-type="psychic"] { --type: #f85888; }
+.move[data-type="bug"] { --type: #a8b820; }
+.move[data-type="rock"] { --type: #b8a038; }
+.move[data-type="ghost"] { --type: #705898; }
+.move[data-type="dragon"] { --type: #7038f8; }
+.move[data-type="dark"] { --type: #705848; }
+.move[data-type="steel"] { --type: #b8b8d0; }
+.move[data-type="fairy"] { --type: #ee99ac; }

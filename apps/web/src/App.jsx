@@ -8,6 +8,21 @@ import { healPokemons, swapPokemons, removePokemon, getPokemons, getUserData } f
 
 import socket from './utils/socket';
 import { getCurrentBattle } from './utils/api/battle';
+import AppHeader from './components/layout/AppHeader';
+
+/** Fondo de cada pantalla: algunas tienen el suyo; el resto, el de la zona actual. */
+const SCREEN_BACKGROUNDS = {
+  login: "/forest3.jpg",
+  logout: "/forest3.jpg",
+  heal: "/heal.jpg",
+  stadium: "/stadium2.jpg",
+  choose: "/lab.jpg",
+};
+const getBackground = (state, zone) => {
+  if (SCREEN_BACKGROUNDS[state]) return SCREEN_BACKGROUNDS[state];
+  if (zone) return `/${zone.toLowerCase().replace(/\s/g, "-")}.png`;
+  return "/forest2.jpg";
+};
 import SocketContext from './context/socketContext';
 
 function App() {
@@ -190,16 +205,15 @@ function App() {
 
   const GameStateComponent = gameStates[currentGameState].component;
   return (
-    <div className={`App ${currentGameState} ${user?.zone?.toLowerCase().replace(/\s/g, "-")}`} >
+    <div className={`App screen-${currentGameState}`} style={{ "--app-bg": `url("${getBackground(currentGameState, user?.zone)}")` }}>
       <loggedInContext.Provider value={loggedInContextValue}>
         <SocketContext.Provider value={socket}>
           <PokemonContext.Provider value={pokemonContextValue}>
             <div ref={scrollRef} />
-            <div className='title'>
-              <img className="title-image" src='/reactmon.png' alt="titulo" />
-            </div>
-            {/* <p className="error">{error}</p> */}
-            <GameStateComponent onFinish={handleStateChange} />
+            <AppHeader user={user} isLogged={isLogged} onHome={() => handleStateChange("map")} />
+            <main className="app-main">
+              <GameStateComponent onFinish={handleStateChange} />
+            </main>
           </ PokemonContext.Provider>
         </SocketContext.Provider>
       </loggedInContext.Provider>

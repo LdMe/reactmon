@@ -38,39 +38,38 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
         }
         return <img className={"pokeball-button disabled small"} src="/pokeball.svg" alt="no capturado" title='no capturado' />
     }
+    const atMax = markMaxLevel && !isEnemy && data.level >= getMaxLevel();
+    const status = data.status && STATUS_NAMES[data.status];
     return (
-        <article className={className + (loaded ? "" : " hidden")} onClick={onClick} >
-            <section className="combat-info">
-                <h3>
-                    {data.name} {showPokeball && getPokeball(data)}
-                    {data.status && STATUS_NAMES[data.status] &&
-                        <span className={"status-badge " + data.status} title={STATUS_NAMES[data.status].label}>{STATUS_NAMES[data.status].short}</span>}
-                </h3>
-                
+        <article className={className + (loaded ? " loaded" : "")} onClick={onClick}>
+            <div className="pokemon-card__sprite">
+                <img src={image} alt={`imagen de ${data.name}`} onLoad={() => setLoaded(true)} />
+            </div>
+            <div className="pokemon-card__body">
+                <div className="pokemon-card__title">
+                    <h3>{data.name}</h3>
+                    {showPokeball && getPokeball(data)}
+                    {status && <span className={"status-badge " + data.status} title={status.label}>{status.short}</span>}
+                    {(showHp || showJustLevel) && data.level &&
+                        <span className={"level-chip" + (atMax ? " max" : "")} title={atMax ? "En tu nivel máximo" : undefined}>Nv. {data.level}</span>}
+                </div>
                 {showHp &&
-                    <>
-                        <div className="combat-info__stats">
-                            {!isEnemy && <p>hp: {data.hp}</p>}
-                            <p>nivel: <span className={ markMaxLevel && data.level >= getMaxLevel() ? "max" : ""}>{data.level}</span></p>
-                        </div>
+                    <div className="pokemon-card__vitals">
                         <HealthBar key={data._id} maxHp={data.maxHp} hp={data.hp} />
+                        {!isEnemy && <span className="pokemon-card__hp">{data.hp}/{data.maxHp} PS</span>}
                         {!isEnemy && data.xpNext > 0 &&
                             <div className="xp-bar" title={`Experiencia: ${data.xp || 0} / ${data.xpNext}`}>
                                 <div className="xp-bar__fill" style={{ width: `${Math.min(100, 100 * (data.xp || 0) / data.xpNext)}%` }} />
                             </div>
                         }
-                    </>
+                    </div>
                 }
-                {showJustLevel && <p>nivel: <span className={!isEnemy && (data.level >= getMaxLevel() ? "max" : "")}>{data.level}</span></p>}
-            </section>
-            <section className="combat-info image">
-                <img src={image} alt={`imagen de ${data.name}`} onLoad={() => setLoaded(true)} />
-            </section>
+            </div>
             {fullInfo &&
-                <section className="pokemon-actions full">
-                   {data.types.length && <Types types={handleTypes(data.types)} /> }
-                    {data.activeMoves.length && <Moves moves={data.activeMoves} />}
-                    <Stats stats={data.stats} />
+                <section className="pokemon-card__details">
+                    {data.types?.length > 0 && <Types types={handleTypes(data.types)} />}
+                    {data.activeMoves?.length > 0 && <Moves moves={data.activeMoves} />}
+                    {data.stats && <Stats stats={data.stats} />}
                 </section>
             }
             {children}

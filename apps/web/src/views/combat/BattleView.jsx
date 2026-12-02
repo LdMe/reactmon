@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import { Backpack } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import useBattle from "../../hooks/useBattle";
@@ -39,7 +40,7 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
     if (battle.error) {
         return (
             <section className="loading-section">
-                <p className="battle-message">{battle.error}</p>
+                <p className="panel">{battle.error}</p>
                 <section className="pokemon-buttons button-footer">
                     <button onClick={() => onFinish("map")}>Volver al mapa</button>
                 </section>
@@ -55,9 +56,10 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
     }
 
     const state = battle.battle;
-    const buttons = kind === "wild"
-        ? [{ name: "Capturar", onClick: () => setPanel("balls"), image: "/pokeball.svg" }]
-        : [];
+    const buttons = [
+        { name: "Objetos", onClick: () => setPanel("items"), icon: Backpack, tone: "items" },
+        ...(kind === "wild" ? [{ name: "Capturar", onClick: () => setPanel("balls"), image: "/pokeball.svg", tone: "capture" }] : []),
+    ];
     const closeAnd = (fn) => (...args) => { setPanel(null); fn(...args); };
 
     return (
@@ -78,13 +80,9 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                 onRun={battle.run}
                 onAttack={() => setPanel("moves")}
                 buttons={buttons}
-            />
-            <p className="battle-message">{battle.message}</p>
-            {!battle.busy && panel === null &&
-                <section className="pokemon-buttons">
-                    <button onClick={() => setPanel("items")}>Objetos</button>
-                </section>
-            }
+            >
+                <p className="battle-message" aria-live="polite">{battle.message}</p>
+            </Combat>
             {panel === "moves" && !battle.busy &&
                 <MoveSelector
                     moves={state.moves}
@@ -105,6 +103,7 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                 />
             }
             <MisPokemons
+                hint="Toca dos veces un pokemon para sacarlo (gasta el turno)." 
                 onFinish={() => { }}
                 isView={false}
                 isCombat={true}

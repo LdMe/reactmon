@@ -1,52 +1,114 @@
-
-
-.stadium .pokemons-container .pokemon-card {
-    flex-basis:50%;
-    flex-shrink: 0;
+.stadium {
+  max-width: 860px;
 }
-.combat .display-buttons.center, .combat .action-buttons.center {
+
+.stadium__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  h1,
+  p {
+    margin: 0;
+  }
+}
+
+/* Control segmentado (modo de los combates) */
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+
+  label {
+    display: flex;
+    align-items: center;
     justify-content: center;
+    min-height: 40px;
+    border-radius: var(--radius-sm);
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  label.active {
+    background: var(--surface-solid);
+    box-shadow: var(--shadow-sm);
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.user-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .user-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin: 10px;
-    background-color: #ffffffd5;
-    padding: 10px;
-    border-radius: 10px;
-    cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
 }
 
-.user-card:hover {
-    background-color: rgb(222, 233, 238, 0.5);
+.user-card__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+
+  .btn-primary {
+    flex-shrink: 0;
+  }
 }
 
-.player-container > h2 {
-    background-color: #ffffffd5;
-    margin: auto;
-    justify-content: center;
-    text-align: center;
+.user-card__name {
+  min-height: 0;
+  padding: 4px;
+  font-size: 1rem;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  .chip {
+    display: none;
+  }
+
+  @media (min-width: 480px) {
+    .chip {
+      display: inline-flex;
+    }
+  }
+
+  svg {
+    transition: transform 0.15s ease;
+  }
+
+  svg.open {
+    transform: rotate(180deg);
+  }
+
+  &:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+  }
 }
 
-.pvp-mode {
-    display: flex;
-    gap: 1em;
-    justify-content: center;
-    flex-wrap: wrap;
-    border: none;
+.stadium .pokemon-container {
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
 }
 
-.pvp-mode label {
-    display: flex;
-    gap: 0.3em;
-    align-items: center;
-    cursor: pointer;
-}
-
-section.stadium {
-    background-color: #ffffffd5;
-    height: 100%;
-    padding: 10px;
+.stadium .pokemon-card.no-hp .pokemon-card__sprite {
+  height: 80px;
 }

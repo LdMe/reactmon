@@ -55,27 +55,30 @@ const ChoosePokemon = ({ onFinish }) => {
 
 
     return (
-        <section className="choose-pokemon">
-            <div>
-                <h2>Elige tu pokemon</h2>
-                <img src="/oak.png" alt="profesor oak" />
-
+        <section className="page choose-pokemon">
+            <div className="panel choose-pokemon__intro">
+                <img className="choose-pokemon__oak" src="/oak.png" alt="Profesor Oak" />
+                <div className="speech-bubble">
+                    <h1>¡Bienvenido al mundo pokemon!</h1>
+                    <p>Antes de salir a la hierba alta necesitas un compañero. Elige uno de estos tres: te acompañará en toda tu aventura.</p>
+                </div>
             </div>
-            <div>
-            <section className="pokemon-container">
-                <PokemonCarousel
-                    pokemons={pokemonList}
-                    onSelect={handleSelectPokemon}
-                    selected={selectedPokemon}
-                    disabled={false}
-                    isView={false}
-                    fullInfo={false}
-                    isCombat={false}
-                    showHp={false}
-                    className="pokemon-container column"
-                    pokemonClassName="full-size"
-                />
-            </section>
+            <div className="panel">
+                {pokemonList.length === 0
+                    ? <div className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></div>
+                    : <PokemonCarousel
+                        pokemons={pokemonList}
+                        onSelect={handleSelectPokemon}
+                        selected={selectedPokemon}
+                        disabled={false}
+                        isView={false}
+                        fullInfo={false}
+                        isCombat={false}
+                        showHp={false}
+                        className="pokemon-container starters"
+                        pokemonClassName="starter-card"
+                    />
+                }
             </div>
         </section>
     )

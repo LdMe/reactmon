@@ -1,5 +1,6 @@
 import { useContext, useEffect } from "react";
 import loggedInContext from "../context/loggedInContext";
+import { LogOut } from "lucide-react";
 
 const Logout = ({onFinish,auto=true}) => {
     const { logout } = useContext(loggedInContext);
@@ -21,7 +22,7 @@ const Logout = ({onFinish,auto=true}) => {
     };
     return (
         <>
-        {!auto && <button onClick={handleLogout}>Logout</button>}
+        {!auto && <button onClick={handleLogout}><LogOut size={18} aria-hidden="true" /> Cerrar sesión</button>}
         </>
     );
 }

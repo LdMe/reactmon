@@ -5,6 +5,7 @@ import pokemonContext from '../../context/pokemonContext';
 import PokemonCarousel from '../pokemon/carousel/PokemonCarousel';
 import TypeSelector from '../types/TypeSelector';
 import Pokemon from '../pokemon/PokemonComponent';
+import Modal from '../modal/Modal';
 
 import "./Pokedex.scss";
 const Pokedex = ({ onFinish }) => {
@@ -13,7 +14,7 @@ const Pokedex = ({ onFinish }) => {
     const [selectedPokemon, setSelectedPokemon] = useState(null);
     const [filterTypes, setFilterTypes] = useState([]);
     const [loaded, setLoaded] = useState(false);
-    const { seenPokemons } = useContext(pokemonContext);
+    const { seenPokemons, capturedPokemons } = useContext(pokemonContext);
     useEffect(() => {
         getPokemons();
     }, []);
@@ -41,30 +42,41 @@ const Pokedex = ({ onFinish }) => {
         return filterTypes.some((type) => typeNames.includes(type.name));
     })
     return (
-        <div className="pokedex">
-
-            <TypeSelector onChange={handleChangeFilterTypes} selectedTypes={filterTypes} />
-            {
-                loaded
-                    ? <PokemonCarousel
-                        pokemons={filteredPokemons}
-                        showHp={false}
-                        onSelect={setSelectedPokemon}
-                        showPokeball={true}
-                    />
-                    : <h1>Cargando pokemons...</h1>
-            }
+        <div className="page pokedex">
+            <section className="panel pokedex__head">
+                <header className="pokedex__title">
+                    <h1>Pokédex</h1>
+                    <span className="chip" title="Pokemon vistos">Vistos {seenPokemons?.length ?? 0}</span>
+                    <span className="chip" title="Pokemon capturados">Capturados {capturedPokemons?.length ?? 0}</span>
+                </header>
+                <TypeSelector onChange={handleChangeFilterTypes} selectedTypes={filterTypes} />
+            </section>
+            <section className="panel">
+                {!loaded
+                    ? <div className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></div>
+                    : filteredPokemons.length === 0
+                        ? <p className="empty-state">Ningún pokemon visto de esos tipos.</p>
+                        : <PokemonCarousel
+                            pokemons={filteredPokemons}
+                            showHp={false}
+                            onSelect={setSelectedPokemon}
+                            showPokeball={true}
+                        />
+                }
+            </section>
             {selectedPokemon &&
-                <Pokemon
-                    data={selectedPokemon}
-                    onFinish={onFinish}
-                    isView={true}
-                    isCombat={true}
-                    fullInfo={true}
-                    showHp={false}
-                    showPokeball={true}
-                    defaultClassName='full-size'
-                />
+                <Modal onClose={() => setSelectedPokemon(null)}>
+                    <Pokemon
+                        data={selectedPokemon}
+                        onFinish={onFinish}
+                        isView={true}
+                        isCombat={false}
+                        fullInfo={true}
+                        showHp={false}
+                        showPokeball={true}
+                        defaultClassName="pokedex-detail"
+                    />
+                </Modal>
             }
             <section className="pokemon-buttons button-footer">
                 <button onClick={() => onFinish("map")}>Volver</button>

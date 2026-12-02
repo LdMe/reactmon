@@ -2,19 +2,18 @@ import { useState, useEffect } from 'react'
 import { getTypes } from '../../utils/fetchPokemons'
 import Type from './Type';
 
+/** Filtro por tipos: los seleccionados se resaltan; sin ninguno se muestran todos. */
 const TypeSelector = ({ onChange, selectedTypes = [] }) => {
     const [types, setTypes] = useState([]);
     useEffect(() => {
         getTypes().then((types) => {
-
-            setTypes(types);
+            if (Array.isArray(types)) setTypes(types);
         })
     }, []);
-    const unselectedTypes = types.filter((type) => !selectedTypes.includes(type));
+    const isSelected = (type) => selectedTypes.some((t) => t.name === type.name);
     const handleSelectType = (type) => {
-        if (selectedTypes.includes(type)) {
-            const newSelectedTypes = selectedTypes.filter((t) => t !== type);
-            onChange(newSelectedTypes);
+        if (isSelected(type)) {
+            onChange(selectedTypes.filter((t) => t.name !== type.name));
         }
         else {
             onChange([...selectedTypes, type]);
@@ -22,22 +21,17 @@ const TypeSelector = ({ onChange, selectedTypes = [] }) => {
     }
     return (
         <div className="type-selector">
-            <h3>Tipos</h3>
-            <p>Seleccionados:</p>
-            <div className="types-list">
-                {selectedTypes.map((type) => (
-                    <span key={type.name} onClick={() => handleSelectType(type)}>
-                        <Type type={type} />
-                    </span>
-                ))}
+            <div className="type-selector__head">
+                <span className="muted">Filtrar por tipo</span>
+                {selectedTypes.length > 0 &&
+                    <button className="btn-ghost type-selector__clear" onClick={() => onChange([])}>Quitar filtros</button>}
             </div>
-
-            <p>No seleccionados:</p>
-            <div className="types-list">
-                {unselectedTypes.map((type) => (
-                    <span key={type.name} onClick={() => handleSelectType(type)}>
+            <div className={"types-list" + (selectedTypes.length > 0 ? " filtering" : "")}>
+                {types.map((type) => (
+                    <button key={type.name} type="button" className={"type-toggle" + (isSelected(type) ? " active" : "")}
+                        onClick={() => handleSelectType(type)} aria-pressed={isSelected(type)}>
                         <Type type={type} />
-                    </span>
+                    </button>
                 ))}
             </div>
         </div>

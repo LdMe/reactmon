@@ -1,3 +1,4 @@
+import "./Stats.scss";
 import { getMultiplierColor, getStatWithMultiplier } from "../../utils/utils";
 const Stats = ({ stats }) => {
     return (
