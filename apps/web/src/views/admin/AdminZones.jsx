@@ -47,7 +47,7 @@ const ImageField = ({ label, hint, value, onChange, placeholder }) => {
 const EMPTY_ZONE = {
     name: "", description: "", image: "", nightImage: "", habitat: "", species: [],
     requiredLevel: null, requiredBadges: 0, wildLevel: { min: null, max: null },
-    generations: null, rarity: {}, trainers: [], spawn: [],
+    generations: null, rarity: {}, timeRarity: { day: {}, night: {} }, trainers: [], spawn: [],
 };
 
 const percent = (chance) => (chance >= 0.1 ? `${Math.round(chance * 100)} %` : `${(chance * 100).toFixed(1)} %`);
@@ -81,13 +81,13 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
         setOwnList(Boolean(zone?.species?.length));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [zone]);
-    const previewKey = JSON.stringify([form.habitat, ownList ? form.species : [], form.generations, form.rarity]);
+    const previewKey = JSON.stringify([form.habitat, ownList ? form.species : [], form.generations, form.rarity, form.timeRarity]);
     useEffect(() => {
         let cancelled = false;
         setPreview((p) => ({ ...p, loading: true }));
         const timer = setTimeout(async () => {
             const result = await adminApi.previewZone({
-                habitat: form.habitat, species: ownList ? form.species : [], generations: form.generations, rarity: form.rarity,
+                habitat: form.habitat, species: ownList ? form.species : [], generations: form.generations, rarity: form.rarity, timeRarity: form.timeRarity,
             });
             if (!cancelled && !result?.error) setPreview({ now: result.now, spawn: result.spawn, loading: false });
         }, 300);
@@ -101,10 +101,21 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
     const setWild = (key) => (value) => setForm((f) => ({ ...f, wildLevel: { ...f.wildLevel, [key]: value } }));
     const toggleGeneration = (n) => set("generations")(form.generations.includes(n) ? form.generations.filter((g) => g !== n) : [...form.generations, n].sort());
-    const setRarity = (name, tier) => setForm((f) => {
+    /**
+     * Rareza de una especie en el momento que se está viendo (día o noche). "" = automática; "none" = no sale.
+     * Si tenía una rareza para los dos momentos (zonas antiguas), primero se reparte entre día y noche.
+     */
+    const timeRarityOf = (f) => ({ day: { ...(f.timeRarity?.day || {}) }, night: { ...(f.timeRarity?.night || {}) } });
+    const chosenRarity = (name, time) => form.timeRarity?.[time]?.[name] ?? form.rarity?.[name] ?? "";
+    const setRarity = (name, time, tier) => setForm((f) => {
         const rarity = { ...f.rarity };
-        if (tier) rarity[name] = tier; else delete rarity[name];
-        return { ...f, rarity };
+        const timeRarity = timeRarityOf(f);
+        if (rarity[name]) {
+            for (const t of ["day", "night"]) timeRarity[t][name] ??= rarity[name];
+            delete rarity[name];
+        }
+        if (tier) timeRarity[time][name] = tier; else delete timeRarity[time][name];
+        return { ...f, rarity, timeRarity };
     });
     const setTrainer = (i, changes) => setForm((f) => ({ ...f, trainers: f.trainers.map((t, j) => (j === i ? { ...t, ...changes } : t)) }));
     const zoneSpeciesNames = preview.spawn.map((e) => e.name);
@@ -124,7 +135,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
             species: ownList ? form.species : [],
             requiredLevel: form.requiredLevel || null, requiredBadges: form.requiredBadges || 0,
             wildLevel: { min: form.wildLevel.min || null, max: form.wildLevel.max || null },
-            generations: form.generations, rarity: form.rarity,
+            generations: form.generations, rarity: form.rarity, timeRarity: form.timeRarity,
             trainers: form.trainers.map(({ title, name, species }) => ({ title, name, species })),
         };
         const zones = await run(zone ? adminApi.updateZone(zone._id, body) : adminApi.createZone(body), zone ? "Zona guardada" : "Zona creada");
@@ -267,32 +278,55 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
                             ))}
                         </div>
                     </div>
-                    <p className="muted small">De 7:00 a 21:00 es de día. De noche salen más fantasma y siniestro; de día, más bicho. Se actualiza al cambiar el hábitat, la lista, las generaciones o las rarezas, sin guardar.</p>
+                    <p className="muted small">
+                        De 7:00 a 21:00 es de día. La rareza se elige para el momento que estés viendo: cambia de pestaña para
+                        ponerle otra de noche, o «No sale» para que solo aparezca de día o solo de noche.
+                        Se actualiza sin guardar.
+                    </p>
                     {!preview.loading && preview.spawn.length === 0 && <p className="form-note warn">Sin especies: en esta zona no saldrán salvajes.</p>}
+                    {!preview.loading && preview.spawn.length > 0 && preview.spawn.every((e) => !e[shownTime]) &&
+                        <p className="form-note warn">{shownTime === "day" ? "De día" : "De noche"} no sale ninguno: los jugadores no encontrarán salvajes a esa hora.</p>}
                     <ul>
                         {preview.spawn.slice().sort((x, y) => y[shownTime] - x[shownTime] || x.id - y.id).map((entry) => {
                             const s = speciesByName.get(entry.name);
-                            const custom = form.rarity[entry.name];
+                            const chosen = chosenRarity(entry.name, shownTime);
+                            const effective = entry[`${shownTime}Rarity`] || entry.rarity;
                             const other = shownTime === "day" ? entry.night : entry.day;
-                            const change = entry[shownTime] / (other || 1);
+                            // Cuánto más (o menos) sale que en el otro momento; si en el otro no sale, cuenta como más
+                            const change = other ? entry[shownTime] / other : entry[shownTime] > 0 ? Infinity : 1;
+                            const otherTime = shownTime === "day" ? "night" : "day";
+                            const otherChosen = chosenRarity(entry.name, otherTime);
                             return (
-                                <li key={entry.name} className={"spawn-row rarity-" + (custom || entry.rarity)}>
+                                <li key={entry.name} className={"spawn-row rarity-" + effective + (effective === "none" ? " off" : "")}>
                                     <Sprite src={s?.sprite || null} id={s?.id ?? entry.id} loading="lazy" />
-                                    <span className="spawn-row__name">{speciesLabel(entry.name)}<small>#{entry.id} · gen. {entry.generation}</small></span>
-                                    <select value={custom || ""} onChange={(e) => setRarity(entry.name, e.target.value)} aria-label={`Rareza de ${entry.name}`}>
-                                        <option value="">Auto ({rarityLabel(entry.rarity)})</option>
+                                    <span className="spawn-row__name">
+                                        {speciesLabel(entry.name)}
+                                        <small>
+                                            #{entry.id} · gen. {entry.generation}
+                                            {otherChosen === "none" && ` · solo de ${shownTime === "day" ? "día" : "noche"}`}
+                                            {otherChosen && otherChosen !== "none" && otherChosen !== chosen && ` · de ${otherTime === "day" ? "día" : "noche"}: ${rarityLabel(otherChosen).toLowerCase()}`}
+                                        </small>
+                                    </span>
+                                    <select value={chosen} onChange={(e) => setRarity(entry.name, shownTime, e.target.value)}
+                                        aria-label={`Rareza de ${entry.name} de ${shownTime === "day" ? "día" : "noche"}`}>
+                                        <option value="">Auto ({rarityLabel(entry.autoRarity || entry.rarity)})</option>
                                         {rarities.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+                                        <option value="none">No sale {shownTime === "day" ? "de día" : "de noche"}</option>
                                     </select>
                                     <strong className="spawn-row__chance" title={`De día ${percent(entry.day)} · de noche ${percent(entry.night)}`}>
-                                        {percent(entry[shownTime])}
-                                        {change > 1.3 && <small className="up">▲</small>}
-                                        {change < 0.77 && <small className="down">▼</small>}
+                                        {effective === "none" ? "—" : percent(entry[shownTime])}
+                                        {effective !== "none" && change > 1.3 && <small className="up">▲</small>}
+                                        {effective !== "none" && change < 0.77 && <small className="down">▼</small>}
                                     </strong>
                                 </li>
                             );
                         })}
                     </ul>
-                    <p className="muted small">La rareza «Auto» sale de lo difícil que es capturar la especie. Si el nivel del salvaje es bajo, sale su forma anterior.</p>
+                    <p className="muted small">
+                        «Auto» sale de lo difícil que es capturar la especie y cambia con la hora según su tipo: de noche, fantasma y
+                        siniestro ×3 y bicho ×0,5; de día, bicho ×1,5 y fantasma y siniestro ×0,5. Una rareza elegida a mano vale tal cual.
+                        ▲▼: sale más o menos que en el otro momento del día. Si el nivel del salvaje es bajo, sale su forma anterior.
+                    </p>
                 </div>
             </fieldset>
 

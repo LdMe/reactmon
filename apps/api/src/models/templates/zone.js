@@ -11,6 +11,8 @@
  * - generations: generaciones que pueden aparecer. Sin valor (zonas antiguas): solo la 1ª.
  * - rarity: rareza de una especie en esta zona (nombre -> common|uncommon|rare|very-rare|legendary).
  *   Sin valor, la de su ratio de captura (ver config/pokemon.js).
+ * - timeRarity: rareza solo de día o solo de noche ({ day: { nombre: rareza | 'none' }, night: {...} }).
+ *   'none' = no sale a esa hora. Manda sobre `rarity`. Con rareza elegida no se aplica el ajuste por tipo.
  * - trainers: entrenadores propios de la zona para los combates contra entrenadores.
  */
 import mongoose, { Schema } from "mongoose";
@@ -32,6 +34,7 @@ const zoneSchema = new Schema({
     pokemon_species: [],
     generations: { type: [Number], default: undefined },
     rarity: { type: Map, of: String, default: undefined },
+    timeRarity: { type: Schema.Types.Mixed, default: undefined },
     trainers: { type: [{ _id: false, name: String, title: String, species: [String] }], default: undefined },
     gym: { type: Schema.Types.ObjectId, ref: 'Gym' },
 });

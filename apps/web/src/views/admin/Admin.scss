@@ -1701,3 +1701,8 @@ span.admin-row__main {
     outline-offset: 2px;
   }
 }
+
+/* Especie que no sale en el momento que se está viendo */
+.spawn-row.off {
+  opacity: 0.55;
+}

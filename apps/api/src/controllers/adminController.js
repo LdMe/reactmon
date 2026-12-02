@@ -8,7 +8,7 @@ import Pokemon from "../models/pokemon.js";
 import Battle from "../models/battle.js";
 import Gym from "../models/gym.js";
 import Zone, { zoneRequirements, byZoneOrder, zoneGenerations } from "../models/templates/zone.js";
-import { spawnTable, spawnOddsByTime, timeOfDay } from "../spawns.js";
+import { spawnTable, spawnOddsByTime, timeOfDay, rarityAt, TIMES } from "../spawns.js";
 import { GameEvent, clearEventCache } from "../events.js";
 import { RARITIES, availableGenerations, generationOf, MAX_POKEMON, GENERATIONS } from "../config/pokemon.js";
 import Habitat from "../models/templates/habitat.js";
@@ -364,6 +364,7 @@ const zoneView = (zone, habitatSpecies, usersByZone, spawn = []) => ({
     species: (zone.pokemon_species || []).map((p) => p?.name ?? p),
     generations: zoneGenerations(zone),
     rarity: zone.rarity || {},
+    timeRarity: { day: zone.timeRarity?.day || {}, night: zone.timeRarity?.night || {} },
     trainers: zone.trainers || [],
     // Lo que sale (generaciones y rareza aplicadas) con su probabilidad de día y de noche
     spawn: spawnView(spawn),
@@ -373,7 +374,24 @@ const zoneView = (zone, habitatSpecies, usersByZone, spawn = []) => ({
     players: usersByZone.get(zone.name) || 0,
 });
 
-const spawnView = (table) => spawnOddsByTime(table).map(({ name, id, rarity, day, night, generation }) => ({ name, id, rarity, day, night, generation }));
+/** Tabla para el panel: probabilidad de día y de noche, rareza de cada momento y la automática. */
+const spawnView = (table) => spawnOddsByTime(table).map((e) => ({
+    name: e.name, id: e.id, generation: e.generation, rarity: e.rarity, autoRarity: e.autoRarity,
+    day: e.day, night: e.night, dayRarity: rarityAt(e, "day"), nightRarity: rarityAt(e, "night"),
+}));
+
+/** Valida { day: { nombre: rareza | 'none' }, night: {...} }. */
+const timeRarityData = (value) => {
+    const out = {};
+    for (const time of TIMES) {
+        out[time] = {};
+        for (const [name, tier] of Object.entries(value?.[time] || {})) {
+            if (tier !== "none" && !RARITIES[tier]) throw new HttpError(400, `Rareza no válida para ${name}`);
+            out[time][name] = tier;
+        }
+    }
+    return out;
+};
 
 /**
  * Vista previa de lo que saldría con estos datos sin guardar (el editor la pide al cambiar
@@ -385,6 +403,7 @@ export const previewSpawn = async (body = {}) => {
         pokemon_species: Array.isArray(body.species) ? body.species.filter((n) => typeof n === "string").map((name) => ({ name })) : [],
         generations: Array.isArray(body.generations) ? body.generations.map(Number).filter(Number.isInteger) : [1],
         rarity: body.rarity && typeof body.rarity === "object" ? Object.fromEntries(Object.entries(body.rarity).filter(([, r]) => RARITIES[r])) : {},
+        timeRarity: body.timeRarity && typeof body.timeRarity === "object" ? timeRarityData(body.timeRarity) : {},
     };
     return { now: timeOfDay(), spawn: spawnView(await spawnTable(zone)) };
 };
@@ -437,6 +456,8 @@ const zoneData = async (body, current = null) => {
         rarity[name] = tier;
     }
 
+    const timeRarity = timeRarityData(body.timeRarity ?? current?.timeRarity ?? {});
+
     const trainersIn = body.trainers ?? current?.trainers ?? [];
     if (!Array.isArray(trainersIn) || trainersIn.length > 30) throw new HttpError(400, "Como mucho 30 entrenadores por zona");
     const trainerSpecies = [...new Set(trainersIn.flatMap((t) => t.species || []))];
@@ -470,6 +491,7 @@ const zoneData = async (body, current = null) => {
         pokemon_species: names,
         generations,
         rarity,
+        timeRarity,
         trainers,
     };
 };

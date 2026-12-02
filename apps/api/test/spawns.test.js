@@ -59,6 +59,26 @@ describe('tabla de aparición', () => {
         expect(pickSpawn(table, { random: () => 0.9999, now: NOON }).name).toBe('murkrow');
     });
 
+    test('rareza distinta de día y de noche, o que solo salga en uno de los dos', async () => {
+        await Zone.create({
+            name: 'Z', habitat: 'grassland', generations: [1],
+            timeRarity: { day: { gastly: 'none', pidgey: 'common' }, night: { pidgey: 'none', dratini: 'common' } },
+        });
+        const table = await spawnTable('Z');
+        const day = Object.fromEntries(spawnOdds(table, { now: NOON }).map((e) => [e.name, e.chance]));
+        const night = Object.fromEntries(spawnOdds(table, { now: MIDNIGHT }).map((e) => [e.name, e.chance]));
+        expect(day.gastly).toBe(0);
+        expect(night.pidgey).toBe(0);
+        expect(night.gastly).toBeGreaterThan(0);
+        // Elegida a mano: dratini de noche pesa como un común (sin ajuste por tipo)
+        expect(night.dratini).toBeCloseTo(night.gastly / 3, 5); // gastly (auto, fantasma ×3) frente a dratini (común a mano)
+        expect(day.dratini).toBeLessThan(night.dratini);
+        // Nunca sale uno que a esa hora no sale
+        for (let i = 0; i < 20; i++) expect(pickSpawn(table, { random: () => i / 20, now: NOON }).name).not.toBe('gastly');
+        // Si a esa hora no sale ninguno, no hay salvaje
+        expect(pickSpawn(table.map((e) => ({ ...e, byTime: { day: 'none', night: 'none' } })), { now: NOON })).toBeNull();
+    });
+
     test('los eventos añaden especies (aunque sean de otra generación) y multiplicadores', async () => {
         await Zone.create({ name: 'Z', habitat: 'grassland' });
         await GameEvent.create({

@@ -276,6 +276,9 @@ export const startBattle = async (username, kind, { gymId } = {}) => {
         battle.trainerName = trainer.name;
         enemies = trainer.pokemons;
     }
+    if (enemies.length === 0 && kind === 'wild') {
+        throw new HttpError(409, 'Ahora mismo no aparece ningún pokemon salvaje en esta zona (algunos solo salen de día o de noche)');
+    }
     if (enemies.length === 0) throw new HttpError(503, 'No se ha podido generar el rival');
 
     battle.enemyTeam = await tagEnemies(enemies, kind === 'wild' ? 'wild' : 'trainer');

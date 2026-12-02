@@ -92,6 +92,12 @@ describe('zonas', () => {
         const ruta = res.body.find((z) => z.name === 'Ruta');
         expect(ruta).toMatchObject({ generations: [1, 2], rarity: { pidgey: 'rare' }, trainers: [{ title: 'Ornitóloga', name: 'Irene', species: ['pidgey'] }] });
         expect(ruta.spawn.find((e) => e.name === 'pidgey')).toMatchObject({ rarity: 'rare', generation: 1 });
+        // De día y de noche por separado (o que no salga)
+        const edited = await admin().put(`/zones/${ruta._id}`, { timeRarity: { day: { rattata: 'none' }, night: { pidgey: 'very-rare' } } });
+        const spawn = edited.body.find((z) => z.name === 'Ruta').spawn;
+        expect(spawn.find((e) => e.name === 'rattata')).toMatchObject({ dayRarity: 'none', day: 0 });
+        expect(spawn.find((e) => e.name === 'pidgey')).toMatchObject({ dayRarity: 'rare', nightRarity: 'very-rare' });
+        expect((await admin().put(`/zones/${ruta._id}`, { timeRarity: { night: { pidgey: 'mythic' } } })).status).toBe(400);
 
         expect((await admin().post('/zones', { name: 'X', habitat: 'grassland', generations: [9] })).status).toBe(400);
         expect((await admin().post('/zones', { name: 'X', habitat: 'grassland', generations: [] })).status).toBe(400);
