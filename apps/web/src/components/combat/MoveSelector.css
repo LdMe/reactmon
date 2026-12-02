@@ -7,6 +7,7 @@
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow);
+  align-content: start;
 }
 
 .move-selector .move {
@@ -14,8 +15,8 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  min-height: 72px;
-  padding: 10px 12px;
+  min-height: 68px;
+  padding: 8px 12px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   border-left: 6px solid var(--type);
@@ -36,7 +37,7 @@
 
 .move-selector .move.back {
   grid-column: 1 / -1;
-  min-height: 44px;
+  min-height: 40px;
   align-items: center;
   border-left-width: 1px;
   background: var(--surface-muted);
@@ -91,4 +92,33 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Móviles estrechos: texto algo menor para que los cuatro movimientos quepan en el hueco fijo */
+@media (max-width: 380px) {
+  .move-selector {
+    padding: var(--space-2);
+    gap: 6px;
+  }
+
+  .move-selector .move {
+    padding: 6px 10px;
+
+    strong {
+      font-size: 0.88rem;
+    }
+
+    small {
+      font-size: 0.7rem;
+    }
+  }
+
+  .move-slot > .move {
+    padding-right: 36px;
+  }
+
+  .move-info {
+    min-height: 30px;
+    width: 30px;
+  }
 }

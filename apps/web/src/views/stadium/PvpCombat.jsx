@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ArrowLeftRight } from "lucide-react";
 import usePvpBattle from "../../hooks/usePvpBattle";
 import Combat from "../../components/combat/CombatComponent";
 import MoveSelector from "../../components/combat/MoveSelector";
@@ -8,7 +9,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Combate PvP: los dos jugadores eligen a la vez y el servidor resuelve el turno. */
 const PvpCombat = ({ socket, initial, onFinish }) => {
-    const [showMoves, setShowMoves] = useState(false);
+    // Panel abierto en la zona de acciones: "moves" | "team" | null
+    const [panel, setPanel] = useState(null);
     const pvp = usePvpBattle(socket, initial, {
         onEnd: async () => {
             await sleep(1500);
@@ -19,10 +21,44 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
 
     const handleSurrender = () => {
         if (confirm("¿Seguro que quieres rendirte?")) {
-            setShowMoves(false);
+            setPanel(null);
             pvp.surrender();
         }
     };
+
+    const canSwap = battle.me.team.length > 1;
+    let panelNode = null;
+    if (!pvp.busy && panel === "moves") {
+        panelNode = (
+            <MoveSelector
+                moves={battle.moves}
+                disabled={pvp.busy}
+                onSelect={(index) => { setPanel(null); pvp.attack(index); }}
+                onClose={() => setPanel(null)}
+            />
+        );
+    } else if (!pvp.busy && panel === "team" && canSwap) {
+        panelNode = (
+            <section className="battle-panel battle-team">
+                <section className="mis-pokemons">
+                    <section className="pokemons--title"><h2>Cambiar de pokemon</h2></section>
+                    <section className="pokemon-container combat">
+                        {battle.me.team.map((pokemon) => pokemon.index !== battle.me.active.index && (
+                            <Pokemon
+                                key={pokemon._id}
+                                data={pokemon}
+                                isCombat={true}
+                                onClick={() => { if (!pvp.busy && pokemon.hp > 0) { setPanel(null); pvp.swap(pokemon.index); } }}
+                                defaultClassName={pokemon.hp === 0 || pvp.busy ? "disabled" : ""}
+                                markMaxLevel={false}
+                            />
+                        ))}
+                    </section>
+                </section>
+                <button className="move back" onClick={() => setPanel(null)}>Volver</button>
+            </section>
+        );
+    }
 
     return (
         <section className="combat-section">
@@ -41,7 +77,9 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
                 canExit={true}
                 onRun={handleSurrender}
                 runLabel="Rendirse"
-                onAttack={() => (pvp.locked ? pvp.attack(0) : setShowMoves(true))}
+                onAttack={() => (pvp.locked ? pvp.attack(0) : setPanel("moves"))}
+                buttons={canSwap ? [{ name: "Cambiar", onClick: () => setPanel("team"), icon: ArrowLeftRight, tone: "team" }] : []}
+                panel={panelNode}
                 fx={pvp.fx}
                 weather={pvp.weather}
                 locked={pvp.locked}
@@ -49,31 +87,6 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
             >
                 <p className="battle-message" aria-live="polite">{pvp.message}</p>
             </Combat>
-            {showMoves && !pvp.busy &&
-                <MoveSelector
-                    moves={battle.moves}
-                    disabled={pvp.busy}
-                    onSelect={(index) => { setShowMoves(false); pvp.attack(index); }}
-                    onClose={() => setShowMoves(false)}
-                />
-            }
-            {battle.me.team.length > 1 &&
-            <section className="mis-pokemons">
-                <h2>Cambiar de pokemon</h2>
-                <section className="pokemon-container combat">
-                    {battle.me.team.map((pokemon) => pokemon.index !== battle.me.active.index && (
-                        <Pokemon
-                            key={pokemon._id}
-                            data={pokemon}
-                            isCombat={true}
-                            onClick={() => !pvp.busy && pokemon.hp > 0 && pvp.swap(pokemon.index)}
-                            defaultClassName={pokemon.hp === 0 || pvp.busy ? "disabled" : ""}
-                            markMaxLevel={false}
-                        />
-                    ))}
-                </section>
-            </section>
-            }
         </section>
     );
 };

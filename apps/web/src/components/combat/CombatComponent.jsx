@@ -11,12 +11,14 @@ import './Combat.css';
  * buttons: acciones extra [{ name, onClick, icon, tone }] (capturar, objetos...).
  * runLabel: texto del botón de salir ("Huir" o "Rendirse" en PvP).
  * children: se muestra entre la arena y las acciones (el cuadro de mensajes).
+ * panel: si hay uno abierto (movimientos, objetos, equipo...) ocupa el sitio de las acciones;
+ *   la zona de abajo mide siempre lo mismo para que la pantalla no salte al cambiar.
  * capture: animación de captura en curso ({ phase: "throw" | "caught" | "escape", ball, shakes }).
  * fx: animación del evento actual (ver battleEvents.js); weather: clima; effects: { player, enemy } efectos activos.
  * locked: el pokemon está cargando o recargando: el botón de luchar sigue sin elegir movimiento.
  * markMaxLevel: marcar en rojo los niveles en el máximo del jugador (no tiene sentido en PvP, que es a nivel 50).
  */
-const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, fx = null, weather = null, effects = null, locked = false, levelUp = null, children }) => {
+const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, fx = null, weather = null, effects = null, locked = false, levelUp = null, panel = null, children }) => {
     const handleAttack = () => {
         if (!isPlayerTurn) {
             return;
@@ -63,6 +65,8 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
                 </div>
             </section>
             {children}
+            <div className="battle-controls">
+            {panel ||
             <nav className={"battle-actions" + (isPlayerTurn ? "" : " waiting")} aria-label="Acciones de combate">
                 <button className="battle-action fight" onClick={handleAttack} disabled={!isPlayerTurn} aria-label="attack">
                     <Swords size={22} aria-hidden="true" /> <span>{locked ? "Continuar" : "Luchar"}</span>
@@ -83,6 +87,8 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
                     </button>
                 }
             </nav>
+            }
+            </div>
         </>
     )
 }

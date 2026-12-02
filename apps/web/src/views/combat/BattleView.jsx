@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import { Backpack } from "lucide-react";
+import { Backpack, ArrowLeftRight } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import useBattle from "../../hooks/useBattle";
@@ -17,7 +17,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const BattleView = ({ kind, gymId = null, onFinish }) => {
     const { getMisPokemons } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
-    // Panel abierto: "moves" | "items" | "balls" | null
+    // Panel abierto en la zona de acciones: "moves" | "items" | "balls" | "team" | null
     const [panel, setPanel] = useState(null);
 
     const handleEnd = async (battle, events) => {
@@ -59,8 +59,48 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
     const buttons = [
         { name: "Objetos", onClick: () => setPanel("items"), icon: Backpack, tone: "items" },
         ...(kind === "wild" ? [{ name: "Capturar", onClick: () => setPanel("balls"), image: "/pokeball.svg", tone: "capture" }] : []),
+        ...(state.team?.length > 1 ? [{ name: "Cambiar", onClick: () => setPanel("team"), icon: ArrowLeftRight, tone: "team" }] : []),
     ];
     const closeAnd = (fn) => (...args) => { setPanel(null); fn(...args); };
+
+    // Mientras se anima el turno se ven las acciones (desactivadas), nunca un panel a medias
+    let panelNode = null;
+    if (!battle.busy && panel === "moves") {
+        panelNode = (
+            <MoveSelector
+                moves={state.moves}
+                disabled={battle.busy}
+                onSelect={closeAnd(battle.attack)}
+                onClose={() => setPanel(null)}
+            />
+        );
+    } else if (!battle.busy && (panel === "items" || panel === "balls")) {
+        panelNode = (
+            <BattleBag
+                mode={panel}
+                bag={state.bag}
+                team={state.team}
+                disabled={battle.busy}
+                onCapture={closeAnd(battle.capture)}
+                onUseItem={closeAnd(battle.applyItem)}
+                onClose={() => setPanel(null)}
+            />
+        );
+    } else if (!battle.busy && panel === "team") {
+        panelNode = (
+            <section className="battle-panel battle-team">
+                <MisPokemons
+                    hint="Toca dos veces para sacarlo (gasta el turno)."
+                    onFinish={() => { }}
+                    isView={false}
+                    isCombat={true}
+                    disabled={battle.busy}
+                    onCombatSwap={closeAnd((pokemon) => battle.swap(pokemon._id))}
+                />
+                <button className="move back" onClick={() => setPanel(null)}>Volver</button>
+            </section>
+        );
+    }
 
     return (
         <section className="combat-section">
@@ -88,36 +128,10 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                 onRun={battle.run}
                 onAttack={() => (battle.locked ? battle.attack(0) : setPanel("moves"))}
                 buttons={buttons}
+                panel={panelNode}
             >
                 <p className="battle-message" aria-live="polite">{battle.message}</p>
             </Combat>
-            {panel === "moves" && !battle.busy &&
-                <MoveSelector
-                    moves={state.moves}
-                    disabled={battle.busy}
-                    onSelect={closeAnd(battle.attack)}
-                    onClose={() => setPanel(null)}
-                />
-            }
-            {(panel === "items" || panel === "balls") && !battle.busy &&
-                <BattleBag
-                    mode={panel}
-                    bag={state.bag}
-                    team={state.team}
-                    disabled={battle.busy}
-                    onCapture={closeAnd(battle.capture)}
-                    onUseItem={closeAnd(battle.applyItem)}
-                    onClose={() => setPanel(null)}
-                />
-            }
-            <MisPokemons
-                hint="Toca dos veces un pokemon para sacarlo (gasta el turno)." 
-                onFinish={() => { }}
-                isView={false}
-                isCombat={true}
-                disabled={battle.busy}
-                onCombatSwap={(pokemon) => battle.swap(pokemon._id)}
-            />
         </section>
     );
 };

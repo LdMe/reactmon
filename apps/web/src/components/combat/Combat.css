@@ -1,12 +1,27 @@
 /* Pantalla de combate: arena, mensajes, acciones y banquillo */
 
 .combat-section {
+  /* Altura de la zona de abajo (acciones o panel abierto): siempre la misma, así la pantalla no salta */
+  --controls-height: 216px;
   width: 100%;
   max-width: 860px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
+}
+
+/* En combate no hace falta el hueco inferior de otras pantallas: así cabe todo sin desplazarse */
+.app-main:has(.combat-section) {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
+@media (min-width: 640px) {
+  .combat-section {
+    --controls-height: 236px;
+    gap: var(--space-3);
+  }
 }
 
 /* Entrenador rival y sus pokeballs */
@@ -81,8 +96,9 @@
 
 .battle-side .pokemon-card__sprite {
   position: relative;
-  width: 120px;
-  height: 120px;
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
   background: none;
 }
 
@@ -132,10 +148,15 @@
 }
 
 /* --- Mensajes ---------------------------------------------------------------- */
+/* Altura fija de dos líneas: los mensajes largos se desplazan dentro, no empujan los botones */
 .battle-message {
   margin: 0;
-  min-height: 3.2em;
-  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  height: calc(2.9em + 20px);
+  overflow-y: auto;
+  font-size: 0.92rem;
+  padding: 10px var(--space-4);
   border-radius: var(--radius);
   background: rgba(20, 33, 61, 0.9);
   color: var(--text-inverse);
@@ -145,17 +166,82 @@
 }
 
 /* --- Acciones ---------------------------------------------------------------- */
+.battle-controls {
+  height: var(--controls-height);
+  flex-shrink: 0;
+}
+
+/* Luchar ocupa la fila de arriba; el resto, de dos en dos (si sobra uno, ocupa la fila entera) */
 .battle-actions {
+  height: 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  grid-auto-flow: column;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
   gap: var(--space-2);
+}
+
+.battle-actions .battle-action.fight,
+.battle-actions .battle-action:last-child:nth-child(even) {
+  grid-column: 1 / -1;
+}
+
+/* Paneles (movimientos, objetos, equipo) en el mismo hueco que las acciones */
+.battle-controls > .move-selector,
+.battle-controls > .battle-panel {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.battle-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.combat-section .battle-team .mis-pokemons {
+  flex: none;
+  gap: var(--space-1);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.battle-team .pokemons--title {
+  gap: 0 var(--space-3);
+
+  h2 {
+    font-size: 1rem;
+  }
+
+  p {
+    font-size: 0.8rem;
+  }
+}
+
+.battle-team .pokemon-container.combat {
+  padding-bottom: var(--space-1);
+}
+
+.battle-panel.battle-team {
+  gap: 6px;
+  padding: 10px var(--space-3);
+}
+
+.battle-team > .move.back {
+  flex-shrink: 0;
+  min-height: 40px;
 }
 
 .battle-action {
   flex-direction: column;
   gap: 4px;
-  min-height: 64px;
+  min-height: 0;
   border: none;
   border-radius: var(--radius);
   color: var(--text-inverse);
@@ -171,6 +257,7 @@
   &.fight { background: linear-gradient(135deg, #ef4b2a, #b8290a); }
   &.capture { background: linear-gradient(135deg, #f4f4f4, #d9dde6); color: var(--navy); }
   &.items { background: linear-gradient(135deg, #22a356, #15803d); }
+  &.team { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
   &.run { background: linear-gradient(135deg, #64748b, #334155); }
 }
 
@@ -182,7 +269,6 @@
   .battle-action {
     flex-direction: row;
     font-size: 1rem;
-    min-height: 56px;
   }
 }
 
@@ -260,7 +346,7 @@
 }
 
 .capture-fx {
-  --sprite: 120px;
+  --sprite: 104px;
   --ball: 34px;
   position: absolute;
   top: 0;

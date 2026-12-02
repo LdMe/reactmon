@@ -38,11 +38,26 @@
   }
 }
 
+.app-header__logo {
+  flex-shrink: 0;
+}
+
 .app-header__stats {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
   min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* Solo la zona se recorta; el resto de chips mantienen su tamaño */
+.app-header__chip {
+  flex-shrink: 0;
+}
+
+.app-header__chip:has(.app-header__zone) {
+  flex-shrink: 1;
 }
 
 .app-header__chip {
@@ -70,6 +85,32 @@
   max-width: 9ch;
 }
 
+/* Móviles estrechos: chips y logo más compactos para que todo quepa en la barra */
+@media (max-width: 400px) {
+  .app-header__inner {
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+  }
+
+  .app-header__stats {
+    gap: 6px;
+  }
+
+  .app-header__chip {
+    gap: 4px;
+    padding: 5px 8px;
+    font-size: 0.8rem;
+  }
+
+  .app-header__logo img {
+    height: 32px;
+  }
+
+  .app-header__zone {
+    max-width: 7ch;
+  }
+}
+
 @media (min-width: 640px) {
   .app-header__zone {
     max-width: none;
@@ -82,4 +123,11 @@
 
 .app-header__chip.night {
   color: #c7d2fe;
+}
+
+/* Pantallas muy estrechas: la zona no cabe ni recortada */
+@media (max-width: 359px) {
+  .app-header__chip:has(.app-header__zone) {
+    display: none;
+  }
 }

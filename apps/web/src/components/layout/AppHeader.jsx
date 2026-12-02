@@ -1,5 +1,6 @@
 import { Coins, MapPin, Award, Moon } from "lucide-react";
 import { useNight } from "../../utils/zoneArt";
+import { formatCompact } from "../../utils/utils";
 import "./AppHeader.scss";
 
 /** Barra superior: logo (vuelve al mapa) y, con sesión, zona, dinero y medallas. */
@@ -23,8 +24,8 @@ const AppHeader = ({ user, isLogged, onHome }) => {
                             <Moon size={16} aria-hidden="true" /><span className="sr-only">Es de noche</span>
                         </span>
                     }
-                    <span className="app-header__chip" title="Dinero">
-                        <Coins size={16} aria-hidden="true" /> {user.money ?? 0}
+                    <span className="app-header__chip" title={`Dinero: ${(user.money ?? 0).toLocaleString("es-ES")}`}>
+                        <Coins size={16} aria-hidden="true" /> {formatCompact(user.money)}
                     </span>
                     <span className="app-header__chip" title="Medallas">
                         <Award size={16} aria-hidden="true" /> {user.badges?.length ?? 0}

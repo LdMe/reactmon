@@ -408,22 +408,29 @@
   flex-wrap: wrap;
 }
 
-.battle-side.enemy .effect-chips {
-  justify-content: flex-end;
-}
-
+/* Encima del borde inferior del lado (sin ocupar sitio): aparecen y desaparecen cada turno
+   y, si empujaran, la pantalla saltaría */
 .effect-chips {
-  flex-basis: 100%;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 4px;
+  pointer-events: none;
 
   .chip {
     padding: 0 8px;
     font-size: 0.7rem;
-    background: rgba(20, 33, 61, 0.08);
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: var(--shadow-sm);
   }
+}
+
+.battle-side.enemy .effect-chips {
+  justify-content: flex-end;
 }
 
 @media (prefers-reduced-motion: reduce) {

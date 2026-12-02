@@ -34,4 +34,21 @@ const statAtLevel = (stat, level = 1, hp = false) => {
 /** Clase de daño de un movimiento: físico (ataque/defensa), especial (at./def. esp.) o de estado. */
 const DAMAGE_CLASSES = { physical: "Físico", special: "Especial", status: "Estado" };
 const damageClassLabel = (damageClass) => DAMAGE_CLASSES[damageClass?.name ?? damageClass] || "";
-export { damageClassLabel, getName, pendingMoveLabel, getMultiplierColor, getStatWithMultiplier, statAtLevel }
+/**
+ * Cantidad abreviada para espacios pequeños: 950, 1.2k, 12k, 123k, 1.2M...
+ * Se trunca (no se redondea hacia arriba) para no mostrar más dinero del que hay.
+ */
+const formatCompact = (value) => {
+    const n = Math.floor(Number(value) || 0);
+    const abs = Math.abs(n);
+    const units = [[1e9, "B"], [1e6, "M"], [1e3, "k"]];
+    for (const [size, suffix] of units) {
+        if (abs >= size) {
+            const scaled = abs / size;
+            const shown = scaled < 10 ? Math.floor(scaled * 10) / 10 : Math.floor(scaled);
+            return (n < 0 ? "-" : "") + String(shown) + suffix;
+        }
+    }
+    return String(n);
+}
+export { formatCompact, damageClassLabel, getName, pendingMoveLabel, getMultiplierColor, getStatWithMultiplier, statAtLevel }
