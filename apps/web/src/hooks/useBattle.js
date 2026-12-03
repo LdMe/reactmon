@@ -127,8 +127,8 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
     });
 
     const act = async (action) => {
-        if (busy || !battle || battle.status !== "active") return;
-        setSpeech(null);
+        // Con un bocadillo abierto no se actúa: primero hay que leerlo (tocarlo lo cierra)
+        if (busy || speech || !battle || battle.status !== "active") return;
         setBusy(true);
         const data = await sendAction(battle._id, action);
         if (data.error) {

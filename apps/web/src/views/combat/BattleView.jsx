@@ -66,35 +66,37 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
         ...(state.team?.length > 1 ? [{ name: "Cambiar", onClick: () => setPanel("team"), icon: ArrowLeftRight, tone: "team" }] : []),
     ];
     const closeAnd = (fn) => (...args) => { setPanel(null); fn(...args); };
+    // Mientras habla alguien (bocadillo sobre la arena) o se anima el turno no se puede hacer nada
+    const waiting = battle.busy || Boolean(battle.speech);
     // La ball del rival se apaga en cuanto cae (antes de que se aplique el estado final del turno)
     const enemyDown = (pokemon) => pokemon.hp === 0
         || (battle.enemy && String(battle.enemy._id) === String(pokemon._id) && battle.enemy.hp === 0);
 
     // Mientras se anima el turno se ven las acciones (desactivadas), nunca un panel a medias
     let panelNode = null;
-    if (!battle.busy && panel === "moves") {
+    if (!waiting && panel === "moves") {
         panelNode = (
             <MoveSelector
                 moves={state.moves}
                 choiceLock={state.choiceLock}
-                disabled={battle.busy}
+                disabled={waiting}
                 onSelect={closeAnd(battle.attack)}
                 onClose={() => setPanel(null)}
             />
         );
-    } else if (!battle.busy && (panel === "items" || panel === "balls")) {
+    } else if (!waiting && (panel === "items" || panel === "balls")) {
         panelNode = (
             <BattleBag
                 mode={panel}
                 bag={state.bag}
                 team={state.team}
-                disabled={battle.busy}
+                disabled={waiting}
                 onCapture={closeAnd(battle.capture)}
                 onUseItem={closeAnd(battle.applyItem)}
                 onClose={() => setPanel(null)}
             />
         );
-    } else if (!battle.busy && panel === "team") {
+    } else if (!waiting && panel === "team") {
         panelNode = (
             <section className="battle-panel battle-team">
                 <MisPokemons
@@ -102,7 +104,7 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                     onFinish={() => { }}
                     isView={false}
                     isCombat={true}
-                    disabled={battle.busy}
+                    disabled={waiting}
                     onCombatSwap={closeAnd((pokemon) => battle.swap(pokemon._id))}
                 />
                 <button className="move back" onClick={() => setPanel(null)}>Volver</button>
@@ -133,7 +135,7 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                 weather={battle.weather}
                 effects={battle.busy ? null : battle.effects}
                 locked={battle.locked}
-                isPlayerTurn={!battle.busy}
+                isPlayerTurn={!waiting}
                 canExit={wildLike}
                 onRun={battle.run}
                 onAttack={() => (battle.locked ? battle.attack(0) : setPanel("moves"))}

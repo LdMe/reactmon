@@ -10,7 +10,8 @@ import "./Game.css";
  * Misiones del día en el mapa. Hay unas pocas a la vez: al cobrar una sale otra (hasta el máximo
  * del día) y las que no convencen se pueden cambiar por otras con los descartes del día.
  */
-const MissionsPanel = () => {
+/** onClaimable(n): cuántas misiones hay listas para cobrar (para el aviso de la pestaña). */
+const MissionsPanel = ({ onClaimable = null }) => {
     const { refreshUserData } = useContext(loggedInContext);
     const [data, setData] = useState(null);
     const [message, setMessage] = useState(null);
@@ -21,6 +22,9 @@ const MissionsPanel = () => {
 
     const load = useCallback(() => getMissions().then((res) => !res.error && setData(res)), []);
     useEffect(() => { load(); }, [load]);
+    useEffect(() => {
+        if (data) onClaimable?.(data.missions.filter((m) => m.done).length);
+    }, [data, onClaimable]);
     useEffect(() => {
         if (!confirming) return undefined;
         const timer = setTimeout(() => setConfirming(null), 3500);

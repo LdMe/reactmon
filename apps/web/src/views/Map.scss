@@ -270,35 +270,6 @@
 .tone-blue { --tone: linear-gradient(135deg, #3b82d6, #1e5aa0); }
 .tone-pink { --tone: linear-gradient(135deg, #ec5a8f, #be2d63); }
 
-/* Más opciones */
-.more-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-1);
-  padding: var(--space-2);
-}
-
-.more-tile {
-  flex-direction: column;
-  gap: 6px;
-  min-height: 76px;
-  padding: var(--space-2) 4px;
-  border-radius: var(--radius);
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--text);
-
-  svg {
-    color: var(--red);
-  }
-
-  &:hover:not(:disabled) {
-    background: var(--surface-muted);
-    transform: none;
-    box-shadow: none;
-  }
-}
-
 .map-page__logout {
   display: flex;
   flex-wrap: wrap;
@@ -320,10 +291,6 @@
 
   .action-tile {
     min-height: 150px;
-  }
-
-  .more-tile {
-    font-size: 0.85rem;
   }
 }
 
@@ -536,5 +503,195 @@
 
   strong {
     display: block;
+  }
+}
+
+/* --- Pestañas de la pantalla principal ------------------------------------------ */
+.map-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* Barra de pestañas fija abajo: se maneja con el pulgar */
+.map-tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 6px max(var(--space-2), env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));
+  background: rgba(20, 33, 61, 0.96);
+  transform: translateZ(0);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.map-tabs__tab {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: 4px 2px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.7);
+  -webkit-text-fill-color: currentColor;
+  font-size: 0.75rem;
+  font-weight: 700;
+  touch-action: manipulation;
+
+  &:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  &.active {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.12);
+
+    .map-tabs__icon {
+      color: var(--yellow);
+    }
+  }
+}
+
+.map-tabs__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+
+  .tab-badge {
+    position: absolute;
+    top: -6px;
+    right: -12px;
+  }
+}
+
+/* Numerito de cosas pendientes (misiones por cobrar, sobres...) */
+.tab-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--red);
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  .map-tabs {
+    left: 50%;
+    right: auto;
+    width: min(760px, 100%);
+    transform: translateX(-50%);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
+
+/* Botones grandes de las pestañas Pokémon y Retos: dos por fila en el móvil */
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.tile {
+  position: relative;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 96px;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  font-weight: 800;
+
+  svg {
+    color: var(--red);
+  }
+
+  .tab-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+}
+
+@media (min-width: 640px) {
+  .tile-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Zona actual y botón de viajar (pestaña Jugar) */
+.zone-tile {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  text-align: left;
+
+  > svg {
+    color: var(--blue);
+    flex-shrink: 0;
+  }
+
+  > span:nth-child(2) {
+    flex: 1;
+    display: grid;
+    min-width: 0;
+
+    small {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    strong {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+.zone-tile__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 800;
+  color: var(--blue);
+}
+
+.account-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  h2 {
+    margin: 0;
+  }
+
+  .map-page__logout button {
+    background: var(--surface-muted);
+    color: var(--text);
+    border-color: var(--border);
   }
 }

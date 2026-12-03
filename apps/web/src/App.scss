@@ -70,3 +70,12 @@
     padding-right: var(--space-5);
   }
 }
+
+/* Capa invisible que se traga los toques justo al cambiar de pantalla (ver INPUT_GUARD_MS en App.jsx) */
+.input-guard {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: transparent;
+  touch-action: none;
+}

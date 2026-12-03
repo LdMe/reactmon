@@ -30,6 +30,9 @@ const getBackground = (state, zoneName, zone, night) => {
 };
 import SocketContext from './context/socketContext';
 
+/** Lo que se ignoran los toques al llegar a una pantalla nueva. */
+const INPUT_GUARD_MS = 700;
+
 function App() {
 
   const [, setError] = useState("");
@@ -42,6 +45,14 @@ function App() {
   const night = useNight();
   const [misPokemons, dispatch] = useReducer(misPokemonsReducer, []);
   const scrollRef = useRef(null);
+  // Justo después de cambiar de pantalla no se aceptan toques: si se toca varias veces al acabar un
+  // combate, los toques de más caerían en la pantalla nueva (y podrían empezar otro combate)
+  const [inputGuard, setInputGuard] = useState(false);
+  useEffect(() => {
+    setInputGuard(true);
+    const timer = setTimeout(() => setInputGuard(false), INPUT_GUARD_MS);
+    return () => clearTimeout(timer);
+  }, [currentGameState]);
 
 
   useEffect(() => {
@@ -231,6 +242,7 @@ function App() {
         <SocketContext.Provider value={socket}>
           <PokemonContext.Provider value={pokemonContextValue}>
             <div ref={scrollRef} />
+            {inputGuard && <div className="input-guard" aria-hidden="true" />}
             <AppHeader user={user} isLogged={isLogged} onHome={() => handleStateChange("map")} />
             <main className="app-main">
               <Suspense fallback={<section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>}>
