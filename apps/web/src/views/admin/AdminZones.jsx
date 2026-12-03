@@ -46,7 +46,7 @@ const ImageField = ({ label, hint, value, onChange, placeholder }) => {
 
 const EMPTY_ZONE = {
     name: "", description: "", image: "", nightImage: "", habitat: "", species: [],
-    requiredLevel: null, requiredBadges: 0, requiredChampion: false, wildLevel: { min: null, max: null },
+    requiredLevel: null, requiredBadges: 0, requiredChampion: false, wildLevel: { min: null, max: null }, trainerLevel: { min: null, max: null },
     generations: null, rarity: {}, timeRarity: { day: {}, night: {} }, trainers: [], spawn: [],
 };
 
@@ -100,6 +100,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
 
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
     const setWild = (key) => (value) => setForm((f) => ({ ...f, wildLevel: { ...f.wildLevel, [key]: value } }));
+    const setTrainerLevel = (key) => (value) => setForm((f) => ({ ...f, trainerLevel: { ...(f.trainerLevel || {}), [key]: value } }));
     const toggleGeneration = (n) => set("generations")(form.generations.includes(n) ? form.generations.filter((g) => g !== n) : [...form.generations, n].sort());
     /**
      * Rareza de una especie en el momento que se está viendo (día o noche). "" = automática; "none" = no sale.
@@ -135,6 +136,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
             species: ownList ? form.species : [],
             requiredLevel: form.requiredLevel || null, requiredBadges: form.requiredBadges || 0, requiredChampion: Boolean(form.requiredChampion),
             wildLevel: { min: form.wildLevel.min || null, max: form.wildLevel.max || null },
+            trainerLevel: { min: form.trainerLevel?.min || null, max: form.trainerLevel?.max || null },
             generations: form.generations, rarity: form.rarity, timeRarity: form.timeRarity,
             trainers: form.trainers.map(({ title, name, species }) => ({ title, name, species })),
         };
@@ -336,7 +338,16 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
 
             <fieldset>
                 <legend>Entrenadores de la zona</legend>
-                <p className="muted small">Al buscar entrenador en esta zona sale uno de estos con pokemon de su lista (al nivel de siempre). Sin ninguno, sale un entrenador cualquiera con pokemon de la zona.</p>
+                <p className="muted small">Al buscar entrenador en esta zona sale uno de estos con pokemon de su lista. Sin ninguno, sale un entrenador cualquiera con pokemon de la zona.</p>
+                <p className="muted small">El nivel se adapta al equipo del jugador (la media de sus tres mejores pokemon, o pokemon a pokemon frente a los suyos). Con un rango, nunca sale de él: así la zona no se vuelve imposible ni demasiado fácil.</p>
+                <div className="form-grid">
+                    <Field label="Nivel mínimo de los entrenadores" hint="Vacío: sin mínimo">
+                        <NumberInput value={form.trainerLevel?.min ?? null} onChange={setTrainerLevel("min")} min={1} max={100} allowEmpty placeholder="Sin mínimo" />
+                    </Field>
+                    <Field label="Nivel máximo de los entrenadores" hint="Vacío: sin máximo">
+                        <NumberInput value={form.trainerLevel?.max ?? null} onChange={setTrainerLevel("max")} min={1} max={100} allowEmpty placeholder="Sin máximo" />
+                    </Field>
+                </div>
                 <div className="zone-trainers">
                     {form.trainers.map((trainer, i) => (
                         <article key={i} className="zone-trainer">

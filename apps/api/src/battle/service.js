@@ -77,6 +77,51 @@ const getUser = async (username) => {
 
 const teamMaxLevel = (team) => Math.max(1, ...team.map((p) => p.level || 1));
 
+/**
+ * Nivel de referencia del equipo: la media de sus tres pokemon de más nivel. Con el máximo, un solo
+ * pokemon muy entrenado hacía que los rivales fueran demasiado fuertes para el resto del equipo.
+ */
+export const teamLevel = (team) => {
+    const top = team.map((p) => p.level || 1).sort((a, b) => b - a).slice(0, 3);
+    return top.length ? Math.max(1, Math.round(top.reduce((sum, l) => sum + l, 0) / top.length)) : 1;
+};
+
+/**
+ * Estilos de los entrenadores de zona (cada uno sale con uno al azar):
+ *   even    parejo: todos sus pokemon rondan el nivel del equipo (±15 %)
+ *   mirror  espejo: cada uno se mide con uno de los tuyos, del más fuerte al más débil (±10 %)
+ *   mixed   a medio camino entre los dos
+ */
+export const TRAINER_STYLES = ['even', 'mirror', 'mixed'];
+
+/** Nivel entre 1 y 100 y, si la zona tiene rango para entrenadores, dentro de él. */
+const clampLevel = (level, range = {}) => {
+    let l = Math.round(level);
+    if (range?.min) l = Math.max(range.min, l);
+    if (range?.max) l = Math.min(range.max, l);
+    return Math.min(100, Math.max(1, l));
+};
+
+/**
+ * Niveles de los `count` pokemon de un entrenador de zona contra `team`, ordenados de menor a mayor
+ * (su pokemon más fuerte sale el último). `range`: { min, max } de la zona para entrenadores.
+ * Devuelve { style, levels }.
+ */
+export const trainerLevels = (team, count, { range = null, style = null, random = rng } = {}) => {
+    const chosen = style || TRAINER_STYLES[Math.floor(random() * TRAINER_STYLES.length)];
+    const reference = teamLevel(team);
+    const sorted = team.map((p) => p.level || 1).sort((a, b) => b - a);
+    const vary = (level, spread) => level * (1 - spread + random() * 2 * spread);
+    const levels = Array.from({ length: count }, (_, i) => {
+        const even = vary(reference, 0.15);
+        // Si el rival lleva más pokemon que tú, los que sobran se miden con tu más débil
+        const mirror = vary(sorted[i] ?? sorted.at(-1) ?? reference, 0.1);
+        const level = chosen === 'even' ? even : chosen === 'mirror' ? mirror : (even + mirror) / 2;
+        return clampLevel(level, range);
+    });
+    return { style: chosen, levels: levels.sort((a, b) => a - b) };
+};
+
 /** Borra los pokemon rivales (sin dueño) de un combate. */
 const deleteEnemies = (battle) =>
     Pokemon.deleteMany({ _id: { $in: battle.enemyTeam }, owner: null });
@@ -169,11 +214,9 @@ const generateWild = async (user, team) => {
  * o, si la zona no tiene, uno genérico con pokemon de la zona. Devuelve { name, pokemons }.
  */
 const generateTrainer = async (user, team) => {
-    const max = teamMaxLevel(team);
     const count = Math.min(MAX_TEAM, Math.floor(rng() * team.length) + 2);
-    const levels = Array.from({ length: count }, () =>
-        Math.max(1, Math.floor(max * 0.75 + rng() * max * 0.5)));
-    const zone = await Zone.findOne({ name: user.zone }, { trainers: 1 }).lean();
+    const zone = await Zone.findOne({ name: user.zone }, { trainers: 1, trainerLevel: 1 }).lean();
+    const { levels } = trainerLevels(team, count, { range: zone?.trainerLevel });
     const trainers = (zone?.trainers || []).filter((t) => t.species?.length);
     if (trainers.length > 0) {
         const trainer = trainers[Math.floor(rng() * trainers.length)];
@@ -212,10 +255,10 @@ const TOWER_NAMES = ['Álex', 'Noa', 'Iker', 'Lucía', 'Unai', 'Carla', 'Mateo',
 
 /**
  * Entrenador de la Torre de combate: 3 pokemon al azar (sin legendarios) del nivel del equipo del
- * jugador, que sube con la racha.
+ * jugador (ver teamLevel), que sube con la racha.
  */
 const generateTowerTrainer = async (team, streak) => {
-    const level = Math.min(100, teamMaxLevel(team) + Math.floor(streak / 2));
+    const level = Math.min(100, teamLevel(team) + Math.floor(streak / 2));
     const names = await generators.towerSpecies(3);
     const pokemons = await Promise.all(names.map((name) => generators.trainerSpecies(name, level)));
     const name = `${TOWER_TITLES[Math.floor(rng() * TOWER_TITLES.length)]} ${TOWER_NAMES[Math.floor(rng() * TOWER_NAMES.length)]}`;

@@ -141,6 +141,9 @@ export const getStats = async () => {
         if (zone.wildLevel?.min && zone.wildLevel?.max && zone.wildLevel.min > zone.wildLevel.max) {
             warnings.push({ level: "warn", section: "zones", id: zone._id, text: `${zone.name}: el nivel mínimo de los salvajes es mayor que el máximo.` });
         }
+        if (zone.trainerLevel?.min && zone.trainerLevel?.max && zone.trainerLevel.min > zone.trainerLevel.max) {
+            warnings.push({ level: "warn", section: "zones", id: zone._id, text: `${zone.name}: el nivel mínimo de los entrenadores es mayor que el máximo.` });
+        }
     }
     if (MAX_POKEMON < 386) {
         warnings.push({ level: "warn", section: "species", text: `El servidor solo usa las especies 1-${MAX_POKEMON} (MAX_POKEMON=${MAX_POKEMON} en el .env). Para tener la 2ª y la 3ª generación: pon MAX_POKEMON=386 en el .env del servidor, reconstruye la API y ejecuta npm run seed.` });
@@ -363,6 +366,7 @@ const zoneView = (zone, habitatSpecies, usersByZone, spawn = []) => ({
     requiredBadges: zone.requiredBadges || 0,
     requiredChampion: Boolean(zone.requiredChampion),
     wildLevel: { min: zone.wildLevel?.min ?? null, max: zone.wildLevel?.max ?? null },
+    trainerLevel: { min: zone.trainerLevel?.min ?? null, max: zone.trainerLevel?.max ?? null },
     species: (zone.pokemon_species || []).map((p) => p?.name ?? p),
     generations: zoneGenerations(zone),
     rarity: zone.rarity || {},
@@ -444,6 +448,10 @@ const zoneData = async (body, current = null) => {
     const min = optionalInt(wild.min, "Nivel mínimo de los salvajes", 1, 100);
     const max = optionalInt(wild.max, "Nivel máximo de los salvajes", 1, 100);
     if (min && max && min > max) throw new HttpError(400, "El nivel mínimo de los salvajes no puede ser mayor que el máximo");
+    const trainerRange = body.trainerLevel ?? current?.trainerLevel ?? {};
+    const trainerMin = optionalInt(trainerRange.min, "Nivel mínimo de los entrenadores", 1, 100);
+    const trainerMax = optionalInt(trainerRange.max, "Nivel máximo de los entrenadores", 1, 100);
+    if (trainerMin && trainerMax && trainerMin > trainerMax) throw new HttpError(400, "El nivel mínimo de los entrenadores no puede ser mayor que el máximo");
 
     const available = availableGenerations().map((g) => g.number);
     const generationsIn = body.generations ?? current?.generations ?? [1];
@@ -491,6 +499,7 @@ const zoneData = async (body, current = null) => {
         requiredBadges: int(body.requiredBadges ?? current?.requiredBadges ?? 0, "Medallas necesarias", 0, 50),
         requiredChampion: Boolean(body.requiredChampion ?? current?.requiredChampion ?? false),
         wildLevel: { min, max },
+        trainerLevel: { min: trainerMin, max: trainerMax },
         pokemon_species: names,
         generations,
         rarity,

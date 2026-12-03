@@ -8,6 +8,8 @@
  * - requiredBadges: medallas necesarias para entrar.
  * - requiredChampion: hay que haber ganado la Liga (para pasar de una generación a la siguiente).
  * - wildLevel: rango fijo de nivel de los salvajes. Sin valor, depende del equipo del jugador.
+ * - trainerLevel: rango de nivel de los entrenadores de la zona. Se siguen adaptando al equipo del
+ *   jugador (ver trainerLevels en battle/service.js), pero sin salir de él. Sin valor, sin límites.
  * - order: orden en el mapa de zonas.
  * - generations: generaciones que pueden aparecer. Sin valor (zonas antiguas): solo la 1ª.
  * - rarity: rareza de una especie en esta zona (nombre -> common|uncommon|rare|very-rare|legendary).
@@ -30,6 +32,10 @@ const zoneSchema = new Schema({
     requiredBadges: { type: Number, default: 0 },
     requiredChampion: { type: Boolean, default: false },
     wildLevel: {
+        min: { type: Number, default: null },
+        max: { type: Number, default: null },
+    },
+    trainerLevel: {
         min: { type: Number, default: null },
         max: { type: Number, default: null },
     },
