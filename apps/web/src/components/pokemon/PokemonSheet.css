@@ -2,6 +2,7 @@
 .modal-body.pokemon-sheet {
   max-width: 560px;
   height: 88vh;
+  height: 88dvh;
 }
 
 .sheet-nav {

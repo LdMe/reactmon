@@ -17,6 +17,7 @@
   width: 100%;
   max-width: 520px;
   max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
   padding: var(--space-5) var(--space-4) var(--space-4);
   border-radius: var(--radius-lg);
@@ -88,25 +89,36 @@
   }
 }
 
-/* Con botones abajo: el contenido hace scroll y la barra de botones se queda fija */
+/* Con botones abajo: título fijo arriba, botones fijos abajo y solo el contenido del medio hace
+   scroll entre los dos (así los botones nunca tapan nada: lo último se ve al llegar al final) */
 .modal-body.with-footer {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   padding-bottom: 0;
 }
 
-.modal-body.with-footer .modal-content {
-  flex: 1;
+.modal-body.with-footer > .modal-handle,
+.modal-body.with-footer > .modal-title {
+  flex-shrink: 0;
+}
+
+.modal-body.with-footer > .modal-content {
+  flex: 1 1 auto;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* El scroll llega hasta los bordes de la ventana */
+  margin: 0 calc(-1 * var(--space-4));
+  padding: 0 var(--space-4) var(--space-3);
 }
 
 .modal-footer {
-  position: sticky;
-  bottom: 0;
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin: var(--space-3) calc(-1 * var(--space-4)) 0;
+  margin: 0 calc(-1 * var(--space-4));
   padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--surface-solid);
