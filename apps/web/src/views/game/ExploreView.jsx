@@ -56,7 +56,8 @@ const ExploreView = ({ onFinish }) => {
             </section>
         );
     }
-    if (result.kind === "battle") return <BattleView kind="wild" onFinish={onFinish} />;
+    // Al acabar el combate (sin perder) se puede seguir explorando sin pasar por el mapa
+    if (result.kind === "battle") return <BattleView key={step} kind="wild" onFinish={onFinish} onContinue={() => setStep((s) => s + 1)} />;
 
     const event = result.event;
     const { icon: Icon, title, text } = describe(event);

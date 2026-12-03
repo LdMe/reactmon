@@ -339,32 +339,6 @@
   font-weight: 500 !important;
 }
 
-/* --- Vista "Mi equipo" ------------------------------------------------------------ */
-.mis-pokemons.view {
-  gap: var(--space-4);
-}
-
-.team-panel,
-.mis-pokemons.view .pc-pokemons {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.team-panel__hint {
-  margin: 0;
-  font-size: 0.88rem;
-}
-
-.mis-pokemons.view .pokemons--title {
-  align-items: center;
-
-  h1,
-  h2 {
-    margin: 0 var(--space-2) 0 0;
-  }
-}
-
 /* --- Captura ------------------------------------------------------------------ */
 /* Capa sobre el sprite del rival (ver CaptureFx.jsx); los tiempos llegan en variables CSS */
 .battle-side.enemy {
@@ -613,5 +587,18 @@
 
   small {
     color: rgba(255, 255, 255, 0.6);
+  }
+}
+
+/* Fin de un combate salvaje explorando: volver al mapa o seguir (ver onContinue en BattleView) */
+.battle-end {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: var(--space-2);
+  height: 100%;
+
+  button {
+    min-height: 64px;
+    font-size: 1rem;
   }
 }

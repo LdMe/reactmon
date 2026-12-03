@@ -12,6 +12,7 @@ import Sprite from "../../components/pokemon/Sprite";
 import LearnMoveModal from "../../components/pokemon/LearnMoveModal";
 import EvolutionModal from "../../components/pokemon/EvolutionModal";
 import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
+import { MoveCard } from "../../components/moves/MoveInfo";
 
 const LEARN_KINDS = ["tm", "hm", "reminder"];
 const knows = (p, move) => (p.activeMoves || []).some((m) => m?.name === move);
@@ -194,6 +195,8 @@ const Bag = ({ onFinish }) => {
                                 ? <button onClick={() => select(key)}>{open ? "Cancelar" : usage.action}</button>
                                 : <small className="muted">{usage.text}</small>}
                             {open && item.kind === "held" && <small className="muted">{usage.text}</small>}
+                            {/* MT y MO: qué hace el movimiento antes de elegir a quién enseñárselo */}
+                            {open && item.move && <MoveCard name={item.move} label={item.name.replace(/^M[TO] /, "")} />}
                             {open &&
                                 <div className="target-list">
                                     {loading && <span className="muted">Mirando a quién le sirve...</span>}

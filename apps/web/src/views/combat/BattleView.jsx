@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import { Backpack, ArrowLeftRight } from "lucide-react";
+import { Backpack, ArrowLeftRight, ArrowLeft, Compass } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import useBattle from "../../hooks/useBattle";
@@ -10,17 +10,24 @@ import MisPokemons from "../MisPokemons";
 import EvolutionModal from "../../components/pokemon/EvolutionModal";
 import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
 
+const END_GUARD_MS = 700;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Combate contra la máquina (salvaje, entrenador o gimnasio).
  * Todo lo decide el servidor; esta vista solo envía la acción elegida y anima el resultado.
+ * onContinue: al acabar sin perder no se vuelve solo al mapa; se queda el resultado en pantalla con
+ * "Mapa" y "Seguir explorando" (llama a onContinue) en el sitio de las acciones.
  */
-const BattleView = ({ kind, gymId = null, onFinish }) => {
+const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
     const { getMisPokemons } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
     // Panel abierto en la zona de acciones: "moves" | "items" | "balls" | "team" | null
     const [panel, setPanel] = useState(null);
+    // Combate terminado esperando a que el jugador elija (ver onContinue)
+    const [ended, setEnded] = useState(false);
+    // Los botones del final se activan tras un momento: un toque de más del último turno no cuenta
+    const [endReady, setEndReady] = useState(false);
 
     const handleEnd = async (battle, events) => {
         await sleep(800);
@@ -32,6 +39,11 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                 return;
             }
             onFinish("heal");
+            return;
+        }
+        if (onContinue) {
+            setEnded(true);
+            setTimeout(() => setEndReady(true), END_GUARD_MS);
             return;
         }
         onFinish("map");
@@ -74,7 +86,14 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
 
     // Mientras se anima el turno se ven las acciones (desactivadas), nunca un panel a medias
     let panelNode = null;
-    if (!waiting && panel === "moves") {
+    if (ended) {
+        panelNode = (
+            <nav className="battle-end" aria-label="Después del combate">
+                <button disabled={!endReady} onClick={() => onFinish("map")}><ArrowLeft size={20} aria-hidden="true" /> Mapa</button>
+                <button className="btn-primary" disabled={!endReady} onClick={onContinue}><Compass size={20} aria-hidden="true" /> Seguir explorando</button>
+            </nav>
+        );
+    } else if (!waiting && panel === "moves") {
         panelNode = (
             <MoveSelector
                 moves={state.moves}

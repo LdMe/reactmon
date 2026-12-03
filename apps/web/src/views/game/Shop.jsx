@@ -1,8 +1,9 @@
 import { useContext, useEffect, useState } from "react";
-import { Coins, Minus, Plus, ShoppingCart } from "lucide-react";
+import { Coins, Minus, Plus, ShoppingCart, Info } from "lucide-react";
 import { getShop, buyItem, getBag } from "../../utils/api/game";
 import loggedInContext from "../../context/loggedInContext";
 import ItemIcon from "./ItemIcon";
+import { MoveInfoModal } from "../../components/moves/MoveInfo";
 import "./Game.css";
 
 /** Pestañas de la tienda: así en móvil no hay que bajar por toda la lista. */
@@ -23,6 +24,7 @@ const Shop = ({ onFinish }) => {
     const [quantities, setQuantities] = useState({});
     const [message, setMessage] = useState(null);
     const [category, setCategory] = useState("heal");
+    const [moveInfo, setMoveInfo] = useState(null); // MT/MO cuya ficha de movimiento se está viendo
 
     useEffect(() => {
         getShop().then((data) => !data.error && setCatalog(data));
@@ -77,6 +79,10 @@ const Shop = ({ onFinish }) => {
                                 <span className="price"><Coins size={14} aria-hidden="true" /> {item.price}</span>
                             </div>
                             <p className="item-card__desc">{item.description}</p>
+                            {item.move &&
+                                <button type="button" className="btn-ghost item-card__move" onClick={() => setMoveInfo(item)}>
+                                    <Info size={16} aria-hidden="true" /> Ver qué hace {item.name.replace(/^M[TO] /, "")}
+                                </button>}
                             <div className="item-card__buy">
                                 <div className="stepper">
                                     <button className="btn-ghost" onClick={() => setQuantity(item.key, quantityOf(item.key) - 1)} aria-label="Menos"><Minus size={16} /></button>
@@ -92,6 +98,7 @@ const Shop = ({ onFinish }) => {
                     );
                 })}
             </ul>
+            {moveInfo && <MoveInfoModal name={moveInfo.move} label={moveInfo.name.replace(/^M[TO] /, "")} onClose={() => setMoveInfo(null)} />}
             <section className="pokemon-buttons button-footer">
                 <button onClick={() => onFinish("bag")}>Mochila</button>
                 <button onClick={() => onFinish("map")}>Volver</button>

@@ -1,5 +1,4 @@
 import { useState,useContext } from "react";
-import { ChevronDown } from "lucide-react";
 import HealthBar from "../healthBar/HealthBar";
 import Moves from "../moves/Moves";
 import Types from "../types/Types";
@@ -11,12 +10,10 @@ import Sprite from "./Sprite";
 import ItemIcon from "../../views/game/ItemIcon";
 import useItemCatalog from "../../utils/useItemCatalog";
 import { X } from "lucide-react";
-const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, isSelected = false, isEnemy = false, showJustLevel = false, children, defaultClassName = "" ,fullInfo = false,showPokeball = false, markMaxLevel = true, onReorderMoves = null, collapsible = false, onRemoveItem = null}) => {
+const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, isSelected = false, isEnemy = false, showJustLevel = false, children, defaultClassName = "" ,fullInfo = false,showPokeball = false, markMaxLevel = true, onReorderMoves = null, onRemoveItem = null}) => {
     const [loaded, setLoaded] = useState(false);
-    // collapsible: en móvil los detalles (tipos, movimientos, estadísticas) se despliegan con un botón
-    const [open, setOpen] = useState(false);
     const {capturedPokemons,getMaxLevel,} = useContext(pokemonContext);
-    let className = "pokemon-card " + defaultClassName + (isSelected ? " selected" : "") + (isFront ? " " : " reverse") + (showHp ? " hp" : "no-hp") + (fullInfo ? " full-info" : "") + (isCombat ? " combat" : "") + (isEnemy ? " enemy" : "") + (collapsible ? " collapsible" : "") + (open ? " details-open" : "");
+    let className = "pokemon-card " + defaultClassName + (isSelected ? " selected" : "") + (isFront ? " " : " reverse") + (showHp ? " hp" : "no-hp") + (fullInfo ? " full-info" : "") + (isCombat ? " combat" : "") + (isEnemy ? " enemy" : "");
     /* if(!loaded){
         className += " hidden";
     } */
@@ -68,12 +65,6 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
                             </div>
                         }
                     </div>
-                }
-                {fullInfo && collapsible &&
-                    <button type="button" className="pokemon-card__toggle btn-ghost" aria-expanded={open}
-                        onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>
-                        {open ? "Ocultar detalles" : "Ver detalles"} <ChevronDown size={16} aria-hidden="true" />
-                    </button>
                 }
             </div>
             {fullInfo &&

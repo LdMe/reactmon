@@ -1,6 +1,6 @@
 import Pokemon from "../PokemonComponent"
 import "../Pokemon.scss"
-const PokemonCarousel = ({pokemons,className="pokemon-container",pokemonClassName="",showHp=true,showJustLevel=false,showPokeball=false,selected=null,onSelect,children=()=>{},disabled=false,fullInfo=false,isCombat=false,onReorderMoves=null,collapsible=false,onRemoveItem=null }) =>{
+const PokemonCarousel = ({pokemons,className="pokemon-container",pokemonClassName="",showHp=true,showJustLevel=false,showPokeball=false,selected=null,onSelect,children=()=>{},disabled=false,fullInfo=false,isCombat=false }) =>{
     const handleIsPokemonDisabled = (pokemon) => {
         return disabled || ( pokemon.hp === 0)
     }
@@ -15,12 +15,9 @@ const PokemonCarousel = ({pokemons,className="pokemon-container",pokemonClassNam
                 defaultClassName={pokemonClassName + " " + (handleIsPokemonDisabled(pokemon) ? "disabled" : "")}
                 isSelected={selected !== null && selected._id === pokemon._id}
                 fullInfo={fullInfo}
-                collapsible={collapsible}
                 showHp={showHp}
                 showJustLevel={showJustLevel}
                 showPokeball={showPokeball}
-                onReorderMoves={onReorderMoves ? (order) => onReorderMoves(pokemon, order) : null}
-                onRemoveItem={onRemoveItem ? () => onRemoveItem(pokemon) : null}
             >
                 {children(pokemon)}
             </Pokemon>

@@ -42,7 +42,6 @@ const MisPokemons = ({ onCombatSwap, disabled = false, hint = null }) => {
                 onSelect={handlePokemonClick}
                 selected={selectedPokemon}
                 disabled={disabled}
-                isView={false}
                 fullInfo={false}
                 isCombat={true}
                 className="pokemon-container combat"
