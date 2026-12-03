@@ -143,6 +143,19 @@ export const getActiveBattle = async (userId) => {
     return battle;
 };
 
+/**
+ * Antes de explorar: un salvaje a medias se abandona (como al empezar otro combate, equivale a huir);
+ * uno de entrenador, gimnasio... no, hay que terminarlo.
+ */
+export const leaveWildBattle = async (username) => {
+    const user = await getUser(username);
+    const battle = await getActiveBattle(user._id);
+    if (!battle) return;
+    if (battle.kind !== 'wild' || battle.legendary) throw new HttpError(409, 'Tienes un combate sin terminar');
+    await finish(battle, 'abandoned');
+    await battle.save();
+};
+
 /** Para las rutas que cambian el equipo (curar, PC, cambiar orden, liberar). */
 export const assertNoActiveBattle = async (username) => {
     const user = await getUser(username);
@@ -501,20 +514,23 @@ const addParticipant = (battle, pokemon) => {
 
 /**
  * Experiencia del rival debilitado y dinero para el jugador.
- * La experiencia se calcula una vez (con el nivel del pokemon que lo debilita) y se reparte a partes
- * iguales entre los que han luchado contra él y siguen en pie. Los que llevan Repartir Exp. y no han
- * luchado reciben, además, la mitad cada uno (como en los juegos).
+ * La experiencia se calcula una vez (con el nivel del pokemon que lo debilita). Sin Repartir Exp., toda
+ * es para los que han luchado contra él y siguen en pie, a partes iguales. Si alguno que no ha luchado
+ * lleva Repartir Exp., se divide como en los juegos: la mitad para los que han luchado y la otra mitad
+ * para los que lo llevan (repartida entre ellos).
  */
 const reward = async (battle, user, team, enemy, events) => {
     const isFighter = (p) => battle.participants.some((id) => sameId(id, p._id));
     const fighters = team.filter((p) => p.hp > 0 && isFighter(p));
+    const sharers = team.filter((p) => p.hp > 0 && !isFighter(p) && p.heldItem === EXP_SHARE);
     const finisher = team[0]?.hp > 0 ? team[0] : fighters[0];
     const total = xpReward(enemy.level, finisher?.level || enemy.level, battle.kind);
+    const fightersPart = sharers.length > 0 ? Math.ceil(total / 2) : total;
     for (const pokemon of fighters) {
-        await gainXp(pokemon._id, Math.max(1, Math.floor(total / fighters.length)), events);
+        await gainXp(pokemon._id, Math.max(1, Math.floor(fightersPart / fighters.length)), events);
     }
-    for (const pokemon of team.filter((p) => p.hp > 0 && !isFighter(p) && p.heldItem === EXP_SHARE)) {
-        await gainXp(pokemon._id, Math.max(1, Math.floor(total / 2)), events, { share: true });
+    for (const pokemon of sharers) {
+        await gainXp(pokemon._id, Math.max(1, Math.floor((total - fightersPart) / sharers.length)), events, { share: true });
     }
     const money = moneyForKo(enemy.level, battle.kind);
     user.money = (user.money || 0) + money;

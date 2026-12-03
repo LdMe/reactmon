@@ -18,7 +18,7 @@ const moveLabels = async (names) => {
  * - Debilitar a un rival da 12 · nivel del rival, multiplicado por la diferencia de nivel con el pokemon
  *   que lo debilita (entre ×0,5 y ×2) y por 1,5 si es de entrenador o gimnasio.
  * Se reparte a partes iguales entre los que han luchado contra él y siguen en pie; quien lleva
- * Repartir Exp. sin haber luchado recibe la mitad (ver reward en service.js).
+ * Repartir Exp. sin haber luchado se lleva la mitad y los que han luchado, la otra mitad (ver reward en service.js).
  */
 export const xpToNext = (level) => level * level + 10 * level;
 

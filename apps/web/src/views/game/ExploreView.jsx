@@ -29,9 +29,16 @@ const ExploreView = ({ onFinish }) => {
     const [step, setStep] = useState(0);
     const [result, setResult] = useState(null);
 
+    // Seguir: el resultado anterior se borra en el mismo momento. Si no, durante un instante se veía
+    // el combate anterior con la clave nueva, se montaba otro combate (que pedía uno nuevo al servidor)
+    // y explorar fallaba con "No puedes hacer eso en mitad de un combate".
+    const next = () => {
+        setResult(null);
+        setStep((s) => s + 1);
+    };
+
     useEffect(() => {
         let cancelled = false;
-        setResult(null);
         explore().then(async (data) => {
             if (cancelled) return;
             setResult(data);
@@ -57,7 +64,7 @@ const ExploreView = ({ onFinish }) => {
         );
     }
     // Al acabar el combate (sin perder) se puede seguir explorando sin pasar por el mapa
-    if (result.kind === "battle") return <BattleView key={step} kind="wild" onFinish={onFinish} onContinue={() => setStep((s) => s + 1)} />;
+    if (result.kind === "battle") return <BattleView key={step} kind="wild" onFinish={onFinish} onContinue={next} />;
 
     const event = result.event;
     const { icon: Icon, title, text } = describe(event);
@@ -73,7 +80,7 @@ const ExploreView = ({ onFinish }) => {
             </article>
             <section className="pokemon-buttons button-footer">
                 <button onClick={() => onFinish("map")}><ArrowLeft size={18} aria-hidden="true" /> Mapa</button>
-                <button className="btn-primary" onClick={() => setStep((s) => s + 1)}><Compass size={18} aria-hidden="true" /> Seguir explorando</button>
+                <button className="btn-primary" onClick={next}><Compass size={18} aria-hidden="true" /> Seguir explorando</button>
             </section>
         </section>
     );

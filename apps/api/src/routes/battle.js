@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { startBattle, act, getCurrent, leagueRequirement, assertNoActiveBattle } from '../battle/service.js';
+import { startBattle, act, getCurrent, leagueRequirement, leaveWildBattle } from '../battle/service.js';
 import { loadPokemons } from '../battle/snapshot.js';
 import { exploreStep } from '../explore.js';
 import Gym from '../models/gym.js';
@@ -38,7 +38,7 @@ router.post('/league', async (req, res) => {
 
 /** Explorar: un evento (objeto, dinero, curación, regalo, rastro) o { kind: 'battle' } (salvaje). */
 router.post('/explore', async (req, res) => {
-    await assertNoActiveBattle(req.user.username);
+    await leaveWildBattle(req.user.username);
     const user = await getUserOr404(req.user.username);
     const team = await loadPokemons(user.pokemons);
     const result = await exploreStep(user, team);

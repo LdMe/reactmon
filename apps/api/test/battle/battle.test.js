@@ -298,14 +298,24 @@ describe('entrenadores y gimnasio', () => {
         expect(xp.map((e) => [e.pokemon, e.amount]).sort()).toEqual([['eevee', 30], ['pikachu', 30]]);
     });
 
-    test('Repartir Exp.: quien lo lleva sin luchar recibe la mitad, sin quitársela a los demás', async () => {
+    test('Repartir Exp.: la mitad para quien ha luchado y la otra mitad para quien lo lleva sin luchar', async () => {
         const [, holder] = await team({}, { name: 'eevee', id: 133 });
         await Pokemon.updateOne({ _id: holder._id }, { heldItem: 'exp-share' });
         enemySpec = [{ name: 'pidgey', level: 5, hp: 1, baseStat: 10 }];
         const { body } = await post('/api/battle/wild');
         const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
         const xp = res.body.events.filter((e) => e.type === 'xp');
-        expect(xp.map((e) => [e.pokemon, e.amount, Boolean(e.share)]).sort()).toEqual([['eevee', 30, true], ['pikachu', 60, false]]);
+        expect(xp.map((e) => [e.pokemon, e.amount, Boolean(e.share)]).sort()).toEqual([['eevee', 30, true], ['pikachu', 30, false]]);
+    });
+
+    test('Repartir Exp.: si lo llevan varios, se reparten su mitad', async () => {
+        const [, eevee, rattata] = await team({}, { name: 'eevee', id: 133 }, { name: 'rattata', id: 19 });
+        await Pokemon.updateMany({ _id: { $in: [eevee._id, rattata._id] } }, { heldItem: 'exp-share' });
+        enemySpec = [{ name: 'pidgey', level: 5, hp: 1, baseStat: 10 }];
+        const { body } = await post('/api/battle/wild');
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        const xp = res.body.events.filter((e) => e.type === 'xp');
+        expect(xp.map((e) => [e.pokemon, e.amount, Boolean(e.share)]).sort()).toEqual([['eevee', 15, true], ['pikachu', 30, false], ['rattata', 15, true]]);
     });
 
     test('mientras hay un combate de entrenador no se puede empezar otro', async () => {
@@ -669,6 +679,19 @@ describe('rival', () => {
 });
 
 describe('explorar', () => {
+    test('con un salvaje a medias, explorar lo abandona; con un entrenador a medias, no deja', async () => {
+        await team({});
+        enemySpec = [{ name: 'pidgey', level: 5 }];
+        const wild = await post('/api/battle/wild');
+        expect(wild.status).toBe(200);
+        expect((await post('/api/battle/explore')).status).toBe(200);
+        expect((await Battle.findById(wild.body.battle._id)).status).toBe('abandoned');
+
+        enemySpec = [{ name: 'pidgey', level: 5 }, { name: 'pidgey', level: 5 }];
+        expect((await post('/api/battle/trainer')).status).toBe(200);
+        expect((await post('/api/battle/explore')).status).toBe(409);
+    });
+
     test('a veces sale un evento: objetos (con máximo diario), curación o rastro; si no, combate', async () => {
         const { exploreStep } = await import('../../src/explore.js');
         const [mine] = await team({ hp: 3 });
@@ -695,12 +718,6 @@ describe('explorar', () => {
         expect(useTrail(user)).toBe(false);
         const rare = { name: 'scyther', rarity: 'rare', types: [] };
         expect(spawnWeight(rare, { trail: true })).toBe(spawnWeight(rare) * 4);
-    });
-
-    test('la ruta no deja explorar en mitad de un combate', async () => {
-        await team({});
-        await post('/api/battle/wild');
-        expect((await post('/api/battle/explore')).status).toBe(409);
     });
 });
 
