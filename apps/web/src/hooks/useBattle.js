@@ -47,7 +47,9 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         battleRef.current = state;
         preloadSprites(state.team);
         setBattle(state);
-        setView({ player: state.team[0], enemy: state.enemy, weather: state.field?.weather?.type || null });
+        // Al acabar (ganado, huido...) el servidor ya ha borrado al rival y el estado llega sin él:
+        // se sigue viendo el que había (sin él, la vista se quedaba en "cargando")
+        setView((v) => ({ player: state.team[0], enemy: state.enemy || v?.enemy || null, weather: state.field?.weather?.type || null }));
         setPokemonsRef.current(state.team);
     }, []);
 
