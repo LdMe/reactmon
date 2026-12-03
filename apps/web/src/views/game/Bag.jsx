@@ -7,6 +7,7 @@ import PackShelf from "../../components/packs/PackShelf";
 import { describeEvent, cap, STATUS_NAMES } from "../../utils/battleEvents";
 import ItemIcon from "./ItemIcon";
 import StatGains from "../../components/pokemon/StatGains";
+import { ITEM_CATEGORIES, categoryOf } from "../../utils/itemCategories";
 import "./Game.css";
 import Sprite from "../../components/pokemon/Sprite";
 import LearnMoveModal from "../../components/pokemon/LearnMoveModal";
@@ -15,6 +16,7 @@ import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
 import { MoveCard } from "../../components/moves/MoveInfo";
 
 const LEARN_KINDS = ["tm", "hm", "reminder"];
+const FILTER_KEY = "reactmon.bagFilter";
 const knows = (p, move) => (p.activeMoves || []).some((m) => m?.name === move);
 /** ¿Puede aprender el movimiento de la MT/MO? (lo aprende de alguna forma y no lo sabe ya) */
 const canLearn = (p, move) => !knows(p, move) && (p.moves || []).some((m) => (m.name ?? m.move?.name) === move);
@@ -55,6 +57,13 @@ const Bag = ({ onFinish }) => {
     const [evolution, setEvolution] = useState(null); // { from, to }: ventana de evolución
     const [learnQueue, setLearnQueue] = useState([]); // movimientos nuevos (caramelos) con cuatro ya aprendidos
 
+    // Qué se ve: "all" o una categoría (se recuerda al volver a la mochila)
+    const [filter, setFilterState] = useState(() => sessionStorage.getItem(FILTER_KEY) || "all");
+    const setFilter = (key) => {
+        setFilterState(key);
+        sessionStorage.setItem(FILTER_KEY, key);
+        setSelected(null);
+    };
     const [packs, setPacks] = useState([]);
     useEffect(() => {
         getPacks().then((data) => Array.isArray(data) && setPacks(data));
@@ -107,6 +116,12 @@ const Bag = ({ onFinish }) => {
     };
 
     const owned = Object.entries(bag?.items || {}).filter(([key, count]) => count > 0 && catalog[key]);
+    // Solo las categorías de las que hay algo; si la elegida se queda vacía, se ve todo
+    const categories = ITEM_CATEGORIES
+        .map((c) => ({ ...c, count: owned.filter(([key]) => categoryOf(catalog[key]) === c.key).length }))
+        .filter((c) => c.count > 0);
+    const activeFilter = categories.some((c) => c.key === filter) ? filter : "all";
+    const shown = activeFilter === "all" ? owned : owned.filter(([key]) => categoryOf(catalog[key]) === activeFilter);
     /**
      * Cada pokemon del equipo frente a un objeto: { ok, note }. Se enseñan todos, y los que no
      * pueden usarlo salen apagados con el motivo (ya lo sabe, no puede aprenderlo, PS al máximo...).
@@ -173,8 +188,19 @@ const Bag = ({ onFinish }) => {
             {message && <p className={"toast " + message.type} role="status">{message.text}</p>}
             {gains && <StatGains {...gains} className="bag-gains" />}
             {bag && owned.length === 0 && packs.length === 0 && <p className="panel empty-state">La mochila está vacía. Puedes comprar objetos en la tienda.</p>}
+            {categories.length > 1 &&
+                <nav className="segmented full scroll bag-filter" aria-label="Filtrar la mochila">
+                    <button type="button" className={activeFilter === "all" ? "active" : ""} aria-pressed={activeFilter === "all"} onClick={() => setFilter("all")}>
+                        Todo <small>{owned.length}</small>
+                    </button>
+                    {categories.map((c) => (
+                        <button key={c.key} type="button" className={activeFilter === c.key ? "active" : ""} aria-pressed={activeFilter === c.key} onClick={() => setFilter(c.key)}>
+                            {c.label} <small>{c.count}</small>
+                        </button>
+                    ))}
+                </nav>}
             <ul className="item-grid">
-                {owned.map(([key, count]) => {
+                {shown.map(([key, count]) => {
                     const item = { key, ...catalog[key] };
                     const usage = usageOf(item);
                     const open = selected === key;

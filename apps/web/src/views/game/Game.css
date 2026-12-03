@@ -975,3 +975,16 @@
   gap: 6px;
   font-size: 0.88rem;
 }
+
+/* Mochila: filtro por categoría, fijo arriba al bajar por la lista */
+.bag-filter {
+  position: sticky;
+  top: calc(var(--header-height) + var(--safe-top) + var(--space-2));
+  z-index: 10;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+
+  > button {
+    min-height: 44px;
+  }
+}

@@ -4,17 +4,9 @@ import { getShop, buyItem, getBag } from "../../utils/api/game";
 import loggedInContext from "../../context/loggedInContext";
 import ItemIcon from "./ItemIcon";
 import { MoveInfoModal } from "../../components/moves/MoveInfo";
+import { ITEM_CATEGORIES as CATEGORIES, categoryOf } from "../../utils/itemCategories";
 import "./Game.css";
 
-/** Pestañas de la tienda: así en móvil no hay que bajar por toda la lista. */
-const CATEGORIES = [
-    { key: "heal", label: "Curación", kinds: ["heal", "revive", "pp", "cure"] },
-    { key: "ball", label: "Balls", kinds: ["ball"] },
-    { key: "moves", label: "MT", kinds: ["tm", "hm", "reminder"] },
-    { key: "held", label: "Para equipar", kinds: ["held"] },
-    { key: "other", label: "Evolución y más", kinds: null },
-];
-const categoryOf = (item) => (CATEGORIES.find((c) => c.kinds?.includes(item.kind)) || CATEGORIES.at(-1)).key;
 
 /** Tienda: comprar objetos con el dinero ganado en combate. */
 const Shop = ({ onFinish }) => {

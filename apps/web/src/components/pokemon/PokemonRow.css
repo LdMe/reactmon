@@ -47,13 +47,17 @@
   height: 60px;
   display: grid;
   place-items: center;
+  padding: 4px;
   border-radius: 12px;
   background: var(--surface-muted);
-  overflow: hidden;
 
+  /* Sin recortar: los sprites animados llegan hasta el borde de la imagen y las esquinas
+     redondeadas cortaban colas y alas. Se encajan dentro del hueco con margen. */
   img {
     width: 100%;
     height: 100%;
+    max-width: 100%;
+    max-height: 100%;
     object-fit: contain;
     image-rendering: pixelated;
   }
