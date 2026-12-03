@@ -2,19 +2,28 @@ import { useContext, useEffect, useState } from "react";
 import { Coins } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
-import { getBag, getItems, applyItem, getPacks } from "../../utils/api/game";
+import { getBag, getItems, applyItem, getPacks, getEvolveTargets } from "../../utils/api/game";
 import PackShelf from "../../components/packs/PackShelf";
-import { describeEvent, cap } from "../../utils/battleEvents";
+import { describeEvent, cap, STATUS_NAMES } from "../../utils/battleEvents";
 import ItemIcon from "./ItemIcon";
 import StatGains from "../../components/pokemon/StatGains";
 import "./Game.css";
 import Sprite from "../../components/pokemon/Sprite";
 import LearnMoveModal from "../../components/pokemon/LearnMoveModal";
+import EvolutionModal from "../../components/pokemon/EvolutionModal";
+import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
 
 const LEARN_KINDS = ["tm", "hm", "reminder"];
+const knows = (p, move) => (p.activeMoves || []).some((m) => m?.name === move);
 /** ¿Puede aprender el movimiento de la MT/MO? (lo aprende de alguna forma y no lo sabe ya) */
-const canLearn = (p, move) => !(p.activeMoves || []).some((m) => m?.name === move)
-    && (p.moves || []).some((m) => (m.name ?? m.move?.name) === move);
+const canLearn = (p, move) => !knows(p, move) && (p.moves || []).some((m) => (m.name ?? m.move?.name) === move);
+/** Movimientos que la Escama corazón le haría recordar (igual que relearnableMoves en el servidor). */
+const relearnCount = (p) => {
+    const known = new Set((p.activeMoves || []).map((m) => m?.name).filter(Boolean));
+    return new Set((p.moves || [])
+        .filter((m) => m.method === "level-up" && (m.level ?? 0) <= p.level && !known.has(m.name))
+        .map((m) => m.name)).size;
+};
 
 /** "PP 40/75": los que quedan y los máximos sumando todos los movimientos. */
 const ppSummary = (p) => {
@@ -23,7 +32,15 @@ const ppSummary = (p) => {
     return `PP ${left}/${moves.reduce((sum, m) => sum + m.pp, 0)}`;
 };
 
-/** Mochila: usar objetos fuera de combate (curar, piedras evolutivas...). */
+/** Qué pasa con el objeto al usarlo: se equipa, se gasta o se queda. */
+const usageOf = (item) => {
+    if (item.kind === "ball") return { chip: "Para capturar", text: "Se usan en combate, al capturar." };
+    if (item.kind === "held") return { chip: "Se equipa", action: "Dar", text: "Se lo das a un pokemon: lo lleva puesto y hace efecto en combate. Puedes quitárselo desde Mi equipo y vuelve a la mochila." };
+    if (item.kind === "hm") return { chip: "No se gasta", action: "Usar" };
+    return { chip: "Se gasta", action: "Usar" };
+};
+
+/** Mochila: usar objetos fuera de combate (curar, piedras evolutivas...) o dárselos a un pokemon. */
 const Bag = ({ onFinish }) => {
     const { misPokemons, getMisPokemons, getMaxLevel } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
@@ -33,6 +50,9 @@ const Bag = ({ onFinish }) => {
     const [message, setMessage] = useState(null);
     const [gains, setGains] = useState(null); // subida de estadísticas tras un caramelo
     const [learning, setLearning] = useState(null); // { key, item, pokemon }: MT, MO o Escama corazón
+    const [evolveTargets, setEvolveTargets] = useState({}); // objeto evolutivo -> { [pokemonId]: especie | null }
+    const [evolution, setEvolution] = useState(null); // { from, to }: ventana de evolución
+    const [learnQueue, setLearnQueue] = useState([]); // movimientos nuevos (caramelos) con cuatro ya aprendidos
 
     const [packs, setPacks] = useState([]);
     useEffect(() => {
@@ -40,6 +60,15 @@ const Bag = ({ onFinish }) => {
         getBag().then((data) => !data.error && setBag(data));
         getItems().then((data) => !data.error && setCatalog(Object.fromEntries(data.map((i) => [i.key, i]))));
     }, []);
+
+    const select = (key) => {
+        const next = selected === key ? null : key;
+        setSelected(next);
+        // Objetos evolutivos: el servidor dice a quién le sirve cada uno
+        if (next && catalog[next]?.kind === "evolve" && !evolveTargets[next]) {
+            getEvolveTargets(next).then((data) => !data?.error && setEvolveTargets((t) => ({ ...t, [next]: data })));
+        }
+    };
 
     const handleUse = async (key, pokemon, extra = {}) => {
         const data = await applyItem(key, pokemon._id, extra);
@@ -51,40 +80,85 @@ const Bag = ({ onFinish }) => {
         setLearning(null);
         setBag(data.bag);
         setSelected(null);
+        setEvolveTargets({}); // el equipo ha cambiado
         const event = data.event;
+        const inner = event.events || [event];
         const text = event.type === "level-item"
-            ? event.events.map(describeEvent).filter(Boolean).join(" ") || `${cap(pokemon.name)} sube de nivel.`
+            ? inner.map(describeEvent).filter(Boolean).join(" ") || `${cap(pokemon.name)} sube de nivel.`
             : describeEvent(event.type === "evolve" ? event : { ...event, pokemon: pokemon.name });
         setMessage({ type: "ok", text });
         // Caramelos: lo que han subido las estadísticas entre todos los niveles
-        const ups = (event.events || []).filter((e) => e.type === "level-up" && e.stats?.length);
+        const ups = inner.filter((e) => e.type === "level-up" && e.stats?.length);
         setGains(ups.length ? {
             pokemon: ups.at(-1).pokemon, level: ups.at(-1).level,
             stats: ups.at(-1).stats.map((st) => ({ ...st, gain: ups.reduce((sum, u) => sum + (u.stats.find((x) => x.stat === st.stat)?.gain || 0), 0) })),
         } : null);
-        await getMisPokemons();
+        // Evolución (piedra o caramelo): primero la animación, después los movimientos nuevos
+        const evolved = inner.find((e) => e.type === "evolve");
+        if (evolved && data.pokemon) setEvolution({ from: { ...pokemon, name: evolved.from }, to: data.pokemon });
+        const team = await getMisPokemons();
+        const learns = inner.filter((e) => e.type === "learn-move");
+        if (learns.length) {
+            const fresh = (Array.isArray(team) ? team : []).find((p) => p._id === pokemon._id);
+            if (fresh) setLearnQueue(learns.filter((e) => fresh.pendingMoves?.includes(e.move)).map((e) => ({ move: e.move, label: e.moveLabel || e.move })));
+        }
         refreshUserData();
     };
 
     const owned = Object.entries(bag?.items || {}).filter(([key, count]) => count > 0 && catalog[key]);
-    /** Pokemon sobre los que tendría efecto (las piedras las valida el servidor). */
-    const targetsFor = (item) => misPokemons.filter((p) => {
-        if (item.kind === "heal") return p.hp > 0 && (p.hp < p.maxHp || (item.cures && p.status));
-        if (item.kind === "level") return p.level < getMaxLevel();
-        if (item.kind === "pp") return (p.activeMoves || []).some((m) => (p.movePp?.[m.name] ?? m.pp) < m.pp);
-        if (item.kind === "cure") return p.hp > 0 && p.status;
-        if (item.kind === "revive") return p.hp === 0;
-        if (item.kind === "tm" || item.kind === "hm") return canLearn(p, item.move);
-        if (item.kind === "held") return p.heldItem !== item.key;
-        return true;
-    });
+    /**
+     * Cada pokemon del equipo frente a un objeto: { ok, note }. Se enseñan todos, y los que no
+     * pueden usarlo salen apagados con el motivo (ya lo sabe, no puede aprenderlo, PS al máximo...).
+     */
+    const fitFor = (item, p) => {
+        const hpNote = `${p.hp}/${p.maxHp} PS`;
+        switch (item.kind) {
+            case "heal": {
+                if (p.hp === 0) return { ok: false, note: "Debilitado" };
+                const ok = p.hp < p.maxHp || Boolean(item.cures && p.status);
+                return { ok, note: ok ? hpNote : "PS al máximo" };
+            }
+            case "cure":
+                if (p.hp === 0) return { ok: false, note: "Debilitado" };
+                return p.status && (!item.status || item.status === p.status)
+                    ? { ok: true, note: STATUS_NAMES[p.status]?.label || p.status }
+                    : { ok: false, note: p.status ? "No le sirve" : "Sin problemas de estado" };
+            case "revive": return p.hp === 0 ? { ok: true, note: "Debilitado" } : { ok: false, note: "No está debilitado" };
+            case "level": return p.level < getMaxLevel() ? { ok: true, note: `Nv. ${p.level}` } : { ok: false, note: "En tu nivel máximo" };
+            case "pp": {
+                const ok = (p.activeMoves || []).some((m) => (p.movePp?.[m.name] ?? m.pp) < m.pp);
+                return { ok, note: ok ? ppSummary(p) : "PP al máximo" };
+            }
+            case "tm":
+            case "hm":
+                if (knows(p, item.move)) return { ok: false, note: "Ya lo sabe" };
+                return canLearn(p, item.move) ? { ok: true, note: "Puede aprenderlo" } : { ok: false, note: "No puede aprenderlo" };
+            case "reminder": {
+                const n = relearnCount(p);
+                return n > 0 ? { ok: true, note: `${n} para recordar` } : { ok: false, note: "Nada que recordar" };
+            }
+            case "held":
+                if (p.heldItem === item.key) return { ok: false, note: "Ya lo lleva" };
+                return { ok: true, note: p.heldItem ? `Cambia ${catalog[p.heldItem]?.name || p.heldItem}` : "Sin objeto" };
+            case "evolve": {
+                const targets = evolveTargets[item.key];
+                if (!targets) return { ok: false, note: "..." };
+                const into = targets[p._id];
+                return into ? { ok: true, note: `Evoluciona en ${cap(into)}` } : { ok: false, note: "No le hace efecto" };
+            }
+            default: return { ok: true, note: hpNote };
+        }
+    };
+
+    const learnNext = learnQueue[0];
+    const learner = learnNext && misPokemons.find((p) => p.pendingMoves?.includes(learnNext.move));
 
     return (
         <section className="page game-page">
             <header className="panel game-head">
                 <div>
                     <h1>Mochila</h1>
-                    <p className="muted">Usa objetos sobre los pokemon de tu equipo.</p>
+                    <p className="muted">Usa objetos sobre los pokemon de tu equipo o dáselos para que los lleven.</p>
                 </div>
                 {bag && <span className="money-badge"><Coins size={18} aria-hidden="true" /> {bag.money}</span>}
             </header>
@@ -100,11 +174,13 @@ const Bag = ({ onFinish }) => {
             {bag && owned.length === 0 && packs.length === 0 && <p className="panel empty-state">La mochila está vacía. Puedes comprar objetos en la tienda.</p>}
             <ul className="item-grid">
                 {owned.map(([key, count]) => {
-                    const item = catalog[key];
-                    const usable = item.kind !== "ball";
-                    const targets = targetsFor(item);
+                    const item = { key, ...catalog[key] };
+                    const usage = usageOf(item);
+                    const open = selected === key;
+                    const fits = open ? misPokemons.map((pokemon) => ({ pokemon, ...fitFor(item, pokemon) })) : [];
+                    const loading = item.kind === "evolve" && open && !evolveTargets[key];
                     return (
-                        <li key={key} className={"item-card" + (selected === key ? " open" : "")}>
+                        <li key={key} className={"item-card" + (open ? " open" : "")}>
                             <div className="item-card__head">
                                 <span className={"item-icon kind-" + item.kind}><ItemIcon item={item} /></span>
                                 <div>
@@ -113,19 +189,24 @@ const Bag = ({ onFinish }) => {
                                 </div>
                                 <span className="count">× {count}</span>
                             </div>
-                            {usable
-                                ? <button onClick={() => setSelected(selected === key ? null : key)}>{selected === key ? "Cancelar" : "Usar"}</button>
-                                : <small className="muted">Se usan en combate, al capturar.</small>}
-                            {selected === key &&
+                            <span className={"chip item-usage" + (item.kind === "held" ? " held" : "")}>{usage.chip}</span>
+                            {usage.action
+                                ? <button onClick={() => select(key)}>{open ? "Cancelar" : usage.action}</button>
+                                : <small className="muted">{usage.text}</small>}
+                            {open && item.kind === "held" && <small className="muted">{usage.text}</small>}
+                            {open &&
                                 <div className="target-list">
-                                    {targets.length === 0 && <span className="muted">{LEARN_KINDS.includes(item.kind) ? "Ningún pokemon de tu equipo puede aprenderlo." : "No tendría efecto en ningún pokemon."}</span>}
-                                    {targets.map((pokemon) => (
-                                        <button key={pokemon._id} className="target" onClick={() => (LEARN_KINDS.includes(item.kind) ? setLearning({ key, item, pokemon }) : handleUse(key, pokemon))}>
+                                    {loading && <span className="muted">Mirando a quién le sirve...</span>}
+                                    {!loading && fits.every((f) => !f.ok) &&
+                                        <span className="muted">{LEARN_KINDS.includes(item.kind) ? "Ningún pokemon de tu equipo puede aprenderlo." : "No tendría efecto en ningún pokemon."}</span>}
+                                    {fits.map(({ pokemon, ok, note }) => (
+                                        <button key={pokemon._id} className={"target" + (ok ? "" : " unfit")} disabled={!ok}
+                                            aria-label={`${usage.action} ${item.name} en ${pokemon.name}: ${note}`}
+                                            onClick={() => (LEARN_KINDS.includes(item.kind) ? setLearning({ key, item, pokemon }) : handleUse(key, pokemon))}>
                                             <Sprite pokemon={pokemon} />
                                             <span>{pokemon.name}</span>
-                                            <small>{item.kind === "pp" ? ppSummary(pokemon)
-                                                : item.kind === "held" ? (pokemon.heldItem ? `Lleva ${catalog[pokemon.heldItem]?.name || pokemon.heldItem}` : "Sin objeto")
-                                                : LEARN_KINDS.includes(item.kind) ? `Nv. ${pokemon.level}` : `${pokemon.hp}/${pokemon.maxHp}`}</small>
+                                            {!["level", "tm", "hm", "reminder"].includes(item.kind) && <small>Nv. {pokemon.level}</small>}
+                                            <small className={"target__note" + (ok ? " ok" : "")}>{note}</small>
                                         </button>
                                     ))}
                                 </div>
@@ -138,6 +219,21 @@ const Bag = ({ onFinish }) => {
                 <LearnMoveModal item={learning.item} pokemon={learning.pokemon} onClose={() => setLearning(null)}
                     onConfirm={(move, forget) => handleUse(learning.key, learning.pokemon, { move, forget })} />
             }
+            {evolution && <EvolutionModal from={evolution.from} to={evolution.to} onDone={() => setEvolution(null)} />}
+            {!evolution && learnNext && learner &&
+                <ForgetMoveModal
+                    key={learner._id + learnNext.move}
+                    pokemon={learner}
+                    move={learnNext.move}
+                    label={learnNext.label}
+                    closeLabel="Decidir más tarde"
+                    onClose={() => setLearnQueue((q) => q.slice(1))}
+                    onDone={async ({ learned, forgot }) => {
+                        setMessage({ type: "ok", text: learned ? `¡${cap(learner.name)} ha olvidado ${forgot} y ha aprendido ${learnNext.label}!` : `${cap(learner.name)} no ha aprendido ${learnNext.label}.` });
+                        await getMisPokemons();
+                        setLearnQueue((q) => q.slice(1));
+                    }}
+                />}
             <section className="pokemon-buttons button-footer">
                 <button onClick={() => onFinish("shop")}>Tienda</button>
                 <button onClick={() => onFinish("map")}>Volver</button>

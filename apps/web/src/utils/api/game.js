@@ -38,3 +38,4 @@ export const collectEgg = () => fetchData("/api/daycare/egg", "post");
 export const getMoveInfo = (name) => fetchData(`/api/game/moves/${encodeURIComponent(name)}`, "get");
 export const getPacks = () => fetchData("/api/packs", "get");
 export const openPack = (key) => fetchData(`/api/packs/${encodeURIComponent(key)}/open`, "post");
+export const getEvolveTargets = (item) => fetchData(`/api/bag/evolve-targets/${encodeURIComponent(item)}`, "get");

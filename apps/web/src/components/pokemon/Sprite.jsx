@@ -23,8 +23,10 @@ const Sprite = ({ pokemon, src, id, shiny, back = false, className = "", alt = "
 
     const url = failed === 0 && primary ? primary : failed <= 1 ? fallback : null;
     if (!url) return <span className={"sprite-missing " + className} aria-hidden="true">?</span>;
+    // key: con otra imagen se monta un <img> nuevo. Si se cambiara solo el src, el navegador seguiría
+    // enseñando la imagen anterior (el pokemon que se ha ido) hasta que termine de cargar la nueva.
     return (
-        <img src={url} alt={alt} className={className} {...props}
+        <img key={url} src={url} alt={alt} className={className} {...props}
             onError={() => setFailed((f) => (f === 0 && primary ? 1 : 2))} />
     );
 };

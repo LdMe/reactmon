@@ -225,6 +225,7 @@ const MisPokemons = ({ onFinish, isView = true, onUpdate, onUpdateStart, onComba
                             disabled={waitingOrDisabled}
                             isView={isView}
                             showHp={false}
+                            showJustLevel={true}
                             isCombat={isCombat}
                         />
                     </>

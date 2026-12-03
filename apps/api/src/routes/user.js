@@ -48,9 +48,12 @@ router.delete("/pokemons/:id", async (req, res) => {
     res.send(await userController.removePokemon(req.user.username, req.params.id));
 });
 
-/** Movimiento pendiente: { move, forget } (forget = movimiento a olvidar, o null para no aprenderlo) */
+/**
+ * Movimiento pendiente: { move, forget } (forget = movimiento a olvidar, o null para no aprenderlo).
+ * Se puede decidir en mitad de un combate (al subir de nivel): solo cambia los movimientos del pokemon,
+ * que el combate vuelve a leer en cada turno.
+ */
 router.post("/pokemons/:id/learn", async (req, res) => {
-    await assertNoActiveBattle(req.user.username);
     const { move, forget = null } = req.body;
     res.json(await userController.learnMove(req.user.username, req.params.id, move, forget));
 });

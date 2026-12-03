@@ -1,14 +1,25 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import PokemonContext from "../context/pokemonContext";
-import { startBattle, sendAction } from "../utils/api/battle";
+import { startBattle, sendAction, getCurrentBattle } from "../utils/api/battle";
 import { replayEvents, cap, skipWait } from "../utils/battleEvents";
+import { spriteOf } from "../components/pokemon/Sprite";
+
+/** Descarga de antemano los sprites del equipo: al cambiar de pokemon se ve el nuevo al momento. */
+const preloadSprites = (team = []) => {
+    for (const pokemon of team) {
+        for (const back of [true, false]) {
+            const url = spriteOf(pokemon, { back });
+            if (url) new Image().src = url;
+        }
+    }
+};
 
 /**
  * Combate contra la máquina. El servidor resuelve cada turno y devuelve una lista de eventos;
  * aquí se reproducen uno a uno (vida y mensajes) antes de mostrar el estado final.
  */
 const useBattle = (kind, { gymId = null, onEnd } = {}) => {
-    const { setPokemons } = useContext(PokemonContext);
+    const { setPokemons, getMisPokemons } = useContext(PokemonContext);
     const [battle, setBattle] = useState(null);
     const [view, setView] = useState(null); // { player, enemy } que se muestran durante la animación
     const [message, setMessage] = useState("");
@@ -16,13 +27,25 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
     const [speech, setSpeech] = useState(null);
     const [busy, setBusy] = useState(true);
     const [error, setError] = useState(null);
+    // Ventanas que paran la reproducción del turno: { from, to, done } y { pokemon, move, label, done }
+    const [evolution, setEvolution] = useState(null);
+    const [learning, setLearning] = useState(null);
+    const battleRef = useRef(null);
     // El contexto crea funciones nuevas en cada render: se guardan en refs para no relanzar el efecto.
     const onEndRef = useRef(onEnd);
     onEndRef.current = onEnd;
     const setPokemonsRef = useRef(setPokemons);
     setPokemonsRef.current = setPokemons;
 
-    const apply = useCallback((state) => {
+    const apply = useCallback((incoming) => {
+        let state = incoming;
+        // Ganado: los rivales ya no existen en el servidor; sus balls se quedan, todas apagadas
+        const previous = battleRef.current;
+        if (state.status === "won" && !state.enemyTeam?.length && previous?.enemyTeam?.length) {
+            state = { ...state, enemyTeam: previous.enemyTeam.map((p) => ({ ...p, hp: 0 })) };
+        }
+        battleRef.current = state;
+        preloadSprites(state.team);
         setBattle(state);
         setView({ player: state.team[0], enemy: state.enemy, weather: state.field?.weather?.type || null });
         setPokemonsRef.current(state.team);
@@ -55,7 +78,16 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         return () => { cancelled = true; };
     }, [kind, gymId, apply]);
 
-    const replay = (events, final) => replayEvents(events, {
+    /** Abre una ventana y espera a que se cierre: lo que se pase a done(...) es lo que devuelve. */
+    const waitFor = (open, data) => new Promise((resolve) => open({
+        ...data,
+        done: (result) => {
+            open(null);
+            resolve(result);
+        },
+    }));
+
+    const replay = (events, final, before, learned) => replayEvents(events, {
         view,
         setView,
         setMessage,
@@ -64,6 +96,34 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         findPokemon: (side, event) => (side === "player"
             ? final.team.find((p) => (event.id ? String(p._id) === event.id : p.name === event.pokemon))
             : null),
+        // La evolución con su animación; devuelve el pokemon evolucionado (del estado final)
+        onEvolve: async (event, player) => {
+            const sameMon = (p) => p && String(p._id) === event.id;
+            const to = final.team.find(sameMon);
+            if (!to) return null;
+            const from = sameMon(player) ? player : before.find(sameMon) || { ...to, name: event.from };
+            await waitFor(setEvolution, { from: { ...from, name: event.from }, to });
+            return to;
+        },
+        // Ya sabe cuatro: elegir qué olvida. Cerrar la ventana lo deja pendiente para el mapa.
+        onLearnMove: async (event) => {
+            const pokemon = learned.pokemons[event.id] || final.team.find((p) => String(p._id) === event.id);
+            if (!pokemon?.pendingMoves?.includes(event.move)) return null;
+            const label = event.moveLabel || event.move;
+            const result = await waitFor(setLearning, { pokemon, move: event.move, label });
+            const name = cap(pokemon.name);
+            if (!result) return { text: `Podrás decidir más tarde si ${name} aprende ${label}.` };
+            learned.any = true;
+            // Para otro movimiento nuevo en el mismo turno: los que sabe ahora
+            learned.pokemons[event.id] = {
+                ...pokemon,
+                pendingMoves: pokemon.pendingMoves.filter((m) => m !== event.move),
+                activeMoves: result.learned
+                    ? pokemon.activeMoves.map((m) => (m?.name === result.forgotName ? { name: event.move, names: [{ language: { name: "es" }, name: label }] } : m))
+                    : pokemon.activeMoves,
+            };
+            return { text: result.learned ? `¡${name} ha olvidado ${result.forgot} y ha aprendido ${label}!` : `${name} no ha aprendido ${label}.` };
+        },
     });
 
     const act = async (action) => {
@@ -76,8 +136,18 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
             setBusy(false);
             return;
         }
-        await replay(data.events, data.battle);
+        const learned = { any: false, pokemons: {} };
+        await replay(data.events, data.battle, battle.team || [], learned);
         apply(data.battle);
+        if (learned.any) {
+            // Ha cambiado algún movimiento: el estado del combate (y el equipo) se vuelve a leer
+            if (data.battle.status === "active") {
+                const current = await getCurrentBattle();
+                if (current?.battle) apply(current.battle);
+            } else {
+                await getMisPokemons();
+            }
+        }
         // Capturado: la ball se queda en la arena hasta salir del combate
         if (data.battle.status === "captured") {
             const ball = data.events.find((e) => e.type === "throw")?.ball;
@@ -106,6 +176,8 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         skip: () => { if (!skipWait()) setSpeech(null); },
         busy,
         error,
+        evolution,
+        learning,
         attack: (moveIndex) => act({ type: "move", moveIndex }),
         swap: (pokemonId) => act({ type: "swap", pokemonId }),
         capture: (ball = "poke-ball") => act({ type: "capture", ball }),

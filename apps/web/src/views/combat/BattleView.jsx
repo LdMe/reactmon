@@ -7,6 +7,8 @@ import Combat from "../../components/combat/CombatComponent";
 import MoveSelector from "../../components/combat/MoveSelector";
 import BattleBag from "../../components/combat/BattleBag";
 import MisPokemons from "../MisPokemons";
+import EvolutionModal from "../../components/pokemon/EvolutionModal";
+import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -64,6 +66,9 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
         ...(state.team?.length > 1 ? [{ name: "Cambiar", onClick: () => setPanel("team"), icon: ArrowLeftRight, tone: "team" }] : []),
     ];
     const closeAnd = (fn) => (...args) => { setPanel(null); fn(...args); };
+    // La ball del rival se apaga en cuanto cae (antes de que se aplique el estado final del turno)
+    const enemyDown = (pokemon) => pokemon.hp === 0
+        || (battle.enemy && String(battle.enemy._id) === String(pokemon._id) && battle.enemy.hp === 0);
 
     // Mientras se anima el turno se ven las acciones (desactivadas), nunca un panel a medias
     let panelNode = null;
@@ -114,7 +119,8 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
                     {state.tower && <span className="chip">Racha {state.tower.streak} · récord {state.tower.record}</span>}
                     {state.villain && <span className="chip">Ocaso {state.villain.step}/{state.villain.steps}</span>}
                     {state.enemyTeam.map((pokemon) => (
-                        <img key={pokemon._id} className={"pokeball-button " + (pokemon.hp === 0 ? "disabled" : "")} src="/pokeball.svg" alt="pokemon" />
+                        <img key={pokemon._id} className={"pokeball-button " + (enemyDown(pokemon) ? "disabled" : "")} src="/pokeball.svg"
+                            alt={enemyDown(pokemon) ? "pokemon debilitado" : "pokemon"} />
                     ))}
                 </section>
             }
@@ -138,6 +144,17 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
             >
                 <p className="battle-message" aria-live="polite">{battle.message}</p>
             </Combat>
+            {battle.evolution &&
+                <EvolutionModal from={battle.evolution.from} to={battle.evolution.to} onDone={() => battle.evolution.done(true)} />}
+            {battle.learning &&
+                <ForgetMoveModal
+                    pokemon={battle.learning.pokemon}
+                    move={battle.learning.move}
+                    label={battle.learning.label}
+                    onDone={battle.learning.done}
+                    onClose={() => battle.learning.done(null)}
+                    closeLabel="Decidir más tarde"
+                />}
         </section>
     );
 };

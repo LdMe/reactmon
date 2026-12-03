@@ -161,6 +161,7 @@ const learnMove = async (username, pokemonId, move, forget) => {
         const ids = pokemon.activeMoves.map((m) => m._id);
         ids[index] = moveData._id;
         pokemon.activeMoves = ids;
+        pokemon.movePp?.delete?.(forget);
     }
     pokemon.pendingMoves = pokemon.pendingMoves.filter((m) => m !== move);
     await pokemon.save();

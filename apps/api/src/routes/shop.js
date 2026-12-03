@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { shopCatalog, itemCatalog, buy, useItemOutsideBattle, relearnableMoves } from '../items.js';
+import { shopCatalog, itemCatalog, buy, useItemOutsideBattle, relearnableMoves, evolutionTargets } from '../items.js';
 import Pokemon from '../models/pokemon.js';
 import Move from '../models/templates/move.js';
 import { getMoveData } from '../controllers/pokemon/moveController.js';
@@ -42,6 +42,12 @@ bagRouter.post('/use', async (req, res) => {
     const user = await getUserOr404(req.user.username);
     const result = await useItemOutsideBattle(user, req.body.item, req.body.pokemonId, { move: req.body.move, forget: req.body.forget });
     res.json({ ...result, bag: bagOf(user) });
+});
+
+/** Objeto evolutivo: en qué evolucionaría cada pokemon del equipo con él ({ [id]: especie | null }). */
+bagRouter.get('/evolve-targets/:item', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    res.json(await evolutionTargets(user, req.params.item));
 });
 
 /** Movimientos que un pokemon puede recordar con la Escama corazón (con su nombre y tipo). */

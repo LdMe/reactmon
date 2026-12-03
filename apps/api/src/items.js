@@ -284,6 +284,23 @@ export const buy = async (user, key, quantity) => {
 export const evolutionWithItem = (pokemon, key) => evolutionController.evolutionWithItem(pokemon, key, getItem(key));
 
 /**
+ * Qué pokemon del equipo evolucionarían con un objeto evolutivo: { [pokemonId]: especie | null }.
+ * Para que la mochila diga de antemano a quién le sirve (y en qué evoluciona) sin tener que probar.
+ */
+export const evolutionTargets = async (user, key) => {
+    const item = getItem(key);
+    if (item.kind !== 'evolve') throw new HttpError(400, `${item.name} no es un objeto evolutivo`);
+    const team = await Pokemon.find({ _id: { $in: user.pokemons } });
+    const entries = await Promise.all(team.map(async (pokemon) => {
+        // La cadena se lee de nuevo, como al usarlo: las guardadas en pokemon antiguos no tienen las ramas
+        const fresh = await evolutionController.getEvolutions(pokemon).catch(() => null);
+        if (fresh?.length) pokemon.evolutions = fresh;
+        return [String(pokemon._id), evolutionWithItem(pokemon, key)];
+    }));
+    return Object.fromEntries(entries);
+};
+
+/**
  * Usa un objeto de curación sobre un documento Pokemon (sin guardar).
  * Devuelve el evento para el combate/la interfaz. Lanza si no tiene efecto.
  */

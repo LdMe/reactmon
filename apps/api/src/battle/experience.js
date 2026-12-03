@@ -72,12 +72,12 @@ export const gainXp = async (pokemonId, amount, events, { share = false } = {}) 
         // stats: [{ stat, value, gain }] para enseñar qué ha subido y cuánto
         events.push({ type: 'level-up', pokemon: before.name, level: updated.level, id: String(pokemon._id), stats: statChanges(before.stats, statsOf(updated)) });
         if (updated.name !== before.name) {
-            events.push({ type: 'evolve', from: before.name, to: updated.name });
+            events.push({ type: 'evolve', from: before.name, to: updated.name, id: String(pokemon._id) });
         }
         const newMoves = (updated.pendingMoves || []).slice(before.pending);
         const labels = await moveLabels(newMoves);
         for (const move of newMoves) {
-            events.push({ type: 'learn-move', pokemon: updated.name, move, moveLabel: labels[move] || move });
+            events.push({ type: 'learn-move', pokemon: updated.name, id: String(pokemon._id), move, moveLabel: labels[move] || move });
         }
     }
     return updated;

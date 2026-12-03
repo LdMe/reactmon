@@ -937,3 +937,33 @@
 .restart__confirm {
   background: var(--danger) !important;
 }
+
+/* --- Mochila: a quién le sirve cada objeto y qué pasa con él ------------------- */
+.item-usage {
+  align-self: flex-start;
+  font-size: 0.75rem;
+
+  &.held {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+}
+
+/* Los que no pueden usarlo se ven, apagados y con el motivo */
+.target.unfit {
+  opacity: 0.5;
+  filter: grayscale(0.8);
+  cursor: not-allowed;
+}
+
+.target__note {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: none;
+  color: var(--text-muted);
+
+  &.ok {
+    color: #15803d;
+  }
+}

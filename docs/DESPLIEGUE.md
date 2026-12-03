@@ -141,6 +141,23 @@ docker compose -f docker-compose.prod.yml up -d --build   # añadir --profile we
 
 `npm run seed` es idempotente: se puede volver a ejecutar tras actualizar si alguna versión nueva necesita completar datos.
 
+Sin opciones, el seed solo crea lo que falta y no pisa nada. Para actualizar contenido que ya existe:
+
+```bash
+docker compose -f docker-compose.prod.yml exec api npm run seed -- --force --dry-run   # ver qué cambiaría
+docker compose -f docker-compose.prod.yml exec api npm run seed -- --force             # aplicarlo
+```
+
+| Opción | Qué hace |
+|---|---|
+| `--update-gyms` | Sobrescribe los gimnasios de las zonas por defecto y la Liga con `content/gen1.js` (las medallas ganadas siguen valiendo). Quita el gimnasio de las zonas que ya no deben tenerlo. |
+| `--update-zones` | Sobrescribe descripción, especies, entrenadores y requisitos de las zonas por defecto (no imágenes ni rarezas). |
+| `--update-packs` | Devuelve los sobres por defecto a sus valores actuales (los creados en el panel no se tocan). |
+| `--force` | Las tres anteriores. |
+| `--dry-run` | Enseña lo que cambiaría, sin guardar nada. |
+
+**Ojo con el `-f docker-compose.prod.yml`:** sin él, `docker compose` usa el `docker-compose.yml` de desarrollo y falla porque busca `apps/api/.env`, que en el servidor no existe. Para no tener que escribirlo, añade `COMPOSE_FILE=docker-compose.prod.yml` al `.env` de la raíz (está en `.env.prod.example`).
+
 ### Imágenes subidas desde el panel (zonas de día y de noche)
 
 Las imágenes que se suben en *Admin > Zonas* se guardan en el volumen de Docker `uploads` (`/app/uploads` dentro de la API) y se sirven en `https://<API_HOST>/api/uploads/...`. El volumen se crea solo al hacer `up -d --build`; no se borra al reconstruir, solo con `docker compose down -v` (no uses `-v`).

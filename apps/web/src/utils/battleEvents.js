@@ -174,7 +174,7 @@ export const describeEvent = (raw) => {
         case "flee": return `${e.pokemon} usa ${e.move}.`;
         case "xp": return e.share ? `${e.pokemon} gana ${e.amount} puntos de experiencia gracias a Repartir Exp.` : `${e.pokemon} gana ${e.amount} puntos de experiencia.`;
         case "level-up": return `${e.pokemon} sube al nivel ${e.level}.`;
-        case "learn-move": return `${e.pokemon} quiere aprender ${e.moveLabel || e.move}. Decide en el mapa qué movimiento olvidar.`;
+        case "learn-move": return `${e.pokemon} quiere aprender ${e.moveLabel || e.move}, pero ya sabe cuatro movimientos.`;
         case "evolve": return `¡${e.from} ha evolucionado en ${e.to}!`;
         case "enemy-switch": return `El rival saca a ${e.pokemon}.`;
         case "next-trainer": return e.streak ? `¡Racha de ${e.streak}! ${e.trainer} saca a ${e.pokemon}.` : `${e.trainer} saca a ${e.pokemon}.`;
@@ -255,8 +255,11 @@ const fxFor = (e) => {
  * de `view` ({ player, enemy, weather }) y muestra cada mensaje con su animación (`view.fx`).
  * `findPokemon(side, event)` devuelve el pokemon que entra en un cambio (del estado final), por su id o su
  * posición si el evento la trae (dos de la misma especie no se confunden) o, si no, por su nombre.
+ * onEvolve(event, player) y onLearnMove(event): la reproducción se para hasta que el jugador cierra la
+ * ventana de evolución o decide qué movimiento olvidar. onEvolve devuelve el pokemon ya evolucionado:
+ * si es el que está luchando, se ve con su nuevo aspecto desde ese momento.
  */
-export const replayEvents = async (events, { view, setView, setMessage, findPokemon, setSpeech = null }) => {
+export const replayEvents = async (events, { view, setView, setMessage, findPokemon, setSpeech = null, onEvolve = null, onLearnMove = null }) => {
     let current = view;
     const update = (changes) => {
         current = { ...current, ...changes };
@@ -318,6 +321,30 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
             setMessage(describeEvent(event));
             await pause(LEVEL_UP_DELAY);
             update({ levelUp: null });
+            continue;
+        }
+
+        // Evolución: ventana con la animación; al cerrarla, el pokemon en el campo ya es la evolución
+        if (event.type === "evolve" && onEvolve) {
+            update({ fx: null });
+            setMessage(describeEvent(event));
+            const evolved = await onEvolve(event, current.player);
+            if (evolved && isActive(current.player, event)) {
+                // Nivel y experiencia los siguen marcando los eventos que vienen detrás
+                const { level, xp, xpNext } = current.player;
+                setSide("player", { ...evolved, level, xp, xpNext });
+            }
+            continue;
+        }
+        // Movimiento nuevo con cuatro aprendidos: se decide ahora qué olvidar
+        if (event.type === "learn-move" && onLearnMove) {
+            update({ fx: null });
+            setMessage(describeEvent(event));
+            const result = await onLearnMove(event);
+            if (result?.text) {
+                setMessage(result.text);
+                await pause(EVENT_DELAY);
+            }
             continue;
         }
 
