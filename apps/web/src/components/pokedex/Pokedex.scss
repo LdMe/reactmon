@@ -152,3 +152,138 @@ span.pokedex-slot__sprite {
     font-size: 1.3rem;
   }
 }
+
+/* --- Barra fija: generación, búsqueda, filtros y premios ----------------------- */
+.dex-bar {
+  position: sticky;
+  top: calc(var(--header-height) + var(--safe-top) + var(--space-2));
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+}
+
+.dex-bar__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dex-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+
+  > svg {
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    font-size: 1rem; /* 16px: en iOS, con menos, el navegador hace zoom al escribir */
+  }
+
+  input:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
+  button {
+    min-height: 36px;
+    width: 36px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  &:focus-within {
+    border-color: var(--blue);
+  }
+}
+
+.dex-bar__btn {
+  position: relative;
+  flex-shrink: 0;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 50%;
+
+  &.active {
+    background: #fff7d1;
+    border-color: var(--yellow-dark, #d4a106);
+  }
+
+  .tab-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+  }
+}
+
+/* Recuento y filtros activos (se quitan tocándolos) */
+.dex-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dex-summary__filter,
+.dex-summary__type {
+  min-height: 32px;
+  gap: 4px;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.dex-summary__type {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  background: transparent;
+}
+
+.dex-summary__count {
+  font-size: 0.85rem;
+}
+
+.dex-filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  .segmented > button {
+    min-height: 44px;
+  }
+
+  /* Tipos más grandes: se tocan con el dedo */
+  .type-toggle .type__name {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+  }
+}
+
+/* Premios dentro de la ventana: sin marco de panel */
+.dex-rewards-sheet .dex-rewards {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: none;
+}

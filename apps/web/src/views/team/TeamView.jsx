@@ -1,0 +1,305 @@
+import { useContext, useEffect, useState } from "react";
+import { ArrowUpDown, Scale, X } from "lucide-react";
+import PokemonContext from "../../context/pokemonContext";
+import { getPc, saveToPc, removeFromPc, reorderMoves } from "../../utils/fetchPokemons";
+import fetchData from "../../utils/api/fetch";
+import PendingMoves from "../../components/pokemon/PendingMoves";
+import PokemonRow from "../../components/pokemon/PokemonRow";
+import PokemonSheet from "../../components/pokemon/PokemonSheet";
+import CompareSheet from "../../components/pokemon/CompareSheet";
+import { cap } from "../../utils/battleEvents";
+import { STAT_LABELS, statValues, statTotal } from "../../utils/pokemonStats";
+import "./TeamView.css";
+
+const MAX_TEAM = 6;
+const MAX_PC = 30;
+const TAB_KEY = "reactmon.teamTab";
+const WHERE = { team: "Equipo", pc: "PC" };
+
+/** Cómo ordenar el PC: [clave, texto, valor (más alto primero)]. */
+const PC_SORTS = [
+    ["arrival", "Llegada", null],
+    ["level", "Nivel", (p) => p.level],
+    ["dex", "Nº Pokédex", (p) => -Number(p.id)],
+    ["name", "Nombre", null],
+    ["total", "Total de stats", statTotal],
+    ...STAT_LABELS.map((label, i) => [`stat-${i}`, label, (p) => statValues(p)[i] || 0]),
+];
+const sortPc = (list, key) => {
+    if (key === "arrival") return list;
+    if (key === "name") return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    const value = PC_SORTS.find(([k]) => k === key)?.[2];
+    return value ? [...list].sort((a, b) => value(b) - value(a)) : list;
+};
+
+/**
+ * Equipo y PC en pestañas, con una fila compacta por pokemon (los seis del equipo caben en el móvil).
+ * Tocar uno abre su ficha (se pasa al siguiente deslizando). Modos:
+ *   order    cambiar de sitio dos pokemon del equipo (el primero sale a combatir)
+ *   compare  elegir dos (del equipo o del PC) y verlos lado a lado
+ *   swap     elegir qué pokemon del equipo va al PC a cambio de uno del PC (con el equipo lleno)
+ */
+const TeamView = ({ onFinish }) => {
+    const { misPokemons: team, swapPokemons, removePokemon, getMisPokemons, getMaxLevel } = useContext(PokemonContext);
+    const [tab, setTabState] = useState(() => (sessionStorage.getItem(TAB_KEY) === "pc" ? "pc" : "team"));
+    const [pc, setPc] = useState([]);
+    const [sort, setSort] = useState("arrival");
+    const [mode, setMode] = useState(null); // null | { kind: "order", picked } | { kind: "compare", picked: [{ id, where }] } | { kind: "swap", pcPokemon }
+    const [sheet, setSheet] = useState(null); // { where, index }
+    const [comparing, setComparing] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [message, setMessage] = useState(null);
+
+    const loadPc = () => getPc().then((list) => Array.isArray(list) && setPc(list)).catch(() => { });
+    useEffect(() => {
+        getMisPokemons();
+        loadPc();
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const setTab = (key) => {
+        setTabState(key);
+        sessionStorage.setItem(TAB_KEY, key);
+    };
+    const lists = { team, pc: sortPc(pc, sort) };
+    const findById = (id) => team.find((p) => p._id === id) || pc.find((p) => p._id === id);
+    const whereOf = (id) => (team.some((p) => p._id === id) ? "team" : "pc");
+    const say = (type, text) => setMessage({ type, text });
+
+    /** Ejecuta una petición con la pantalla bloqueada; si falla, lo dice. */
+    const run = async (request) => {
+        setBusy(true);
+        try {
+            const res = await request();
+            if (res?.error) say("error", res.error);
+            return res;
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    // --- Acciones ---------------------------------------------------------------------------
+    const swapOrder = async (a, b) => {
+        const i = team.findIndex((p) => p._id === a);
+        const j = team.findIndex((p) => p._id === b);
+        if ((i === 0 && team[j].hp === 0) || (j === 0 && team[i].hp === 0)) {
+            say("error", "Un pokemon debilitado no puede ir el primero: es el que sale a combatir.");
+            return;
+        }
+        await run(() => swapPokemons(a, b));
+        setMessage(null);
+    };
+    const toPc = async (pokemon) => {
+        if (team.length <= 1) return say("error", "Tiene que quedarte al menos un pokemon en el equipo.");
+        if (pc.length >= MAX_PC) return say("error", "El PC está lleno.");
+        const res = await run(() => saveToPc(pokemon));
+        if (res?.error) return;
+        if (Array.isArray(res?.savedPokemons)) setPc(res.savedPokemons);
+        await removePokemon(pokemon, false);
+        setSheet(null);
+        say("ok", `${cap(pokemon.name)} está ahora en el PC.`);
+    };
+    const toTeam = async (pokemon) => {
+        const res = await run(() => removeFromPc(pokemon));
+        if (res?.error) return;
+        if (Array.isArray(res?.savedPokemons)) setPc(res.savedPokemons); else loadPc();
+        await getMisPokemons();
+        setSheet(null);
+        say("ok", `${cap(pokemon.name)} se une a tu equipo.`);
+    };
+    const swapWithTeam = async (pcPokemon, teamPokemon) => {
+        const first = team[0]?._id === teamPokemon._id;
+        if (first && pcPokemon.hp === 0) return say("error", "Un pokemon debilitado no puede ir el primero: es el que sale a combatir.");
+        const res = await run(() => swapPokemons(pcPokemon._id, teamPokemon._id));
+        if (!res || res.error) return;
+        if (Array.isArray(res.savedPokemons)) setPc(res.savedPokemons); else loadPc();
+        setMode(null);
+        say("ok", `${cap(pcPokemon.name)} entra en el equipo y ${cap(teamPokemon.name)} va al PC.`);
+    };
+    const free = async (pokemon) => {
+        if (team.length <= 1) return say("error", "No puedes soltar a tu último pokemon.");
+        if (!confirm(`¿Seguro que quieres soltar a ${cap(pokemon.name)}? No se puede deshacer.`)) return;
+        await run(() => removePokemon(pokemon));
+        setSheet(null);
+        say("ok", `Has soltado a ${cap(pokemon.name)}.`);
+    };
+    /** Guarda el nuevo orden de movimientos; devuelve si ha ido bien (si no, la tabla vuelve atrás). */
+    const handleReorderMoves = async (pokemon, order) => {
+        const res = await reorderMoves(pokemon._id, order);
+        if (!res || res.error) {
+            say("error", res?.error || "No se ha podido cambiar el orden");
+            return false;
+        }
+        await getMisPokemons();
+        return true;
+    };
+    const handleRemoveItem = async (pokemon) => {
+        const res = await run(() => fetchData(`/api/user/pokemons/${pokemon._id}/held`, "delete"));
+        if (!res || res.error) return;
+        await getMisPokemons();
+    };
+
+    // --- Modos ------------------------------------------------------------------------------
+    const startCompare = (first = null) => {
+        setSheet(null);
+        setMessage(null);
+        setMode({ kind: "compare", picked: first ? [first] : [] });
+    };
+    const tapRow = (pokemon, where, index) => {
+        if (busy) return;
+        if (!mode) return setSheet({ where, index });
+        if (mode.kind === "order") {
+            if (!mode.picked) return setMode({ ...mode, picked: pokemon._id });
+            if (mode.picked !== pokemon._id) swapOrder(mode.picked, pokemon._id);
+            return setMode({ ...mode, picked: null });
+        }
+        if (mode.kind === "compare") {
+            const picked = mode.picked.some((p) => p.id === pokemon._id)
+                ? mode.picked.filter((p) => p.id !== pokemon._id)
+                : [...mode.picked, { id: pokemon._id, where }].slice(-2);
+            setMode({ ...mode, picked });
+            if (picked.length === 2) setComparing(true);
+            return undefined;
+        }
+        if (mode.kind === "swap" && where === "team") return swapWithTeam(mode.pcPokemon, pokemon);
+        return undefined;
+    };
+
+    const rowState = (pokemon, where) => {
+        if (!mode) return "";
+        if (mode.kind === "order") return mode.picked === pokemon._id ? "selected" : mode.picked ? "pickable" : "";
+        if (mode.kind === "compare") return mode.picked.some((p) => p.id === pokemon._id) ? "selected" : "pickable";
+        if (mode.kind === "swap") return where === "team" ? "pickable" : "dim";
+        return "";
+    };
+    const rowBadge = (pokemon, where, index) => {
+        if (mode?.kind === "compare") {
+            const n = mode.picked.findIndex((p) => p.id === pokemon._id);
+            return n >= 0 ? <span className="row-pick">{n + 1}</span> : null;
+        }
+        return where === "team" && index === 0 ? <span className="row-lead">1º</span> : null;
+    };
+
+    // --- Barra de arriba según el modo ---------------------------------------------------------
+    let toolbar;
+    if (mode?.kind === "order") {
+        toolbar = (
+            <div className="team-mode">
+                <span>{mode.picked ? `Toca otro para cambiarlo de sitio con ${cap(findById(mode.picked)?.name)}.` : "Toca dos pokemon para cambiarlos de sitio. El primero sale a combatir."}</span>
+                <button className="btn-primary" onClick={() => setMode(null)}>Hecho</button>
+            </div>
+        );
+    } else if (mode?.kind === "compare") {
+        toolbar = (
+            <div className="team-mode">
+                <span>Elige dos pokemon para comparar ({mode.picked.length}/2). Pueden ser del equipo o del PC.</span>
+                <button className="btn-ghost" onClick={() => setMode(null)} aria-label="Dejar de comparar"><X size={18} aria-hidden="true" /> Salir</button>
+            </div>
+        );
+    } else if (mode?.kind === "swap") {
+        toolbar = (
+            <div className="team-mode">
+                <span>¿Qué pokemon del equipo va al PC a cambio de <strong>{cap(mode.pcPokemon.name)}</strong>?</span>
+                <button className="btn-ghost" onClick={() => setMode(null)}><X size={18} aria-hidden="true" /> Cancelar</button>
+            </div>
+        );
+    } else {
+        toolbar = (
+            <div className="team-tools">
+                {tab === "team"
+                    ? <button className="btn-ghost" onClick={() => setMode({ kind: "order", picked: null })} disabled={team.length < 2}>
+                        <ArrowUpDown size={18} aria-hidden="true" /> Ordenar
+                    </button>
+                    : <label className="team-sort">
+                        <span>Ordenar por</span>
+                        <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                            {PC_SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                        </select>
+                    </label>}
+                <button className="btn-ghost" onClick={() => startCompare()} disabled={team.length + pc.length < 2}>
+                    <Scale size={18} aria-hidden="true" /> Comparar
+                </button>
+            </div>
+        );
+    }
+
+    const list = lists[tab];
+    const sheetList = sheet ? lists[sheet.where] : [];
+    const pair = mode?.kind === "compare" && mode.picked.length === 2
+        ? mode.picked.map(({ id, where }) => ({ pokemon: findById(id), where: WHERE[whereOf(id) || where] })).filter((p) => p.pokemon)
+        : [];
+
+    return (
+        <div className="page team-view">
+            <div className="team-bar panel">
+                <nav className="segmented full" aria-label="Equipo o PC">
+                    {/* En modo cambiar, el que va al PC se elige del equipo */}
+                    <button className={tab === "team" ? "active" : ""} aria-pressed={tab === "team"} onClick={() => setTab("team")}>
+                        Equipo <small>{team.length}/{MAX_TEAM}</small>
+                    </button>
+                    <button className={tab === "pc" ? "active" : ""} aria-pressed={tab === "pc"} disabled={mode?.kind === "swap" || mode?.kind === "order"}
+                        onClick={() => setTab("pc")}>
+                        PC <small>{pc.length}/{MAX_PC}</small>
+                    </button>
+                </nav>
+                {toolbar}
+            </div>
+
+            {message && <p className={"toast " + message.type} role="status" onClick={() => setMessage(null)}>{message.text}</p>}
+            {tab === "team" && !mode && <PendingMoves />}
+
+            {list.length === 0
+                ? <p className="panel empty-state">{tab === "pc" ? "El PC está vacío. Guarda aquí los pokemon que no lleves en el equipo." : "No tienes pokemon en el equipo."}</p>
+                : <ul className={"team-list" + (busy ? " busy" : "")}>
+                    {list.map((pokemon, index) => (
+                        <li key={pokemon._id}>
+                            <PokemonRow pokemon={pokemon} onClick={() => tapRow(pokemon, tab, index)}
+                                state={rowState(pokemon, tab)} badge={rowBadge(pokemon, tab, index)} maxLevel={getMaxLevel()} />
+                        </li>
+                    ))}
+                </ul>}
+            {!mode && list.length > 0 && <p className="muted team-view__hint">Toca un pokemon para ver su ficha.</p>}
+
+            {sheet && sheetList[sheet.index] &&
+                <PokemonSheet
+                    list={sheetList}
+                    index={sheet.index}
+                    where={WHERE[sheet.where]}
+                    onIndex={(index) => setSheet({ ...sheet, index })}
+                    onClose={() => setSheet(null)}
+                    pokemonProps={sheet.where === "team"
+                        ? { showHp: true, onReorderMoves: (order) => handleReorderMoves(sheetList[sheet.index], order), onRemoveItem: () => handleRemoveItem(sheetList[sheet.index]) }
+                        : { showHp: false, showJustLevel: true }}
+                    footer={(pokemon) => (sheet.where === "team"
+                        ? <>
+                            <button className="btn-ghost" onClick={() => startCompare({ id: pokemon._id, where: "team" })}><Scale size={18} aria-hidden="true" /> Comparar</button>
+                            <button disabled={busy || team.length <= 1} onClick={() => toPc(pokemon)}>Al PC</button>
+                            <button className="btn-danger" disabled={busy || team.length <= 1} onClick={() => free(pokemon)}>Soltar</button>
+                        </>
+                        : <>
+                            <button className="btn-ghost" onClick={() => startCompare({ id: pokemon._id, where: "pc" })}><Scale size={18} aria-hidden="true" /> Comparar</button>
+                            {team.length < MAX_TEAM
+                                ? <button className="btn-primary" disabled={busy} onClick={() => toTeam(pokemon)}>Al equipo</button>
+                                : <button className="btn-primary" disabled={busy} onClick={() => { setSheet(null); setTab("team"); setMode({ kind: "swap", pcPokemon: pokemon }); }}>Cambiar por uno del equipo</button>}
+                        </>)}
+                />}
+
+            {comparing && pair.length === 2 &&
+                <CompareSheet
+                    pair={pair}
+                    onClose={() => setComparing(false)}
+                    footer={<>
+                        <button className="btn-ghost" onClick={() => { setComparing(false); setMode({ kind: "compare", picked: mode.picked.slice(0, 1) }); }}>
+                            Cambiar {cap(pair[1].pokemon.name)}
+                        </button>
+                        <button className="btn-primary" onClick={() => { setComparing(false); setMode(null); }}>Listo</button>
+                    </>}
+                />}
+
+            <section className="pokemon-buttons button-footer">
+                <button onClick={() => onFinish("map")}>Volver</button>
+            </section>
+        </div>
+    );
+};
+
+export default TeamView;

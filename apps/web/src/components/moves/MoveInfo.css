@@ -109,7 +109,7 @@
 .move-card[data-type="fairy"] { --type: #ee99ac; }
 
 /* Dentro de una ventana ocupa todo el ancho */
-.modal-body > .move-card {
+.modal-content > .move-card {
   max-width: none;
   border: none;
   border-left: 6px solid var(--type);
@@ -118,6 +118,6 @@
   padding-bottom: 0;
 }
 
-.modal-body > h3 + .move-card {
+.modal-content > h3 + .move-card {
   margin-top: var(--space-2);
 }

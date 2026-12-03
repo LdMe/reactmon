@@ -1,0 +1,116 @@
+/* Equipo y PC (ver TeamView.jsx) */
+.team-view {
+  max-width: 640px;
+}
+
+/* Pestañas y herramientas: se quedan arriba al hacer scroll */
+.team-bar {
+  position: sticky;
+  top: calc(var(--header-height) + var(--safe-top) + var(--space-2));
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+}
+
+.team-bar .segmented > button {
+  min-height: 44px;
+}
+
+.team-tools {
+  display: flex;
+  gap: var(--space-2);
+
+  > button,
+  > label {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+}
+
+.team-sort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+
+  span {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  select {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+  }
+}
+
+/* Modo activo (ordenar, comparar, cambiar): qué hacer y cómo salir */
+.team-mode {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: #fff7d1;
+  font-size: 0.88rem;
+  font-weight: 600;
+
+  > span {
+    flex: 1;
+  }
+
+  > button {
+    flex-shrink: 0;
+    min-height: 44px;
+  }
+}
+
+.team-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+
+  &.busy {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+}
+
+.row-lead,
+.row-pick {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--red);
+  color: var(--text-inverse);
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.6;
+}
+
+.row-pick {
+  min-width: 22px;
+  text-align: center;
+  background: var(--navy);
+}
+
+.team-view__hint {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+/* Soltar: acción que no se deshace */
+.btn-danger {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fecaca;
+}

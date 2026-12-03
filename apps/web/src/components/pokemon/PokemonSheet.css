@@ -1,0 +1,72 @@
+/* Ficha de un pokemon en una ventana (ver PokemonSheet.jsx) */
+.modal-body.pokemon-sheet {
+  max-width: 560px;
+  height: 88vh;
+}
+
+.sheet-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sheet-nav__arrow {
+  flex-shrink: 0;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.sheet-nav__label {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  text-align: center;
+
+  strong {
+    font-size: 1.1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+}
+
+/* La ficha llena el ancho y sin marco (ya está dentro de la ventana) */
+.pokemon-sheet .sheet-detail {
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.pokemon-sheet__page {
+  touch-action: pan-y;
+
+  &.from-right { animation: sheet-from-right 0.22s ease; }
+  &.from-left { animation: sheet-from-left 0.22s ease; }
+}
+
+.pokemon-sheet__hint {
+  margin: var(--space-3) 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+@keyframes sheet-from-right {
+  from { transform: translateX(40px); opacity: 0; }
+}
+
+@keyframes sheet-from-left {
+  from { transform: translateX(-40px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pokemon-sheet__page { animation: none !important; }
+}

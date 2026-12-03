@@ -101,9 +101,6 @@ const BattleView = ({ kind, gymId = null, onFinish }) => {
             <section className="battle-panel battle-team">
                 <MisPokemons
                     hint="Toca dos veces para sacarlo (gasta el turno)."
-                    onFinish={() => { }}
-                    isView={false}
-                    isCombat={true}
                     disabled={waiting}
                     onCombatSwap={closeAnd((pokemon) => battle.swap(pokemon._id))}
                 />

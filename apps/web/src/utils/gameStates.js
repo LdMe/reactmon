@@ -3,7 +3,7 @@ import ChoosePokemon from "../views/initial/ChoosePokemon"
 import Map from "../views/Map";
 import WildCombat from "../views/WildCombat";
 import HealPokemons from "../views/healPokemons/HealPokemons";
-import MisPokemons from "../views/MisPokemons";
+import TeamView from "../views/team/TeamView";
 import Login from "../views/Login";
 import Logout from "../components/Logout";
 import Stadium from "../views/stadium/StadiumComponent";
@@ -57,7 +57,7 @@ const gameStates = {
         component: HealPokemons
     },
     "list": {
-        component: MisPokemons
+        component: TeamView
     },
     "login": {
         component: Login
