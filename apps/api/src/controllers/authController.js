@@ -2,25 +2,12 @@ import User from "../models/user.js";
 import bcrypt from "bcryptjs";
 import dotenv from "dotenv";
 import userController from "./userController.js";
-import { signToken } from "../utils/jwt.js";
+import { startSession, endSession } from "../utils/session.js";
 
 dotenv.config();
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
 const MIN_PASSWORD = 8;
-const SESSION_MS = 60 * 60 * 1000;
-
-// En local (http://localhost) una cookie `secure` + `sameSite: none` no se guarda.
-const cookieOptions = () => {
-    const isProd = process.env.NODE_ENV === "production";
-    return {
-        httpOnly: true,
-        secure: isProd,
-        sameSite: isProd ? "none" : "lax",
-        maxAge: SESSION_MS,
-    };
-};
-
 const register = async (req, res) => {
     const { username, password, passwordConfirm, ironMan } = req.body;
     if (typeof username !== "string" || !USERNAME_RE.test(username)) {
@@ -48,8 +35,7 @@ const login = async (req, res) => {
     if (!valid) {
         return res.status(401).json({ error: "Invalid credentials" });
     }
-    const token = await signToken({ username: user.username, id: String(user._id), role: user.role });
-    res.cookie("token", token, cookieOptions());
+    await startSession(res, { username: user.username, id: String(user._id), role: user.role });
     res.status(200).json({
         user: {
             username: user.username,
@@ -62,8 +48,7 @@ const login = async (req, res) => {
 
 const logout = async (req, res) => {
     await userController.disconnectUser(req.user.username);
-    const { maxAge, ...options } = cookieOptions();
-    res.clearCookie("token", options);
+    endSession(res);
     res.status(200).json({ message: "Logged out" });
 };
 
