@@ -154,11 +154,12 @@ function App() {
       return null;
     }
     const data = await removePokemon(pokemonId);
-    if (!data) {
-      return null;
+    if (!data || data.error || !Array.isArray(data.pokemons)) {
+      getMisPokemons();
+      return data;
     }
     dispatch({ type: "set", payload: data.pokemons });
-    return data.pokemons;
+    return data;
   }
   const handleSwapPokemons = async (id1, id2) => {
     if (id1 === id2) {

@@ -803,6 +803,41 @@
   box-shadow: var(--shadow-sm);
 }
 
+/* Oferta del día: destacada encima de las pestañas */
+.shop-offer {
+  border: 2px solid var(--yellow);
+  background: linear-gradient(135deg, rgba(255, 203, 5, 0.16), var(--surface) 60%);
+}
+
+.shop-offer__tag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-weight: 700;
+  color: var(--yellow-dark);
+
+  small {
+    font-weight: 400;
+    color: var(--text-muted, inherit);
+  }
+}
+
+.shop-offer__done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-weight: 600;
+}
+
+/* El precio de la oferta se ve siempre (no hay botón con el total) */
+@media (max-width: 639px) {
+  .shop-offer .item-card__head .price {
+    display: inline-flex;
+  }
+}
+
 /* El aviso de compra queda a la vista aunque se haya bajado por la lista */
 .shop-toast {
   position: sticky;

@@ -5,7 +5,7 @@ import { eventMultiplierSync } from './events.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
 import evolutionController from './controllers/pokemon/evolutionController.js';
 import { gainXp, xpToNext } from './battle/experience.js';
-import { trackMissions, happeningsFromEvents } from './missions.js';
+import { trackMissions, happeningsFromEvents, todayKey } from './missions.js';
 import { getMoveData } from './controllers/pokemon/moveController.js';
 
 
@@ -232,8 +232,47 @@ export const shopEntry = (key) => {
 export const itemCatalog = () => Object.entries(allItems())
     .map(([key, item]) => ({ key, icon: key, ...item, basePrice: item.price, ...shopEntry(key) }));
 
-/** Catálogo de la tienda (solo lo que está a la venta). */
-export const shopCatalog = () => itemCatalog().filter((item) => item.enabled);
+/**
+ * Objetos especiales (MT, evolutivos y para equipar): no están siempre en la tienda. Cada día hay uno,
+ * el mismo para todos, más caro de lo normal y solo uno por jugador. Casi siempre es una MT.
+ * Entran en el sorteo los que estén "a la venta" en Ajustes > Tienda (las MT de gimnasio no).
+ */
+export const SPECIAL_KINDS = ['tm', 'evolve', 'held'];
+const OFFER_WEIGHTS = { tm: 6, evolve: 2.5, held: 1.5 };
+export const OFFER_MARKUP = 1.5;
+const isSpecial = (item) => SPECIAL_KINDS.includes(item.kind) && !getSettings().customItems?.[item.key];
+
+/** Número pseudoaleatorio en [0, 1) fijo para una cadena (FNV-1a): la oferta no cambia en todo el día. */
+const seeded = (text) => {
+    let h = 2166136261;
+    for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return (h >>> 0) / 2 ** 32;
+};
+
+/** Oferta del día: { ...objeto, price (con el recargo), date }, o null si no hay ninguno que sortear. */
+export const dailyOffer = (date = todayKey()) => {
+    const pool = itemCatalog().filter((item) => item.enabled && isSpecial(item));
+    const kinds = SPECIAL_KINDS.filter((kind) => pool.some((item) => item.kind === kind));
+    if (kinds.length === 0) return null;
+    const total = kinds.reduce((sum, kind) => sum + OFFER_WEIGHTS[kind], 0);
+    let roll = seeded(`kind:${date}`) * total;
+    const kind = kinds.find((k) => (roll -= OFFER_WEIGHTS[k]) < 0) || kinds.at(-1);
+    const options = pool.filter((item) => item.kind === kind);
+    const item = options[Math.floor(seeded(`item:${date}`) * options.length)];
+    return { ...item, price: Math.ceil((item.price * OFFER_MARKUP) / 100) * 100, date };
+};
+
+const boughtOfferToday = (user, date = todayKey()) => user?.dailyOffer?.date === date;
+
+/**
+ * Catálogo de la tienda: lo de siempre (lo que está a la venta y no es especial) y, la primera, la
+ * oferta del día con `offer: { bought }`.
+ */
+export const shopCatalog = (user = null) => {
+    const regular = itemCatalog().filter((item) => item.enabled && !isSpecial(item));
+    const offer = dailyOffer();
+    return offer ? [{ ...offer, offer: { bought: boughtOfferToday(user, offer.date) } }, ...regular] : regular;
+};
 
 /** Dinero por debilitar a un rival y bonus por ganar un gimnasio. */
 const withMoneyMultiplier = (amount) => Math.round(amount * getSettings().multipliers.money * eventMultiplierSync('money'));
@@ -268,15 +307,25 @@ export const addItems = (user, key, quantity) => {
 
 /** Compra en la tienda. */
 export const buy = async (user, key, quantity) => {
-    getItem(key);
-    const { price, enabled } = shopEntry(key);
-    if (!enabled) throw new HttpError(409, 'Ese objeto no está a la venta');
+    const item = getItem(key);
     const n = Number(quantity);
     if (!Number.isInteger(n) || n < 1 || n > MAX_ITEM_STACK) throw new HttpError(400, 'Cantidad no válida');
+    let { price, enabled } = shopEntry(key);
+    if (!enabled) throw new HttpError(409, 'Ese objeto no está a la venta');
+    const special = isSpecial({ ...item, key });
+    if (special) {
+        // Los especiales solo se venden el día que son la oferta, y uno por jugador
+        const offer = dailyOffer();
+        if (offer?.key !== key) throw new HttpError(409, 'Hoy no está a la venta: vuelve el día que sea la oferta');
+        if (boughtOfferToday(user, offer.date)) throw new HttpError(409, 'Ya has comprado la oferta de hoy');
+        if (n !== 1) throw new HttpError(400, 'La oferta del día es de una unidad');
+        price = offer.price;
+    }
     const cost = price * n;
     if ((user.money || 0) < cost) throw new HttpError(409, 'No tienes dinero suficiente');
     addItems(user, key, n);
     user.money -= cost;
+    if (special) user.dailyOffer = { date: todayKey(), key };
     await user.save();
 };
 

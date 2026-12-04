@@ -115,12 +115,15 @@ const TeamView = ({ onFinish }) => {
         setMode(null);
         say("ok", `${cap(pcPokemon.name)} entra en el equipo y ${cap(teamPokemon.name)} va al PC.`);
     };
-    const free = async (pokemon) => {
-        if (team.length <= 1) return say("error", "No puedes soltar a tu último pokemon.");
+    /** Soltar, del equipo o del PC (del equipo, nunca el último). Lo que llevara equipado vuelve a la mochila. */
+    const free = async (pokemon, where) => {
+        if (where === "team" && team.length <= 1) return say("error", "No puedes soltar a tu último pokemon.");
         if (!confirm(`¿Seguro que quieres soltar a ${cap(pokemon.name)}? No se puede deshacer.`)) return;
-        await run(() => removePokemon(pokemon));
+        const res = await run(() => removePokemon(pokemon));
+        if (!res || res.error) return;
+        if (where === "pc") await loadPc(); else await getMisPokemons();
         setSheet(null);
-        say("ok", `Has soltado a ${cap(pokemon.name)}.`);
+        say("ok", `Has soltado a ${cap(pokemon.name)}.` + (pokemon.heldItem ? " Lo que llevaba equipado vuelve a tu mochila." : ""));
     };
     /** Guarda el nuevo orden de movimientos; devuelve si ha ido bien (si no, la tabla vuelve atrás). */
     const handleReorderMoves = async (pokemon, order) => {
@@ -273,10 +276,11 @@ const TeamView = ({ onFinish }) => {
                         ? <>
                             <button className="btn-ghost" onClick={() => startCompare({ id: pokemon._id, where: "team" })}><Scale size={18} aria-hidden="true" /> Comparar</button>
                             <button disabled={busy || team.length <= 1} onClick={() => toPc(pokemon)}>Al PC</button>
-                            <button className="btn-danger" disabled={busy || team.length <= 1} onClick={() => free(pokemon)}>Soltar</button>
+                            <button className="btn-danger" disabled={busy || team.length <= 1} onClick={() => free(pokemon, "team")}>Soltar</button>
                         </>
                         : <>
                             <button className="btn-ghost" onClick={() => startCompare({ id: pokemon._id, where: "pc" })}><Scale size={18} aria-hidden="true" /> Comparar</button>
+                            <button className="btn-danger" disabled={busy} onClick={() => free(pokemon, "pc")}>Soltar</button>
                             {team.length < MAX_TEAM
                                 ? <button className="btn-primary" disabled={busy} onClick={() => toTeam(pokemon)}>Al equipo</button>
                                 : <button className="btn-primary" disabled={busy} onClick={() => { setSheet(null); setTab("team"); setMode({ kind: "swap", pcPokemon: pokemon }); }}>Cambiar por uno del equipo</button>}

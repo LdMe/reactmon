@@ -3,7 +3,7 @@ import { ensureRival } from '../rival.js';
 import Pokemon from "../models/pokemon.js";
 import pokemonController, { getNewPokemon } from "./pokemon/pokemonController.js";
 import HttpError from "../utils/httpError.js";
-import { startingItems, startingMoney } from "../items.js";
+import { startingItems, startingMoney, allItems, addItems } from "../items.js";
 import { getSettings } from "../settings.js";
 import { getMoveData } from "./pokemon/moveController.js";
 const STARTER_IDS = [1, 4, 7];
@@ -256,14 +256,18 @@ const swapPokemons = async (username, id1, id2) => {
     } */
 }
 
-const removePokemon = async (username, id, saved = false) => {
+/**
+ * Soltar un pokemon, del equipo o del PC (nunca el último del equipo).
+ * El objeto que llevara equipado vuelve a la mochila.
+ */
+const removePokemon = async (username, id) => {
     try {
         const user = await User.findOne({ username }).populate("pokemons");
         await user.populate("savedPokemons");
+        const sameId = (pokemon) => pokemon._id.toString() === id.toString();
+        const saved = !user.pokemons.some(sameId);
         const pokemons = saved ? user.savedPokemons : user.pokemons;
-        const index = pokemons.findIndex((pokemon) => {
-            return pokemon._id.toString() === id.toString()
-        });
+        const index = pokemons.findIndex(sameId);
         if (index === -1) {
             return { error: "No se ha encontrado el pokemon" };
         }
@@ -271,6 +275,7 @@ const removePokemon = async (username, id, saved = false) => {
             return { error: "No puedes liberar a tu último pokemon" };
         }
         const pokemon = pokemons[index];
+        if (pokemon.heldItem && allItems()[pokemon.heldItem]) addItems(user, pokemon.heldItem, 1);
         await Pokemon.findByIdAndDelete(pokemon._id);
         pokemons.splice(index, 1);
         if (saved) {
@@ -281,13 +286,13 @@ const removePokemon = async (username, id, saved = false) => {
         await user.save();
         return {
             username: user.username,
-            pokemons: pokemons,
+            pokemons: user.pokemons,
+            savedPokemons: user.savedPokemons,
         }
     } catch (err) {
         console.error(err);
         return { error: err.message };
     }
-
 }
 
 const getUser = async (username) => {

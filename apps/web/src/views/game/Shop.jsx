@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { Coins, Minus, Plus, ShoppingCart, Info } from "lucide-react";
+import { Coins, Minus, Plus, ShoppingCart, Info, Sparkles, Check } from "lucide-react";
 import { getShop, buyItem, getBag } from "../../utils/api/game";
 import loggedInContext from "../../context/loggedInContext";
 import ItemIcon from "./ItemIcon";
@@ -27,37 +27,66 @@ const Shop = ({ onFinish }) => {
     const setQuantity = (key, value) => setQuantities({ ...quantities, [key]: Math.max(1, Math.min(99, value)) });
 
     const handleBuy = async (item) => {
-        const quantity = quantityOf(item.key);
+        const quantity = item.offer ? 1 : quantityOf(item.key);
         const data = await buyItem(item.key, quantity);
         if (data.error) {
             setMessage({ type: "error", text: data.error });
             return;
         }
         setBag(data);
+        if (item.offer) setCatalog((list) => list.map((i) => (i.key === item.key && i.offer ? { ...i, offer: { ...i.offer, bought: true } } : i)));
         setMessage({ type: "ok", text: `Has comprado ${quantity} × ${item.name}.` });
         refreshUserData();
     };
+
+    const offer = catalog.find((item) => item.offer);
+    const regular = catalog.filter((item) => !item.offer);
+    const moveButton = (item) => item.move &&
+        <button type="button" className="btn-ghost item-card__move" onClick={() => setMoveInfo(item)}>
+            <Info size={16} aria-hidden="true" /> Ver qué hace {item.name.replace(/^M[TO] /, "")}
+        </button>;
 
     return (
         <section className="page game-page">
             <header className="panel game-head">
                 <div>
                     <h1>Tienda</h1>
-                    <p className="muted">Pociones, balls y objetos evolutivos.</p>
+                    <p className="muted">Pociones y balls siempre; cada día, un objeto especial.</p>
                 </div>
                 {bag && <span className="money-badge"><Coins size={18} aria-hidden="true" /> {bag.money}</span>}
             </header>
+            {offer &&
+                <article className="item-card shop-offer" aria-label="Oferta del día">
+                    <p className="shop-offer__tag"><Sparkles size={16} aria-hidden="true" /> Oferta del día <small>· solo hoy, una por entrenador</small></p>
+                    <div className="item-card__head">
+                        <span className={"item-icon kind-" + offer.kind}><ItemIcon item={offer} /></span>
+                        <div>
+                            <strong>{offer.name}</strong>
+                            <small className="muted">Tienes {bag?.items?.[offer.key] || 0}</small>
+                        </div>
+                        <span className="price"><Coins size={14} aria-hidden="true" /> {offer.price}</span>
+                    </div>
+                    <p className="item-card__desc">{offer.description}</p>
+                    {moveButton(offer)}
+                    <div className="item-card__buy">
+                        {offer.offer.bought
+                            ? <p className="shop-offer__done"><Check size={16} aria-hidden="true" /> Ya la has comprado. Mañana habrá otra.</p>
+                            : <button className="btn-primary" onClick={() => handleBuy(offer)} disabled={!bag || bag.money < offer.price}>
+                                <ShoppingCart size={16} aria-hidden="true" /> Comprar por {offer.price}
+                            </button>}
+                    </div>
+                </article>}
             <div className="segmented full scroll shop-tabs" role="tablist" aria-label="Categorías de la tienda">
                 {CATEGORIES.map((c) => (
                     <button key={c.key} type="button" role="tab" aria-selected={category === c.key}
                         className={category === c.key ? "active" : ""} onClick={() => setCategory(c.key)}>
-                        {c.label} <small>{catalog.filter((item) => categoryOf(item) === c.key).length}</small>
+                        {c.label} <small>{regular.filter((item) => categoryOf(item) === c.key).length}</small>
                     </button>
                 ))}
             </div>
             {message && <p className={"toast shop-toast " + message.type} role="status">{message.text}</p>}
             <ul className="item-grid">
-                {catalog.filter((item) => categoryOf(item) === category).map((item) => {
+                {regular.filter((item) => categoryOf(item) === category).map((item) => {
                     const total = item.price * quantityOf(item.key);
                     const affordable = bag && bag.money >= total;
                     return (
@@ -71,10 +100,7 @@ const Shop = ({ onFinish }) => {
                                 <span className="price"><Coins size={14} aria-hidden="true" /> {item.price}</span>
                             </div>
                             <p className="item-card__desc">{item.description}</p>
-                            {item.move &&
-                                <button type="button" className="btn-ghost item-card__move" onClick={() => setMoveInfo(item)}>
-                                    <Info size={16} aria-hidden="true" /> Ver qué hace {item.name.replace(/^M[TO] /, "")}
-                                </button>}
+                            {moveButton(item)}
                             <div className="item-card__buy">
                                 <div className="stepper">
                                     <button className="btn-ghost" onClick={() => setQuantity(item.key, quantityOf(item.key) - 1)} aria-label="Menos"><Minus size={16} /></button>

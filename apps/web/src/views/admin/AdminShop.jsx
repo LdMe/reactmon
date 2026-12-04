@@ -17,6 +17,8 @@ const KINDS = [
 ];
 const KIND_LABEL = { ...Object.fromEntries(KINDS.map((k) => [k.key, k.label])), evolve: "Evolución" };
 const SUGGESTED_ICON = { heal: "potion", cure: "full-heal", revive: "revive", ball: "poke-ball", level: "rare-candy", pp: "elixir" };
+/** MT, evolutivos y para equipar: no se venden siempre, sino como oferta del día (ver dailyOffer en el API). */
+const SPECIAL_KINDS = ["tm", "evolve", "held"];
 const EMPTY_ITEM = { name: "", kind: "heal", icon: "potion", price: 500, amount: 50, cures: false, fraction: 0.5, multiplier: 1.5, levels: 1, description: "", enabled: true };
 
 /** Lo mismo que describeItem en el API: la descripción que se pone si no se escribe una. */
@@ -75,7 +77,9 @@ const BuiltinForm = ({ item, onSaved, onDraft }) => {
                 </Field>
                 <label className="check-row wide-check">
                     <input type="checkbox" checked={form.enabled} onChange={(e) => setForm((f) => ({ ...f, enabled: e.target.checked }))} />
-                    <span>{form.enabled ? "A la venta" : "No se vende (quien lo tenga lo puede seguir usando)"}</span>
+                    <span>{SPECIAL_KINDS.includes(item.kind)
+                        ? (form.enabled ? "Puede salir como oferta del día (un día cualquiera, ×1,5 de precio y uno por jugador)" : "No sale como oferta del día (quien lo tenga lo puede seguir usando)")
+                        : (form.enabled ? "A la venta" : "No se vende (quien lo tenga lo puede seguir usando)")}</span>
                 </label>
             </div>
             <ShopPreview item={{ ...item, price: form.price }} />

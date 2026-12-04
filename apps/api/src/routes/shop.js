@@ -14,9 +14,9 @@ export const bagRouter = Router();
 
 const bagOf = (user) => ({ money: user.money, items: Object.fromEntries(user.items || []) });
 
-/** Catálogo de la tienda */
-shopRouter.get('/', (req, res) => {
-    res.json(shopCatalog());
+/** Catálogo de la tienda (con la oferta del día y si ya la ha comprado) */
+shopRouter.get('/', async (req, res) => {
+    res.json(shopCatalog(await getUserOr404(req.user.username)));
 });
 
 /** Todos los objetos (también los que no están a la venta): para la mochila y el combate */

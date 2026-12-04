@@ -580,7 +580,7 @@ describe('objetos, dinero y medallas', () => {
         await post('/api/shop/buy', { item: 'full-heal', quantity: 1 });
         expect((await use('full-heal')).body.pokemon.status).toBeNull();
 
-        await post('/api/shop/buy', { item: 'fire-stone', quantity: 1 });
+        await User.updateOne({ _id: ash._id }, { $set: { 'items.fire-stone': 1 } });
         const fire = await use('fire-stone');
         expect(fire.status).toBe(409);
         expect(fire.body.error).toMatch('no tiene efecto');
