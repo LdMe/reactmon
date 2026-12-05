@@ -60,6 +60,15 @@ describe('salvaje', () => {
         expect(again.body.battle._id).toBe(first.body.battle._id);
     });
 
+    test('la Pokédex apunta en qué zona se ha visto el salvaje', async () => {
+        await team({});
+        await post('/api/battle/wild');
+        const fresh = await User.findById(ash._id);
+        const zones = fresh.seenAt?.['19'];
+        expect(Object.keys(zones || {})).toEqual([fresh.zone]);
+        expect(zones[fresh.zone]).toHaveLength(1);
+    });
+
     test('atrapado no puede huir; el estado temporal se guarda entre turnos y se ve en el combate', async () => {
         const [mine] = await team({});
         const { body } = await post('/api/battle/wild');

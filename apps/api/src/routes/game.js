@@ -5,6 +5,7 @@ import { GameEvent } from '../events.js';
 import { MAX_POKEMON, availableGenerations, TIME_ZONE, NIGHT_START, NIGHT_END, timeOfDay } from '../config/pokemon.js';
 import { moveInfo } from '../battle/moveInfo.js';
 import { allItems } from '../items.js';
+import { seenLocations } from '../pokedex.js';
 
 /** /api/game: configuración, fichas de movimientos, premios de la Pokédex y eventos para los jugadores */
 const router = Router();
@@ -20,6 +21,11 @@ router.get('/config', (req, res) => {
 /** Ficha de un movimiento: datos, descripción y lo que hace en el juego */
 router.get('/moves/:name', async (req, res) => {
     res.json(await moveInfo(req.params.name));
+});
+
+/** Zonas donde el jugador ha visto una especie (solo esas) */
+router.get('/pokedex/:id/locations', async (req, res) => {
+    res.json(await seenLocations(await getUserOr404(req.user.username), req.params.id));
 });
 
 router.get('/pokedex-rewards', async (req, res) => {

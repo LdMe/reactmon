@@ -1,7 +1,7 @@
 # Economía, PC, cría y mercado
 
 Diseño acordado el 2026-12-05 para darle más recorrido a la partida: un PC más grande y fácil de usar, más formas de ganar y gastar dinero, cría que permita mejorar la calidad de los pokemon y un mercado de pokemon.
-Estado: fase 1 hecha (2026-12-05, sin probar aún en el navegador). Las cifras son **propuestas de partida**: hay que ajustarlas con los datos reales (ver [Antes de poner precios](#antes-de-poner-precios)).
+Estado: fase 1 y Pokédex hechas (2026-12-05). Las cifras son **propuestas de partida**: hay que ajustarlas con los datos reales (ver [Antes de poner precios](#antes-de-poner-precios)).
 
 | Fase | Qué | Depende de |
 |---|---|---|
@@ -146,14 +146,12 @@ Inspirado en Planet Zoo: unos pokemon aparecen solos y otros los ponen a la vent
 - **Entrada a la Torre** con premios que crecen con la racha.
 - **Racha diaria:** un premio pequeño por entrar varios días seguidos, que crece con la racha.
 
-## Pokédex: dónde has visto cada especie
+## Pokédex: dónde has visto cada especie (hecha)
 
-En la Pokédex, cada especie muestra las zonas donde **el jugador** la ha visto en estado salvaje; las que no ha visto no aparecen.
-- Guardar `user.seenAt = { [número de especie]: [zonas] }` al empezar un combate salvaje (en `markSeen` de `battle/service.js`, solo para los salvajes: los de entrenadores, sobres, intercambios y huevos no dicen nada de la zona).
-- Se puede guardar también si fue de día o de noche, ya que hay especies que solo salen de noche.
-- Lo visto antes de este cambio no tiene zona: se empieza vacío.
-- Si el panel quita una especie de una zona, se puede seguir mostrando (es verdad que la viste allí) o cruzarlo con la tabla de aparición actual (`spawnTable`) y marcarla como "ya no sale".
-- Al reiniciar la partida se vacía, como `seenPokemons`.
+En la ficha de la Pokédex, cada especie muestra las zonas donde **el jugador** la ha visto en estado salvaje; las que no ha visto no aparecen.
+- `user.seenAt = { [nº de especie]: { [zona]: ['day' | 'night'] } }`, apuntado con `markSeenAt` (`apps/api/src/pokedex.js`) al empezar un combate salvaje. No cuentan los legendarios de la historia, los entrenadores, los sobres, los intercambios ni los huevos.
+- `GET /api/game/pokedex/:id/locations` devuelve esas zonas, si se vio de día o de noche, y si sigue saliendo ahí según la tabla de aparición actual sin eventos (`available`) y a qué horas (`times`). En la ficha: "Ya no sale aquí" o "Solo de noche".
+- Lo visto antes de este cambio no tiene zona: se empieza vacío. Al reiniciar la partida se vacía.
 
 ## Descartado
 

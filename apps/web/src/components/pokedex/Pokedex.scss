@@ -287,3 +287,55 @@ span.pokedex-slot__sprite {
   box-shadow: none;
   border: none;
 }
+
+/* Ficha: zonas donde el jugador lo ha visto (ver SeenLocations.jsx) */
+.seen-locations {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0 0 var(--space-2);
+    font-size: 1rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--surface-muted);
+
+    &.gone strong {
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
+
+    small {
+      margin-left: auto;
+    }
+  }
+}
+
+.seen-locations__times {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--text-muted);
+}

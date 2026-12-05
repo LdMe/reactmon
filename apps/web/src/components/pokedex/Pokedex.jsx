@@ -13,6 +13,7 @@ import { cap } from '../../utils/battleEvents';
 
 import "./Pokedex.scss";
 import Sprite from '../pokemon/Sprite';
+import SeenLocations from './SeenLocations';
 const pad = (n) => String(n).padStart(3, "0");
 
 /** Qué especies se ven: todas (con huecos para las que faltan), solo las vistas o solo las capturadas. */
@@ -198,6 +199,7 @@ const Pokedex = ({ onFinish }) => {
                         showPokeball={true}
                         defaultClassName="pokedex-detail"
                     />
+                    <SeenLocations id={selectedPokemon.id} />
                 </Modal>
             }
             <section className="pokemon-buttons button-footer">

@@ -18,6 +18,8 @@ export const rerollMission = (id) => fetchData(`/api/missions/${id}/reroll`, "po
 // Premios de la Pokédex y eventos
 export const getGameConfig = () => fetchData("/api/game/config", "get");
 export const getPokedexRewards = () => fetchData("/api/game/pokedex-rewards", "get");
+/** Zonas donde el jugador ha visto una especie: [{ zone, seen, available, times }] */
+export const getSeenLocations = (id) => fetchData(`/api/game/pokedex/${id}/locations`, "get");
 export const claimPokedexReward = (count) => fetchData(`/api/game/pokedex-rewards/${count}/claim`, "post");
 export const getEvents = () => fetchData("/api/game/events", "get");
 

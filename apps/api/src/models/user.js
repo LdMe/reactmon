@@ -63,6 +63,8 @@ const userSchema = new Schema({
         type: Array,
         default: []
     },
+    /** Dónde ha visto cada especie en estado salvaje: { [nº de especie]: { [zona]: ['day' | 'night'] } } (ver pokedex.js) */
+    seenAt: { type: Schema.Types.Mixed, default: {} },
     zone: {
         type: String,
         default: () => getSettings().startZone

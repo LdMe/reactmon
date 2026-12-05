@@ -26,6 +26,7 @@ import {
     getItem, consume, applyHealingItem, moneyForKo, moneyForGym, statusCaptureBonus, addItems, countOf, MAX_ITEM_STACK, allItems,
 } from '../items.js';
 import { MAX_TEAM, storageFull } from '../storage.js';
+import { markSeenAt } from '../pokedex.js';
 
 const itemNames = () => Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name]));
 
@@ -434,6 +435,8 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
     const firstAlive = team.findIndex((p) => p.hp > 0);
     if (firstAlive > 0) swapTeam(user, 0, firstAlive);
     markSeen(user, enemies.slice(0, 1));
+    // Pokédex: dónde se ha visto (solo los salvajes de la zona; los legendarios de la historia no viven ahí)
+    if (kind === 'wild' && !battle.legendary) markSeenAt(user, enemies[0], user.zone);
     await Promise.all([battle.save(), user.save()]);
     return { battle: await serialize(battle, user), events: [], resumed: false, trail: Boolean(user.$locals.trailUsed) };
 };

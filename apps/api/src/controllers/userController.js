@@ -389,6 +389,7 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.badges = [];
     user.seenPokemons = [];
     user.capturedPokemons = [];
+    user.seenAt = {};
     user.championships = 0;
     user.hallOfFame = [];
     user.rival = null;
