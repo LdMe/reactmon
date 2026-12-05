@@ -589,16 +589,3 @@
     color: rgba(255, 255, 255, 0.6);
   }
 }
-
-/* Fin de un combate salvaje explorando: volver al mapa o seguir (ver onContinue en BattleView) */
-.battle-end {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: var(--space-2);
-  height: 100%;
-
-  button {
-    min-height: 64px;
-    font-size: 1rem;
-  }
-}

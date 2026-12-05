@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import { Backpack, ArrowLeftRight, ArrowLeft, Compass } from "lucide-react";
+import { Backpack, ArrowLeftRight, ArrowLeft, Compass, Footprints } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import useBattle from "../../hooks/useBattle";
@@ -9,9 +9,23 @@ import BattleBag from "../../components/combat/BattleBag";
 import MisPokemons from "../MisPokemons";
 import EvolutionModal from "../../components/pokemon/EvolutionModal";
 import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
+import Sprite from "../../components/pokemon/Sprite";
+import { describeEvent, cap } from "../../utils/battleEvents";
+import "../game/Game.css";
 
 const END_GUARD_MS = 700;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Lo que se repasa en el resumen del final (del último turno)
+const SUMMARY_EVENTS = ["xp", "level-up", "evolve", "learn", "money", "mission", "pack", "reward-item", "reward-pokemon", "max-level", "hatch"];
+const endTitle = (status, enemy) => {
+    const name = cap(enemy?.name) || "El pokemon";
+    switch (status) {
+        case "won": return `¡Has derrotado a ${name}!`;
+        case "captured": return `¡Has capturado a ${name}!`;
+        case "fled": return "Has huido sin problemas";
+        default: return `${name} se ha escapado`;
+    }
+};
 
 /**
  * Combate contra la máquina (salvaje, entrenador o gimnasio).
@@ -24,8 +38,8 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
     const { refreshUserData } = useContext(loggedInContext);
     // Panel abierto en la zona de acciones: "moves" | "items" | "balls" | "team" | null
     const [panel, setPanel] = useState(null);
-    // Combate terminado esperando a que el jugador elija (ver onContinue)
-    const [ended, setEnded] = useState(false);
+    // Combate terminado esperando a que el jugador elija (ver onContinue): { status, events }
+    const [ended, setEnded] = useState(null);
     // Los botones del final se activan tras un momento: un toque de más del último turno no cuenta
     const [endReady, setEndReady] = useState(false);
 
@@ -42,7 +56,7 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
             return;
         }
         if (onContinue) {
-            setEnded(true);
+            setEnded({ status: battle.status, events });
             setTimeout(() => setEndReady(true), END_GUARD_MS);
             return;
         }
@@ -86,14 +100,7 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
 
     // Mientras se anima el turno se ven las acciones (desactivadas), nunca un panel a medias
     let panelNode = null;
-    if (ended) {
-        panelNode = (
-            <nav className="battle-end" aria-label="Después del combate">
-                <button disabled={!endReady} onClick={() => onFinish("map")}><ArrowLeft size={20} aria-hidden="true" /> Mapa</button>
-                <button className="btn-primary" disabled={!endReady} onClick={onContinue}><Compass size={20} aria-hidden="true" /> Seguir explorando</button>
-            </nav>
-        );
-    } else if (!waiting && panel === "moves") {
+    if (!waiting && panel === "moves") {
         panelNode = (
             <MoveSelector
                 moves={state.moves}
@@ -124,6 +131,38 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
                     onCombatSwap={closeAnd((pokemon) => battle.swap(pokemon._id))}
                 />
                 <button className="move back" onClick={() => setPanel(null)}>Volver</button>
+            </section>
+        );
+    }
+
+    // Combate acabado (salvaje explorando): en lugar de la arena, un resumen con qué hacer ahora.
+    // Las ventanas de evolución o de movimiento ya se han cerrado antes de llegar aquí.
+    if (ended) {
+        const enemy = battle.enemy;
+        const fled = ended.status === "fled";
+        const summary = ended.events.filter((e) => SUMMARY_EVENTS.includes(e.type)).map(describeEvent).filter(Boolean);
+        if (ended.status === "captured") {
+            const where = ended.events.find((e) => e.type === "captured")?.where;
+            if (where === "pc") summary.unshift("Como tu equipo está lleno, lo has enviado al PC.");
+        }
+        return (
+            <section className="page game-page explore-page">
+                <article className={"panel explore-card battle-summary " + ended.status}>
+                    <span className="explore-card__icon">
+                        {fled || !enemy
+                            ? <Footprints size={40} aria-hidden="true" />
+                            : <Sprite pokemon={enemy} alt={cap(enemy.name)} className="battle-summary__sprite" />}
+                    </span>
+                    <h1>{endTitle(ended.status, enemy)}</h1>
+                    {summary.length > 0 &&
+                        <ul className="battle-summary__list">
+                            {summary.map((text, i) => <li key={i}>{text}</li>)}
+                        </ul>}
+                </article>
+                <section className="pokemon-buttons button-footer">
+                    <button disabled={!endReady} onClick={() => onFinish("map")}><ArrowLeft size={18} aria-hidden="true" /> Mapa</button>
+                    <button className="btn-primary" disabled={!endReady} onClick={onContinue}><Compass size={18} aria-hidden="true" /> Seguir explorando</button>
+                </section>
             </section>
         );
     }

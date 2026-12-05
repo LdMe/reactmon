@@ -368,6 +368,9 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
             if (event.hp !== undefined) changes.hp = event.hp;
             setSide("player", changes);
         }
+        // Debilitado: la vida baja a 0 aunque ningún evento anterior lo haya marcado (Autodestrucción,
+        // Explosión, Canto mortal...). Sin esto, se cambiaba por el siguiente sin verse caer.
+        if (event.type === "faint" && event.side && current[event.side]) setSide(event.side, { hp: 0 });
         if (event.type === "status") setSide(event.side, { status: event.status });
         if (event.type === "wake" || event.type === "thaw") setSide(event.side, { status: null });
         if (event.type === "weather") update({ weather: event.end ? null : event.weather });
