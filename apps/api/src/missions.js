@@ -15,7 +15,7 @@ import { addItems, allItems, MAX_ITEM_STACK, countOf } from './items.js';
 import { getSettings } from './settings.js';
 import { givePack, packForMission, getPackCache, packSummary } from './packs.js';
 
-const TIME_ZONE = process.env.GAME_TZ || 'Europe/Madrid';
+export const TIME_ZONE = process.env.GAME_TZ || 'Europe/Madrid';
 export const todayKey = (now = new Date()) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 

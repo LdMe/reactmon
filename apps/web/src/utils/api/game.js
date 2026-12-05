@@ -3,7 +3,8 @@ import fetchData from "./fetch";
 export const getShop = () => fetchData("/api/shop", "get");
 /** Todos los objetos, también los que no están a la venta (mochila y combate). */
 export const getItems = () => fetchData("/api/shop/items", "get");
-export const buyItem = (item, quantity) => fetchData("/api/shop/buy", "post", { item, quantity });
+/** offer: id del producto estrella (oferta del día o de un evento); sin él, se compra de lo de siempre. */
+export const buyItem = (item, quantity, offer = null) => fetchData("/api/shop/buy", "post", { item, quantity, ...(offer ? { offer } : {}) });
 export const getBag = () => fetchData("/api/bag", "get");
 export const applyItem = (item, pokemonId, extra = {}) => fetchData("/api/bag/use", "post", { item, pokemonId, ...extra });
 export const getRelearnMoves = (pokemonId) => fetchData(`/api/bag/relearn/${pokemonId}`, "get");

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, PartyPopper, Plus, Save, Trash2 } from "lucide-react";
+import { CalendarClock, PartyPopper, Plus, Save, Store, Trash2, X } from "lucide-react";
 import adminApi from "../../utils/api/admin";
 import { useAction, useAdmin, speciesLabel } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
@@ -24,7 +24,7 @@ const newEvent = () => {
     start.setMinutes(0, 0, 0);
     start.setHours(start.getHours() + 1);
     const end = new Date(start.getTime() + 48 * 3600e3);
-    return { name: "", description: "", start: toLocal(start), end: toLocal(end), multipliers: { xp: 1, money: 1, capture: 1, shiny: 1 }, zones: [], species: [], speciesBoost: 3 };
+    return { name: "", description: "", start: toLocal(start), end: toLocal(end), multipliers: { xp: 1, money: 1, capture: 1, shiny: 1 }, zones: [], species: [], speciesBoost: 3, shopItems: [] };
 };
 
 const statusOf = (event, now = Date.now()) => (new Date(event.end) < now ? "past" : new Date(event.start) <= now ? "active" : "future");
@@ -32,7 +32,19 @@ const STATUS_LABEL = { past: "Terminado", active: "En curso", future: "Programad
 
 const EventForm = ({ event, onSaved }) => {
     const { data } = useAdmin();
-    const [form, setForm] = useState(event ? { ...event, start: toLocal(event.start), end: toLocal(event.end) } : newEvent());
+    const [form, setForm] = useState(event ? { shopItems: [], ...event, start: toLocal(event.start), end: toLocal(event.end) } : newEvent());
+    const [newItem, setNewItem] = useState("");
+    const items = data.items || [];
+    const itemByKey = Object.fromEntries(items.map((i) => [i.key, i]));
+    // Precio sugerido: el de la tienda ×1,5 (como la oferta del día), redondeado a la centena
+    const suggestedPrice = (item) => Math.max(100, Math.ceil(((item?.price || 1000) * 1.5) / 100) * 100);
+    const addShopItem = () => {
+        const item = itemByKey[newItem];
+        if (!item || form.shopItems.some((s) => s.item === newItem)) return;
+        set("shopItems")([...form.shopItems, { item: newItem, price: suggestedPrice(item), limit: 1 }]);
+        setNewItem("");
+    };
+    const setShopItem = (key, patch) => set("shopItems")(form.shopItems.map((s) => (s.item === key ? { ...s, ...patch } : s)));
     const [run, busy] = useAction();
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
     const toggleZone = (name) => set("zones")(form.zones.includes(name) ? form.zones.filter((z) => z !== name) : [...form.zones, name]);
@@ -97,6 +109,35 @@ const EventForm = ({ event, onSaved }) => {
                     <summary>Elegir especies ({form.species.length})</summary>
                     <SpeciesPicker selected={form.species} onPick={toggleSpecies} />
                 </details>
+            </fieldset>
+            <fieldset>
+                <legend>Tienda del evento</legend>
+                <p className="muted small">Productos estrella: se venden mientras dure el evento, aunque normalmente no estén a la venta (MT de gimnasio, Master Ball...). Si es uno de los de siempre, a menos precio sale como rebaja.</p>
+                {form.shopItems.length > 0 &&
+                    <ul className="event-shop">
+                        {form.shopItems.map((entry) => {
+                            const item = itemByKey[entry.item];
+                            return (
+                                <li key={entry.item} className="event-shop__row">
+                                    <strong>{item?.name || entry.item}</strong>
+                                    <Field label="Precio" hint={item ? `En la tienda: ${item.price}${item.enabled ? "" : " (no se vende)"}` : undefined}>
+                                        <NumberInput value={entry.price} min={1} max={999999} onChange={(price) => setShopItem(entry.item, { price })} />
+                                    </Field>
+                                    <Field label="Por jugador" hint="0 = sin límite">
+                                        <NumberInput value={entry.limit} min={0} max={99} onChange={(limit) => setShopItem(entry.item, { limit })} />
+                                    </Field>
+                                    <button type="button" className="btn-ghost" onClick={() => set("shopItems")(form.shopItems.filter((s) => s.item !== entry.item))} aria-label={`Quitar ${item?.name || entry.item}`}><X size={16} aria-hidden="true" /></button>
+                                </li>
+                            );
+                        })}
+                    </ul>}
+                <div className="event-shop__add">
+                    <select value={newItem} onChange={(e) => setNewItem(e.target.value)} aria-label="Objeto para la tienda del evento">
+                        <option value="">Elige un objeto…</option>
+                        {items.filter((i) => !form.shopItems.some((s) => s.item === i.key)).map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}
+                    </select>
+                    <button type="button" className="btn-accent" onClick={addShopItem} disabled={!newItem}><Store size={16} aria-hidden="true" /> Añadir</button>
+                </div>
             </fieldset>
             <div className="form-actions">
                 <button type="submit" className="btn-primary" disabled={busy}><Save size={16} aria-hidden="true" /> {event ? "Guardar cambios" : "Crear evento"}</button>

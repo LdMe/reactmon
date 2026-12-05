@@ -1,6 +1,7 @@
 /**
  * Eventos programados desde el panel: entre `start` y `end` multiplican la experiencia, el dinero,
- * la captura o los shiny, y pueden hacer que salgan (más) ciertas especies en algunas zonas.
+ * la captura o los shiny, pueden hacer que salgan (más) ciertas especies en algunas zonas y pueden
+ * poner productos estrella en la tienda.
  */
 import mongoose, { Schema } from "mongoose";
 
@@ -20,6 +21,11 @@ const eventSchema = new Schema({
     species: { type: [String], default: [] },
     // Cuánto más salen las especies del evento (sobre su rareza)
     speciesBoost: { type: Number, default: 3 },
+    // Productos estrella: se venden en la tienda mientras dura el evento (limit 0 = sin límite por jugador)
+    shopItems: {
+        type: [{ _id: false, item: { type: String, required: true }, price: { type: Number, required: true }, limit: { type: Number, default: 1 } }],
+        default: [],
+    },
 }, { timestamps: true });
 
 export const GameEvent = mongoose.model("GameEvent", eventSchema);

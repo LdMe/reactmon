@@ -1861,3 +1861,45 @@ span.admin-row__main {
     width: 88px;
   }
 }
+
+/* Tienda de un evento: productos estrella con precio y límite */
+.event-shop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.event-shop__row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 9rem 7rem auto;
+  align-items: end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-2, rgba(0, 0, 0, 0.03));
+
+  > strong {
+    align-self: center;
+  }
+
+  @media (max-width: 639px) {
+    grid-template-columns: 1fr 1fr auto;
+
+    > strong {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.event-shop__add {
+  display: flex;
+  gap: var(--space-2);
+
+  select {
+    flex: 1;
+    min-width: 0;
+  }
+}

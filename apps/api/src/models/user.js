@@ -105,8 +105,8 @@ const userSchema = new Schema({
     packs: { type: Schema.Types.Mixed, default: {} },
     /** Último día con sobre por ganar en el estadio (AAAA-MM-DD) */
     pvpPackDate: { type: String, default: null },
-    /** Oferta del día de la tienda ya comprada: { date, key } (ver dailyOffer en items.js) */
-    dailyOffer: { type: Schema.Types.Mixed, default: null },
+    /** Compras de los productos estrella en curso: { [id de la oferta]: cuántos } (ver featuredOffers en items.js) */
+    shopPurchases: { type: Schema.Types.Mixed, default: {} },
     /** Misiones del día (ver missions.js) */
     missions: { type: Schema.Types.Mixed, default: null },
     ironMan: {

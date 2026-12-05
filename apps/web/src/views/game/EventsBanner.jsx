@@ -6,7 +6,7 @@ import "./Game.css";
 const MULTIPLIER_LABELS = { xp: "experiencia", money: "dinero", capture: "captura", shiny: "shiny" };
 const dateTime = (d) => new Date(d).toLocaleString("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-/** Eventos activos y próximos (multiplicadores y pokemon especiales). */
+/** Eventos activos y próximos (multiplicadores, pokemon especiales y productos en la tienda). */
 const EventsBanner = () => {
     const [events, setEvents] = useState([]);
     useEffect(() => { getEvents().then((res) => Array.isArray(res) && setEvents(res)); }, []);
@@ -25,6 +25,7 @@ const EventsBanner = () => {
                                 {e.active ? `Hasta el ${dateTime(e.end)}` : `Empieza el ${dateTime(e.start)}`}
                                 {bonuses.length > 0 && ` · ${bonuses.join(", ")}`}
                                 {e.species?.length > 0 && ` · Aparecen: ${e.species.join(", ")}${e.zones?.length ? ` (${e.zones.join(", ")})` : ""}`}
+                                {e.shopItems?.length > 0 && ` · En la tienda: ${e.shopItems.map((s) => s.name).join(", ")}`}
                             </small>
                         </div>
                     </article>

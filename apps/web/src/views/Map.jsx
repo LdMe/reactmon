@@ -10,6 +10,9 @@ import VillainBanner from "./game/VillainBanner";
 import LegendBanner from "./game/LegendBanner";
 import RestartGame from "./game/RestartGame";
 import EventsBanner from "./game/EventsBanner";
+import ShopBanner from "./game/ShopBanner";
+import { getShop } from "../utils/api/game";
+import { availableOffers, unseenOffers } from "../utils/shopSeen";
 import Logout from "../components/Logout";
 import loggedInContext from "../context/loggedInContext";
 import pokemonContext from "../context/pokemonContext";
@@ -188,6 +191,14 @@ const Map = ({ onFinish }) => {
         refreshUserData();
     }, []);
 
+    // Productos estrella de la tienda: se anuncian en "Jugar" y los no vistos se marcan en la Tienda
+    const [offers, setOffers] = useState([]);
+    useEffect(() => {
+        if (!isLogged) return;
+        getShop().then((catalog) => setOffers(availableOffers(catalog))).catch(() => { });
+    }, [isLogged]);
+    const freshOffers = unseenOffers(offers).length;
+
     if (!isLogged) {
         return (
             <section className="page map-page">
@@ -204,7 +215,7 @@ const Map = ({ onFinish }) => {
 
     const fainted = misPokemons.length > 0 && misPokemons.every((p) => p.hp === 0);
     const pendingMoves = misPokemons.filter((p) => p.pendingMoves?.length > 0).length;
-    const tabBadges = { play: pendingMoves, pokemon: unopened, missions: claimable };
+    const tabBadges = { play: pendingMoves, pokemon: unopened + freshOffers, missions: claimable };
     // Las pestañas no se desmontan al cambiar (se ocultan): así no se pierde lo que estaban mostrando
     const panel = (key) => ({ id: `map-tab-${key}`, role: "tabpanel", "aria-labelledby": `map-tab-btn-${key}`, hidden: tab !== key, className: "map-tab" });
     return (
@@ -245,6 +256,7 @@ const Map = ({ onFinish }) => {
                         </button>
                     ))}
                 </nav>
+                <ShopBanner offers={offers} fresh={freshOffers} onOpen={() => onFinish("shop")} />
                 <button className="zone-tile" onClick={() => onFinish("zone")}>
                     <MapIcon size={22} aria-hidden="true" />
                     <span><small>Estás en</small><strong>{user?.zone || "—"}</strong></span>
@@ -259,7 +271,7 @@ const Map = ({ onFinish }) => {
                         <span><strong>Tienes {unopened === 1 ? "un sobre" : `${unopened} sobres`} sin abrir</strong><small>Ábrelos en la mochila</small></span>
                     </button>
                 )}
-                <TileGrid actions={POKEMON_ACTIONS} onFinish={onFinish} label="Tus pokemon" badges={{ bag: unopened }} />
+                <TileGrid actions={POKEMON_ACTIONS} onFinish={onFinish} label="Tus pokemon" badges={{ bag: unopened, shop: freshOffers }} />
             </div>
 
             <div {...panel("missions")}>

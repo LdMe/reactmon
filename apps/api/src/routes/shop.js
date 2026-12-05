@@ -14,9 +14,9 @@ export const bagRouter = Router();
 
 const bagOf = (user) => ({ money: user.money, items: Object.fromEntries(user.items || []) });
 
-/** Catálogo de la tienda (con la oferta del día y si ya la ha comprado) */
+/** Catálogo de la tienda: productos estrella (oferta del día y eventos) y lo de siempre */
 shopRouter.get('/', async (req, res) => {
-    res.json(shopCatalog(await getUserOr404(req.user.username)));
+    res.json(await shopCatalog(await getUserOr404(req.user.username)));
 });
 
 /** Todos los objetos (también los que no están a la venta): para la mochila y el combate */
@@ -27,7 +27,7 @@ shopRouter.get('/items', (req, res) => {
 shopRouter.post('/buy', async (req, res) => {
     await assertNoActiveBattle(req.user.username);
     const user = await getUserOr404(req.user.username);
-    await buy(user, req.body.item, req.body.quantity ?? 1);
+    await buy(user, req.body.item, req.body.quantity ?? 1, req.body.offer ? String(req.body.offer) : null);
     res.json(bagOf(user));
 });
 

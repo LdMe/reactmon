@@ -748,10 +748,22 @@ const eventData = async (body) => {
     }
     const zones = [...new Set((body.zones || []).map(String))];
     for (const zone of zones) if (!(await Zone.exists({ name: zone }))) throw new HttpError(400, `La zona ${zone} no existe`);
+    // Productos estrella del evento: cualquier objeto (aunque no se venda normalmente), con su precio
+    if (body.shopItems !== undefined && !Array.isArray(body.shopItems)) throw new HttpError(400, "Productos de la tienda no válidos");
+    const shopItems = (body.shopItems || []).map((entry) => {
+        const item = allItems()[entry?.item];
+        if (!item) throw new HttpError(400, `El objeto ${entry?.item} no existe`);
+        const price = Number(entry.price);
+        if (!Number.isInteger(price) || price < 1 || price > 999999) throw new HttpError(400, `Precio de ${item.name}: entre 1 y 999999`);
+        const limit = Number(entry.limit ?? 1);
+        if (!Number.isInteger(limit) || limit < 0 || limit > MAX_ITEM_STACK) throw new HttpError(400, `Límite de ${item.name}: entre 0 (sin límite) y ${MAX_ITEM_STACK}`);
+        return { item: entry.item, price, limit };
+    });
+    if (new Set(shopItems.map((e) => e.item)).size !== shopItems.length) throw new HttpError(400, "Hay un objeto repetido en la tienda del evento");
     return {
         name: text(body.name, "El nombre", { required: true }),
         description: text(body.description, "La descripción", { max: 300 }),
-        start, end, species, zones,
+        start, end, species, zones, shopItems,
         speciesBoost: multiplier(body.speciesBoost ?? 3, "aparición"),
         multipliers: {
             xp: multiplier(body.multipliers?.xp, "experiencia"),

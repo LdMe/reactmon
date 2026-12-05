@@ -1,11 +1,11 @@
 import Pokemon from './models/pokemon.js';
 import HttpError from './utils/httpError.js';
 import { getSettings } from './settings.js';
-import { eventMultiplierSync } from './events.js';
+import { eventMultiplierSync, activeEvents } from './events.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
 import evolutionController from './controllers/pokemon/evolutionController.js';
 import { gainXp, xpToNext } from './battle/experience.js';
-import { trackMissions, happeningsFromEvents, todayKey } from './missions.js';
+import { trackMissions, happeningsFromEvents, todayKey, TIME_ZONE } from './missions.js';
 import { getMoveData } from './controllers/pokemon/moveController.js';
 
 
@@ -236,17 +236,27 @@ export const itemCatalog = () => Object.entries(allItems())
  * Objetos especiales (MT, evolutivos y para equipar): no están siempre en la tienda. Cada día hay uno,
  * el mismo para todos, más caro de lo normal y solo uno por jugador. Casi siempre es una MT.
  * Entran en el sorteo los que estén "a la venta" en Ajustes > Tienda (las MT de gimnasio no).
+ * Además, los eventos del panel pueden poner a la venta cualquier objeto mientras duran (`shopItems`).
  */
 export const SPECIAL_KINDS = ['tm', 'evolve', 'held'];
 const OFFER_WEIGHTS = { tm: 6, evolve: 2.5, held: 1.5 };
 export const OFFER_MARKUP = 1.5;
-const isSpecial = (item) => SPECIAL_KINDS.includes(item.kind) && !getSettings().customItems?.[item.key];
+export const isSpecial = (item) => SPECIAL_KINDS.includes(item.kind) && !getSettings().customItems?.[item.key];
 
 /** Número pseudoaleatorio en [0, 1) fijo para una cadena (FNV-1a): la oferta no cambia en todo el día. */
 const seeded = (text) => {
     let h = 2166136261;
     for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
     return (h >>> 0) / 2 ** 32;
+};
+
+/** Cuándo acaba el día del juego (medianoche en GAME_TZ): ahí cambia la oferta del día. */
+export const endOfGameDay = (now = new Date()) => {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+        timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }).formatToParts(now).map((p) => [p.type, Number(p.value)]));
+    const elapsed = ((parts.hour * 60 + parts.minute) * 60 + parts.second) * 1000 + now.getMilliseconds();
+    return new Date(now.getTime() - elapsed + 24 * 60 * 60 * 1000);
 };
 
 /** Oferta del día: { ...objeto, price (con el recargo), date }, o null si no hay ninguno que sortear. */
@@ -262,16 +272,44 @@ export const dailyOffer = (date = todayKey()) => {
     return { ...item, price: Math.ceil((item.price * OFFER_MARKUP) / 100) * 100, date };
 };
 
-const boughtOfferToday = (user, date = todayKey()) => user?.dailyOffer?.date === date;
+/** Cuántas veces ha comprado el usuario una oferta (por su id). */
+const purchasesOf = (user, id) => Number(user?.shopPurchases?.[id]) || 0;
 
 /**
- * Catálogo de la tienda: lo de siempre (lo que está a la venta y no es especial) y, la primera, la
- * oferta del día con `offer: { bought }`.
+ * Productos estrella del momento: la oferta del día y los de los eventos en curso. Cada uno con
+ * `offer: { id, source: 'daily' | 'event', event, until, limit (0 = sin límite), bought, regularPrice }`.
+ * `regularPrice` es su precio de siempre si también se vende a diario (null si no), para mostrar la rebaja.
  */
-export const shopCatalog = (user = null) => {
+export const featuredOffers = async (user = null, now = new Date()) => {
+    const catalog = new Map(itemCatalog().map((item) => [item.key, item]));
+    const regularPrice = (item) => (item.enabled && !isSpecial(item) ? item.price : null);
+    const offers = [];
+    const daily = dailyOffer(todayKey(now));
+    if (daily) {
+        const id = `daily:${daily.date}`;
+        offers.push({ ...daily, offer: { id, source: 'daily', event: null, until: endOfGameDay(now).toISOString(), limit: 1, bought: purchasesOf(user, id), regularPrice: null } });
+    }
+    for (const event of await activeEvents(now)) {
+        for (const entry of event.shopItems || []) {
+            const item = catalog.get(entry.item);
+            if (!item) continue; // objeto borrado del panel
+            const id = `event:${event._id}:${entry.item}`;
+            offers.push({
+                ...item, price: entry.price,
+                offer: { id, source: 'event', event: event.name, until: new Date(event.end).toISOString(), limit: entry.limit || 0, bought: purchasesOf(user, id), regularPrice: regularPrice(item) },
+            });
+        }
+    }
+    return offers;
+};
+
+/**
+ * Catálogo de la tienda: primero los productos estrella (con `offer`, ver featuredOffers) y después
+ * lo de siempre (lo que está a la venta y no es especial).
+ */
+export const shopCatalog = async (user = null) => {
     const regular = itemCatalog().filter((item) => item.enabled && !isSpecial(item));
-    const offer = dailyOffer();
-    return offer ? [{ ...offer, offer: { bought: boughtOfferToday(user, offer.date) } }, ...regular] : regular;
+    return [...await featuredOffers(user), ...regular];
 };
 
 /** Dinero por debilitar a un rival y bonus por ganar un gimnasio. */
@@ -305,27 +343,46 @@ export const addItems = (user, key, quantity) => {
     user.items.set(key, total);
 };
 
-/** Compra en la tienda. */
-export const buy = async (user, key, quantity) => {
+/**
+ * Compra en la tienda. Con `offerId`, de un producto estrella (al precio y con el límite de la oferta);
+ * sin él, de lo de siempre. Un objeto especial sin `offerId` se compra de la oferta del día si lo es.
+ */
+export const buy = async (user, key, quantity, offerId = null) => {
     const item = getItem(key);
     const n = Number(quantity);
     if (!Number.isInteger(n) || n < 1 || n > MAX_ITEM_STACK) throw new HttpError(400, 'Cantidad no válida');
-    let { price, enabled } = shopEntry(key);
-    if (!enabled) throw new HttpError(409, 'Ese objeto no está a la venta');
+    let price;
+    let offer = null;
     const special = isSpecial({ ...item, key });
-    if (special) {
-        // Los especiales solo se venden el día que son la oferta, y uno por jugador
-        const offer = dailyOffer();
-        if (offer?.key !== key) throw new HttpError(409, 'Hoy no está a la venta: vuelve el día que sea la oferta');
-        if (boughtOfferToday(user, offer.date)) throw new HttpError(409, 'Ya has comprado la oferta de hoy');
-        if (n !== 1) throw new HttpError(400, 'La oferta del día es de una unidad');
+    if (offerId || special) {
+        const offers = await featuredOffers(user);
+        offer = offerId
+            ? offers.find((o) => o.offer.id === offerId && o.key === key)
+            : offers.find((o) => o.offer.source === 'daily' && o.key === key);
+        if (!offer) {
+            throw new HttpError(409, offerId ? 'Esa oferta ya ha terminado' : 'Hoy no está a la venta: solo sale en ofertas especiales');
+        }
+        const { limit, bought, source } = offer.offer;
+        if (limit && bought >= limit) {
+            throw new HttpError(409, source === 'daily' ? 'Ya has comprado la oferta de hoy' : 'Ya has comprado todos los que se pueden de esta oferta');
+        }
+        if (limit && bought + n > limit) throw new HttpError(400, `De esta oferta solo puedes comprar ${limit - bought} más`);
         price = offer.price;
+    } else {
+        const entry = shopEntry(key);
+        if (!entry.enabled) throw new HttpError(409, 'Ese objeto no está a la venta');
+        price = entry.price;
     }
     const cost = price * n;
     if ((user.money || 0) < cost) throw new HttpError(409, 'No tienes dinero suficiente');
     addItems(user, key, n);
     user.money -= cost;
-    if (special) user.dailyOffer = { date: todayKey(), key };
+    if (offer) {
+        // Solo se guardan las compras de las ofertas que siguen en curso
+        const current = new Set((await featuredOffers(user)).map((o) => o.offer.id));
+        const kept = Object.fromEntries(Object.entries(user.shopPurchases || {}).filter(([id]) => current.has(id)));
+        user.shopPurchases = { ...kept, [offer.offer.id]: offer.offer.bought + n };
+    }
     await user.save();
 };
 

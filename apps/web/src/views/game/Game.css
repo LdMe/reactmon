@@ -803,24 +803,71 @@
   box-shadow: var(--shadow-sm);
 }
 
-/* Oferta del día: destacada encima de las pestañas */
+/* Tienda: productos estrella (por tiempo limitado) y lo de siempre, en secciones separadas */
+.shop-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.shop-section__head {
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: 1.15rem;
+  }
+
+  p {
+    margin: var(--space-1) 0 0;
+    font-size: 0.85rem;
+  }
+}
+
 .shop-offer {
+  --offer-color: var(--yellow-dark);
   border: 2px solid var(--yellow);
   background: linear-gradient(135deg, rgba(255, 203, 5, 0.16), var(--surface) 60%);
+
+  &.event {
+    --offer-color: #9333ea;
+    border-color: #c084fc;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.14), var(--surface) 60%);
+  }
 }
 
 .shop-offer__tag {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-1);
   margin: 0;
   font-weight: 700;
-  color: var(--yellow-dark);
+  color: var(--offer-color);
+}
 
-  small {
-    font-weight: 400;
-    color: var(--text-muted, inherit);
-  }
+.shop-offer__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--offer-color);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.shop-offer__price s {
+  margin-right: 4px;
+  font-weight: 400;
+}
+
+.shop-offer__rules {
+  margin: 0;
+  font-size: 0.8rem;
 }
 
 .shop-offer__done {
@@ -831,7 +878,7 @@
   font-weight: 600;
 }
 
-/* El precio de la oferta se ve siempre (no hay botón con el total) */
+/* El precio de los productos estrella se ve siempre (con la rebaja, si la hay) */
 @media (max-width: 639px) {
   .shop-offer .item-card__head .price {
     display: inline-flex;
@@ -1022,4 +1069,55 @@
   > button {
     min-height: 44px;
   }
+}
+
+/* Anuncio de los productos estrella en la pantalla principal */
+.shop-banner {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--yellow);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, rgba(255, 203, 5, 0.22), var(--surface) 70%);
+  color: var(--text, inherit);
+  text-align: left;
+  box-shadow: var(--shadow-sm);
+
+  > svg {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+}
+
+.shop-banner__text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+
+  small {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.shop-banner__new {
+  margin-left: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: var(--red, #e3350d);
+  color: #fff;
+  font-size: 0.7rem;
 }

@@ -4,6 +4,7 @@ import { pokedexRewardsView, claimPokedexReward } from '../pokedexRewards.js';
 import { GameEvent } from '../events.js';
 import { MAX_POKEMON, availableGenerations, TIME_ZONE, NIGHT_START, NIGHT_END, timeOfDay } from '../config/pokemon.js';
 import { moveInfo } from '../battle/moveInfo.js';
+import { allItems } from '../items.js';
 
 /** /api/game: configuración, fichas de movimientos, premios de la Pokédex y eventos para los jugadores */
 const router = Router();
@@ -34,7 +35,12 @@ router.get('/events', async (req, res) => {
     const now = new Date();
     const soon = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     const events = await GameEvent.find({ end: { $gt: now }, start: { $lt: soon } }).sort({ start: 1 }).lean();
-    res.json(events.map((e) => ({ ...e, active: e.start <= now })));
+    const items = allItems();
+    // De los productos estrella solo hace falta el nombre: el precio y el límite se ven en la tienda
+    res.json(events.map((e) => ({
+        ...e, active: e.start <= now,
+        shopItems: (e.shopItems || []).filter((s) => items[s.item]).map((s) => ({ item: s.item, name: items[s.item].name })),
+    })));
 });
 
 export default router;
