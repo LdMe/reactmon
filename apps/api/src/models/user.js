@@ -95,6 +95,8 @@ const userSchema = new Schema({
     /** Explorar: hallazgos de hoy { date: AAAA-MM-DD, finds } y rastro activo { zone, left } (ver explore.js) */
     explore: { type: Schema.Types.Mixed, default: null },
     trail: { type: Schema.Types.Mixed, default: null },
+    /** Cebo activo: { zone, type, left } (ver items.js y useLure en explore.js) */
+    lure: { type: Schema.Types.Mixed, default: null },
     hallOfFame: { type: [Schema.Types.Mixed], default: [] },
     /** Guardería: { pokemon, since, eggAt } y huevos [{ species, id, progress, needed, since }] (ver daycare.js) */
     daycare: { type: Schema.Types.Mixed, default: null },

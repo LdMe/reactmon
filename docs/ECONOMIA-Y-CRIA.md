@@ -1,7 +1,7 @@
 # Economía, PC, cría y mercado
 
 Diseño acordado el 2026-12-05 para darle más recorrido a la partida: un PC más grande y fácil de usar, más formas de ganar y gastar dinero, cría que permita mejorar la calidad de los pokemon y un mercado de pokemon.
-Estado: fase 1 y Pokédex hechas (2026-12-05). Las cifras son **propuestas de partida**: hay que ajustarlas con los datos reales (ver [Antes de poner precios](#antes-de-poner-precios)).
+Estado: fases 1 y 2 y Pokédex hechas (2026-12-05). Las cifras son **propuestas de partida**: hay que ajustarlas con los datos reales (ver [Antes de poner precios](#antes-de-poner-precios)).
 
 | Fase | Qué | Depende de |
 |---|---|---|
@@ -49,30 +49,31 @@ Hecho: búsqueda, tipo, generación, shiny y favoritos. Falta "legendario" y "pu
 
 ---
 
-## Fase 2 — Valoración y primeras formas de ganar y gastar
+## Fase 2 — Valoración y primeras formas de ganar y gastar (hecha)
 
-### Valoración: `valorar(pokemon)`
-Una función en la API que da el valor en monedas de un pokemon: **rareza de la especie × nivel × calidad × shiny**. Es la base de:
-- la venta directa al sistema,
-- los límites de precio del mercado entre usuarios,
-- el precio de las ofertas del sistema en el mercado,
-- el filtro y la ordenación por calidad en el PC.
+### Valoración (`apps/api/src/valuation.js`)
+**valor = RARITY_VALUE[rareza] × (1 + nivel / 10) × 2^((calidad − 1) / 0,25) × (shiny ? 5 : 1)**
+- Rareza de la especie (`defaultRarity`, por ratio de captura): común 100, poco común 200, rara 400, muy rara 800, legendaria 3.000.
+- Calidad: ×0,5 con todas las stats en 0,75, ×1 en la media, ×2 con todas en 1,25.
+- Ejemplos: común de nivel 20 y calidad media = 300 (se vende por 150; debilitarlo da 300 y la Poké Ball cuesta 200, así que no compensa capturar para vender). Rara de nivel 40 con nota S ≈ 3.400.
+- Es la base de la venta directa y lo será del mercado (límites de precio y ofertas del sistema).
 
-### Nota de calidad
-La media de los multiplicadores resumida en algo legible: **C / B / A / S** (o un porcentaje). Se muestra en la ficha del pokemon y en el PC. Propuesta de cortes, ajustables: C < 0,95 ≤ B < 1,05 ≤ A < 1,15 ≤ S.
+### Nota de calidad (`apps/api/src/config/quality.js`)
+Media de los multiplicadores: **C < 0,95 ≤ B < 1,05 ≤ A < 1,15 ≤ S**. Va en cada pokemon (`quality` y `grade`, virtuales del modelo). Se ve en las filas, en la ficha (con el precio de venta) y el PC se puede filtrar y ordenar por calidad y por precio.
 
 ### Venta directa de pokemon
-- El sistema compra el pokemon al momento por su valoración con descuento (p. ej. 50 %).
-- Sustituye a la idea de "monedas al soltar": soltar sigue siendo gratis y no da nada; vender da dinero.
-- El valor tiene que ser bajo para que no compense capturar solo para vender.
+- `POST /api/user/pokemons/:id/sell` (uno, del equipo o del PC) y `POST /api/user/pokemons/pc/sell` (varios del PC). Paga `economy.pokemonSellRate` del valor (50 % por defecto). El equipo y el PC llegan con `sellPrice`.
+- No se venden favoritos, pokemon en un intercambio abierto ni el último del equipo. El objeto equipado vuelve a la mochila.
+- Soltar sigue siendo gratis y no da nada. En el PC, "Soltar o vender" elige varios y deja hacer una cosa u otra.
 
 ### Venta de objetos
-A la mitad del precio de la tienda. Da salida a los objetos repetidos de sobres y misiones.
+`POST /api/bag/sell`: `economy.itemSellRate` del precio de la tienda (50 % por defecto; los que no están a la venta, de su precio de catálogo). No se venden la Master Ball ni las MO. El catálogo (`/api/shop/items`) lleva `sellPrice`.
 
-### Inciensos y cebos
-Aprovechan el evento de rastro que ya existe en explorar:
-- **Incienso:** activa un rastro durante X encuentros (más pokemon raros y más probabilidad de shiny).
-- **Cebo de tipo:** en la zona actual salen más pokemon de un tipo durante X encuentros.
+### Incienso y Cebo (en la tienda, categoría "Exploración")
+- **Incienso** (1.500): en la zona actual, los próximos 5 salvajes salen como siguiendo un rastro. Se suma al rastro que haya.
+- **Cebo** (1.000): se elige un tipo de los que salen en la zona (`GET /api/bag/lure-types`) y, durante 10 encuentros salvajes, los de ese tipo salen ×6 (`LURE_BOOST`). `user.lure = { zone, type, left }`; uno nuevo sustituye al anterior.
+
+Los porcentajes de venta se cambian en el panel (Ajustes → Venta al sistema); los precios del Incienso y el Cebo, en la pestaña Tienda.
 
 ---
 

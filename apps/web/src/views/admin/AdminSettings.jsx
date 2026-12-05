@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Archive, Gauge, RotateCcw, Save, UserPlus } from "lucide-react";
+import { Archive, Coins, Gauge, RotateCcw, Save, UserPlus } from "lucide-react";
 import adminApi from "../../utils/api/admin";
 import ItemIcon from "../game/ItemIcon";
 import { useAction, useAdmin } from "./adminUtils";
@@ -37,6 +37,7 @@ const AdminSettings = () => {
 
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
     const setMultiplier = (key) => (value) => setForm((f) => ({ ...f, multipliers: { ...f.multipliers, [key]: value } }));
+    const setEconomy = (key) => (value) => setForm((f) => ({ ...f, economy: { ...f.economy, [key]: value } }));
     const setPc = (key) => (value) => setForm((f) => ({ ...f, pc: { ...f.pc, [key]: value } }));
     const setStarting = (key, value) => setForm((f) => ({ ...f, startingItems: { ...f.startingItems, [key]: value } }));
 
@@ -121,6 +122,20 @@ const AdminSettings = () => {
                                 <NumberInput value={form.pc[key]} onChange={setPc(key)} min={min} max={max} step={step} />
                             </Field>
                         ))}
+                    </div>
+                </section>}
+
+            {form.economy &&
+                <section className="panel admin-form">
+                    <h2><Coins size={20} aria-hidden="true" /> Venta al sistema</h2>
+                    <p className="muted small">Lo que paga el juego al vender, en % del valor del pokemon (rareza × nivel × calidad × shiny) o del precio del objeto en la tienda.</p>
+                    <div className="form-grid">
+                        <Field label="Pokemon (%)" hint="50 = la mitad de su valor">
+                            <NumberInput value={Math.round(form.economy.pokemonSellRate * 100)} min={0} max={100} onChange={(v) => setEconomy("pokemonSellRate")((Number(v) || 0) / 100)} />
+                        </Field>
+                        <Field label="Objetos (%)" hint="50 = la mitad del precio de la tienda">
+                            <NumberInput value={Math.round(form.economy.itemSellRate * 100)} min={0} max={100} onChange={(v) => setEconomy("itemSellRate")((Number(v) || 0) / 100)} />
+                        </Field>
                     </div>
                 </section>}
 

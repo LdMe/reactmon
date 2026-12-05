@@ -1,5 +1,6 @@
 import Sprite from "./Sprite";
 import Type from "../types/Type";
+import GradeBadge from "./GradeBadge";
 import { cap, STATUS_NAMES } from "../../utils/battleEvents";
 import { typeNames } from "../../utils/pokemonStats";
 import "./Pokemon.scss";
@@ -24,6 +25,7 @@ const PokemonRow = ({ pokemon, onClick, badge = null, state = "", maxLevel = nul
                     <strong>{cap(pokemon.name)}</strong>
                     {pokemon.shiny && <span className="pokemon-row__shiny" title="Shiny">★</span>}
                     {pokemon.favorite && <span className="pokemon-row__favorite" title="Favorito" aria-label="favorito">♥</span>}
+                    <GradeBadge grade={pokemon.grade} />
                     {status && <span className={"status-badge " + pokemon.status} title={status.label}>{status.short}</span>}
                 </span>
                 <span className="pokemon-row__types">

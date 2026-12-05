@@ -7,6 +7,10 @@ export const getItems = () => fetchData("/api/shop/items", "get");
 export const buyItem = (item, quantity, offer = null) => fetchData("/api/shop/buy", "post", { item, quantity, ...(offer ? { offer } : {}) });
 export const getBag = () => fetchData("/api/bag", "get");
 export const applyItem = (item, pokemonId, extra = {}) => fetchData("/api/bag/use", "post", { item, pokemonId, ...extra });
+/** Vender objetos de la mochila: { earned, money, bag } */
+export const sellItem = (item, quantity) => fetchData("/api/bag/sell", "post", { item, quantity });
+/** Tipos que salen en la zona (para el Cebo) y el Cebo o rastro activos: { zone, types, lure, trail } */
+export const getLureTypes = () => fetchData("/api/bag/lure-types", "get");
 export const getRelearnMoves = (pokemonId) => fetchData(`/api/bag/relearn/${pokemonId}`, "get");
 export const getLeaderboard = () => fetchData("/api/leaderboard", "get");
 

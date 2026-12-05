@@ -1,8 +1,8 @@
 import { useContext, useEffect, useState } from "react";
-import { ArrowUpDown, Scale, X, Heart, Trash2, PackagePlus } from "lucide-react";
+import { ArrowUpDown, Scale, X, Heart, Trash2, PackagePlus, Coins } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
-import { getPcInfo, buyPcBox, releaseMany, setFavorite } from "../../utils/api/pc";
+import { getPcInfo, buyPcBox, releaseMany, setFavorite, sellPokemon, sellMany } from "../../utils/api/pc";
 import PcFilters from "./PcFilters";
 import { EMPTY_FILTERS, filterPc } from "../../utils/pcFilters";
 import { getPc, saveToPc, removeFromPc, reorderMoves } from "../../utils/fetchPokemons";
@@ -25,6 +25,8 @@ const PC_SORTS = [
     ["level", "Nivel", (p) => p.level],
     ["dex", "Nº Pokédex", (p) => -Number(p.id)],
     ["name", "Nombre", null],
+    ["quality", "Calidad", (p) => p.quality || 0],
+    ["value", "Precio de venta", (p) => p.sellPrice || 0],
     ["total", "Total de stats", statTotal],
     ...STAT_LABELS.map((label, i) => [`stat-${i}`, label, (p) => statValues(p)[i] || 0]),
 ];
@@ -150,6 +152,29 @@ const TeamView = ({ onFinish }) => {
         setSheet(null);
         say("ok", `Has soltado a ${cap(pokemon.name)}.` + (pokemon.heldItem ? " Lo que llevaba equipado vuelve a tu mochila." : ""));
     };
+    /** Vende uno (del equipo o del PC) al sistema por su precio de venta. */
+    const sell = async (pokemon, where) => {
+        if (where === "team" && team.length <= 1) return say("error", "No puedes vender a tu último pokemon.");
+        if (pokemon.favorite) return say("error", "Es uno de tus favoritos: quítale la marca antes de venderlo.");
+        if (!confirm(`¿Vender a ${cap(pokemon.name)} por ${pokemon.sellPrice} monedas? No se puede deshacer.`)) return;
+        const res = await run(() => sellPokemon(pokemon._id));
+        if (!res || res.error) return;
+        if (where === "pc") await loadPc(); else await getMisPokemons();
+        setSheet(null);
+        refreshUserData();
+        say("ok", `Has vendido a ${cap(pokemon.name)} por ${res.earned} monedas.` + (res.items ? " Lo que llevaba equipado vuelve a tu mochila." : ""));
+    };
+    const sellPicked = async (ids) => {
+        const total = pc.filter((p) => ids.includes(p._id)).reduce((sum, p) => sum + (p.sellPrice || 0), 0);
+        if (!confirm(`¿Vender ${ids.length === 1 ? "1 pokemon" : `${ids.length} pokemon`} por ${total} monedas? No se puede deshacer.`)) return;
+        const res = await run(() => sellMany(ids));
+        if (!res || res.error) return;
+        await loadPc();
+        setMode(null);
+        refreshUserData();
+        say("ok", `Has vendido ${res.sold === 1 ? "1 pokemon" : `${res.sold} pokemon`} por ${res.earned} monedas.`
+            + (res.items ? " Lo que llevaban equipado vuelve a tu mochila." : ""));
+    };
     /** Suelta los elegidos en el modo "release". */
     const freeMany = async (ids) => {
         if (ids.length === 0) return;
@@ -259,15 +284,19 @@ const TeamView = ({ onFinish }) => {
     } else if (mode?.kind === "release") {
         const selectable = lists.pc.filter((p) => !p.favorite).map((p) => p._id);
         const allPicked = selectable.length > 0 && selectable.every((id) => mode.picked.includes(id));
+        const pickedValue = pc.filter((p) => mode.picked.includes(p._id)).reduce((sum, p) => sum + (p.sellPrice || 0), 0);
         toolbar = (
             <div className="team-mode release">
-                <span>Elige los pokemon que quieres soltar ({mode.picked.length}). Los favoritos no se pueden elegir.</span>
+                <span>Elige los pokemon que quieres soltar o vender ({mode.picked.length}). Los favoritos no se pueden elegir.</span>
                 <div className="team-mode__actions">
                     <button className="btn-ghost" onClick={() => setMode({ ...mode, picked: allPicked ? [] : [...new Set([...mode.picked, ...selectable])] })} disabled={selectable.length === 0}>
                         {allPicked ? "Ninguno" : "Todos los que se ven"}
                     </button>
-                    <button className="btn-danger" disabled={busy || mode.picked.length === 0} onClick={() => freeMany(mode.picked)}>
-                        <Trash2 size={18} aria-hidden="true" /> Soltar {mode.picked.length || ""}
+                    <button className="btn-danger" disabled={busy || mode.picked.length === 0} onClick={() => freeMany(mode.picked)} aria-label="Soltar los elegidos">
+                        <Trash2 size={18} aria-hidden="true" /> Soltar
+                    </button>
+                    <button className="btn-primary" disabled={busy || mode.picked.length === 0} onClick={() => sellPicked(mode.picked)}>
+                        <Coins size={18} aria-hidden="true" /> Vender{pickedValue ? ` · ${pickedValue}` : ""}
                     </button>
                     <button className="btn-ghost" onClick={() => setMode(null)} aria-label="Cancelar"><X size={18} aria-hidden="true" /></button>
                 </div>
@@ -298,7 +327,7 @@ const TeamView = ({ onFinish }) => {
                 </button>
                 {tab === "pc" &&
                     <button className="btn-ghost" onClick={() => { setMessage(null); setMode({ kind: "release", picked: [] }); }} disabled={pc.length === 0}>
-                        <Trash2 size={18} aria-hidden="true" /> Soltar varios
+                        <Trash2 size={18} aria-hidden="true" /> Soltar o vender
                     </button>}
             </div>
         );
@@ -378,11 +407,13 @@ const TeamView = ({ onFinish }) => {
                             <button className="btn-ghost" onClick={() => startCompare({ id: pokemon._id, where: "team" })}><Scale size={18} aria-hidden="true" /> Comparar</button>
                             <button disabled={busy || team.length <= 1} onClick={() => toPc(pokemon)}>Al PC</button>
                             <button className="btn-danger" disabled={busy || team.length <= 1 || pokemon.favorite} onClick={() => free(pokemon, "team")}>Soltar</button>
+                            {pokemon.sellPrice > 0 && <button disabled={busy || team.length <= 1 || pokemon.favorite} onClick={() => sell(pokemon, "team")} aria-label={`Vender por ${pokemon.sellPrice} monedas`}><Coins size={18} aria-hidden="true" /> {pokemon.sellPrice}</button>}
                         </>
                         : <>
                             <FavoriteButton pokemon={pokemon} disabled={busy} onClick={() => toggleFavorite(pokemon, "pc")} />
                             <button className="btn-ghost" onClick={() => startCompare({ id: pokemon._id, where: "pc" })}><Scale size={18} aria-hidden="true" /> Comparar</button>
                             <button className="btn-danger" disabled={busy || pokemon.favorite} onClick={() => free(pokemon, "pc")}>Soltar</button>
+                            {pokemon.sellPrice > 0 && <button disabled={busy || pokemon.favorite} onClick={() => sell(pokemon, "pc")} aria-label={`Vender por ${pokemon.sellPrice} monedas`}><Coins size={18} aria-hidden="true" /> {pokemon.sellPrice}</button>}
                             {team.length < MAX_TEAM
                                 ? <button className="btn-primary" disabled={busy} onClick={() => toTeam(pokemon)}>Al equipo</button>
                                 : <button className="btn-primary" disabled={busy} onClick={() => { setSheet(null); setTab("team"); setMode({ kind: "swap", pcPokemon: pokemon }); }}>Cambiar por uno del equipo</button>}

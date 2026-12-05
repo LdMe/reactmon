@@ -43,7 +43,7 @@ router.post('/explore', async (req, res) => {
     const team = await loadPokemons(user.pokemons);
     const result = await exploreStep(user, team);
     if (result.kind === 'event') await user.save();
-    res.json({ ...result, trail: user.trail?.zone === user.zone ? user.trail.left : 0 });
+    res.json({ ...result, trail: user.trail?.zone === user.zone ? user.trail.left : 0, lure: user.lure?.zone === user.zone ? user.lure : null });
 });
 
 router.post('/legendary', async (req, res) => {

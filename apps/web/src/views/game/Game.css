@@ -1145,3 +1145,33 @@
   color: #fff;
   font-size: 0.7rem;
 }
+
+/* Mochila: vender al sistema */
+.item-card__sell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  > button {
+    flex: 1 1 auto;
+    min-height: 36px;
+    font-size: 0.85rem;
+  }
+}
+
+/* Mochila: Incienso y Cebo (se usan en la zona) */
+.field-use {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.field-use__types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  > button {
+    min-height: 40px;
+    padding: 4px 8px;
+  }
+}

@@ -26,6 +26,10 @@ const PcFilters = ({ pc, filters, onChange, shown }) => {
                     <option value="">Todas las gen.</option>
                     {generations.map((g) => <option key={g} value={g}>{g}ª gen.</option>)}
                 </select>
+                <select value={filters.grade} onChange={(e) => set({ grade: e.target.value })} aria-label="Calidad">
+                    <option value="">Toda calidad</option>
+                    {["S", "A", "B", "C"].map((g) => <option key={g} value={g}>Calidad {g}</option>)}
+                </select>
             </div>
             <div className="pc-filters__row">
                 <button type="button" className={"chip-toggle" + (filters.shiny ? " active" : "")} aria-pressed={filters.shiny} onClick={() => set({ shiny: !filters.shiny })}>★ Shiny</button>

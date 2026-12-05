@@ -4,6 +4,7 @@ export const ITEM_CATEGORIES = [
     { key: "ball", label: "Balls", kinds: ["ball"] },
     { key: "moves", label: "MT", kinds: ["tm", "hm", "reminder"] },
     { key: "held", label: "Para equipar", kinds: ["held"] },
+    { key: "field", label: "Exploración", kinds: ["incense", "lure"] },
     { key: "other", label: "Evolución y más", kinds: null },
 ];
 

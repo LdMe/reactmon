@@ -8,3 +8,7 @@ export const buyPcBox = () => fetchData("/api/user/pc/boxes", "post");
 export const releaseMany = (ids) => fetchData("/api/user/pokemons/pc/release", "post", { ids });
 /** Marcar o desmarcar como favorito: { _id, favorite } */
 export const setFavorite = (id, favorite) => fetchData(`/api/user/pokemons/${id}/favorite`, "put", { favorite });
+/** Vender un pokemon del equipo o del PC: { sold, earned, money, items, pc } */
+export const sellPokemon = (id) => fetchData(`/api/user/pokemons/${id}/sell`, "post");
+/** Vender varios del PC (los favoritos se saltan): { sold, skipped, earned, money, items, pc } */
+export const sellMany = (ids) => fetchData("/api/user/pokemons/pc/sell", "post", { ids });

@@ -2,7 +2,8 @@ import { useContext, useEffect, useState } from "react";
 import { Coins } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
-import { getBag, getItems, applyItem, getPacks, getEvolveTargets } from "../../utils/api/game";
+import { getBag, getItems, applyItem, getPacks, getEvolveTargets, sellItem, getLureTypes } from "../../utils/api/game";
+import Type from "../../components/types/Type";
 import PackShelf from "../../components/packs/PackShelf";
 import { describeEvent, cap, STATUS_NAMES } from "../../utils/battleEvents";
 import ItemIcon from "./ItemIcon";
@@ -16,6 +17,8 @@ import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
 import { MoveCard } from "../../components/moves/MoveInfo";
 
 const LEARN_KINDS = ["tm", "hm", "reminder"];
+/** Se usan en la zona, no sobre un pokemon */
+const FIELD_KINDS = ["incense", "lure"];
 const FILTER_KEY = "reactmon.bagFilter";
 const knows = (p, move) => (p.activeMoves || []).some((m) => m?.name === move);
 /** ¿Puede aprender el movimiento de la MT/MO? (lo aprende de alguna forma y no lo sabe ya) */
@@ -40,6 +43,8 @@ const usageOf = (item) => {
     if (item.kind === "ball") return { chip: "Para capturar", text: "Se usan en combate, al capturar." };
     if (item.kind === "held") return { chip: "Se equipa", action: "Dar", text: "Se lo das a un pokemon: lo lleva puesto y hace efecto en combate. Puedes quitárselo desde Mi equipo y vuelve a la mochila." };
     if (item.kind === "hm") return { chip: "No se gasta", action: "Usar" };
+    if (item.kind === "incense") return { chip: "En la zona", action: "Usar aquí" };
+    if (item.kind === "lure") return { chip: "En la zona", action: "Elegir tipo" };
     return { chip: "Se gasta", action: "Usar" };
 };
 
@@ -56,6 +61,7 @@ const Bag = ({ onFinish }) => {
     const [evolveTargets, setEvolveTargets] = useState({}); // objeto evolutivo -> { [pokemonId]: especie | null }
     const [evolution, setEvolution] = useState(null); // { from, to }: ventana de evolución
     const [learnQueue, setLearnQueue] = useState([]); // movimientos nuevos (caramelos) con cuatro ya aprendidos
+    const [field, setField] = useState(null); // { zone, types, lure, trail }: para el Incienso y el Cebo
 
     // Qué se ve: "all" o una categoría (se recuerda al volver a la mochila)
     const [filter, setFilterState] = useState(() => sessionStorage.getItem(FILTER_KEY) || "all");
@@ -78,6 +84,34 @@ const Bag = ({ onFinish }) => {
         if (next && catalog[next]?.kind === "evolve" && !evolveTargets[next]) {
             getEvolveTargets(next).then((data) => !data?.error && setEvolveTargets((t) => ({ ...t, [next]: data })));
         }
+        // Incienso y Cebo: qué tipos salen en la zona y qué hay activo
+        if (next && FIELD_KINDS.includes(catalog[next]?.kind)) {
+            getLureTypes().then((data) => !data?.error && setField(data));
+        }
+    };
+
+    /** Incienso (sin tipo) o Cebo (con el tipo elegido) en la zona actual. */
+    const handleField = async (key, type = null) => {
+        const data = await applyItem(key, null, type ? { type } : {});
+        if (data.error) return setMessage({ type: "error", text: data.error });
+        setBag(data.bag);
+        setSelected(null);
+        const e = data.event;
+        setMessage({ type: "ok", text: e.type === "lure"
+            ? `Has puesto un Cebo en ${e.zone}: en los próximos ${e.left} encuentros saldrán muchos más pokemon de ese tipo.`
+            : `Has encendido un Incienso en ${e.zone}: los próximos ${e.left} pokemon salvajes saldrán más raros (y con más posibilidades de ser shiny).` });
+    };
+
+    /** Vende `quantity` (o todos) al sistema. */
+    const handleSell = async (key, quantity) => {
+        const item = catalog[key];
+        if (quantity > 1 && !confirm(`¿Vender ${quantity} × ${item.name} por ${item.sellPrice * quantity} monedas?`)) return;
+        const data = await sellItem(key, quantity);
+        if (data.error) return setMessage({ type: "error", text: data.error });
+        setBag(data.bag);
+        if ((data.bag.items?.[key] || 0) === 0) setSelected(null);
+        setMessage({ type: "ok", text: `Has vendido ${quantity} × ${item.name} por ${data.earned} monedas.` });
+        refreshUserData();
     };
 
     const handleUse = async (key, pokemon, extra = {}) => {
@@ -204,7 +238,8 @@ const Bag = ({ onFinish }) => {
                     const item = { key, ...catalog[key] };
                     const usage = usageOf(item);
                     const open = selected === key;
-                    const fits = open ? misPokemons.map((pokemon) => ({ pokemon, ...fitFor(item, pokemon) })) : [];
+                    const isField = FIELD_KINDS.includes(item.kind);
+                    const fits = open && !isField ? misPokemons.map((pokemon) => ({ pokemon, ...fitFor(item, pokemon) })) : [];
                     const loading = item.kind === "evolve" && open && !evolveTargets[key];
                     return (
                         <li key={key} className={"item-card" + (open ? " open" : "")}>
@@ -220,10 +255,32 @@ const Bag = ({ onFinish }) => {
                             {usage.action
                                 ? <button onClick={() => select(key)}>{open ? "Cancelar" : usage.action}</button>
                                 : <small className="muted">{usage.text}</small>}
+                            {item.sellPrice != null &&
+                                <div className="item-card__sell">
+                                    <button className="btn-ghost" onClick={() => handleSell(key, 1)}><Coins size={16} aria-hidden="true" /> Vender 1 · {item.sellPrice}</button>
+                                    {count > 1 && <button className="btn-ghost" onClick={() => handleSell(key, count)}>Todos · {item.sellPrice * count}</button>}
+                                </div>}
+                            {open && isField &&
+                                <div className="field-use">
+                                    {!field && <span className="muted">Mirando la zona...</span>}
+                                    {field && field.trail > 0 && <small className="muted">Ya sigues un rastro en {field.zone}: {field.trail} encuentro{field.trail === 1 ? "" : "s"} más.</small>}
+                                    {field && field.lure && <small className="muted">Cebo activo en {field.zone}: tipo <Type type={field.lure.type} />, {field.lure.left} encuentro{field.lure.left === 1 ? "" : "s"} más. Uno nuevo lo sustituye.</small>}
+                                    {field && item.kind === "incense" &&
+                                        <button className="btn-primary" onClick={() => handleField(key)}>Encender en {field.zone}</button>}
+                                    {field && item.kind === "lure" && (field.types.length === 0
+                                        ? <span className="muted">Ahora mismo no sale ningún pokemon en {field.zone}.</span>
+                                        : <div className="field-use__types" role="group" aria-label={`Tipo del Cebo en ${field.zone}`}>
+                                            {field.types.map((t) => (
+                                                <button key={t} type="button" className="btn-ghost" onClick={() => handleField(key, t)} aria-label={`Cebo de tipo ${t}`}>
+                                                    <Type type={t} />
+                                                </button>
+                                            ))}
+                                        </div>)}
+                                </div>}
                             {open && item.kind === "held" && <small className="muted">{usage.text}</small>}
                             {/* MT y MO: qué hace el movimiento antes de elegir a quién enseñárselo */}
                             {open && item.move && <MoveCard name={item.move} label={item.name.replace(/^M[TO] /, "")} />}
-                            {open &&
+                            {open && !isField &&
                                 <div className="target-list">
                                     {loading && <span className="muted">Mirando a quién le sirve...</span>}
                                     {!loading && fits.every((f) => !f.ok) &&

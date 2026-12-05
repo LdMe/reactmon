@@ -71,3 +71,13 @@
 @media (prefers-reduced-motion: reduce) {
   .pokemon-sheet__page { animation: none !important; }
 }
+
+/* Nota de calidad y precio de venta, debajo de la ficha */
+.sheet-quality {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: var(--space-3) 0 0;
+}

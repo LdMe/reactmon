@@ -5,6 +5,7 @@ import loggedInContext from "../../context/loggedInContext";
 import { explore } from "../../utils/api/battle";
 import BattleView from "../combat/BattleView";
 import ItemIcon from "./ItemIcon";
+import { typeLabel } from "../../components/types/Type";
 import "./Game.css";
 
 /** Texto e icono de cada evento de explorar (ver explore.js en la API). */
@@ -77,6 +78,7 @@ const ExploreView = ({ onFinish }) => {
                 <h1>{title}</h1>
                 <p>{text}</p>
                 {result.trail > 0 && event.type !== "trail" && <p className="muted small"><Footprints size={14} aria-hidden="true" /> Sigues un rastro: {result.trail} encuentro{result.trail === 1 ? "" : "s"} más.</p>}
+                {result.lure && <p className="muted small">Cebo de tipo {typeLabel(result.lure.type)}: {result.lure.left} encuentro{result.lure.left === 1 ? "" : "s"} más.</p>}
             </article>
             <section className="pokemon-buttons button-footer">
                 <button onClick={() => onFinish("map")}><ArrowLeft size={18} aria-hidden="true" /> Mapa</button>

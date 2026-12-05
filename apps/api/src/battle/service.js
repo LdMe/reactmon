@@ -4,7 +4,7 @@ import { activeEvents, eventMultiplierSync } from '../events.js';
 import { trackMissions, happeningsFromEvents } from '../missions.js';
 import { givePack, findPackType, packSources, giveNewPokemon } from '../packs.js';
 import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById } from '../rival.js';
-import { useTrail } from '../explore.js';
+import { useTrail, useLure } from '../explore.js';
 import { labelEvents } from './traits.js';
 import { nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
 import { legendHere, legendById } from '../legends.js';
@@ -218,7 +218,9 @@ const generateWild = async (user, team) => {
     // Rastro encontrado al explorar: este encuentro sale con más rareza
     const trail = useTrail(user);
     user.$locals.trailUsed = trail;
-    const pokemon = await generators.random(level, false, user.zone, { trail });
+    // Cebo: salen muchos más del tipo elegido
+    const lure = useLure(user);
+    const pokemon = await generators.random(level, false, user.zone, { trail, lure });
     return pokemon ? [pokemon] : [];
 };
 

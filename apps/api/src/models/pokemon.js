@@ -16,6 +16,7 @@ uniqueId
 
 import mongoose,{Schema} from "mongoose";
 import { ABILITIES, abilityOf } from "../battle/traits.js";
+import { qualityOf, gradeOf } from "../config/quality.js";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -80,6 +81,14 @@ const pokemonSchema = new Schema({
 });
 
 /** Experiencia necesaria para el siguiente nivel (la usa el cliente para la barra). */
+/** Calidad (media de los multiplicadores de las stats) y su nota C/B/A/S (ver config/quality.js). */
+pokemonSchema.virtual('quality').get(function () {
+    return Math.round(qualityOf(this) * 1000) / 1000;
+});
+pokemonSchema.virtual('grade').get(function () {
+    return gradeOf(qualityOf(this));
+});
+
 pokemonSchema.virtual('xpNext').get(function () {
     return this.level ? xpToNext(this.level) : null;
 });

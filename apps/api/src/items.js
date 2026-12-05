@@ -7,6 +7,7 @@ import evolutionController from './controllers/pokemon/evolutionController.js';
 import { gainXp, xpToNext } from './battle/experience.js';
 import { trackMissions, happeningsFromEvents, todayKey, TIME_ZONE } from './missions.js';
 import { getMoveData } from './controllers/pokemon/moveController.js';
+import { spawnTable, rarityAt, TIMES } from './spawns.js';
 
 
 /**
@@ -21,6 +22,10 @@ import { getMoveData } from './controllers/pokemon/moveController.js';
  *   hm      MO: como una MT, pero no se gasta
  *   held    objeto para equipar a un pokemon (efecto en combate, ver battle/traits.js)
  *   reminder  Escama corazón: recuerda un movimiento que el pokemon aprendía a su nivel o antes; se gasta
+ *   incense Incienso: en la zona actual, los siguientes `encounters` salvajes salen como siguiendo un rastro
+ *           (más rareza y más shiny, ver explore.js). Se suma al rastro que haya en la zona.
+ *   lure    Cebo: se elige un tipo y en la zona actual, durante `encounters` salvajes, salen muchos más
+ *           pokemon de ese tipo (ver useLure en explore.js)
  *   evolve  hace evolucionar a los pokemon que evolucionan con ese objeto. `trigger`:
  *           (ninguno)   piedras: evolución "use-item" con ese objeto
  *           trade       Cable de enlace: evolución por intercambio sin objeto
@@ -101,8 +106,10 @@ export const ITEMS = {
     'revive': { name: 'Revivir', price: 1500, kind: 'revive', description: 'Revive a un pokemon debilitado con la mitad de sus PS.' },
     'poke-ball': { name: 'Poké Ball', price: 200, kind: 'ball', multiplier: 1, description: 'Para capturar pokemon salvajes.' },
     'great-ball': { name: 'Super Ball', price: 600, kind: 'ball', multiplier: 1.5, description: 'Captura mejor que una Poké Ball.' },
-    'master-ball': { name: 'Master Ball', price: 50000, kind: 'ball', multiplier: 255, notForSale: true, description: 'Captura cualquier pokemon sin fallar. Solo hay una.' },
+    'master-ball': { name: 'Master Ball', price: 50000, kind: 'ball', multiplier: 255, notForSale: true, noSell: true, description: 'Captura cualquier pokemon sin fallar. Solo hay una.' },
     'ultra-ball': { name: 'Ultra Ball', price: 1200, kind: 'ball', multiplier: 2, description: 'Captura mucho mejor que una Poké Ball.' },
+    'incense': { name: 'Incienso', price: 1500, kind: 'incense', encounters: 5, icon: 'sea-incense', description: 'En esta zona, los próximos 5 pokemon salvajes salen como siguiendo un rastro: más raros y con más posibilidades de ser shiny.' },
+    'lure': { name: 'Cebo', price: 1000, kind: 'lure', encounters: 10, icon: 'honey', description: 'Elige un tipo: en esta zona, durante los próximos 10 encuentros salvajes saldrán muchos más pokemon de ese tipo.' },
     'heart-scale': { name: 'Escama corazón', price: 2000, kind: 'reminder', description: 'Recuerda a un pokemon un movimiento que podía aprender a su nivel o antes. Se gasta al usarla.' },
     'fire-stone': { name: 'Piedra fuego', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon.' },
     'water-stone': { name: 'Piedra agua', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon.' },
@@ -510,13 +517,50 @@ const teachMove = async (pokemon, name, forget) => {
     return { label: getName(moveData), forgot };
 };
 
+/** Objetos que se usan en la zona, no sobre un pokemon. */
+export const FIELD_KINDS = ['incense', 'lure'];
+
+/** Tipos de los pokemon que salen en la zona del usuario (para elegir el del Cebo). */
+export const lureTypes = async (user) => {
+    const table = await spawnTable(user.zone);
+    const types = new Set();
+    for (const entry of table) {
+        if (TIMES.some((t) => rarityAt(entry, t) !== 'none')) entry.types.forEach((t) => types.add(t));
+    }
+    return [...types].sort();
+};
+
+/** Incienso o Cebo en la zona actual (no guarda ni gasta el objeto). Devuelve el evento. */
+const useFieldItem = async (user, key, item, { type }) => {
+    if (!user.zone) throw new HttpError(409, 'No estás en ninguna zona');
+    if (item.kind === 'incense') {
+        const current = user.trail?.zone === user.zone ? user.trail.left || 0 : 0;
+        user.trail = { zone: user.zone, left: current + (item.encounters || 5) };
+        user.markModified?.('trail');
+        return { type: 'incense', item: key, itemName: item.name, zone: user.zone, left: user.trail.left };
+    }
+    const types = await lureTypes(user);
+    if (!types.includes(type)) throw new HttpError(409, 'En esta zona no sale ningún pokemon de ese tipo');
+    user.lure = { zone: user.zone, type, left: item.encounters || 10 };
+    user.markModified?.('lure');
+    return { type: 'lure', item: key, itemName: item.name, zone: user.zone, lureType: type, left: user.lure.left };
+};
+
 /**
  * Usa un objeto fuera de combate sobre un pokemon del usuario: curación o evolución.
+ * Los de zona (Incienso, Cebo) no llevan pokemon; el Cebo lleva `type`.
  */
-export const useItemOutsideBattle = async (user, key, pokemonId, { move = null, forget = null } = {}) => {
+export const useItemOutsideBattle = async (user, key, pokemonId, { move = null, forget = null, type = null } = {}) => {
     const item = getItem(key);
     if (item.kind === 'ball') throw new HttpError(400, 'Las Poké Balls se usan en combate');
     if (countOf(user, key) <= 0) throw new HttpError(409, `No te quedan ${item.name}`);
+    if (FIELD_KINDS.includes(item.kind)) {
+        const event = await useFieldItem(user, key, item, { type });
+        consume(user, key);
+        trackMissions(user, [{ what: 'item' }]);
+        await user.save();
+        return { event };
+    }
     const pokemon = await (item.kind === 'pp' ? Pokemon.findById(pokemonId).populate('activeMoves') : Pokemon.findById(pokemonId)).catch(() => null);
     if (!pokemon || String(pokemon.owner) !== String(user._id)) throw new HttpError(404, 'Pokemon no encontrado');
 

@@ -25,6 +25,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     customItems: {},
     // Capacidad del PC (ver storage.js): gratis por medallas y cajas compradas
     pc: { base: 60, perBadge: 15, maxFree: 180, boxSize: 30, maxBoxes: 4, boxPrice: 2000, priceGrowth: 2 },
+    // Venta (ver valuation.js): parte del valor que se cobra al vender un pokemon o un objeto
+    economy: { pokemonSellRate: 0.5, itemSellRate: 0.5 },
 });
 
 const settingsSchema = new Schema({
@@ -44,6 +46,7 @@ const merge = (data = {}) => ({
     shop: { ...(data.shop || {}) },
     customItems: { ...(data.customItems || {}) },
     pc: { ...DEFAULT_SETTINGS.pc, ...(data.pc || {}) },
+    economy: { ...DEFAULT_SETTINGS.economy, ...(data.economy || {}) },
 });
 
 export const getSettings = () => current;
@@ -124,6 +127,10 @@ export const updateSettings = async (patch, { items, zoneExists }) => {
         }
         if (patch.pc.priceGrowth !== undefined) next.pc.priceGrowth = number(patch.pc.priceGrowth, 'PC: subida de precio por caja', 1, 10, false);
         if (next.pc.maxFree < next.pc.base) throw new HttpError(400, 'PC: el máximo gratis no puede ser menor que los huecos iniciales');
+    }
+    if (patch.economy !== undefined) {
+        if (patch.economy.pokemonSellRate !== undefined) next.economy.pokemonSellRate = number(patch.economy.pokemonSellRate, 'Venta de pokemon', 0, 1, false);
+        if (patch.economy.itemSellRate !== undefined) next.economy.itemSellRate = number(patch.economy.itemSellRate, 'Venta de objetos', 0, 1, false);
     }
     // Ya validados por items.js (normalizeCustomItem)
     if (patch.customItems !== undefined) next.customItems = { ...patch.customItems };

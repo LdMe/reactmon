@@ -6,6 +6,7 @@ import HttpError from "../utils/httpError.js";
 import { startingItems, startingMoney, allItems, addItems } from "../items.js";
 import { getSettings } from "../settings.js";
 import { getMoveData } from "./pokemon/moveController.js";
+import { withSellPrices } from "../valuation.js";
 import { MAX_TEAM, pcCapacity, pcHasRoom, teamHasRoom, pcInfo } from "../storage.js";
 const STARTER_IDS = [1, 4, 7];
 
@@ -115,7 +116,7 @@ const getSavedPokemons = async (username) => {
     const user = await User.findOne({ username }).populate("savedPokemons");
     const updatedPokemons = await updatePokemonsVersion(user.savedPokemons);
 
-    return updatedPokemons;
+    return withSellPrices(updatedPokemons);
 }
 const fixStatMultiplier = (stats) => {
     for (const stat of stats) {
@@ -126,7 +127,7 @@ const fixStatMultiplier = (stats) => {
 const updatePokemonsVersion = async (pokemons) => {
 
     const updatedPokemons = await Promise.all(pokemons.map(async (pokemon) => {
-        if (pokemon.sprites.versions) {
+        if (pokemon.sprites?.versions) {
             const newPokemon = pokemonController.getReducedPokemonData(pokemon);
             newPokemon._id = pokemon._id;
             await pokemonController.updatePokemon(newPokemon);
@@ -139,7 +140,7 @@ const updatePokemonsVersion = async (pokemons) => {
 const getUserPokemons = async (username) => {
     const user = await User.findOne({ username }).populate("pokemons");
     const updatedPokemons = await updatePokemonsVersion(user.pokemons);
-    return updatedPokemons;
+    return withSellPrices(updatedPokemons);
 }
 /**
  * Decide sobre un movimiento pendiente: `forget` es el movimiento activo que se olvida para
@@ -396,6 +397,7 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.villain = null;
     user.explore = null;
     user.trail = null;
+    user.lure = null;
     user.daycare = null;
     user.eggs = [];
     user.pokedexRewards = [];

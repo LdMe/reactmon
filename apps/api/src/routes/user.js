@@ -7,6 +7,7 @@ import { allItems, addItems } from "../items.js";
 import Zone, { zoneLockReason } from "../models/templates/zone.js";
 import { Router } from "express";
 import { pcInfo, buyPcBox } from "../storage.js";
+import { sellPokemons } from "../selling.js";
 
 const router = Router();
 
@@ -50,6 +51,18 @@ router.post("/pc/boxes", async (req, res) => {
 router.post("/pokemons/pc/release", async (req, res) => {
     await assertNoActiveBattle(req.user.username);
     res.json(await userController.releaseMany(req.user.username, req.body?.ids));
+});
+
+/** Vender varios del PC: { ids } (los favoritos y los de intercambios abiertos se saltan) */
+router.post("/pokemons/pc/sell", async (req, res) => {
+    await assertNoActiveBattle(req.user.username);
+    res.json(await sellPokemons(await getUserOr404(req.user.username), req.body?.ids, { from: 'pc' }));
+});
+
+/** Vender un pokemon del equipo o del PC */
+router.post("/pokemons/:id/sell", async (req, res) => {
+    await assertNoActiveBattle(req.user.username);
+    res.json(await sellPokemons(await getUserOr404(req.user.username), [req.params.id], { from: 'any', strict: true }));
 });
 
 /** Marcar o desmarcar como favorito: { favorite } */

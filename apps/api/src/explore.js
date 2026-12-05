@@ -119,6 +119,19 @@ export const exploreStep = async (user, team, random = Math.random) => {
 };
 
 /**
+ * Al empezar un combate salvaje: si hay un Cebo activo en esta zona, gasta un encuentro y devuelve
+ * su tipo (salen muchos más de ese tipo); si no, null. No guarda el usuario.
+ */
+export const useLure = (user) => {
+    if (user.lure?.zone !== user.zone || !(user.lure?.left > 0)) return null;
+    const { type } = user.lure;
+    const left = user.lure.left - 1;
+    user.lure = left > 0 ? { ...user.lure, left } : null;
+    user.markModified?.('lure');
+    return type;
+};
+
+/**
  * Al empezar un combate salvaje: si hay un rastro activo en esta zona, gasta un encuentro
  * y devuelve true (ese salvaje sale con más rareza). No guarda el usuario.
  */

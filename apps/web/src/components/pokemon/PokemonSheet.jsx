@@ -4,6 +4,7 @@ import Modal from "../modal/Modal";
 import Pokemon from "./PokemonComponent";
 import { cap } from "../../utils/battleEvents";
 import "./PokemonSheet.css";
+import GradeBadge from "./GradeBadge";
 
 /** Lo que hay que deslizar en horizontal para pasar de pokemon. */
 const SWIPE = 60;
@@ -66,6 +67,12 @@ const PokemonSheet = ({ list, index, onIndex, onClose, footer = null, pokemonPro
         <Modal onClose={onClose} title={title} footer={footer?.(pokemon)} className="pokemon-sheet">
             <div className={"pokemon-sheet__page " + direction.current} key={pokemon._id} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
                 <Pokemon data={pokemon} fullInfo={true} defaultClassName="sheet-detail" {...pokemonProps} />
+                {pokemon.grade &&
+                    <p className="sheet-quality muted small">
+                        <GradeBadge grade={pokemon.grade} /> Calidad {pokemon.grade}
+                        {pokemon.quality ? ` · stats ×${pokemon.quality.toFixed(2).replace(".", ",")} de media` : ""}
+                        {pokemon.sellPrice ? ` · se vende por ${pokemon.sellPrice} monedas` : ""}
+                    </p>}
                 {list.length > 1 && <p className="pokemon-sheet__hint muted">Desliza a los lados para ver el anterior o el siguiente.</p>}
             </div>
         </Modal>
