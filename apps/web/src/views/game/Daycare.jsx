@@ -66,7 +66,8 @@ const Daycare = ({ onFinish }) => {
     };
 
     if (!data) return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>;
-    const candidates = [...misPokemons, ...pc.map((p) => ({ ...p, inPc: true }))];
+    // Los que están a la venta en el mercado no pueden ir a la guardería
+    const candidates = [...misPokemons, ...pc.map((p) => ({ ...p, inPc: true }))].filter((p) => !p.listed);
     const full = data.slots.length >= data.maxSlots;
     const eggText = (res) => {
         const used = (res.usedItems || []).map((u) => `${catalog[u.item]?.name || u.item} de ${cap(u.pokemon)}`);

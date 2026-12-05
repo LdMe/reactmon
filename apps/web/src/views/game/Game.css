@@ -1307,3 +1307,32 @@
     min-height: 44px;
   }
 }
+
+/* Aviso de ventas en el mercado (ver MarketSalesBanner.jsx): como el de la tienda, con botón de cerrar */
+.market-banner {
+  padding: 0;
+  gap: 0;
+  background: linear-gradient(135deg, #fef9c3, #fde68a);
+
+  .item-icon {
+    color: var(--yellow-dark);
+  }
+}
+
+.market-banner__open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  color: inherit;
+}
+
+.market-banner__close {
+  align-self: stretch;
+  min-width: 44px;
+}

@@ -8,3 +8,6 @@ export const createListing = (pokemonId, price) => fetchData("/api/market/listin
 export const cancelListing = (id) => fetchData(`/api/market/listings/${id}`, "delete");
 /** { bought: { name, price, where }, money } */
 export const buyListing = (id) => fetchData(`/api/market/listings/${id}/buy`, "post");
+/** Ventas propias que aún no he visto: [{ _id, name, level, price, earned, soldAt }] */
+export const getUnseenSales = () => fetchData("/api/market/sales", "get");
+export const markSalesSeen = () => fetchData("/api/market/sales/seen", "post");

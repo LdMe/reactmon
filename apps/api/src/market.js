@@ -1,9 +1,11 @@
 /**
  * Mercado de pokemon (como los animales de Planet Zoo):
  *
+ * - Precios sobre el valor de mercado (valor × `valueScale`, ver valuation.js), no sobre lo que paga el
+ *   sistema por comprarlos.
  * - Ofertas del sistema: cada `systemPeriodHours` aparecen `systemOffers` pokemon nuevos, los mismos para
  *   todos, que duran `systemDurationHours`. Especies de cualquier zona (no legendarias), con algo más de
- *   calidad de lo normal, a su valoración × `systemMarkup`. Se generan al abrir el mercado (sin tareas
+ *   calidad de lo normal, a su valor de mercado × `systemMarkup`. Se generan al abrir el mercado (sin tareas
  *   programadas); un índice único por hueco evita duplicados si dos jugadores entran a la vez.
  * - Ventas de jugadores: cualquiera con `minBadges` medallas pone un pokemon de su PC a la venta por el
  *   precio que quiera, entre `minPriceRate` y `maxPriceRate` veces su valoración. Como mucho `maxListings`
@@ -25,7 +27,7 @@ import { assertNoActiveBattle } from './battle/service.js';
 import { Trade } from './trades.js';
 import { spawnTable, rarityAt, TIMES } from './spawns.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
-import { pokemonValue, withListInfo } from './valuation.js';
+import { marketValue, withListInfo } from './valuation.js';
 import { allItems, addItems } from './items.js';
 import { MAX_TEAM, storageFull } from './storage.js';
 import SpeciesTemplate from './models/templates/species.js';
@@ -43,6 +45,8 @@ const listingSchema = new Schema({
     soldAt: Date,
     // Lo que cobra el vendedor (precio menos comisión)
     earned: Number,
+    // Venta de un jugador que el vendedor aún no ha visto (aviso en el mapa)
+    sellerNotified: { type: Boolean, default: undefined },
     // Ofertas del sistema: "periodo-hueco", único
     systemSlot: { type: String, default: undefined },
     // Para el historial aunque el pokemon cambie o desaparezca
@@ -117,7 +121,7 @@ const ensureSystemOffers = async (now = new Date()) => {
         });
         if (!pokemon?._id) continue;
         const speciesDoc = await SpeciesTemplate.findOne({ id: Number(pokemon.id) }, { capture_rate: 1, is_legendary: 1, is_mythical: 1 }).lean();
-        const value = pokemonValue(pokemon, speciesDoc);
+        const value = marketValue(pokemon, speciesDoc);
         try {
             await Listing.create({
                 seller: null, pokemon: pokemon._id, price: Math.round(value * cfg.systemMarkup), value, expiresAt, systemSlot: slot,
@@ -185,7 +189,7 @@ export const quote = async (username, pokemonId) => {
     const pokemon = await Pokemon.findById(pokemonId).catch(() => null);
     if (!pokemon || !sameId(pokemon.owner, user._id)) throw new HttpError(404, 'Pokemon no encontrado');
     const species = await SpeciesTemplate.findOne({ id: Number(pokemon.id) }, { capture_rate: 1, is_legendary: 1, is_mythical: 1 }).lean();
-    const value = pokemonValue(pokemon, species);
+    const value = marketValue(pokemon, species);
     const cfg = marketSettings();
     return { value, min: Math.max(1, Math.ceil(value * cfg.minPriceRate)), max: Math.floor(value * cfg.maxPriceRate), commission: cfg.commission };
 };
@@ -261,7 +265,7 @@ export const buyListing = async (username, listingId, now = new Date()) => {
     const earned = listing.seller ? Math.floor(listing.price * (1 - cfg.commission)) : 0;
     const claimed = await Listing.findOneAndUpdate(
         { _id: listing._id, status: 'open', expiresAt: { $gt: now } },
-        { $set: { status: 'sold', buyer: user._id, soldAt: now, earned } },
+        { $set: { status: 'sold', buyer: user._id, soldAt: now, earned, ...(listing.seller ? { sellerNotified: false } : {}) } },
         { new: true },
     );
     if (!claimed) {
@@ -281,6 +285,20 @@ export const buyListing = async (username, listingId, now = new Date()) => {
     fresh.seenPokemons = [...new Set([...(fresh.seenPokemons || []), Number(pokemon.id)])];
     await fresh.save();
     return { bought: { name: pokemon.name, price: listing.price, where }, money: fresh.money };
+};
+
+/** Ventas propias que el vendedor aún no ha visto: [{ _id, name, price, earned, soldAt }]. */
+export const unseenSales = async (username) => {
+    const user = await getUserOr404(username);
+    const sales = await Listing.find({ seller: user._id, status: 'sold', sellerNotified: false }).sort({ soldAt: -1 }).lean();
+    return sales.map((l) => ({ _id: l._id, name: l.summary?.name, level: l.summary?.level, price: l.price, earned: l.earned, soldAt: l.soldAt }));
+};
+
+/** Marca como vistas las ventas propias. */
+export const markSalesSeen = async (username) => {
+    const user = await getUserOr404(username);
+    await Listing.updateMany({ seller: user._id, status: 'sold', sellerNotified: false }, { $set: { sellerNotified: true } });
+    return [];
 };
 
 /** Historial para el panel: las últimas ofertas de jugadores con vendedor, comprador y precios. */

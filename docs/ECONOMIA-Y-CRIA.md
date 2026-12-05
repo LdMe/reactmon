@@ -54,9 +54,10 @@ Desde la mochila se pueden dar objetos (equipables, de cría, vitaminas, curas, 
 ## Fase 2 — Valoración y primeras formas de ganar y gastar (hecha)
 
 ### Valoración (`apps/api/src/valuation.js`)
-**valor = RARITY_VALUE[rareza] × (1 + nivel / 10) × 2^((calidad − 1) / 0,25) × (shiny ? 5 : 1)**
+**valor = RARITY_VALUE[rareza] × (1 + nivel / 10) × Q^((calidad − 1) / 0,25) × (shiny ? 5 : 1)**
 - Rareza de la especie (`defaultRarity`, por ratio de captura): común 100, poco común 200, rara 400, muy rara 800, legendaria 3.000.
-- Calidad: ×0,5 con todas las stats en 0,75, ×1 en la media, ×2 con todas en 1,25.
+- Calidad, con Q = `economy.qualityWeight` (4; antes 2): ×0,25 con todas las stats en 0,75, ×1 en la media, ×4 con todas en 1,25 y ×5,3 en 1,30 (solo criando).
+- **Valor de mercado** = valor × `market.valueScale` (5). El mercado usa este; vender al sistema usa el valor sin multiplicar. Así el mercado puede tener precios altos sin que vender al sistema se convierta en una fuente de dinero.
 - Ejemplos: común de nivel 20 y calidad media = 300 (se vende por 150; debilitarlo da 300 y la Poké Ball cuesta 200, así que no compensa capturar para vender). Rara de nivel 40 con nota S ≈ 3.400.
 - Es la base de la venta directa y lo será del mercado (límites de precio y ofertas del sistema).
 
@@ -127,15 +128,16 @@ Inspirado en Planet Zoo: unos pokemon aparecen solos y otros los ponen a la vent
 ### Ofertas del sistema
 - Cada 6 horas salen 4 pokemon nuevos, los mismos para todos, que duran 24 horas (así se ven unos 16 a la vez).
 - Especies de cualquier zona (sin legendarios), de nivel 5 a 40, con algo más de calidad de lo normal (cada stat, la mejor de dos tiradas) y el doble de probabilidad de shiny.
-- Precio: valoración × 1,5.
+- Precio: valor de mercado × 1,5. Ejemplo: un Golem de nivel 23 con nota A pasó de unas 2.600 monedas a unas 17.000 (2026-12-06, tras ver en pruebas que con cientos de miles ahorrados todo salía demasiado barato).
 - No hay tareas programadas: las ofertas que faltan se crean al abrir el mercado. Un índice único por hueco ("periodo-número") evita duplicados si entran varios jugadores a la vez. Las caducadas se cierran y su pokemon se borra.
 
 ### Ventas entre jugadores
 - Hace falta 1 medalla. Solo pokemon del PC, que no sean favoritos ni estén en un intercambio.
-- Precio libre entre 0,5× y 3× la valoración (`GET /api/market/quote/:id` da el valor y los límites).
+- Precio libre entre 0,5× y 3× el valor de mercado (`GET /api/market/quote/:id` da el valor y los límites).
 - Como mucho 5 a la venta a la vez, durante 3 días. Al caducar o retirarla, el pokemon vuelve a estar libre.
 - Mientras está a la venta (`Pokemon.listed`) sigue en el PC y ocupa sitio, pero no se puede pasar al equipo, soltar, vender al sistema, intercambiar, dejar en la guardería ni usar objetos con él. El objeto que llevara vuelve a la mochila al ponerlo a la venta.
-- Al venderse, el vendedor cobra el precio menos un 10 % de comisión (aunque no esté conectado).
+- Al venderse, el vendedor cobra el precio menos un 10 % de comisión (aunque no esté conectado) y, la próxima vez que entre, ve un aviso en el mapa (`GET /api/market/sales`, `POST /api/market/sales/seen`).
+- En las listas de intercambios y de la guardería no salen los pokemon a la venta.
 - Reiniciar la partida cierra las ofertas abiertas.
 
 ### Comprar

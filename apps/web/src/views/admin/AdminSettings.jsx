@@ -133,6 +133,9 @@ const AdminSettings = () => {
                         <Field label="Pokemon (%)" hint="50 = la mitad de su valor">
                             <NumberInput value={Math.round(form.economy.pokemonSellRate * 100)} min={0} max={100} onChange={(v) => setEconomy("pokemonSellRate")((Number(v) || 0) / 100)} />
                         </Field>
+                        <Field label="Peso de la calidad" hint={`Con todas las stats en 1,25 vale ×${form.economy.qualityWeight ?? 4}; en 0,75, ×${(1 / (form.economy.qualityWeight ?? 4)).toFixed(2).replace(".", ",")}`}>
+                            <NumberInput value={form.economy.qualityWeight ?? 4} min={1} max={10} step={0.5} onChange={setEconomy("qualityWeight")} />
+                        </Field>
                         <Field label="Objetos (%)" hint="50 = la mitad del precio de la tienda">
                             <NumberInput value={Math.round(form.economy.itemSellRate * 100)} min={0} max={100} onChange={(v) => setEconomy("itemSellRate")((Number(v) || 0) / 100)} />
                         </Field>

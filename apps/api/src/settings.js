@@ -26,10 +26,10 @@ export const DEFAULT_SETTINGS = Object.freeze({
     // Capacidad del PC (ver storage.js): gratis por medallas y cajas compradas
     pc: { base: 60, perBadge: 15, maxFree: 180, boxSize: 30, maxBoxes: 4, boxPrice: 2000, priceGrowth: 2 },
     // Venta (ver valuation.js): parte del valor que se cobra al vender un pokemon o un objeto
-    economy: { pokemonSellRate: 0.5, itemSellRate: 0.5 },
+    economy: { pokemonSellRate: 0.5, itemSellRate: 0.5, qualityWeight: 4 },
     // Mercado (ver market.js)
     market: {
-        systemOffers: 4, systemPeriodHours: 6, systemDurationHours: 24, systemMarkup: 1.5, systemMinLevel: 5, systemMaxLevel: 40,
+        valueScale: 5, systemOffers: 4, systemPeriodHours: 6, systemDurationHours: 24, systemMarkup: 1.5, systemMinLevel: 5, systemMaxLevel: 40,
         commission: 0.1, minPriceRate: 0.5, maxPriceRate: 3, maxListings: 5, listingDays: 3, minBadges: 1,
     },
 });
@@ -137,9 +137,11 @@ export const updateSettings = async (patch, { items, zoneExists }) => {
     if (patch.economy !== undefined) {
         if (patch.economy.pokemonSellRate !== undefined) next.economy.pokemonSellRate = number(patch.economy.pokemonSellRate, 'Venta de pokemon', 0, 1, false);
         if (patch.economy.itemSellRate !== undefined) next.economy.itemSellRate = number(patch.economy.itemSellRate, 'Venta de objetos', 0, 1, false);
+        if (patch.economy.qualityWeight !== undefined) next.economy.qualityWeight = number(patch.economy.qualityWeight, 'Peso de la calidad', 1, 10, false);
     }
     if (patch.market !== undefined) {
         const limits = {
+            valueScale: ['Mercado: valor de mercado ×', 0.1, 100, false],
             systemOffers: ['Mercado: ofertas del sistema', 0, 30, true],
             systemPeriodHours: ['Mercado: horas entre ofertas', 1, 168, true],
             systemDurationHours: ['Mercado: horas que dura una oferta', 1, 336, true],

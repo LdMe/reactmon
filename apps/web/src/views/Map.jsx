@@ -11,6 +11,8 @@ import LegendBanner from "./game/LegendBanner";
 import RestartGame from "./game/RestartGame";
 import EventsBanner from "./game/EventsBanner";
 import ShopBanner from "./game/ShopBanner";
+import MarketSalesBanner from "./game/MarketSalesBanner";
+import { getUnseenSales, markSalesSeen } from "../utils/api/market";
 import { getShop } from "../utils/api/game";
 import { availableOffers, unseenOffers } from "../utils/shopSeen";
 import Logout from "../components/Logout";
@@ -200,6 +202,19 @@ const Map = ({ onFinish }) => {
     }, [isLogged]);
     const freshOffers = unseenOffers(offers).length;
 
+    // Ventas en el mercado que aún no he visto
+    const [sales, setSales] = useState([]);
+    useEffect(() => {
+        if (!isLogged) return;
+        getUnseenSales().then((list) => Array.isArray(list) && setSales(list)).catch(() => { });
+    }, [isLogged]);
+    const seeSales = (open) => {
+        setSales([]);
+        markSalesSeen();
+        refreshUserData();
+        if (open) onFinish("market");
+    };
+
     if (!isLogged) {
         return (
             <section className="page map-page">
@@ -257,6 +272,7 @@ const Map = ({ onFinish }) => {
                         </button>
                     ))}
                 </nav>
+                <MarketSalesBanner sales={sales} onOpen={() => seeSales(true)} onDismiss={() => seeSales(false)} />
                 <ShopBanner offers={offers} fresh={freshOffers} onOpen={() => onFinish("shop")} />
                 <button className="zone-tile" onClick={() => onFinish("zone")}>
                     <MapIcon size={22} aria-hidden="true" />
@@ -272,7 +288,7 @@ const Map = ({ onFinish }) => {
                         <span><strong>Tienes {unopened === 1 ? "un sobre" : `${unopened} sobres`} sin abrir</strong><small>Ábrelos en la mochila</small></span>
                     </button>
                 )}
-                <TileGrid actions={POKEMON_ACTIONS} onFinish={onFinish} label="Tus pokemon" badges={{ bag: unopened, shop: freshOffers }} />
+                <TileGrid actions={POKEMON_ACTIONS} onFinish={onFinish} label="Tus pokemon" badges={{ bag: unopened, shop: freshOffers, market: sales.length }} />
             </div>
 
             <div {...panel("missions")}>

@@ -2,11 +2,14 @@
  * Valor en monedas de un pokemon: rareza de la especie × nivel × calidad × shiny.
  * Es la base de la venta directa al sistema (y lo será del mercado).
  *
- *   valor = RARITY_VALUE[rareza] × (1 + nivel / 10) × 2^((calidad − 1) / 0,25) × (shiny ? 5 : 1)
+ *   valor = RARITY_VALUE[rareza] × (1 + nivel / 10) × Q^((calidad − 1) / 0,25) × (shiny ? 5 : 1)
  *
- * La calidad va de ×0,5 (todas las stats en 0,75) a ×2 (todas en 1,25).
- * Venderlo da `economy.pokemonSellRate` del valor (la mitad por defecto): bastante menos de lo que se
- * gana debilitándolo, para que no compense capturar solo para vender.
+ * Q = `economy.qualityWeight` (4 por defecto): la calidad va de ×0,25 (todas las stats en 0,75) a ×4
+ * (todas en 1,25), y ×5,3 con 1,30 (solo criando): criar bien se paga.
+ * Venderlo al sistema da `economy.pokemonSellRate` del valor (la mitad por defecto): bastante menos de lo
+ * que se gana debilitándolo, para que no compense capturar solo para vender.
+ * En el mercado se usa el valor de mercado: valor × `market.valueScale` (5 por defecto), que es la base
+ * de las ofertas del sistema y de los límites de precio de los jugadores.
  */
 import SpeciesTemplate from './models/templates/species.js';
 import { defaultRarity, MAX_POKEMON } from './config/pokemon.js';
@@ -20,9 +23,12 @@ export const SHINY_VALUE = 5;
 export const pokemonValue = (pokemon, species) => {
     const base = RARITY_VALUE[defaultRarity(species)] ?? RARITY_VALUE.common;
     const level = 1 + (Number(pokemon.level) || 1) / 10;
-    const quality = 2 ** ((qualityOf(pokemon) - 1) / 0.25);
+    const quality = (getSettings().economy.qualityWeight || 2) ** ((qualityOf(pokemon) - 1) / 0.25);
     return Math.round(base * level * quality * (pokemon.shiny ? SHINY_VALUE : 1));
 };
+
+/** Valor de mercado: el valor × `market.valueScale` (lo que vale entre entrenadores, no lo que paga el sistema). */
+export const marketValue = (pokemon, species) => Math.round(pokemonValue(pokemon, species) * (getSettings().market.valueScale || 1));
 
 export const sellPriceOf = (value) => Math.max(1, Math.floor(value * getSettings().economy.pokemonSellRate));
 

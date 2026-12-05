@@ -52,7 +52,8 @@ const Trades = ({ onFinish }) => {
 
     const mine = [...misPokemons, ...pc.map((p) => ({ ...p, inPc: true }))];
     const busy = new Set(trades.filter((t) => ["offered", "answered"].includes(t.status)).flatMap((t) => [t.fromPokemon?._id, t.toPokemon?._id]));
-    const available = mine.filter((p) => !busy.has(p._id));
+    // Los que están a la venta en el mercado o son favoritos no se pueden intercambiar
+    const available = mine.filter((p) => !busy.has(p._id) && !p.listed && !p.favorite);
 
     const run = async (promise, okText) => {
         const res = await promise;

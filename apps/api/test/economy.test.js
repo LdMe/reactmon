@@ -6,7 +6,7 @@ import Zone from '../src/models/templates/zone.js';
 import PokemonTemplate from '../src/models/templates/pokemon.js';
 import SpeciesTemplate from '../src/models/templates/species.js';
 import { Trade } from '../src/trades.js';
-import { pokemonValue, canEvolve } from '../src/valuation.js';
+import { pokemonValue, marketValue, canEvolve } from '../src/valuation.js';
 import { qualityOf, gradeOf } from '../src/config/quality.js';
 import { useLure } from '../src/explore.js';
 
@@ -26,10 +26,12 @@ describe('valoración y nota de calidad', () => {
         const base = pokemonValue({ level: 10, ...withMultiplier(1) }, common);
         expect(base).toBe(200); // 100 × (1 + 10/10)
         expect(pokemonValue({ level: 10, ...withMultiplier(1) }, { capture_rate: 45 })).toBe(800);
-        expect(pokemonValue({ level: 10, ...withMultiplier(1.25) }, common)).toBe(400);
-        expect(pokemonValue({ level: 10, ...withMultiplier(0.75) }, common)).toBe(100);
+        expect(pokemonValue({ level: 10, ...withMultiplier(1.25) }, common)).toBe(800); // ×4
+        expect(pokemonValue({ level: 10, ...withMultiplier(0.75) }, common)).toBe(50); // ×0,25
         expect(pokemonValue({ level: 10, shiny: true, ...withMultiplier(1) }, common)).toBe(1000);
         expect(pokemonValue({ level: 10, ...withMultiplier(1) }, { is_legendary: true })).toBe(6000);
+        // En el mercado vale 5 veces más (lo que paga el sistema no cambia)
+        expect(marketValue({ level: 10, ...withMultiplier(1) }, common)).toBe(1000);
     });
 
     test('el equipo y el PC llegan con la nota y el precio de venta', async () => {

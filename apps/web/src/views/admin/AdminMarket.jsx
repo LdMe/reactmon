@@ -7,6 +7,7 @@ import { cap } from "../../utils/battleEvents";
 
 /** Ajustes del mercado (ver market.js en la API): [clave, texto, ayuda, min, max, paso, en %]. */
 const FIELDS = [
+    ["valueScale", "Valor de mercado ×", "Sobre lo que paga el juego al venderle un pokemon: base de todos los precios del mercado", 0.1, 100, 0.5],
     ["systemOffers", "Ofertas del sistema por tanda", "0 = el mercado no pone pokemon a la venta", 0, 30, 1],
     ["systemPeriodHours", "Horas entre tandas", null, 1, 168, 1],
     ["systemDurationHours", "Horas que dura cada oferta", null, 1, 336, 1],
