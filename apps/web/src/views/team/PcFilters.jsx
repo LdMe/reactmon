@@ -34,6 +34,8 @@ const PcFilters = ({ pc, filters, onChange, shown }) => {
             <div className="pc-filters__row">
                 <button type="button" className={"chip-toggle" + (filters.shiny ? " active" : "")} aria-pressed={filters.shiny} onClick={() => set({ shiny: !filters.shiny })}>★ Shiny</button>
                 <button type="button" className={"chip-toggle" + (filters.favorite ? " active" : "")} aria-pressed={filters.favorite} onClick={() => set({ favorite: !filters.favorite })}>♥ Favoritos</button>
+                <button type="button" className={"chip-toggle" + (filters.legendary ? " active" : "")} aria-pressed={filters.legendary} onClick={() => set({ legendary: !filters.legendary })}>Legendarios</button>
+                <button type="button" className={"chip-toggle" + (filters.canEvolve ? " active" : "")} aria-pressed={filters.canEvolve} onClick={() => set({ canEvolve: !filters.canEvolve })}>Puede evolucionar</button>
                 {hasFilters(filters) &&
                     <button type="button" className="btn-ghost pc-filters__clear" onClick={() => onChange(EMPTY_FILTERS)}>
                         <X size={16} aria-hidden="true" /> {shown}/{pc.length}

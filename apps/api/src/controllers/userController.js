@@ -6,7 +6,7 @@ import HttpError from "../utils/httpError.js";
 import { startingItems, startingMoney, allItems, addItems } from "../items.js";
 import { getSettings } from "../settings.js";
 import { getMoveData } from "./pokemon/moveController.js";
-import { withSellPrices } from "../valuation.js";
+import { withListInfo } from "../valuation.js";
 import { daycareSlots } from "../daycare.js";
 import { ensureGenders } from "../breeding.js";
 import { MAX_TEAM, pcCapacity, pcHasRoom, teamHasRoom, pcInfo } from "../storage.js";
@@ -113,12 +113,13 @@ const removePokemonFromPc = async (username, pokemonId) => {
         }
     }
 }
-const getSavedPokemons = async (username) => {
+/** PC del usuario. Sin `full`, ligero: sin la lista de movimientos que pueden aprender (ver withListInfo). */
+const getSavedPokemons = async (username, { full = false } = {}) => {
 
     const user = await User.findOne({ username }).populate("savedPokemons");
     const updatedPokemons = await updatePokemonsVersion(user.savedPokemons);
     await ensureGenders(updatedPokemons);
-    return withSellPrices(updatedPokemons);
+    return withListInfo(updatedPokemons, { light: !full });
 }
 const fixStatMultiplier = (stats) => {
     for (const stat of stats) {
@@ -143,7 +144,7 @@ const getUserPokemons = async (username) => {
     const user = await User.findOne({ username }).populate("pokemons");
     const updatedPokemons = await updatePokemonsVersion(user.pokemons);
     await ensureGenders(updatedPokemons);
-    return withSellPrices(updatedPokemons);
+    return withListInfo(updatedPokemons);
 }
 /**
  * Decide sobre un movimiento pendiente: `forget` es el movimiento activo que se olvida para

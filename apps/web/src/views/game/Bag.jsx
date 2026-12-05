@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { Coins } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
+import { getPc } from "../../utils/fetchPokemons";
 import { getBag, getItems, applyItem, getPacks, getEvolveTargets, sellItem, getLureTypes } from "../../utils/api/game";
 import Type from "../../components/types/Type";
 import PackShelf from "../../components/packs/PackShelf";
@@ -63,6 +64,8 @@ const Bag = ({ onFinish }) => {
     const [evolution, setEvolution] = useState(null); // { from, to }: ventana de evolución
     const [learnQueue, setLearnQueue] = useState([]); // movimientos nuevos (caramelos) con cuatro ya aprendidos
     const [field, setField] = useState(null); // { zone, types, lure, trail }: para el Incienso y el Cebo
+    const [pc, setPc] = useState(null); // pokemon del PC (completos), solo si se piden: también se les pueden dar objetos
+    const loadPc = () => getPc({ full: true }).then((list) => Array.isArray(list) && setPc(list.map((p) => ({ ...p, inPc: true }))));
 
     // Qué se ve: "all" o una categoría (se recuerda al volver a la mochila)
     const [filter, setFilterState] = useState(() => sessionStorage.getItem(FILTER_KEY) || "all");
@@ -126,6 +129,7 @@ const Bag = ({ onFinish }) => {
         setBag(data.bag);
         setSelected(null);
         setEvolveTargets({}); // el equipo ha cambiado
+        if (pokemon.inPc) loadPc();
         const event = data.event;
         const inner = event.events || [event];
         const text = event.type === "level-item"
@@ -246,7 +250,7 @@ const Bag = ({ onFinish }) => {
                     const usage = usageOf(item);
                     const open = selected === key;
                     const isField = FIELD_KINDS.includes(item.kind);
-                    const fits = open && !isField ? misPokemons.map((pokemon) => ({ pokemon, ...fitFor(item, pokemon) })) : [];
+                    const fits = open && !isField ? [...misPokemons, ...(item.kind === "evolve" ? [] : pc || [])].map((pokemon) => ({ pokemon, ...fitFor(item, pokemon) })) : [];
                     const loading = item.kind === "evolve" && open && !evolveTargets[key];
                     return (
                         <li key={key} className={"item-card" + (open ? " open" : "")}>
@@ -298,10 +302,13 @@ const Bag = ({ onFinish }) => {
                                             onClick={() => (LEARN_KINDS.includes(item.kind) ? setLearning({ key, item, pokemon }) : handleUse(key, pokemon))}>
                                             <Sprite pokemon={pokemon} />
                                             <span>{pokemon.name}</span>
-                                            {!["level", "tm", "hm", "reminder"].includes(item.kind) && <small>Nv. {pokemon.level}</small>}
+                                            {!["level", "tm", "hm", "reminder"].includes(item.kind) && <small>Nv. {pokemon.level}{pokemon.inPc ? " · PC" : ""}</small>}
+                                            {["level", "tm", "hm", "reminder"].includes(item.kind) && pokemon.inPc && <small>PC</small>}
                                             <small className={"target__note" + (ok ? " ok" : "")}>{note}</small>
                                         </button>
                                     ))}
+                                    {pc === null && item.kind !== "evolve" &&
+                                        <button className="btn-ghost target-list__more" onClick={loadPc}>Ver también los del PC</button>}
                                 </div>
                             }
                         </li>

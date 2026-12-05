@@ -5,6 +5,7 @@ import Pokemon from "./PokemonComponent";
 import { cap } from "../../utils/battleEvents";
 import "./PokemonSheet.css";
 import GradeBadge from "./GradeBadge";
+import GenderIcon from "./GenderIcon";
 
 /** Lo que hay que deslizar en horizontal para pasar de pokemon. */
 const SWIPE = 60;
@@ -54,7 +55,7 @@ const PokemonSheet = ({ list, index, onIndex, onClose, footer = null, pokemonPro
                 <ChevronLeft size={24} aria-hidden="true" />
             </button>
             <span className="sheet-nav__label">
-                <strong>{cap(pokemon.name)}</strong>
+                <strong>{cap(pokemon.name)} <GenderIcon gender={pokemon.gender} /></strong>
                 <small>{where ? `${where} · ` : ""}{index + 1} de {list.length}</small>
             </span>
             <button type="button" className="btn-ghost sheet-nav__arrow" onClick={() => go(1)} disabled={index === list.length - 1} aria-label="Siguiente">

@@ -7,8 +7,8 @@ export const generationOf = (id) => {
     return index === -1 ? GENERATIONS.length + 1 : index + 1;
 };
 
-export const EMPTY_FILTERS = { text: "", type: "", generation: "", grade: "", shiny: false, favorite: false };
-export const hasFilters = (f) => Boolean(f.text || f.type || f.generation || f.grade || f.shiny || f.favorite);
+export const EMPTY_FILTERS = { text: "", type: "", generation: "", grade: "", shiny: false, favorite: false, legendary: false, canEvolve: false };
+export const hasFilters = (f) => Boolean(f.text || f.type || f.generation || f.grade || f.shiny || f.favorite || f.legendary || f.canEvolve);
 
 /** Aplica los filtros del PC (nombre, tipo, generación, shiny, favoritos). */
 export const filterPc = (list, f) => {
@@ -19,5 +19,7 @@ export const filterPc = (list, f) => {
         && (!f.generation || generationOf(p.id) === Number(f.generation))
         && (!f.grade || p.grade === f.grade)
         && (!f.shiny || p.shiny)
-        && (!f.favorite || p.favorite));
+        && (!f.favorite || p.favorite)
+        && (!f.legendary || p.legendary)
+        && (!f.canEvolve || p.canEvolve));
 };

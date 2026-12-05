@@ -51,8 +51,9 @@ const saveToPc = async (pokemon) => {
     return data;
 }
 
-const getPc = async () => {
-    const data = await fetchData("/api/user/pokemons/pc", "get");
+/** PC ligero (sin la lista de movimientos que pueden aprender); con `full`, completo (MT en la mochila). */
+const getPc = async ({ full = false } = {}) => {
+    const data = await fetchData("/api/user/pokemons/pc", "get", full ? { full: 1 } : null);
     return data;
 }
 

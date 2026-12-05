@@ -21,7 +21,8 @@ router.post("/pokemons", async (req, res) => {
 });
 
 router.get("/pokemons/pc", async (req, res) => {
-    res.send(await userController.getSavedPokemons(req.user.username));
+    // ?full=1: con la lista de movimientos que pueden aprender (MT y Escama corazón en la mochila)
+    res.send(await userController.getSavedPokemons(req.user.username, { full: req.query.full === '1' }));
 });
 
 router.post("/pokemons/pc", async (req, res) => {

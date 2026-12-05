@@ -45,6 +45,24 @@ describe('capacidad del PC', () => {
     });
 });
 
+describe('listado del PC', () => {
+    test('ligero por defecto (sin la lista de movimientos que puede aprender); completo con ?full=1', async () => {
+        const { user, cookie } = await userWithSession();
+        await createPokemon({ owner: user });
+        const stored = await createPokemon({ owner: user, saved: true });
+        await Pokemon.updateOne({ _id: stored._id }, { moves: [{ name: 'tackle', level: 1, method: 'level-up' }], evolutions: [{ name: 'rattata' }, { name: 'raticate' }] });
+
+        const light = await api().get('/api/user/pokemons/pc').set('Cookie', cookie);
+        expect(light.body[0].moves).toBeUndefined();
+        expect(light.body[0].evolutions).toBeUndefined();
+        expect(light.body[0]).toMatchObject({ canEvolve: true, legendary: false });
+        expect(light.body[0].activeMoves[0].name).toBe('tackle');
+
+        const full = await api().get('/api/user/pokemons/pc?full=1').set('Cookie', cookie);
+        expect(full.body[0].moves).toHaveLength(1);
+    });
+});
+
 describe('favoritos y soltar varios', () => {
     test('un favorito no se puede soltar', async () => {
         const { user, cookie } = await userWithSession();

@@ -6,7 +6,7 @@ import Zone from '../src/models/templates/zone.js';
 import PokemonTemplate from '../src/models/templates/pokemon.js';
 import SpeciesTemplate from '../src/models/templates/species.js';
 import { Trade } from '../src/trades.js';
-import { pokemonValue } from '../src/valuation.js';
+import { pokemonValue, canEvolve } from '../src/valuation.js';
 import { qualityOf, gradeOf } from '../src/config/quality.js';
 import { useLure } from '../src/explore.js';
 
@@ -37,7 +37,19 @@ describe('valoración y nota de calidad', () => {
         await SpeciesTemplate.create({ id: 19, name: 'rattata', capture_rate: 255 });
         await createPokemon({ owner: user, level: 10 });
         const res = await api().get('/api/user/pokemons').set('Cookie', cookie);
-        expect(res.body[0]).toMatchObject({ grade: 'B', quality: 1, sellPrice: 100 });
+        expect(res.body[0]).toMatchObject({ grade: 'B', quality: 1, sellPrice: 100, legendary: false, canEvolve: false });
+    });
+});
+
+describe('puede evolucionar', () => {
+    test('con la cadena nueva (from) y con la antigua (lista en orden)', () => {
+        const chain = [{ name: 'charmander', id: 4, from: null }, { name: 'charmeleon', id: 5, from: 'charmander' }, { name: 'charizard', id: 6, from: 'charmeleon' }];
+        expect(canEvolve({ name: 'charmeleon', evolutions: chain })).toBe(true);
+        expect(canEvolve({ name: 'charizard', evolutions: chain })).toBe(false);
+        // Evolución de una generación que no está en el juego
+        expect(canEvolve({ name: 'pikachu', evolutions: [{ name: 'pikachu', from: null }, { name: 'raichu-x', id: 9999, from: 'pikachu' }] })).toBe(false);
+        expect(canEvolve({ name: 'pidgey', evolutions: [{ name: 'pidgey' }, { name: 'pidgeotto' }] })).toBe(true);
+        expect(canEvolve({ name: 'pidgeot', evolutions: [] })).toBe(false);
     });
 });
 

@@ -43,9 +43,11 @@ Organizar cajas a mano es incómodo en el móvil y caro de hacer. Con 300 como m
 - **Favoritos** (`Pokemon.favorite`, `PUT /api/user/pokemons/:id/favorite`): un pokemon marcado no se puede soltar ni intercambiar (y, cuando exista, vender) hasta quitar la marca.
 - **Soltar varios a la vez** (`POST /api/user/pokemons/pc/release`) entre los filtrados, con confirmación y sin tocar los favoritos.
 
-Hecho: búsqueda, tipo, generación, shiny y favoritos. Falta "legendario" y "puede evolucionar" (los datos del pokemon del PC no lo traen directamente).
+Filtros: búsqueda, tipo, generación, calidad, shiny, favoritos, legendarios y "puede evolucionar" (`legendary` y `canEvolve` los calcula el servidor, `withListInfo` en `valuation.js`).
 
-**Pendiente:** con 300 como máximo los filtros van en el cliente sin paginar, pero el PC sigue devolviendo el documento entero de cada pokemon (con movimientos). Si se nota lento, que el listado devuelva una versión ligera (nombre, nivel, tipos, sprite, shiny, nota…) y la ficha pida el pokemon completo al abrirla. Medirlo primero con un PC lleno.
+**Listado ligero:** el equipo y el PC ya no mandan la cadena evolutiva, las habilidades de la especie ni los campos pesados de los movimientos (`learned_by_pokemon`, `effect_changes`, que el cliente no usa). El PC, además, va sin la lista de movimientos que puede aprender; la mochila la pide (`?full=1`) solo al ver también los del PC.
+
+Desde la mochila se pueden dar objetos (equipables, de cría, vitaminas, curas, MT...) también a los pokemon del PC ("Ver también los del PC"); los evolutivos siguen siendo solo para el equipo.
 
 ---
 
@@ -144,8 +146,8 @@ Inspirado en Planet Zoo: unos pokemon aparecen solos y otros los ponen a la vent
 
 ## Otras formas de gastar dinero
 
-- **Servicios para pokemon:** cambiar la naturaleza (como las mentas), cambiar la habilidad, ponerle mote o cambiar su ball. Caros y opcionales.
-- **Cosméticos:** avatar, títulos, fondo de la tarjeta de entrenador. Gastan dinero sin tocar el equilibrio y se ven en el PvP y en los intercambios.
+- **Servicios para pokemon:** ponerle mote o cambiar su ball. **No** se podrá cambiar la habilidad ni la naturaleza: que salgan al azar le da al pokemon algo que el jugador no controla.
+- **Cosméticos (para más adelante):** personajes que se puedan elegir, también para los entrenadores, y quizá modulares, con complementos (gorras, mochilas...) que se compren o salgan en sobres. Se verían en el PvP y en los intercambios. Pendiente de diseñar.
 - **Entrada a la Torre** con premios que crecen con la racha.
 - **Racha diaria:** un premio pequeño por entrar varios días seguidos, que crece con la racha.
 
@@ -163,7 +165,15 @@ En la ficha de la Pokédex, cada especie muestra las zonas donde **el jugador** 
 
 ## Antes de poner precios
 
-Sacar de la base de datos cuánto dinero tienen ahora los usuarios (media, mediana y los que más tienen) y cuánto ganan por día de juego. Con eso se fijan los precios de las ampliaciones del PC, los servicios, los objetos de cría y el descuento de la venta directa.
+Sacar de la base de datos de producción cuánto dinero tienen los usuarios (media, mediana y los que más tienen). Con eso se ajustan desde el panel los precios de las cajas del PC, los objetos de cría, las vitaminas, el Incienso y el Cebo, y los porcentajes de venta. En el servidor:
+
+```bash
+docker compose -f docker-compose.prod.yml exec mongo mongosh -u "$MONGO_ROOT_USER" -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase admin "${DB_NAME:-nodejsmon}" --eval '
+  const m = db.users.find({}, { money: 1, _id: 0 }).toArray().map((u) => u.money || 0).sort((a, b) => a - b);
+  printjson({ usuarios: m.length, media: Math.round(m.reduce((a, b) => a + b, 0) / m.length), mediana: m[Math.floor(m.length / 2)], p90: m[Math.floor(m.length * 0.9)], max: m.at(-1) });'
+```
+
+(Con las variables del `.env` de producción cargadas en la shell, p. ej. `set -a; . ./.env; set +a`.)
 
 ## Decisiones pendientes
 
