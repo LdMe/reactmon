@@ -368,3 +368,4 @@ Ordenadas de menor a mayor esfuerzo:
 - [x] F4: Node 24, Docker de producción, Mongo con auth, CI (ver docs/DESPLIEGUE.md)
 - [x] F5: estados alterados y etapas, experiencia, elegir movimiento a olvidar, objetos/dinero/tienda, medallas, clasificación, piedras y cable de enlace
 - [ ] F5.7: React Router (pendiente, ver abajo)
+- [ ] Economía, PC, cría y mercado (diseño en docs/ECONOMIA-Y-CRIA.md)

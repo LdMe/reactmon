@@ -132,3 +132,7 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+.pokemon-row__favorite {
+  color: #e11d48;
+}

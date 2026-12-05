@@ -6,6 +6,7 @@ import HttpError from "../utils/httpError.js";
 import { allItems, addItems } from "../items.js";
 import Zone, { zoneLockReason } from "../models/templates/zone.js";
 import { Router } from "express";
+import { pcInfo, buyPcBox } from "../storage.js";
 
 const router = Router();
 
@@ -30,6 +31,30 @@ router.post("/pokemons/pc", async (req, res) => {
 router.delete("/pokemons/pc/:id", async (req, res) => {
     await assertNoActiveBattle(req.user.username);
     res.send(await userController.removePokemonFromPc(req.user.username, req.params.id));
+});
+
+/** Capacidad del PC y precio de la siguiente caja */
+router.get("/pc", async (req, res) => {
+    res.json(pcInfo(await getUserOr404(req.user.username)));
+});
+
+/** Comprar una caja más para el PC */
+router.post("/pc/boxes", async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const pc = buyPcBox(user);
+    await user.save();
+    res.json({ pc, money: user.money });
+});
+
+/** Soltar varios del PC: { ids } (los favoritos se saltan) */
+router.post("/pokemons/pc/release", async (req, res) => {
+    await assertNoActiveBattle(req.user.username);
+    res.json(await userController.releaseMany(req.user.username, req.body?.ids));
+});
+
+/** Marcar o desmarcar como favorito: { favorite } */
+router.put("/pokemons/:id/favorite", async (req, res) => {
+    res.json(await userController.setFavorite(req.user.username, req.params.id, req.body?.favorite));
 });
 
 router.put("/pokemons/heal", async (req, res) => {

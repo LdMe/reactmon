@@ -18,12 +18,11 @@ import evolutionController from './controllers/pokemon/evolutionController.js';
 import { getSettings } from './settings.js';
 import { defaultRarity, MAX_POKEMON } from './config/pokemon.js';
 import { trackMissions, happeningsFromEvents } from './missions.js';
+import { MAX_TEAM, storageFull } from './storage.js';
 
 export const XP_PER_MINUTE = 2;
 export const EGG_HOURS = 4;
 export const MAX_EGGS = 3;
-const MAX_TEAM = 6;
-const MAX_PC = 30;
 const EGG_STEPS = { common: 3, uncommon: 5, rare: 8, 'very-rare': 12, legendary: 20 };
 
 const minutesSince = (date, now = new Date()) => Math.max(0, Math.floor((now - new Date(date)) / 60000));
@@ -101,7 +100,7 @@ export const deposit = async (username, pokemonId) => {
 export const withdraw = async (username, now = new Date()) => {
     const user = await getUserOr404(username);
     if (!user.daycare?.pokemon) throw new HttpError(404, 'No hay ningún pokemon en la guardería');
-    if (user.pokemons.length >= MAX_TEAM && user.savedPokemons.length >= MAX_PC) throw new HttpError(409, 'Tienes el equipo y el PC llenos');
+    if (storageFull(user)) throw new HttpError(409, 'Tienes el equipo y el PC llenos');
     await assertNoActiveBattle(username);
     const view = await daycareView(username, now);
     if ((user.money || 0) < view.cost) throw new HttpError(409, `Necesitas ${view.cost} monedas para recogerlo`);
@@ -151,7 +150,7 @@ export const advanceEggs = async (user, events) => {
     const keep = [];
     for (const egg of user.eggs) {
         const progress = egg.progress + 1;
-        if (progress < egg.needed || (user.pokemons.length >= MAX_TEAM && user.savedPokemons.length >= MAX_PC)) {
+        if (progress < egg.needed || storageFull(user)) {
             keep.push({ ...egg, progress: Math.min(progress, egg.needed) });
             continue;
         }

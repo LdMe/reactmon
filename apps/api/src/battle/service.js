@@ -25,11 +25,10 @@ import { gainXp, xpReward } from './experience.js';
 import {
     getItem, consume, applyHealingItem, moneyForKo, moneyForGym, statusCaptureBonus, addItems, countOf, MAX_ITEM_STACK, allItems,
 } from '../items.js';
+import { MAX_TEAM, storageFull } from '../storage.js';
 
 const itemNames = () => Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name]));
 
-const MAX_TEAM = 6;
-const MAX_PC = 30;
 /** Objeto equipable que da experiencia sin luchar (ver reward). */
 const EXP_SHARE = 'exp-share';
 const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
@@ -713,7 +712,7 @@ export const act = async (username, battleId, action = {}) => {
         case 'capture': {
             if (battle.kind !== 'wild') throw new HttpError(403, 'Solo se pueden capturar pokemon salvajes');
             // Con el equipo lleno va al PC; solo se impide si los dos están llenos
-            if (user.pokemons.length >= MAX_TEAM && (user.savedPokemons?.length || 0) >= MAX_PC) {
+            if (storageFull(user)) {
                 throw new HttpError(409, 'Tienes el equipo y el PC llenos: libera o suelta algún pokemon para capturar más');
             }
             const ballKey = action.ball || 'poke-ball';

@@ -1,9 +1,20 @@
 import { useEffect, useState } from "react";
-import { Gauge, RotateCcw, Save, UserPlus } from "lucide-react";
+import { Archive, Gauge, RotateCcw, Save, UserPlus } from "lucide-react";
 import adminApi from "../../utils/api/admin";
 import ItemIcon from "../game/ItemIcon";
 import { useAction, useAdmin } from "./adminUtils";
 import { Field, NumberInput } from "./ui";
+
+/** Capacidad del PC (ver storage.js en la API) */
+const PC_FIELDS = [
+    { key: "base", label: "Huecos al empezar", min: 1, max: 1000 },
+    { key: "perBadge", label: "Huecos por medalla", min: 0, max: 500 },
+    { key: "maxFree", label: "Máximo gratis", hint: "Lo más que dan las medallas", min: 1, max: 2000 },
+    { key: "boxSize", label: "Huecos por caja comprada", min: 1, max: 500 },
+    { key: "maxBoxes", label: "Cajas a la venta", hint: "0 = no se pueden comprar", min: 0, max: 50 },
+    { key: "boxPrice", label: "Precio de la primera caja", min: 0, max: 9999999 },
+    { key: "priceGrowth", label: "Subida de precio por caja ×", hint: "2 = cada caja cuesta el doble que la anterior", min: 1, max: 10, step: 0.1 },
+];
 
 const MULTIPLIERS = [
     { key: "xp", label: "Experiencia", hint: "Puntos de experiencia por combate" },
@@ -26,6 +37,7 @@ const AdminSettings = () => {
 
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
     const setMultiplier = (key) => (value) => setForm((f) => ({ ...f, multipliers: { ...f.multipliers, [key]: value } }));
+    const setPc = (key) => (value) => setForm((f) => ({ ...f, pc: { ...f.pc, [key]: value } }));
     const setStarting = (key, value) => setForm((f) => ({ ...f, startingItems: { ...f.startingItems, [key]: value } }));
 
     const save = async () => {
@@ -95,6 +107,22 @@ const AdminSettings = () => {
                     <RotateCcw size={16} aria-hidden="true" /> Multiplicadores a ×1
                 </button>
             </section>
+
+            {form.pc &&
+                <section className="panel admin-form">
+                    <h2><Archive size={20} aria-hidden="true" /> PC</h2>
+                    <p className="muted small">
+                        Capacidad = mín({form.pc.maxFree}, {form.pc.base} + {form.pc.perBadge} × medallas) + {form.pc.boxSize} × cajas compradas.
+                        Con todas las cajas: hasta {form.pc.maxFree + form.pc.boxSize * form.pc.maxBoxes} pokemon.
+                    </p>
+                    <div className="form-grid">
+                        {PC_FIELDS.map(({ key, label, hint, min, max, step }) => (
+                            <Field key={key} label={label} hint={hint}>
+                                <NumberInput value={form.pc[key]} onChange={setPc(key)} min={min} max={max} step={step} />
+                            </Field>
+                        ))}
+                    </div>
+                </section>}
 
             <div className="settings-save">
                 <button type="submit" className="btn-primary" disabled={busy}><Save size={16} aria-hidden="true" /> Guardar ajustes</button>

@@ -14,9 +14,8 @@ import { assertNoActiveBattle } from './battle/service.js';
 import evolutionController from './controllers/pokemon/evolutionController.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
 import { trackMissions } from './missions.js';
+import { MAX_TEAM, pcHasRoom } from './storage.js';
 
-const MAX_TEAM = 6;
-const MAX_PC = 30;
 const MAX_OPEN = 5;
 
 const tradeSchema = new Schema({
@@ -39,6 +38,7 @@ const assertTradeable = async (user, pokemonId) => {
     const inPc = user.savedPokemons.some((p) => sameId(p, pokemonId));
     if (!inTeam && !inPc) throw new HttpError(404, 'Ese pokemon no es tuyo');
     if (inTeam && user.pokemons.length === 1) throw new HttpError(409, 'No puedes quedarte sin equipo');
+    if (await Pokemon.exists({ _id: pokemonId, favorite: true })) throw new HttpError(409, 'Es uno de tus favoritos: quítale la marca antes de intercambiarlo');
     const busy = await Trade.exists({ status: { $in: OPEN }, $or: [{ fromPokemon: pokemonId }, { toPokemon: pokemonId }] });
     if (busy) throw new HttpError(409, 'Ese pokemon ya está en otro intercambio');
     await assertNoActiveBattle(user.username);
@@ -116,7 +116,7 @@ export const closeTrade = async (username, id) => {
 /** Mete un pokemon recibido en el equipo (o en el PC si no cabe). */
 const receive = (user, pokemon) => {
     if (user.pokemons.length < MAX_TEAM) user.pokemons.push(pokemon._id);
-    else if (user.savedPokemons.length < MAX_PC) user.savedPokemons.push(pokemon._id);
+    else if (pcHasRoom(user)) user.savedPokemons.push(pokemon._id);
     else throw new HttpError(409, `${user.username} tiene el equipo y el PC llenos`);
     user.capturedPokemons = [...new Set([...(user.capturedPokemons || []), Number(pokemon.id)])];
     user.seenPokemons = [...new Set([...(user.seenPokemons || []), Number(pokemon.id)])];

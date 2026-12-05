@@ -23,6 +23,7 @@ const PokemonRow = ({ pokemon, onClick, badge = null, state = "", maxLevel = nul
                 <span className="pokemon-row__title">
                     <strong>{cap(pokemon.name)}</strong>
                     {pokemon.shiny && <span className="pokemon-row__shiny" title="Shiny">★</span>}
+                    {pokemon.favorite && <span className="pokemon-row__favorite" title="Favorito" aria-label="favorito">♥</span>}
                     {status && <span className={"status-badge " + pokemon.status} title={status.label}>{status.short}</span>}
                 </span>
                 <span className="pokemon-row__types">

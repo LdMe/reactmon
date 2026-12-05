@@ -1,0 +1,22 @@
+import { typeNames } from "./pokemonStats";
+
+/** Última especie de cada generación (igual que config/pokemon.js en la API). */
+const GENERATIONS = [151, 251, 386, 493];
+export const generationOf = (id) => {
+    const index = GENERATIONS.findIndex((last) => Number(id) <= last);
+    return index === -1 ? GENERATIONS.length + 1 : index + 1;
+};
+
+export const EMPTY_FILTERS = { text: "", type: "", generation: "", shiny: false, favorite: false };
+export const hasFilters = (f) => Boolean(f.text || f.type || f.generation || f.shiny || f.favorite);
+
+/** Aplica los filtros del PC (nombre, tipo, generación, shiny, favoritos). */
+export const filterPc = (list, f) => {
+    if (!hasFilters(f)) return list;
+    const text = f.text.trim().toLowerCase();
+    return list.filter((p) => (!text || p.name.toLowerCase().includes(text))
+        && (!f.type || typeNames(p).includes(f.type))
+        && (!f.generation || generationOf(p.id) === Number(f.generation))
+        && (!f.shiny || p.shiny)
+        && (!f.favorite || p.favorite));
+};

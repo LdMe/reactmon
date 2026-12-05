@@ -133,8 +133,8 @@ describe('salvaje', () => {
         expect(user.pokemons).toHaveLength(6);
         expect(user.savedPokemons).toHaveLength(1);
 
-        // PC lleno (30): no se puede capturar y no se gasta la ball
-        user.savedPokemons = Array(30).fill(mine[0]._id);
+        // PC lleno (60 sin medallas): no se puede capturar y no se gasta la ball
+        user.savedPokemons = Array(60).fill(mine[0]._id);
         await user.save();
         ({ body } = await post('/api/battle/wild'));
         const balls = user.items.get('poke-ball');

@@ -78,7 +78,7 @@ describe('sobres', () => {
         expect(String((await Pokemon.findById(user.pokemons[1])).owner)).toBe(String(ash._id));
 
         user.pokemons = Array(6).fill(user.pokemons[0]);
-        user.savedPokemons = Array(30).fill(user.pokemons[0]);
+        user.savedPokemons = Array(60).fill(user.pokemons[0]); // PC lleno (60 sin medallas)
         const full = await rollPack(pack, user, { random: seq(0, 0, 0, 0) });
         expect(full.find((c) => c.kind === 'pokemon')).toMatchObject({ converted: 800 });
     });

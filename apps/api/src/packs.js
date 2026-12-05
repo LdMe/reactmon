@@ -21,9 +21,8 @@ import { getSettings } from './settings.js';
 import { MAX_POKEMON } from './config/pokemon.js';
 import { spawnTable, pickSpawn } from './spawns.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
+import { MAX_TEAM, storageFull } from './storage.js';
 
-const MAX_TEAM = 6;
-const MAX_PC = 30;
 export const PACK_TIERS = ['common', 'rare', 'epic'];
 export const POKEMON_SOURCES = ['zone', 'fixed-zone', 'types', 'list', 'any'];
 const TYPES = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'];
@@ -59,7 +58,7 @@ const prize = (item, min, max, weight) => ({ item, min, max, weight });
  * Devuelve { name, id, level, shiny, where } o null si no hay sitio o no se ha podido crear.
  */
 export const giveNewPokemon = async (user, species, level, { shinyChance = 0 } = {}) => {
-    if (user.pokemons.length >= MAX_TEAM && user.savedPokemons.length >= MAX_PC) return null;
+    if (storageFull(user)) return null;
     const pokemon = await pokemonController.getNewPokemon(species, { level, save: true, canBeShiny: shinyChance > 0, shinyChance, adjustForm: true });
     if (!pokemon?._id) return null;
     await Pokemon.updateOne({ _id: pokemon._id }, { $set: { owner: user._id, xp: 0 }, $unset: { origin: 1 } });
@@ -295,7 +294,7 @@ export const rollPack = async (pack, user, { random = Math.random, apply = true 
     }
     for (const c of contents.filter((x) => x.kind === 'pokemon')) {
         delete c.pending;
-        const full = user.pokemons.length >= MAX_TEAM && user.savedPokemons.length >= MAX_PC;
+        const full = storageFull(user);
         if (full) {
             // Sin sitio: se cambia por dinero
             c.converted = 800;

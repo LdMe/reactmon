@@ -23,6 +23,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     shop: {},
     // Objetos creados en el panel (ver items.js)
     customItems: {},
+    // Capacidad del PC (ver storage.js): gratis por medallas y cajas compradas
+    pc: { base: 60, perBadge: 15, maxFree: 180, boxSize: 30, maxBoxes: 4, boxPrice: 2000, priceGrowth: 2 },
 });
 
 const settingsSchema = new Schema({
@@ -41,6 +43,7 @@ const merge = (data = {}) => ({
     startingItems: data.startingItems ? { ...data.startingItems } : { ...DEFAULT_SETTINGS.startingItems },
     shop: { ...(data.shop || {}) },
     customItems: { ...(data.customItems || {}) },
+    pc: { ...DEFAULT_SETTINGS.pc, ...(data.pc || {}) },
 });
 
 export const getSettings = () => current;
@@ -106,6 +109,21 @@ export const updateSettings = async (patch, { items, zoneExists }) => {
             };
         }
         next.shop = shop;
+    }
+    if (patch.pc !== undefined) {
+        const limits = {
+            base: ['PC: huecos iniciales', 1, 1000],
+            perBadge: ['PC: huecos por medalla', 0, 500],
+            maxFree: ['PC: máximo gratis', 1, 2000],
+            boxSize: ['PC: huecos por caja', 1, 500],
+            maxBoxes: ['PC: cajas a la venta', 0, 50],
+            boxPrice: ['PC: precio de la primera caja', 0, 9999999],
+        };
+        for (const [key, [name, min, max]] of Object.entries(limits)) {
+            if (patch.pc[key] !== undefined) next.pc[key] = number(patch.pc[key], name, min, max);
+        }
+        if (patch.pc.priceGrowth !== undefined) next.pc.priceGrowth = number(patch.pc.priceGrowth, 'PC: subida de precio por caja', 1, 10, false);
+        if (next.pc.maxFree < next.pc.base) throw new HttpError(400, 'PC: el máximo gratis no puede ser menor que los huecos iniciales');
     }
     // Ya validados por items.js (normalizeCustomItem)
     if (patch.customItems !== undefined) next.customItems = { ...patch.customItems };

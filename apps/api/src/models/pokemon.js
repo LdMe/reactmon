@@ -44,6 +44,8 @@ const pokemonSchema = new Schema({
     weight: Number,
     // Habilidad (nombre de PokeAPI); los antiguos usan la primera no oculta de su especie (ver battle/traits.js)
     ability: { type: String, default: null },
+    // Favorito: no se puede soltar ni intercambiar hasta quitarle la marca
+    favorite: { type: Boolean, default: false },
     // Objeto equipado (clave de items.js) o null
     heldItem: { type: String, default: null },
     species: Object,

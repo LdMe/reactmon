@@ -20,9 +20,8 @@ import { findPackType } from "../packs.js";
 import { getSettings, updateSettings } from "../settings.js";
 import userController from "./userController.js";
 import pokemonController from "./pokemon/pokemonController.js";
+import { MAX_TEAM, pcHasRoom } from "../storage.js";
 
-const MAX_TEAM = 6;
-const MAX_PC = 30;
 
 const isId = (id) => mongoose.isValidObjectId(id);
 
@@ -324,7 +323,7 @@ export const giftPokemon = async (id, { species, level }) => {
     const template = await PokemonTemplate.findOne({ $or: [{ id: String(species) }, { name: String(species) }] }).lean();
     if (!template) throw new HttpError(400, "Esa especie no existe");
     const toTeam = user.pokemons.length < MAX_TEAM;
-    if (!toTeam && user.savedPokemons.length >= MAX_PC) throw new HttpError(409, "El equipo y el PC están llenos");
+    if (!toTeam && !pcHasRoom(user)) throw new HttpError(409, "El equipo y el PC están llenos");
     const pokemon = await pokemonController.getNewPokemon(template.name, { level: lvl, save: true });
     if (!pokemon?._id) throw new HttpError(503, "No se ha podido crear el pokemon");
     await Pokemon.updateOne({ _id: pokemon._id }, { $set: { owner: user._id, xp: 0 }, $unset: { origin: 1 } });

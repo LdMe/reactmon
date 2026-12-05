@@ -6,6 +6,7 @@ import HttpError from "../utils/httpError.js";
 import { startingItems, startingMoney, allItems, addItems } from "../items.js";
 import { getSettings } from "../settings.js";
 import { getMoveData } from "./pokemon/moveController.js";
+import { MAX_TEAM, pcCapacity, pcHasRoom, teamHasRoom, pcInfo } from "../storage.js";
 const STARTER_IDS = [1, 4, 7];
 
 const addOwnedPokemon = async (user, pokemon) => {
@@ -53,8 +54,8 @@ const savePokemonToPc = async (username, pokemonId) => {
         if (!pokemon) {
             throw new Error("No se ha encontrado el pokemon");
         }
-        if (user.savedPokemons.length >= 30) {
-            throw new Error("No puedes guardar más de 30 pokemons");
+        if (!pcHasRoom(user)) {
+            throw new Error(`El PC está lleno (${pcCapacity(user)} pokemon)`);
         }
         if (user.pokemons.length === 1) {
             throw new Error("No puedes guardar el último pokemon");
@@ -82,8 +83,8 @@ const removePokemonFromPc = async (username, pokemonId) => {
     try {
         const user = await User.findOne({ username }).populate("pokemons");
         await user.populate("savedPokemons");
-        if (user.pokemons.length >= 6) {
-            throw new Error("No puedes guardar más de 6 pokemons");
+        if (!teamHasRoom(user)) {
+            throw new Error(`No puedes llevar más de ${MAX_TEAM} pokemon en el equipo`);
         }
         const pokemon = user.savedPokemons.find((pokemon) => { return pokemon._id.toString() === pokemonId });
         if (!pokemon) {
@@ -275,6 +276,9 @@ const removePokemon = async (username, id) => {
             return { error: "No puedes liberar a tu último pokemon" };
         }
         const pokemon = pokemons[index];
+        if (pokemon.favorite) {
+            return { error: "Es uno de tus favoritos: quítale la marca antes de soltarlo" };
+        }
         if (pokemon.heldItem && allItems()[pokemon.heldItem]) addItems(user, pokemon.heldItem, 1);
         await Pokemon.findByIdAndDelete(pokemon._id);
         pokemons.splice(index, 1);
@@ -295,6 +299,43 @@ const removePokemon = async (username, id) => {
     }
 }
 
+/** Marca o desmarca un pokemon (del equipo o del PC) como favorito. */
+const setFavorite = async (username, id, favorite) => {
+    const user = await User.findOne({ username });
+    if (!user) throw new HttpError(404, "Usuario no encontrado");
+    const owned = [...user.pokemons, ...user.savedPokemons].some((p) => String(p) === String(id));
+    if (!owned) throw new HttpError(404, "Pokemon no encontrado");
+    const pokemon = await Pokemon.findByIdAndUpdate(id, { $set: { favorite: Boolean(favorite) } }, { new: true });
+    return { _id: pokemon._id, favorite: pokemon.favorite };
+};
+
+/**
+ * Soltar varios pokemon del PC de una vez. Los favoritos y los que no están en el PC se saltan.
+ * Lo que llevaran equipado vuelve a la mochila. Devuelve cuántos se han soltado y el PC que queda.
+ */
+const releaseMany = async (username, ids) => {
+    if (!Array.isArray(ids) || ids.length === 0) throw new HttpError(400, "No has elegido ningún pokemon");
+    const user = await User.findOne({ username });
+    if (!user) throw new HttpError(404, "Usuario no encontrado");
+    const wanted = new Set(ids.map(String));
+    const inPc = user.savedPokemons.filter((p) => wanted.has(String(p)));
+    const pokemons = await Pokemon.find({ _id: { $in: inPc }, owner: user._id, favorite: { $ne: true } }, { heldItem: 1 }).lean();
+    const items = allItems();
+    for (const pokemon of pokemons) {
+        if (pokemon.heldItem && items[pokemon.heldItem]) addItems(user, pokemon.heldItem, 1);
+    }
+    const released = new Set(pokemons.map((p) => String(p._id)));
+    await Pokemon.deleteMany({ _id: { $in: [...released] } });
+    user.savedPokemons = user.savedPokemons.filter((p) => !released.has(String(p)));
+    await user.save();
+    return {
+        released: released.size,
+        skipped: ids.length - released.size,
+        items: pokemons.filter((p) => p.heldItem).length,
+        pc: pcInfo(user),
+    };
+};
+
 const getUser = async (username) => {
     const user = await User.findOne({ username }).populate("pokemons");
     if (!user) {
@@ -302,6 +343,7 @@ const getUser = async (username) => {
     }
     const userData = { ...user._doc };
     delete userData.password;
+    userData.pc = pcInfo(user);
     return userData;
 }
 const clearFight = async (username) => {
@@ -357,6 +399,7 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.eggs = [];
     user.pokedexRewards = [];
     user.towerRecord = 0;
+    user.pcBoxes = 0;
     user.packs = {};
     user.missions = null;
     if (ironMan !== undefined) user.ironMan = Boolean(ironMan);
@@ -416,6 +459,8 @@ const updateUser = async (user) => {
     return newUser;
 }
 export default {
+    setFavorite,
+    releaseMany,
     learnMove,
     reorderMoves,
     addStarter,
