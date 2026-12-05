@@ -212,10 +212,12 @@ const TeamView = ({ onFinish }) => {
         await getMisPokemons();
         return true;
     };
-    const handleRemoveItem = async (pokemon) => {
+    /** Quitar el objeto equipado (del equipo o del PC): vuelve a la mochila. */
+    const handleRemoveItem = async (pokemon, where = "team") => {
         const res = await run(() => fetchData(`/api/user/pokemons/${pokemon._id}/held`, "delete"));
         if (!res || res.error) return;
-        await getMisPokemons();
+        if (where === "pc") setPc((list) => list.map((p) => (p._id === pokemon._id ? { ...p, heldItem: null } : p)));
+        else await getMisPokemons();
     };
 
     // --- Modos ------------------------------------------------------------------------------
@@ -401,7 +403,7 @@ const TeamView = ({ onFinish }) => {
                     onClose={() => setSheet(null)}
                     pokemonProps={sheet.where === "team"
                         ? { showHp: true, onReorderMoves: (order) => handleReorderMoves(sheetList[sheet.index], order), onRemoveItem: () => handleRemoveItem(sheetList[sheet.index]) }
-                        : { showHp: false, showJustLevel: true }}
+                        : { showHp: false, showJustLevel: true, onRemoveItem: () => handleRemoveItem(sheetList[sheet.index], "pc") }}
                     footer={(pokemon) => (sheet.where === "team"
                         ? <>
                             <FavoriteButton pokemon={pokemon} disabled={busy} onClick={() => toggleFavorite(pokemon, "team")} />

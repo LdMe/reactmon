@@ -63,6 +63,20 @@ describe('listado del PC', () => {
     });
 });
 
+describe('objetos de los pokemon del PC', () => {
+    test('se puede quitar el objeto a uno del PC sin pasarlo al equipo', async () => {
+        const { user, cookie } = await userWithSession();
+        await createPokemon({ owner: user });
+        const stored = await createPokemon({ owner: user, saved: true });
+        await Pokemon.updateOne({ _id: stored._id }, { heldItem: 'leftovers' });
+        const res = await api().delete(`/api/user/pokemons/${stored._id}/held`).set('Cookie', cookie);
+        expect(res.status).toBe(200);
+        expect(res.body.items.leftovers).toBe(1);
+        expect((await Pokemon.findById(stored._id)).heldItem).toBeNull();
+        expect((await User.findById(user._id)).savedPokemons.map(String)).toEqual([String(stored._id)]);
+    });
+});
+
 describe('favoritos y soltar varios', () => {
     test('un favorito no se puede soltar', async () => {
         const { user, cookie } = await userWithSession();
