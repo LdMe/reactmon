@@ -21,6 +21,8 @@ import { getSettings, updateSettings } from "../settings.js";
 import userController from "./userController.js";
 import pokemonController from "./pokemon/pokemonController.js";
 import { MAX_TEAM, pcHasRoom } from "../storage.js";
+import { gymSprite } from "../style.js";
+import { APPEARANCES } from "../../content/appearances.js";
 
 
 const isId = (id) => mongoose.isValidObjectId(id);
@@ -567,6 +569,9 @@ const gymView = (gym, zonesByGym) => ({
     types: (gym.types || []).map((t) => t?.name ?? t).filter(Boolean),
     zone: zonesByGym.get(String(gym._id)) || null,
     leader: gym.leader || "",
+    // Aspecto del líder: el elegido o el de su nombre por defecto (ver style.js)
+    sprite: gym.sprite || "",
+    defaultSprite: gymSprite({ leader: gym.leader }) || "",
     dialogue: { before: gym.dialogue?.before || "", after: gym.dialogue?.after || "" },
     rewards: {
         levelBonus: gym.rewards?.levelBonus ?? null,
@@ -617,7 +622,10 @@ const gymStory = async (body, current) => {
     }
     const pack = typeof r.pack === "string" ? r.pack.trim() : "";
     if (pack && !(await findPackType(pack))) throw new HttpError(400, "Ese sobre no existe");
-    return { leader, dialogue, rewards: { levelBonus, items, pokemon, pack } };
+    const spriteIn = body.sprite ?? current?.sprite ?? "";
+    const sprite = spriteIn ? String(spriteIn) : null;
+    if (sprite && !APPEARANCES[sprite]) throw new HttpError(400, "Ese aspecto no existe");
+    return { leader, sprite, dialogue, rewards: { levelBonus, items, pokemon, pack } };
 };
 
 const gymData = async (body, current = null) => {

@@ -23,11 +23,13 @@ const EMPTY_PACK = {
     name: "", description: "", tier: "common", color: "#2a75bb", icon: "poke-ball", order: 50,
     money: { min: 100, max: 200 }, draws: { min: 1, max: 2 }, prizes: [],
     pokemon: { chance: 0, source: "zone", zone: "", types: [], species: [], levelOffset: 3, shinyMultiplier: 2 },
+    appearance: { chance: 0 },
 };
 const toForm = (p) => (p ? {
     name: p.name, description: p.description || "", tier: p.tier, color: p.color, icon: p.icon, order: p.order ?? 0,
     money: { ...p.money }, draws: { ...p.draws }, prizes: (p.prizes || []).map((x) => ({ ...x })),
     pokemon: { ...EMPTY_PACK.pokemon, ...p.pokemon, types: [...(p.pokemon?.types || [])], species: [...(p.pokemon?.species || [])] },
+    appearance: { chance: p.appearance?.chance ?? 0 },
 } : structuredClone(EMPTY_PACK));
 const pct = (x) => (x >= 0.1 ? `${Math.round(x * 100)} %` : `${(x * 100).toFixed(1)} %`);
 
@@ -177,6 +179,15 @@ const PackForm = ({ pack, icons, onSaved, onDeleted, onDraft }) => {
                     <Plus size={16} aria-hidden="true" /> Añadir premio
                 </button>
                 <p className="muted small">«Sale» es la probabilidad de cada objeto en cada premio sorteado (según su peso).</p>
+            </fieldset>
+
+            <fieldset>
+                <legend>Aspecto de entrenador</legend>
+                <div className="form-grid">
+                    <Field label="Probabilidad (%)" hint="De que traiga un aspecto del Armario: comunes en los sobres comunes, comunes y raros en los raros, raros y épicos en los épicos. Si ya lo tiene, la mitad de su precio en monedas.">
+                        <NumberInput value={form.appearance.chance} min={0} max={100} step={0.5} onChange={(v) => setForm((f) => ({ ...f, appearance: { chance: v } }))} />
+                    </Field>
+                </div>
             </fieldset>
 
             <fieldset>

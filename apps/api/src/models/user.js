@@ -103,6 +103,11 @@ const userSchema = new Schema({
     eggs: { type: [Schema.Types.Mixed], default: [] },
     /** Premios de la Pokédex cobrados (número de especies) */
     pokedexRewards: { type: [Number], default: [] },
+    /** Estética (ver style.js): aspecto y título puestos, aspectos comprados y títulos comprados */
+    appearance: { type: String, default: null },
+    title: { type: String, default: null },
+    wardrobe: { type: [String], default: [] },
+    titles: { type: [String], default: [] },
     /** Cajas del PC compradas (ver storage.js) */
     pcBoxes: { type: Number, default: 0 },
     /** Mejor racha en la Torre de combate */

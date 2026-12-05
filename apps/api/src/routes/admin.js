@@ -8,6 +8,7 @@ import { PackType, listPackTypes, normalizePack, packKey, packSources, normalize
 import User from "../models/user.js";
 import { getSettings, updateSettings } from "../settings.js";
 import { marketHistory } from "../market.js";
+import { APPEARANCES } from "../../content/appearances.js";
 import Zone from "../models/templates/zone.js";
 
 /** /api/admin (solo administradores: ver router.js). Los errores los recoge el manejador de app.js. */
@@ -161,6 +162,8 @@ router.post("/users/:id/packs", async (req, res) => {
 
 // Ajustes del juego
 router.get("/settings", (req, res) => res.json(getSettings()));
+/** Catálogo de aspectos de entrenador (para elegir el del líder de un gimnasio y los precios del estilo) */
+router.get("/appearances", (req, res) => res.json(Object.entries(APPEARANCES).map(([key, a]) => ({ key, name: a.name, rarity: a.rarity }))));
 /** Mercado: últimas ofertas de jugadores (para detectar abusos) */
 router.get("/market", async (req, res) => res.json(await marketHistory()));
 router.put("/settings", async (req, res) => {

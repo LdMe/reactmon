@@ -13,6 +13,7 @@ import GameRouter from './game.js';
 import { tradesRouter, daycareRouter } from './social.js';
 import PacksRouter from './packs.js';
 import MarketRouter from './market.js';
+import StyleRouter from './style.js';
 
 import {isAuth,isAdmin} from '../middleware/authMiddleware.js';
 
@@ -35,6 +36,7 @@ router.use('/trades', isAuth, tradesRouter);
 router.use('/daycare', isAuth, daycareRouter);
 router.use('/packs', isAuth, PacksRouter);
 router.use('/market', isAuth, MarketRouter);
+router.use('/style', isAuth, StyleRouter);
 
 export default router;
 

@@ -10,6 +10,7 @@ import { withListInfo } from "../valuation.js";
 import { daycareSlots } from "../daycare.js";
 import { ensureGenders } from "../breeding.js";
 import { Listing } from "../market.js";
+import { APPEARANCES } from "../../content/appearances.js";
 import { MAX_TEAM, pcCapacity, pcHasRoom, teamHasRoom, pcInfo } from "../storage.js";
 const STARTER_IDS = [1, 4, 7];
 
@@ -419,6 +420,11 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.pokedexRewards = [];
     user.towerRecord = 0;
     user.pcBoxes = 0;
+    // Lo comprado con el dinero de la partida se pierde; un aspecto inicial puesto se conserva
+    user.wardrobe = [];
+    user.titles = [];
+    if (APPEARANCES[user.appearance]?.rarity !== 'starter') user.appearance = null;
+    user.title = null;
     user.packs = {};
     user.missions = null;
     if (ironMan !== undefined) user.ironMan = Boolean(ironMan);

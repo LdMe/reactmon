@@ -1,9 +1,10 @@
 import { Coins, Sparkles } from "lucide-react";
 import ItemIcon from "../../views/game/ItemIcon";
 import Sprite from "../pokemon/Sprite";
+import TrainerSprite from "../trainer/TrainerSprite";
 import { cap } from "../../utils/battleEvents";
 
-/** Cara de una carta del sobre: dinero, un objeto o un pokemon. */
+/** Cara de una carta del sobre: dinero, un objeto, un aspecto de entrenador o un pokemon. */
 export const PackCardFace = ({ prize }) => {
     if (prize.kind === "money") {
         return (
@@ -11,6 +12,15 @@ export const PackCardFace = ({ prize }) => {
                 <Coins size={40} className="pack-card__coins" aria-hidden="true" />
                 <strong>{prize.amount}</strong>
                 <small>monedas</small>
+            </>
+        );
+    }
+    if (prize.kind === "appearance") {
+        return (
+            <>
+                <TrainerSprite sprite={prize.key} size={64} className="pack-card__sprite" />
+                <strong>{prize.name}</strong>
+                <small>{prize.converted ? `Ya lo tenías: ${prize.converted} monedas` : "Aspecto nuevo · Armario"}</small>
             </>
         );
     }

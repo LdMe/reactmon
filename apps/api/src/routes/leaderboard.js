@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import User from '../models/user.js';
 import Battle from '../models/battle.js';
+import { publicStyle } from '../style.js';
 
 const router = Router();
 
@@ -11,7 +12,7 @@ const router = Router();
  */
 router.get('/', async (req, res) => {
     const [users, pvp] = await Promise.all([
-        User.find({}, { username: 1, badges: 1, capturedPokemons: 1, maxLevel: 1, ironMan: 1, championships: 1, towerRecord: 1 }).lean(),
+        User.find({}, { username: 1, badges: 1, capturedPokemons: 1, maxLevel: 1, ironMan: 1, championships: 1, towerRecord: 1, appearance: 1, title: 1 }).lean(),
         Battle.aggregate([
             { $match: { kind: 'pvp', status: 'won', winner: { $ne: null } } },
             { $group: { _id: '$winner', wins: { $sum: 1 } } },
@@ -20,6 +21,7 @@ router.get('/', async (req, res) => {
     const wins = new Map(pvp.map((p) => [p._id, p.wins]));
     const rows = users.map((u) => ({
         username: u.username,
+        ...publicStyle(u),
         badges: u.badges?.length || 0,
         captured: u.capturedPokemons?.length || 0,
         pvpWins: wins.get(u.username) || 0,

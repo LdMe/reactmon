@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useState } from "react";
-import { Tag,
+import { Shirt, Tag,
     Trees, Swords, Shield, HeartPulse, Users, Backpack, Store, BookOpen, Map as MapIcon,
     Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Home, Moon, PackageOpen,
     Gamepad2, PawPrint, Target, ChevronRight,
@@ -12,6 +12,7 @@ import RestartGame from "./game/RestartGame";
 import EventsBanner from "./game/EventsBanner";
 import ShopBanner from "./game/ShopBanner";
 import MarketSalesBanner from "./game/MarketSalesBanner";
+import TrainerSprite from "../components/trainer/TrainerSprite";
 import { getUnseenSales, markSalesSeen } from "../utils/api/market";
 import { getShop } from "../utils/api/game";
 import { availableOffers, unseenOffers } from "../utils/shopSeen";
@@ -41,6 +42,7 @@ const POKEMON_ACTIONS = [
     { state: "daycare", label: "Guardería", icon: Home },
     { state: "trades", label: "Intercambios", icon: ArrowLeftRight },
     { state: "market", label: "Mercado", icon: Tag },
+    { state: "wardrobe", label: "Armario", icon: Shirt },
 ];
 
 /** Pestaña "Retos": competir y ver cómo vas. */
@@ -272,6 +274,16 @@ const Map = ({ onFinish }) => {
                         </button>
                     ))}
                 </nav>
+                {user && !user.appearance &&
+                    <button type="button" className="shop-banner" onClick={() => onFinish("wardrobe")}>
+                        <TrainerSprite sprite={null} size={44} />
+                        <span className="shop-banner__text">
+                            <small>Armario</small>
+                            <strong>Elige el aspecto de tu entrenador</strong>
+                            <small className="muted">Se verá en la clasificación, en el estadio y en tus combates</small>
+                        </span>
+                        <ChevronRight size={20} aria-hidden="true" />
+                    </button>}
                 <MarketSalesBanner sales={sales} onOpen={() => seeSales(true)} onDismiss={() => seeSales(false)} />
                 <ShopBanner offers={offers} fresh={freshOffers} onOpen={() => onFinish("shop")} />
                 <button className="zone-tile" onClick={() => onFinish("zone")}>

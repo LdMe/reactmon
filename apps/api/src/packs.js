@@ -5,7 +5,9 @@
  *   - dinero entre `money.min` y `money.max`;
  *   - de `draws.min` a `draws.max` premios sorteados de `prizes` [{ item, min, max, weight }];
  *   - con `pokemon.chance` %, además un pokemon: de la zona del jugador, de una zona, de unos tipos,
- *     de una lista o cualquiera (nunca legendarios ni míticos), con más probabilidad de shiny.
+ *     de una lista o cualquiera (nunca legendarios ni míticos), con más probabilidad de shiny;
+ *   - con `appearance.chance` %, un aspecto de entrenador de la tienda de estilo (de la rareza del sobre;
+ *     si ya lo tiene, se cambia por la mitad de su precio).
  * Los sobres que tiene cada jugador están en user.packs ({ clave: cantidad }). Al abrir uno, el servidor
  * sortea y entrega el contenido; la pantalla solo lo enseña (rasgar el sobre y destapar las cartas).
  * De dónde salen (misiones, gimnasios, Torre...) se configura en Ajustes > packSources.
@@ -22,8 +24,12 @@ import { MAX_POKEMON } from './config/pokemon.js';
 import { spawnTable, pickSpawn } from './spawns.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
 import { MAX_TEAM, storageFull } from './storage.js';
+import { APPEARANCES } from '../content/appearances.js';
+import { appearancePrice } from './style.js';
 
 export const PACK_TIERS = ['common', 'rare', 'epic'];
+/** Rarezas de los aspectos que pueden salir en cada tipo de sobre. */
+const PACK_APPEARANCE_RARITIES = { common: ['common'], rare: ['common', 'rare'], epic: ['rare', 'epic'] };
 export const POKEMON_SOURCES = ['zone', 'fixed-zone', 'types', 'list', 'any'];
 const TYPES = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'];
 
@@ -46,6 +52,7 @@ const packSchema = new Schema({
         levelOffset: { type: Number, default: 3 },
         shinyMultiplier: { type: Number, default: 2 },
     },
+    appearance: { chance: { type: Number, default: 0 } },
     order: { type: Number, default: 0 },
 }, { timestamps: true });
 
@@ -85,6 +92,7 @@ export const DEFAULT_PACKS = [
             prize('fire-stone', 1, 1, 1), prize('water-stone', 1, 1, 1), prize('thunder-stone', 1, 1, 1), prize('leaf-stone', 1, 1, 1), prize('moon-stone', 1, 1, 1),
             prize('heart-scale', 1, 1, 2), prize('oran-berry', 2, 3, 4), prize('sitrus-berry', 1, 1, 2), prize('tm-dig', 1, 1, 1), prize('tm-brick-break', 1, 1, 1), prize('tm-aerial-ace', 1, 1, 1), prize('tm-water-pulse', 1, 1, 1), prize('tm-bullet-seed', 1, 1, 1)],
         pokemon: { chance: 10, source: 'zone', levelOffset: 2, shinyMultiplier: 3 },
+        appearance: { chance: 5 },
     },
     {
         key: 'oro', name: 'Sobre dorado', tier: 'epic', color: '#d4a106', icon: 'ultra-ball', order: 3,
@@ -96,6 +104,7 @@ export const DEFAULT_PACKS = [
             prize('heart-scale', 1, 2, 3), prize('sitrus-berry', 1, 2, 4), prize('leftovers', 1, 1, 1), prize('choice-scarf', 1, 1, 1), prize('life-orb', 1, 1, 1), prize('tm-thunderbolt', 1, 1, 1), prize('tm-ice-beam', 1, 1, 1), prize('tm-flamethrower', 1, 1, 1), prize('tm-psychic', 1, 1, 1),
             prize('tm-earthquake', 1, 1, 1), prize('tm-shadow-ball', 1, 1, 1), prize('tm-sludge-bomb', 1, 1, 1)],
         pokemon: { chance: 25, source: 'any', levelOffset: 1, shinyMultiplier: 4 },
+        appearance: { chance: 15 },
     },
     {
         key: 'planta', name: 'Sobre Planta', tier: 'rare', color: '#16a34a', icon: 'leaf-stone', order: 10,
@@ -283,6 +292,13 @@ export const rollPack = async (pack, user, { random = Math.random, apply = true 
         if (name) contents.push({ kind: 'pokemon', name, rarity: 'epic', pending: true });
     }
 
+    // Aspecto de entrenador (a veces): de las rarezas que tocan por el sobre
+    if (pack.appearance?.chance > 0 && random() * 100 < pack.appearance.chance) {
+        const pool = Object.entries(APPEARANCES).filter(([, a]) => PACK_APPEARANCE_RARITIES[pack.tier || 'common'].includes(a.rarity));
+        const [key, a] = pool.length ? pool[Math.floor(random() * pool.length)] : [];
+        if (key) contents.push({ kind: 'appearance', key, name: a.name, rarity: a.rarity === 'common' ? 'rare' : 'epic' });
+    }
+
     if (!apply) return contents;
 
     user.money = (user.money || 0) + money;
@@ -291,6 +307,15 @@ export const rollPack = async (pack, user, { random = Math.random, apply = true 
         const room = Math.max(0, MAX_ITEM_STACK - countOf(user, c.key));
         if (room > 0) addItems(user, c.key, Math.min(room, c.qty));
         if (room < c.qty) c.lost = c.qty - room;
+    }
+    for (const c of contents.filter((x) => x.kind === 'appearance')) {
+        if ((user.wardrobe || []).includes(c.key)) {
+            // Ya lo tiene: la mitad de lo que cuesta en la tienda
+            c.converted = Math.round((appearancePrice(c.key) ?? getSettings().style.prices[APPEARANCES[c.key].rarity] ?? 0) / 2);
+            user.money += c.converted;
+        } else {
+            user.wardrobe = [...(user.wardrobe || []), c.key];
+        }
     }
     for (const c of contents.filter((x) => x.kind === 'pokemon')) {
         delete c.pending;
@@ -417,6 +442,7 @@ export const normalizePack = async (body = {}) => {
         color, icon,
         money: range(body.money, 'Dinero', 0, 1000000),
         draws, prizes, pokemon,
+        appearance: { chance: num(body.appearance?.chance ?? 0, 'Probabilidad de aspecto', 0, 100) },
         order: int(body.order ?? 0, 'Orden', 0, 999),
     };
 };

@@ -1,10 +1,11 @@
 import { Coins, MapPin, Award, Moon } from "lucide-react";
 import { useNight } from "../../utils/zoneArt";
 import { formatCompact } from "../../utils/utils";
+import TrainerSprite from "../trainer/TrainerSprite";
 import "./AppHeader.scss";
 
-/** Barra superior: logo (vuelve al mapa) y, con sesión, zona, dinero y medallas. */
-const AppHeader = ({ user, isLogged, onHome }) => {
+/** Barra superior: logo (vuelve al mapa) y, con sesión, zona, dinero, medallas y tu aspecto (abre el Armario). */
+const AppHeader = ({ user, isLogged, onHome, onWardrobe }) => {
     const night = useNight();
     return (
     <header className="app-header">
@@ -30,6 +31,10 @@ const AppHeader = ({ user, isLogged, onHome }) => {
                     <span className="app-header__chip" title="Medallas">
                         <Award size={16} aria-hidden="true" /> {user.badges?.length ?? 0}
                     </span>
+                    <button type="button" className="btn-ghost app-header__avatar" onClick={onWardrobe}
+                        title={user.appearance ? "Tu aspecto (Armario)" : "Elige tu aspecto"} aria-label="Armario">
+                        <TrainerSprite sprite={user.appearance} size={36} />
+                    </button>
                 </div>
             }
         </div>

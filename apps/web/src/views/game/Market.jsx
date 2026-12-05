@@ -10,6 +10,7 @@ import Modal from "../../components/modal/Modal";
 import { cap } from "../../utils/battleEvents";
 import { timeLeft } from "../../utils/timeLeft";
 import "./Game.css";
+import TrainerSprite from "../../components/trainer/TrainerSprite";
 
 const TABS = [
     { key: "buy", label: "Comprar" },
@@ -145,7 +146,7 @@ const Market = ({ onFinish }) => {
                                     state={offer.pokemon.level > data.maxLevel ? "dim" : ""}
                                     badge={<span className="market-price"><Coins size={14} aria-hidden="true" /> {offer.price}</span>} />
                                 <small className="muted market-meta">
-                                    {offer.system ? <><Store size={12} aria-hidden="true" /> Mercado</> : <><Tag size={12} aria-hidden="true" /> {offer.seller}</>}
+                                    {offer.system ? <><Store size={12} aria-hidden="true" /> Mercado</> : <><TrainerSprite sprite={offer.sellerAppearance} size={20} /> {offer.seller}</>}
                                     {" · "}<Clock size={12} aria-hidden="true" /> {timeLeft(offer.expiresAt)}
                                 </small>
                             </li>

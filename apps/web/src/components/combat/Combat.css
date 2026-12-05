@@ -589,3 +589,21 @@
     color: rgba(255, 255, 255, 0.6);
   }
 }
+
+/* Bocadillo con el sprite del que habla a la izquierda (ver speechSprite en CombatComponent) */
+.battle-speech.with-sprite {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr auto;
+  column-gap: var(--space-3);
+  padding-left: var(--space-2);
+
+  > .battle-speech__sprite {
+    grid-row: 1 / -1;
+    align-self: center;
+  }
+}
+
+.pokeballs-section__trainer {
+  margin-right: 2px;
+}

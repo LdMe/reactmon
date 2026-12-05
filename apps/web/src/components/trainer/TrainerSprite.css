@@ -1,0 +1,14 @@
+.trainer-sprite {
+  flex-shrink: 0;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.trainer-sprite--empty {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-weight: 800;
+}

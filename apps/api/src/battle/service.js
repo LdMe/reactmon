@@ -27,6 +27,7 @@ import {
 } from '../items.js';
 import { MAX_TEAM, storageFull } from '../storage.js';
 import { markSeenAt } from '../pokedex.js';
+import { gymSprite, trainerSprite } from '../style.js';
 
 const itemNames = () => Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name]));
 
@@ -293,6 +294,19 @@ const tagEnemies = async (pokemons, origin) => {
 // Estado que ve el cliente
 // ---------------------------------------------------------------------------
 
+/**
+ * Sprite del entrenador rival: el líder (último entrenador del gimnasio, o la Liga: cada miembro por su
+ * nombre), o el del nombre del entrenador (ver trainerSprite en style.js).
+ */
+const battleTrainerSprite = (battle, gym) => {
+    if (gym) {
+        const isLeader = gym.league || battle.trainerIndex === gym.trainers - 1;
+        if (isLeader && (battle.kind === 'gym' || battle.trainerName === gym.leader)) return gym.sprite || trainerSprite(gym.leader);
+        return trainerSprite(battle.trainerName);
+    }
+    return trainerSprite(battle.trainerName, { seed: battle._id });
+};
+
 const serialize = async (battle, user) => {
     const [team, enemies] = await Promise.all([loadPokemons(user.pokemons), loadPokemons(battle.enemyTeam)]);
     const active = team[0];
@@ -301,7 +315,7 @@ const serialize = async (battle, user) => {
     if (battle.kind === 'gym' || battle.kind === 'league') {
         const gymDoc = await Gym.findById(battle.gym);
         gym = { _id: battle.gym, name: gymDoc?.name, trainers: gymDoc?.trainers?.length || 0, rematch: battle.levelBoost > 0, league: battle.kind === 'league',
-            leader: gymDoc?.leader || '', intro: battle.turn === 0 && battle.trainerIndex === 0 ? gymDoc?.dialogue?.before || '' : '' };
+            leader: gymDoc?.leader || '', sprite: gymSprite(gymDoc), intro: battle.turn === 0 && battle.trainerIndex === 0 ? gymDoc?.dialogue?.before || '' : '' };
     }
     const encounter = battle.kind === 'rival' && user.rival?.key ? encounterById(battle.rivalEncounter) : null;
     const rival = encounter ? { name: battle.trainerName, intro: battle.turn === 0 ? rivalLines(user, encounter).intro : '' } : null;
@@ -318,7 +332,9 @@ const serialize = async (battle, user) => {
         legendary,
         status: battle.status,
         turn: battle.turn,
-        trainer: battle.kind === 'wild' ? null : { name: battle.trainerName, index: battle.trainerIndex },
+        trainer: battle.kind === 'wild' ? null : { name: battle.trainerName, index: battle.trainerIndex, sprite: battleTrainerSprite(battle, gym) },
+        // Aspecto del jugador (para verlo frente al rival)
+        playerSprite: user.appearance || null,
         tower: battle.kind === 'tower' ? { streak: battle.towerStreak, record: user.towerRecord || 0 } : null,
         gym,
         enemy,

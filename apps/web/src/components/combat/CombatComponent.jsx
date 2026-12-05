@@ -3,6 +3,7 @@ import Pokemon from '../pokemon/PokemonComponent';
 import CaptureFx from './CaptureFx';
 import BattleFx from './BattleFx';
 import StatGains from '../pokemon/StatGains';
+import TrainerSprite from '../trainer/TrainerSprite';
 import { WEATHER_LABELS } from '../../utils/battleEvents';
 import './Combat.css';
 
@@ -18,7 +19,7 @@ import './Combat.css';
  * locked: el pokemon está cargando o recargando: el botón de luchar sigue sin elegir movimiento.
  * markMaxLevel: marcar en rojo los niveles en el máximo del jugador (no tiene sentido en PvP, que es a nivel 50).
  */
-const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, fx = null, weather = null, effects = null, locked = false, levelUp = null, panel = null, speech = null, onSkip = null, children }) => {
+const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, fx = null, weather = null, effects = null, locked = false, levelUp = null, panel = null, speech = null, speechSprite = null, onSkip = null, children }) => {
     const handleAttack = () => {
         if (!isPlayerTurn) {
             return;
@@ -53,7 +54,8 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
                 {levelUp && <StatGains key={levelUp.key} className="in-battle" pokemon={levelUp.pokemon} level={levelUp.level} stats={levelUp.stats} />}
                 {weather && <span className="chip weather-chip">{WEATHER_LABELS[weather]}</span>}
                 {speech &&
-                    <button type="button" key={speech.text} className={"battle-speech" + (speech.story ? " story" : "")} onClick={onSkip} aria-live="polite">
+                    <button type="button" key={speech.text} className={"battle-speech" + (speech.story ? " story" : "") + (speechSprite ? " with-sprite" : "")} onClick={onSkip} aria-live="polite">
+                        {speechSprite && <TrainerSprite sprite={speechSprite} size={64} className="battle-speech__sprite" />}
                         <strong>{speech.speaker}</strong>
                         <span>{speech.text}</span>
                         <small>Toca para continuar</small>

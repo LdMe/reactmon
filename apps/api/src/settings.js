@@ -27,6 +27,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     pc: { base: 60, perBadge: 15, maxFree: 180, boxSize: 30, maxBoxes: 4, boxPrice: 2000, priceGrowth: 2 },
     // Venta (ver valuation.js): parte del valor que se cobra al vender un pokemon o un objeto
     economy: { pokemonSellRate: 0.5, itemSellRate: 0.5, qualityWeight: 4 },
+    // Estética (ver style.js): precio de los aspectos por rareza, descuento del destacado y cambios por aspecto
+    style: { prices: { common: 5000, rare: 25000, epic: 100000 }, featuredDiscount: 0.2, items: {} },
     // Mercado (ver market.js)
     market: {
         valueScale: 5, systemOffers: 4, systemPeriodHours: 6, systemDurationHours: 24, systemMarkup: 1.5, systemMinLevel: 5, systemMaxLevel: 40,
@@ -53,6 +55,11 @@ const merge = (data = {}) => ({
     pc: { ...DEFAULT_SETTINGS.pc, ...(data.pc || {}) },
     economy: { ...DEFAULT_SETTINGS.economy, ...(data.economy || {}) },
     market: { ...DEFAULT_SETTINGS.market, ...(data.market || {}) },
+    style: {
+        ...DEFAULT_SETTINGS.style, ...(data.style || {}),
+        prices: { ...DEFAULT_SETTINGS.style.prices, ...(data.style?.prices || {}) },
+        items: { ...(data.style?.items || {}) },
+    },
 });
 
 export const getSettings = () => current;
@@ -160,6 +167,22 @@ export const updateSettings = async (patch, { items, zoneExists }) => {
         }
         if (next.market.systemMinLevel > next.market.systemMaxLevel) throw new HttpError(400, 'Mercado: el nivel mínimo no puede ser mayor que el máximo');
         if (next.market.minPriceRate > next.market.maxPriceRate) throw new HttpError(400, 'Mercado: el precio mínimo no puede ser mayor que el máximo');
+    }
+    if (patch.style !== undefined) {
+        for (const rarity of ['common', 'rare', 'epic']) {
+            if (patch.style.prices?.[rarity] !== undefined) next.style.prices[rarity] = number(patch.style.prices[rarity], `Estilo: precio ${rarity}`, 0, 9999999);
+        }
+        if (patch.style.featuredDiscount !== undefined) next.style.featuredDiscount = number(patch.style.featuredDiscount, 'Estilo: descuento del destacado', 0, 0.9, false);
+        if (patch.style.items !== undefined) {
+            const items = {};
+            for (const [key, entry] of Object.entries(patch.style.items || {})) {
+                items[key] = {
+                    ...(entry.price !== undefined && entry.price !== null && entry.price !== '' ? { price: number(entry.price, `Estilo: precio de ${key}`, 0, 9999999) } : {}),
+                    forSale: entry.forSale !== false,
+                };
+            }
+            next.style.items = items;
+        }
     }
     // Ya validados por items.js (normalizeCustomItem)
     if (patch.customItems !== undefined) next.customItems = { ...patch.customItems };

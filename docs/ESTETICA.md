@@ -1,0 +1,122 @@
+# Estética: aspectos de entrenador
+
+Propuesta del 2026-12-06, aprobada el mismo día y hecha (fases 1 a 5, salvo los aspectos de eventos). Nadie va a dibujar piezas propias: no habrá marcos ni fondos, solo aspectos y títulos.
+
+Idea (a partir de lo que propuso un alumno): que cada jugador elija el aspecto de su entrenador, que los entrenadores, el rival, los líderes y el Equipo Ocaso también tengan cara, y que la estética sea una forma más de gastar dinero sin tocar el equilibrio del juego.
+
+## De dónde salen los sprites
+
+- **PokeAPI no tiene sprites de entrenadores** (solo pokemon y objetos).
+- **Pokémon Showdown** tiene unos 1.500 en `https://play.pokemonshowdown.com/sprites/trainers/<nombre>.png` (564 sin contar variantes). Todos son de **80×80 y estilo Negro/Blanco**, también los de generaciones nuevas, así que pegan con los sprites animados de Negro/Blanco que ya usan los pokemon del juego.
+- Los derechos son de Nintendo/Game Freak, igual que los de los pokemon que ya se usan. El juego no se monetiza ni se publicita.
+- **No se cargan desde Showdown:** se descargan los elegidos y se sirven desde el propio juego (`apps/web/public/trainers/<clave>.png`), para no gastarles ancho de banda ni depender de sus rutas. Habrá una página de créditos (Showdown y Nintendo/Game Freak).
+- Son personajes completos, no piezas: no hay complementos encajables (gorras, mochilas...). Lo "modular" se cubre con títulos, marcos y fondos de la tarjeta de entrenador (ver más abajo).
+
+## Cómo funciona
+
+**Aspectos.** Cada jugador tiene un aspecto puesto (`user.appearance`) y un armario con los que tiene (`user.wardrobe`). Cambiarse es gratis.
+
+**Catálogo** (en el código, ampliable desde el panel): `{ clave, nombre, rareza, de dónde sale }`.
+
+| Rareza | Precio orientativo | Ejemplos |
+|---|---|---|
+| Inicial | gratis | Protagonistas de cada generación |
+| Común | 5.000 | Joven, Chica, Cazabichos, Pescador... |
+| Rara | 25.000 | Entrenador Guay, Karateka, Científica... |
+| Épica | 100.000 | Veterano, Ninja, Chica Kimono... |
+| Premio | no se vende | Líderes al ganar su medalla, Campeona, Torre, Pokédex |
+
+**De dónde salen:**
+- **Tienda de estilo:** fija por rareza, más un aspecto destacado que rota (como los productos estrella).
+- **Premios que no se compran:** el aspecto de cada líder al conseguir su medalla, el de la Campeona al ganar la Liga, uno por llegar lejos en la Torre y otro por completar la Pokédex. Son los que más se lucen.
+- **Sobres y eventos:** aspectos que salen en sobres (los repetidos se cambian por dinero) y de temporada mientras dura un evento.
+- **No se venden en el mercado entre jugadores** (volvería el problema de pasarse dinero entre cuentas y los premios perderían valor).
+
+**Además:** **títulos** ("Aventurero", "Coleccionista", "Campeón de la Liga"...), que no necesitan dibujo; unos se compran y otros son logros.
+
+**Dónde se ve:** cabecera y perfil, clasificación, Estadio (tu aspecto frente al del rival antes del PvP), intercambios, vendedor en el mercado. Y en los combates: el sprite del entrenador, del rival, del líder (junto a su frase) y del Equipo Ocaso.
+
+## Cómo está hecho
+
+- **Catálogo:** `apps/api/content/appearances.js` (aspectos con nombre en castellano y rareza, títulos, y el sprite de cada título de entrenador, líder, rival y miembro del Equipo Ocaso).
+- **Imágenes:** `apps/web/public/trainers/<clave>.png`, descargadas con `npm run fetch-trainers` (en `apps/api`; solo baja las que falten). Un test comprueba que no falte ninguna.
+- **Lógica:** `apps/api/src/style.js`. Los premios y los títulos de logros **no se guardan**: se calculan del progreso (medallas, Liga, Torre, Pokédex, Equipo Ocaso), así que quien ya los había conseguido los tiene. El premio de cada medalla es el aspecto de su líder (`gym.sprite`, que se elige en el panel; sin elegir, el de su nombre).
+- **Rutas:** `GET /api/style` (armario), `POST /api/style/buy`, `PUT /api/style` (ponerse aspecto o título), `GET /api/style/players?u=...` (aspecto de otros jugadores).
+- **Pantallas:** Armario (pestaña Pokémon del mapa, o tocando tu aspecto en la cabecera), aviso en el mapa si aún no has elegido aspecto. Se ve en la cabecera, la clasificación (con el título), el estadio y el PvP, los intercambios y el vendedor del mercado. En los combates, el sprite del rival junto a su nombre y en el bocadillo cuando habla.
+- **Sobres:** `appearance.chance` % de traer un aspecto de la rareza del sobre (comunes en los comunes, comunes y raros en los raros, raros y épicos en los épicos); si ya lo tiene, la mitad de su precio. Por defecto: 5 % el de plata y 15 % el dorado (en los sobres ya creados hay que ponerlo en el panel o con `npm run seed -- --update-packs`).
+- **Panel:** pestaña Estilo (precio por rareza, descuento del destacado, precio propio o quitar de la venta cada aspecto), aspecto del líder al editar un gimnasio y probabilidad de aspecto en cada sobre.
+- **Reiniciar la partida** quita lo comprado (se pagó con el dinero de esa partida) y conserva un aspecto inicial puesto.
+
+**Pendiente:** aspectos de temporada en los eventos, y los sprites en los avisos del mapa (rival, Equipo Ocaso).
+
+## Fases
+
+1. **Selección:** revisar la propuesta de abajo, descargar los elegidos al proyecto y crear el catálogo.
+2. **Tu aspecto:** elegirlo entre los iniciales y verlo en la cabecera, el perfil, la clasificación, el PvP, los intercambios y el mercado.
+3. **Armario y tienda de estilo**, títulos, y panel para gestionar el catálogo (rarezas, precios, qué está a la venta).
+4. **Premios, sobres y eventos.**
+5. **Entrenadores, rival, líderes y Ocaso con su sprite** en los combates; en el panel, al editar un gimnasio o un entrenador, se elige su sprite.
+
+## Propuesta de selección (para revisar)
+
+Las imágenes salen de Showdown solo para verlas aquí; en el juego irán descargadas.
+
+### Iniciales (gratis): protagonistas
+
+| | | | | | |
+|---|---|---|---|---|---|
+| ![](https://play.pokemonshowdown.com/sprites/trainers/red.png) red | ![](https://play.pokemonshowdown.com/sprites/trainers/green.png) green | ![](https://play.pokemonshowdown.com/sprites/trainers/ethan.png) ethan | ![](https://play.pokemonshowdown.com/sprites/trainers/lyra.png) lyra | ![](https://play.pokemonshowdown.com/sprites/trainers/brendan.png) brendan | ![](https://play.pokemonshowdown.com/sprites/trainers/may.png) may |
+| ![](https://play.pokemonshowdown.com/sprites/trainers/lucas.png) lucas | ![](https://play.pokemonshowdown.com/sprites/trainers/dawn.png) dawn | ![](https://play.pokemonshowdown.com/sprites/trainers/hilbert.png) hilbert | ![](https://play.pokemonshowdown.com/sprites/trainers/hilda.png) hilda | ![](https://play.pokemonshowdown.com/sprites/trainers/nate.png) nate | ![](https://play.pokemonshowdown.com/sprites/trainers/rosa.png) rosa |
+
+### Comunes (tienda)
+
+| | | | | | |
+|---|---|---|---|---|---|
+| ![](https://play.pokemonshowdown.com/sprites/trainers/youngster.png) youngster | ![](https://play.pokemonshowdown.com/sprites/trainers/lass.png) lass | ![](https://play.pokemonshowdown.com/sprites/trainers/bugcatcher.png) bugcatcher | ![](https://play.pokemonshowdown.com/sprites/trainers/picnicker.png) picnicker | ![](https://play.pokemonshowdown.com/sprites/trainers/camper.png) camper | ![](https://play.pokemonshowdown.com/sprites/trainers/fisherman.png) fisherman |
+| ![](https://play.pokemonshowdown.com/sprites/trainers/swimmer.png) swimmer | ![](https://play.pokemonshowdown.com/sprites/trainers/swimmerf.png) swimmerf | ![](https://play.pokemonshowdown.com/sprites/trainers/hiker.png) hiker | ![](https://play.pokemonshowdown.com/sprites/trainers/backpackerf.png) backpackerf | ![](https://play.pokemonshowdown.com/sprites/trainers/schoolkid.png) schoolkid | ![](https://play.pokemonshowdown.com/sprites/trainers/schoolkidf.png) schoolkidf |
+| ![](https://play.pokemonshowdown.com/sprites/trainers/pokefan.png) pokefan | ![](https://play.pokemonshowdown.com/sprites/trainers/pokefanf.png) pokefanf | ![](https://play.pokemonshowdown.com/sprites/trainers/cyclist.png) cyclist | ![](https://play.pokemonshowdown.com/sprites/trainers/cyclistf.png) cyclistf | ![](https://play.pokemonshowdown.com/sprites/trainers/sailor.png) sailor | ![](https://play.pokemonshowdown.com/sprites/trainers/cowgirl.png) cowgirl |
+
+### Raros (tienda)
+
+| | | | | | |
+|---|---|---|---|---|---|
+| ![](https://play.pokemonshowdown.com/sprites/trainers/acetrainer.png) acetrainer | ![](https://play.pokemonshowdown.com/sprites/trainers/acetrainerf.png) acetrainerf | ![](https://play.pokemonshowdown.com/sprites/trainers/blackbelt.png) blackbelt | ![](https://play.pokemonshowdown.com/sprites/trainers/battlegirl.png) battlegirl | ![](https://play.pokemonshowdown.com/sprites/trainers/scientist.png) scientist | ![](https://play.pokemonshowdown.com/sprites/trainers/scientistf.png) scientistf |
+| ![](https://play.pokemonshowdown.com/sprites/trainers/pokemonranger.png) pokemonranger | ![](https://play.pokemonshowdown.com/sprites/trainers/pokemonrangerf.png) pokemonrangerf | ![](https://play.pokemonshowdown.com/sprites/trainers/pokemonbreeder.png) pokemonbreeder | ![](https://play.pokemonshowdown.com/sprites/trainers/pokemonbreederf.png) pokemonbreederf | ![](https://play.pokemonshowdown.com/sprites/trainers/gentleman.png) gentleman | ![](https://play.pokemonshowdown.com/sprites/trainers/lady.png) lady |
+| ![](https://play.pokemonshowdown.com/sprites/trainers/beauty.png) beauty | ![](https://play.pokemonshowdown.com/sprites/trainers/artist.png) artist | ![](https://play.pokemonshowdown.com/sprites/trainers/guitarist.png) guitarist | ![](https://play.pokemonshowdown.com/sprites/trainers/punkguy.png) punkguy | ![](https://play.pokemonshowdown.com/sprites/trainers/punkgirl.png) punkgirl | ![](https://play.pokemonshowdown.com/sprites/trainers/idol.png) idol |
+
+### Épicos (tienda)
+
+| | | | | | |
+|---|---|---|---|---|---|
+| ![](https://play.pokemonshowdown.com/sprites/trainers/veteran.png) veteran | ![](https://play.pokemonshowdown.com/sprites/trainers/veteranf.png) veteranf | ![](https://play.pokemonshowdown.com/sprites/trainers/ninjaboy.png) ninjaboy | ![](https://play.pokemonshowdown.com/sprites/trainers/kimonogirl.png) kimonogirl | ![](https://play.pokemonshowdown.com/sprites/trainers/richboy.png) richboy | ![](https://play.pokemonshowdown.com/sprites/trainers/madame.png) madame |
+
+### Personajes del juego (y premios)
+
+Los líderes del juego son propios, así que la propuesta busca líderes oficiales del mismo tipo y con un aspecto que encaje con el nombre. Cada uno sería también el **premio** al ganar su medalla.
+
+| Personaje | Sprite propuesto | |
+|---|---|---|
+| Trigo (Gimnasio Pradera, normal) | cheren | ![](https://play.pokemonshowdown.com/sprites/trainers/cheren.png) |
+| Hiedra (Gimnasio Enramada, bicho) | viola | ![](https://play.pokemonshowdown.com/sprites/trainers/viola.png) |
+| Marea (Gimnasio Marejada, agua) | nessa | ![](https://play.pokemonshowdown.com/sprites/trainers/nessa.png) |
+| Voltio (Gimnasio Voltaje, eléctrico) | volkner | ![](https://play.pokemonshowdown.com/sprites/trainers/volkner.png) |
+| Cuarzo (Gimnasio Geoda, roca y tierra) | roark | ![](https://play.pokemonshowdown.com/sprites/trainers/roark.png) |
+| Coral (Gimnasio Glaciar, hielo) | candice | ![](https://play.pokemonshowdown.com/sprites/trainers/candice.png) |
+| Tesón (Gimnasio Forja, lucha) | chuck | ![](https://play.pokemonshowdown.com/sprites/trainers/chuck.png) |
+| Cima (Gimnasio Cumbre, dragón y volador) | clair | ![](https://play.pokemonshowdown.com/sprites/trainers/clair.png) |
+| Campeona Aurora (Liga) | cynthia | ![](https://play.pokemonshowdown.com/sprites/trainers/cynthia.png) |
+| Umbra (jefe del Equipo Ocaso) | cyrus | ![](https://play.pokemonshowdown.com/sprites/trainers/cyrus.png) |
+| Soldados del Equipo Ocaso | galacticgrunt / galacticgruntf | ![](https://play.pokemonshowdown.com/sprites/trainers/galacticgrunt.png) ![](https://play.pokemonshowdown.com/sprites/trainers/galacticgruntf.png) |
+| Rival Álex (arrogante) | silver | ![](https://play.pokemonshowdown.com/sprites/trainers/silver.png) |
+| Rival Noa (entusiasta) | barry | ![](https://play.pokemonshowdown.com/sprites/trainers/barry.png) |
+| Rival Bruma (misterioso) | n | ![](https://play.pokemonshowdown.com/sprites/trainers/n.png) |
+| Rival Vera (estratega) | bianca | ![](https://play.pokemonshowdown.com/sprites/trainers/bianca.png) |
+
+**Entrenadores de las zonas** (por su título en `content/gen1.js`): Joven → youngster, Granjera → cowgirl, Cazabichos → bugcatcher, Exploradora → backpackerf, Pescador → fisherman, Nadadora → swimmerf, Científico → scientist, Mecánica → worker, Montañero → hiker, Excursionista → backpackerf, Marinero → sailor, Buceadora → scubadiver, Karateka → blackbelt, Domadora → cowgirl, Montañera → hiker, Domador de dragones → dragontamer, Médium → medium, Psíquico → psychic.
+
+**Otros premios:** Torre → acetrainer con variante especial o veteran; Pokédex completa → oak (el profesor).
+
+## Decisiones pendientes
+
+- Los 12 protagonistas gratis pueden ser demasiados: se probará así.
+- Precios por rareza (orientativos; se ajustan en el panel con el dinero real de los jugadores).

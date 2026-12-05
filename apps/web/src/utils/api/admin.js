@@ -76,6 +76,7 @@ const adminApi = {
     saveMissions: (data) => put("/missions", data),
     settings: () => get("/settings"),
     market: () => get("/market"),
+    appearances: () => get("/appearances"),
     saveSettings: (data) => put("/settings", data),
 };
 

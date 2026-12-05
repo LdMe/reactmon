@@ -5,6 +5,7 @@ import { skipWait } from "../../utils/battleEvents";
 import Combat from "../../components/combat/CombatComponent";
 import MoveSelector from "../../components/combat/MoveSelector";
 import Pokemon from "../../components/pokemon/PokemonComponent";
+import TrainerSprite from "../../components/trainer/TrainerSprite";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -64,6 +65,7 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
     return (
         <section className="combat-section">
             <section className="pokeballs-section">
+                <TrainerSprite sprite={battle.rival.appearance} size={40} alt={battle.rival.username} />
                 <strong>{battle.rival.username}</strong>
                 <small>{battle.mode === "real" ? "niveles y stats reales" : "nivel 50, stats igualadas"}</small>
                 {battle.rival.team.map((pokemon) => (

@@ -8,6 +8,8 @@ import mongoose, { Schema } from "mongoose";
 
 const gymSchema = new Schema({
     name: String,
+    // Aspecto del líder (clave de content/appearances.js); sin él, el de su nombre por defecto (ver style.js)
+    sprite: { type: String, default: null },
     types:[
         {
             type: Schema.Types.ObjectId,

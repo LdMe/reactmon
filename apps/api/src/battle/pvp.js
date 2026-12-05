@@ -86,6 +86,7 @@ export const createPvpBattle = async (challengerName, accepterName, { mode = 'le
     const players = await Promise.all([challenger, accepter].map(async (user) => ({
         user: user._id,
         username: user.username,
+        appearance: user.appearance || null,
         team: await buildTeam(user, mode),
         active: 0,
         pending: null,
@@ -124,6 +125,7 @@ export const viewFor = (battle, username) => {
         const player = battle.players[index];
         return {
             username: player.username,
+            appearance: player.appearance || null,
             active: show(player, player.active, activeOf(player)),
             team: player.team.map((copy, i) => show(player, i, copy)),
         };

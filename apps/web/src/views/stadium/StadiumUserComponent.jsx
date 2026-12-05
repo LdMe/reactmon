@@ -2,6 +2,7 @@ import Pokemon from "../../components/pokemon/PokemonComponent";
 import { Swords, ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getUserData } from "../../utils/fetchPokemons";
+import TrainerSprite from "../../components/trainer/TrainerSprite";
 const StadiumUserComponent = ({ username, onClick }) => {
     const [showPokemons, setShowPokemons] = useState(false);
     const [user, setUser] = useState(null);
@@ -23,6 +24,7 @@ const StadiumUserComponent = ({ username, onClick }) => {
             <div className="user-card__row">
                 <button className="btn-ghost user-card__name" onClick={toggleShowPokemons} aria-expanded={showPokemons}>
                     <ChevronDown size={18} aria-hidden="true" className={showPokemons ? "open" : ""} />
+                    <TrainerSprite sprite={user.appearance} size={40} />
                     {user.username}
                     <span className="chip">{user.pokemons.length} pokemon</span>
                 </button>

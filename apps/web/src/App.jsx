@@ -244,7 +244,7 @@ function App() {
           <PokemonContext.Provider value={pokemonContextValue}>
             <div ref={scrollRef} />
             {inputGuard && <div className="input-guard" aria-hidden="true" />}
-            <AppHeader user={user} isLogged={isLogged} onHome={() => handleStateChange("map")} />
+            <AppHeader user={user} isLogged={isLogged} onHome={() => handleStateChange("map")} onWardrobe={() => handleStateChange("wardrobe")} />
             <main className="app-main">
               <Suspense fallback={<section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>}>
                 <GameStateComponent onFinish={handleStateChange} />

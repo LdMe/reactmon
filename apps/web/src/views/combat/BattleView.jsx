@@ -9,6 +9,7 @@ import BattleBag from "../../components/combat/BattleBag";
 import MisPokemons from "../MisPokemons";
 import EvolutionModal from "../../components/pokemon/EvolutionModal";
 import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
+import TrainerSprite from "../../components/trainer/TrainerSprite";
 import Sprite from "../../components/pokemon/Sprite";
 import { describeEvent, cap } from "../../utils/battleEvents";
 import "../game/Game.css";
@@ -171,6 +172,7 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
         <section className="combat-section">
             {!wildLike &&
                 <section className="pokeballs-section">
+                    {state.trainer?.sprite && <TrainerSprite sprite={state.trainer.sprite} size={44} alt={state.trainer.name} className="pokeballs-section__trainer" />}
                     {state.trainer?.name && <strong>{state.trainer.name}</strong>}
                     {state.gym?.rematch && <span className="chip">Revancha</span>}
                     {state.tower && <span className="chip">Racha {state.tower.streak} · récord {state.tower.record}</span>}
@@ -197,6 +199,7 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
                 buttons={buttons}
                 panel={panelNode}
                 speech={battle.speech}
+                speechSprite={battle.speech && !battle.speech.story ? state.trainer?.sprite : null}
                 onSkip={battle.skip}
             >
                 <p className="battle-message" aria-live="polite">{battle.message}</p>

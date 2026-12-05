@@ -6,6 +6,8 @@ import { answerTrade, closeTrade, confirmTrade, getLeaderboard, getTrades, offer
 import { cap } from "../../utils/battleEvents";
 import "./Game.css";
 import Sprite from "../../components/pokemon/Sprite";
+import TrainerSprite from "../../components/trainer/TrainerSprite";
+import usePlayerStyles from "../../hooks/usePlayerStyles";
 
 const STATUS = { offered: "Esperando respuesta", answered: "Esperando confirmación", done: "Hecho", rejected: "Rechazado", cancelled: "Cancelado" };
 
@@ -50,6 +52,8 @@ const Trades = ({ onFinish }) => {
         getLeaderboard().then((rows) => Array.isArray(rows) && setPlayers(rows.map((r) => r.username)));
     }, [load]);
 
+    // Aspecto de los entrenadores de los intercambios
+    const styles = usePlayerStyles(trades.flatMap((t) => [t.from, t.to]));
     const mine = [...misPokemons, ...pc.map((p) => ({ ...p, inPc: true }))];
     const busy = new Set(trades.filter((t) => ["offered", "answered"].includes(t.status)).flatMap((t) => [t.fromPokemon?._id, t.toPokemon?._id]));
     // Los que están a la venta en el mercado o son favoritos no se pueden intercambiar
@@ -82,9 +86,9 @@ const Trades = ({ onFinish }) => {
     const TradeRow = ({ trade, children }) => (
         <li className="trade-row">
             <div className="trade-row__pair">
-                <div><small className="muted">{trade.from}</small><MiniMon pokemon={trade.fromPokemon} /></div>
+                <div><small className="muted trade-who"><TrainerSprite sprite={styles[trade.from]?.appearance} size={24} /> {trade.from}</small><MiniMon pokemon={trade.fromPokemon} /></div>
                 <ArrowLeftRight size={20} aria-hidden="true" />
-                <div><small className="muted">{trade.to}</small><MiniMon pokemon={trade.toPokemon} /></div>
+                <div><small className="muted trade-who"><TrainerSprite sprite={styles[trade.to]?.appearance} size={24} /> {trade.to}</small><MiniMon pokemon={trade.toPokemon} /></div>
             </div>
             <div className="trade-row__side">
                 <span className="chip">{STATUS[trade.status]}</span>

@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutDashboard, Users, Map as MapIcon, Shield, Settings, ShieldCheck, PartyPopper, Store, Target, PackageOpen, Tag } from "lucide-react";
+import { LayoutDashboard, Users, Map as MapIcon, Shield, Settings, ShieldCheck, PartyPopper, Store, Target, PackageOpen, Tag, Shirt } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
 import adminApi from "../../utils/api/admin";
 import { AdminContext } from "./adminUtils";
@@ -14,6 +14,7 @@ import AdminShop from "./AdminShop";
 import AdminMissions from "./AdminMissions";
 import AdminPacks from "./AdminPacks";
 import AdminMarket from "./AdminMarket";
+import AdminStyle from "./AdminStyle";
 import "./Admin.scss";
 
 const TABS = [
@@ -26,6 +27,7 @@ const TABS = [
     { key: "packs", label: "Sobres", icon: PackageOpen },
     { key: "shop", label: "Tienda", icon: Store },
     { key: "market", label: "Mercado", icon: Tag },
+    { key: "style", label: "Estilo", icon: Shirt },
     { key: "settings", label: "Ajustes", icon: Settings },
 ];
 
@@ -119,6 +121,7 @@ const AdminView = ({ onFinish }) => {
                 {tab === "packs" && <AdminPacks />}
                 {tab === "shop" && <AdminShop />}
                 {tab === "market" && <AdminMarket />}
+                {tab === "style" && <AdminStyle />}
                 {tab === "settings" && <AdminSettings />}
 
                 <Toast toast={toast} />

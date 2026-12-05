@@ -3,6 +3,7 @@ import { Trophy } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
 import { getLeaderboard } from "../../utils/api/game";
 import "./Game.css";
+import TrainerSprite from "../../components/trainer/TrainerSprite";
 
 /** Clasificación de jugadores: medallas, capturas y victorias en el estadio. */
 const Leaderboard = ({ onFinish }) => {
@@ -40,7 +41,11 @@ const Leaderboard = ({ onFinish }) => {
                             {rows.map((row) => (
                                 <tr key={row.username} className={row.username === me ? "me" : ""}>
                                     <td><span className={"position p" + row.position}>{row.position}</span></td>
-                                    <td className="leaderboard__name">{row.username}{row.ironMan && <span className="chip" title="Modo Iron Man">Iron Man</span>}</td>
+                                    <td className="leaderboard__name">
+                                        <TrainerSprite sprite={row.appearance} size={32} />
+                                        <span>{row.username}{row.title && <small className="muted leaderboard__title">«{row.title}»</small>}</span>
+                                        {row.ironMan && <span className="chip" title="Modo Iron Man">Iron Man</span>}
+                                    </td>
                                     <td>{row.championships ? <strong>{row.championships}</strong> : 0}</td>
                                     <td>{row.badges}</td>
                                     <td>{row.captured}</td>

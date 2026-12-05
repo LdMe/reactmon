@@ -145,7 +145,7 @@ const present = async (listings, user) => {
     const info = await withListInfo(pokemons, { light: true });
     const byId = new Map(info.map((p) => [String(p._id), p]));
     const sellerIds = [...new Set(listings.filter((l) => l.seller).map((l) => String(l.seller)))];
-    const sellers = new Map((await User.find({ _id: { $in: sellerIds } }, { username: 1 }).lean()).map((u) => [String(u._id), u.username]));
+    const sellers = new Map((await User.find({ _id: { $in: sellerIds } }, { username: 1, appearance: 1 }).lean()).map((u) => [String(u._id), u]));
     return listings.map((l) => ({
         _id: l._id,
         price: l.price,
@@ -154,7 +154,8 @@ const present = async (listings, user) => {
         soldAt: l.soldAt,
         earned: l.earned,
         system: !l.seller,
-        seller: l.seller ? sellers.get(String(l.seller)) || '?' : null,
+        seller: l.seller ? sellers.get(String(l.seller))?.username || '?' : null,
+        sellerAppearance: l.seller ? sellers.get(String(l.seller))?.appearance || null : null,
         mine: Boolean(user && l.seller && sameId(l.seller, user._id)),
         pokemon: byId.get(String(l.pokemon)) || null,
         summary: l.summary,
