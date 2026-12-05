@@ -37,6 +37,22 @@ describe('PvP en el servidor', () => {
         expect(after.level).toBe(7);
     });
 
+    test('nivel 50 iguala nivel y stats; en niveles reales cuentan el nivel y la calidad', async () => {
+        const good = await createPokemon({ owner: ash, level: 7 });
+        await Pokemon.updateOne({ _id: good._id }, { $set: { 'stats.$[].multiplier': 1.25 } });
+        await createPokemon({ owner: gary, level: 60 });
+        const statsOf = (battle, i) => battle.players[i].team[0].combatant.stats;
+
+        const fair = await createPvpBattle('ash', 'gary');
+        expect(statsOf(fair, 0)).toEqual(statsOf(fair, 1));
+
+        await forfeitPvp('ash', fair._id);
+        const real = await createPvpBattle('ash', 'gary', { mode: 'real' });
+        expect(statsOf(real, 0).attack).toBeLessThan(statsOf(real, 1).attack);
+        // Nivel 7 con stats ×1,25: floor(2 × 50 × 1,25 × 7 / 100) + 5
+        expect(statsOf(real, 0).attack).toBe(Math.floor(2 * 50 * 1.25 * 7 / 100) + 5);
+    });
+
     test('modo niveles reales: cada copia con su nivel y la vida llena', async () => {
         await createPokemon({ owner: ash, level: 7, hp: 3 });
         await createPokemon({ owner: gary, level: 60 });

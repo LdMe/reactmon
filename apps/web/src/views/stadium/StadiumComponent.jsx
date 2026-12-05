@@ -8,8 +8,8 @@ import PvpCombat from "./PvpCombat";
 import "./Stadium.css";
 
 const MODES = {
-    level50: "Todos a nivel 50",
-    real: "Niveles reales",
+    level50: "Todos a nivel 50 (stats igualadas)",
+    real: "Niveles y stats reales",
 };
 
 /**

@@ -8,13 +8,15 @@ import { resolveTurn, pickPlayerMove, isLocked, leaveBattle } from './engine.js'
 import { labelEvents } from './traits.js';
 import { allItems } from '../items.js';
 import { toCombatant, loadPokemons, metronomePoolFor } from './snapshot.js';
+import { abilityOf } from './traits.js';
 
 /**
  * PvP del estadio, resuelto en el servidor con el mismo motor que los combates contra la máquina.
  *
  * - Cada jugador lucha con COPIAS de su equipo con la vida llena: los pokemon reales no se tocan.
- *   Quien reta elige el modo: 'level50' (todos a PVP_LEVEL, justo aunque los equipos tengan
- *   niveles distintos) o 'real' (cada pokemon con su nivel).
+ *   Quien reta elige el modo: 'level50' (todos a PVP_LEVEL y con las stats de la media de su especie,
+ *   justo aunque los equipos tengan niveles y calidades distintos) o 'real' (cada pokemon con su nivel
+ *   y sus stats: lo trabajado criando cuenta).
  * - Turnos simultáneos: cada jugador envía su acción; cuando están las dos se resuelve el turno.
  * - Los eventos se guardan con el índice del jugador (0 = quien retó) y se traducen a
  *   'player'/'enemy' según quién los mire.
@@ -30,10 +32,22 @@ const other = (index) => 1 - index;
 
 /** Copia de un pokemon para el PvP: datos para mostrarlo + combatiente del motor. */
 const toPvpCopy = (pokemon, mode) => {
-    const level = mode === 'real' ? pokemon.level : PVP_LEVEL;
-    const maxHp = getMaxHp({ stats: JSON.parse(JSON.stringify(pokemon.stats)), level });
+    // Nivel 50: mismo nivel para todos y multiplicadores a 1 (las stats de la media de la especie)
+    const source = mode === 'real' ? pokemon : {
+        _id: pokemon._id,
+        name: pokemon.name,
+        level: PVP_LEVEL,
+        weight: pokemon.weight,
+        types: pokemon.types,
+        stats: (pokemon.stats || []).map((s) => ({ base_stat: s.base_stat, stat: s.stat, multiplier: 1 })),
+        activeMoves: pokemon.activeMoves,
+        heldItem: pokemon.heldItem,
+        ability: abilityOf(pokemon),
+    };
+    const level = source.level;
+    const maxHp = getMaxHp({ stats: JSON.parse(JSON.stringify(source.stats)), level });
     // Copia limpia: vida llena, sin estados alterados ni etapas
-    const base = toCombatant(pokemon, null);
+    const base = toCombatant(source, null);
     // PP llenos: el estadio no gasta los PP de los pokemon de verdad
     const combatant = { ...base, level, hp: maxHp, maxHp, status: null, sleepTurns: 0, moves: base.moves.map((m) => ({ ...m, ppLeft: m.pp })) };
     return {

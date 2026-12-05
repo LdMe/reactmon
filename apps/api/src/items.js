@@ -8,6 +8,7 @@ import { gainXp, xpToNext } from './battle/experience.js';
 import { trackMissions, happeningsFromEvents, todayKey, TIME_ZONE } from './missions.js';
 import { getMoveData } from './controllers/pokemon/moveController.js';
 import { spawnTable, rarityAt, TIMES } from './spawns.js';
+import { getMaxHp } from './controllers/pokemon/statsController.js';
 
 
 /**
@@ -26,6 +27,9 @@ import { spawnTable, rarityAt, TIMES } from './spawns.js';
  *           (más rareza y más shiny, ver explore.js). Se suma al rastro que haya en la zona.
  *   lure    Cebo: se elige un tipo y en la zona actual, durante `encounters` salvajes, salen muchos más
  *           pokemon de ese tipo (ver useLure en explore.js)
+ *   breeding  objeto de cría: se equipa como un `held` y hace efecto (y se gasta) al salir un huevo en la
+ *           guardería (ver config/breeding.js)
+ *   vitamin sube `step` el multiplicador de la stat `stat` (0 = PS ... 5 = velocidad), solo hasta 1 (la media)
  *   evolve  hace evolucionar a los pokemon que evolucionan con ese objeto. `trigger`:
  *           (ninguno)   piedras: evolución "use-item" con ese objeto
  *           trade       Cable de enlace: evolución por intercambio sin objeto
@@ -91,6 +95,18 @@ const heldItems = () => Object.fromEntries(HELD.map(([key, name, price, descript
     name, price: price ?? 10000, kind: 'held', description, ...(price ? {} : { notForSale: true }),
 }]));
 
+/** Vitaminas: [clave, nombre, stat (0 = PS ... 5 = velocidad), qué sube]. Solo arreglan: hasta la media. */
+const VITAMINS = [
+    ['hp-up', 'Más PS', 0, 'los PS'], ['protein', 'Proteína', 1, 'el ataque'], ['iron', 'Hierro', 2, 'la defensa'],
+    ['calcium', 'Calcio', 3, 'el ataque especial'], ['zinc', 'Zinc', 4, 'la defensa especial'], ['carbos', 'Carburante', 5, 'la velocidad'],
+];
+export const VITAMIN_STEP = 0.03;
+export const VITAMIN_CAP = 1;
+const vitamins = () => Object.fromEntries(VITAMINS.map(([key, name, stat, what]) => [key, {
+    name, price: 2000, kind: 'vitamin', stat, step: VITAMIN_STEP,
+    description: `Mejora un poco ${what} de un pokemon que la tenga por debajo de la media de su especie (no pasa de la media).`,
+}]));
+
 export const ITEMS = {
     'potion': { name: 'Poción', price: 200, kind: 'heal', amount: 20, description: 'Cura 20 PS.' },
     'super-potion': { name: 'Superpoción', price: 600, kind: 'heal', amount: 60, description: 'Cura 60 PS.' },
@@ -110,6 +126,9 @@ export const ITEMS = {
     'ultra-ball': { name: 'Ultra Ball', price: 1200, kind: 'ball', multiplier: 2, description: 'Captura mucho mejor que una Poké Ball.' },
     'incense': { name: 'Incienso', price: 1500, kind: 'incense', encounters: 5, icon: 'sea-incense', description: 'En esta zona, los próximos 5 pokemon salvajes salen como siguiendo un rastro: más raros y con más posibilidades de ser shiny.' },
     'lure': { name: 'Cebo', price: 1000, kind: 'lure', encounters: 10, icon: 'honey', description: 'Elige un tipo: en esta zona, durante los próximos 10 encuentros salvajes saldrán muchos más pokemon de ese tipo.' },
+    'destiny-knot': { name: 'Lazo destino', price: 4000, kind: 'breeding', description: 'Equipado a un pokemon en la guardería: el huevo hereda tal cual sus dos mejores stats. Se gasta al salir el huevo.' },
+    'everstone': { name: 'Piedra eterna', price: 3000, kind: 'breeding', description: 'Equipada a un pokemon en la guardería: el huevo no sale con stats peores por azar. Se gasta al salir el huevo.' },
+    ...vitamins(),
     'heart-scale': { name: 'Escama corazón', price: 2000, kind: 'reminder', description: 'Recuerda a un pokemon un movimiento que podía aprender a su nivel o antes. Se gasta al usarla.' },
     'fire-stone': { name: 'Piedra fuego', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon.' },
     'water-stone': { name: 'Piedra agua', price: 2100, kind: 'evolve', description: 'Hace evolucionar a algunos pokemon.' },
@@ -565,7 +584,7 @@ export const useItemOutsideBattle = async (user, key, pokemonId, { move = null, 
     if (!pokemon || String(pokemon.owner) !== String(user._id)) throw new HttpError(404, 'Pokemon no encontrado');
 
     let event;
-    if (item.kind === 'held') {
+    if (item.kind === 'held' || item.kind === 'breeding') {
         // Equipar: el que llevaba vuelve a la mochila
         const previous = pokemon.heldItem;
         if (previous === key) throw new HttpError(409, `${pokemon.name} ya lleva ${item.name}`);
@@ -603,6 +622,23 @@ export const useItemOutsideBattle = async (user, key, pokemonId, { move = null, 
         const events = [];
         await gainXp(pokemon._id, Math.max(1, amount), events);
         event = { type: 'level-item', item: key, itemName: item.name, pokemon: pokemon.name, events: events.filter((e) => e.type !== 'xp') };
+    } else if (item.kind === 'vitamin') {
+        const stats = JSON.parse(JSON.stringify(pokemon.stats || []));
+        const stat = stats[item.stat];
+        if (!stat) throw new HttpError(409, `${item.name} no tiene efecto en ${pokemon.name}`);
+        const before = Number(stat.multiplier) || 1;
+        if (before >= VITAMIN_CAP) throw new HttpError(409, `${pokemon.name} ya está en la media de su especie o por encima`);
+        stat.multiplier = Math.round(Math.min(VITAMIN_CAP, before + (item.step || VITAMIN_STEP)) * 1000) / 1000;
+        pokemon.stats = stats;
+        pokemon.markModified('stats');
+        if (item.stat === 0) {
+            // Más PS: sube la vida máxima y la actual en lo mismo
+            const maxHp = getMaxHp({ stats, level: pokemon.level });
+            pokemon.hp = Math.max(0, Math.min(maxHp, pokemon.hp + (maxHp - pokemon.maxHp)));
+            pokemon.maxHp = maxHp;
+        }
+        await pokemon.save();
+        event = { type: 'vitamin', item: key, itemName: item.name, pokemon: pokemon.name, stat: item.stat, from: before, to: stat.multiplier };
     } else if (item.kind === 'evolve') {
         // La cadena se lee de nuevo: las guardadas en pokemon antiguos no tienen las ramas
         const fresh = await evolutionController.getEvolutions(pokemon).catch(() => null);

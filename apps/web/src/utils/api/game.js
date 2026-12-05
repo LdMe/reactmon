@@ -40,7 +40,7 @@ export const closeTrade = (id) => fetchData(`/api/trades/${id}/close`, "post");
 // Guardería
 export const getDaycare = () => fetchData("/api/daycare", "get");
 export const depositDaycare = (pokemonId) => fetchData("/api/daycare/deposit", "post", { pokemonId });
-export const withdrawDaycare = () => fetchData("/api/daycare/withdraw", "post");
+export const withdrawDaycare = (pokemonId) => fetchData("/api/daycare/withdraw", "post", { pokemonId });
 export const collectEgg = () => fetchData("/api/daycare/egg", "post");
 export const getMoveInfo = (name) => fetchData(`/api/game/moves/${encodeURIComponent(name)}`, "get");
 export const getPacks = () => fetchData("/api/packs", "get");

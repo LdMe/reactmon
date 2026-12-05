@@ -7,6 +7,8 @@ import { startingItems, startingMoney, allItems, addItems } from "../items.js";
 import { getSettings } from "../settings.js";
 import { getMoveData } from "./pokemon/moveController.js";
 import { withSellPrices } from "../valuation.js";
+import { daycareSlots } from "../daycare.js";
+import { ensureGenders } from "../breeding.js";
 import { MAX_TEAM, pcCapacity, pcHasRoom, teamHasRoom, pcInfo } from "../storage.js";
 const STARTER_IDS = [1, 4, 7];
 
@@ -115,7 +117,7 @@ const getSavedPokemons = async (username) => {
 
     const user = await User.findOne({ username }).populate("savedPokemons");
     const updatedPokemons = await updatePokemonsVersion(user.savedPokemons);
-
+    await ensureGenders(updatedPokemons);
     return withSellPrices(updatedPokemons);
 }
 const fixStatMultiplier = (stats) => {
@@ -140,6 +142,7 @@ const updatePokemonsVersion = async (pokemons) => {
 const getUserPokemons = async (username) => {
     const user = await User.findOne({ username }).populate("pokemons");
     const updatedPokemons = await updatePokemonsVersion(user.pokemons);
+    await ensureGenders(updatedPokemons);
     return withSellPrices(updatedPokemons);
 }
 /**
@@ -379,7 +382,7 @@ const clearFight = async (username) => {
 const resetUser = async (username, { ironMan } = {}) => {
     const user = await User.findOne({ username });
     if (!user) throw new HttpError(404, "Usuario no encontrado");
-    const daycarePokemon = user.daycare?.pokemon ? [user.daycare.pokemon] : [];
+    const daycarePokemon = daycareSlots(user).map((s) => s.pokemon);
     await Pokemon.deleteMany({ _id: { $in: [...user.pokemons, ...user.savedPokemons, ...user.enemies, ...daycarePokemon] } });
     user.pokemons = [];
     user.savedPokemons = [];

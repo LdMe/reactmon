@@ -1,7 +1,7 @@
 # Economía, PC, cría y mercado
 
 Diseño acordado el 2026-12-05 para darle más recorrido a la partida: un PC más grande y fácil de usar, más formas de ganar y gastar dinero, cría que permita mejorar la calidad de los pokemon y un mercado de pokemon.
-Estado: fases 1 y 2 y Pokédex hechas (2026-12-05). Las cifras son **propuestas de partida**: hay que ajustarlas con los datos reales (ver [Antes de poner precios](#antes-de-poner-precios)).
+Estado: fases 1, 2 y 3 y Pokédex hechas (2026-12-05). Las cifras son **propuestas de partida**: hay que ajustarlas con los datos reales (ver [Antes de poner precios](#antes-de-poner-precios)).
 
 | Fase | Qué | Depende de |
 |---|---|---|
@@ -77,42 +77,36 @@ Los porcentajes de venta se cambian en el panel (Ajustes → Venta al sistema); 
 
 ---
 
-## Fase 3 — Cría
+## Fase 3 — Cría (hecha)
 
 ### Sexo
-- Campo `gender` en `Pokemon`: `male`, `female` o `null` (sin sexo). Se sortea con el `gender_rate` de la especie (ya está en `SpeciesTemplate`; -1 = sin sexo).
-- Migración: se asigna a todos los pokemon que ya existen con el mismo sorteo.
+- `Pokemon.gender`: `male`, `female` o `null` (sin sexo), sorteado con el `gender_rate` de la especie al crear el pokemon (`genderFor` en `apps/api/src/config/breeding.js`).
+- Los pokemon de antes no tienen el campo: se sortea y se guarda la primera vez que se cargan (equipo, PC o guardería; `ensureGenders` en `breeding.js`). Al evolucionar se conserva.
 
-### Guardería con dos huecos
-- `user.daycare` pasa a tener dos pokemon. Siguen ganando experiencia con el tiempo como ahora.
-- **Hay huevo si:** macho y hembra de la misma familia evolutiva (Charmander con Charmeleon vale), o cualquiera que pueda criar con un Ditto. Los pokemon sin sexo solo crían con Ditto. Siguen sin criar los legendarios, los míticos y los del grupo `no-eggs` (`canBreed`).
-- El huevo es de la especie base de la familia (`eggSpecies`); con Ditto, de la del otro padre.
+### Guardería con dos huecos (`apps/api/src/daycare.js`)
+- `user.daycare = { slots: [{ pokemon, since }], eggAt }`. La de antes (`{ pokemon, since, eggAt }`) se sigue leyendo.
+- Cada pokemon gana experiencia y se recoge por separado (`POST /api/daycare/withdraw { pokemonId }`), pagando lo suyo.
+- **Hay huevo si** (`pairInfo` en `breeding.js`): macho y hembra de la misma familia evolutiva, o cualquiera que pueda criar con un Ditto. Los que no tienen sexo solo crían con Ditto; dos Ditto, no. Siguen sin criar los legendarios, los míticos y los del grupo `no-eggs`.
+- El reloj del huevo (4 horas) empieza cuando hay pareja y se para si se recoge uno. El huevo es de la especie base de la familia (con Ditto, la del otro padre).
+- Sin pareja ya no salen huevos (antes salían con un solo pokemon).
 
-### Herencia de stats
-Por cada stat del hijo:
-1. Se elige al azar el valor de un padre, el del otro o la media de los dos.
-2. Se suma un poco de ruido (p. ej. ±0,03).
-3. Con poca probabilidad (p. ej. 5 %) hay una mutación más grande (p. ej. ±0,10).
-4. Se limita al rango permitido.
+### Herencia de stats (`inheritStats` en `config/breeding.js`)
+Por cada stat: el multiplicador de un padre, el del otro o la media (un tercio cada uno); ±0,03 de ruido; 5 % de mutación de ±0,10; entre 0,75 y **1,30** (por encima del 1,25 que sale al capturar: solo se llega criando). El huevo guarda las stats (`egg.stats`) y los padres; al eclosionar nace con ellas. Los huevos de antes nacen al azar, como siempre.
 
-Así, criando y quedándose con los mejores hijos, la calidad sube poco a poco.
-
-- **Tope:** 1,25, o como mucho 1,30 para un pokemon "perfecto" muy difícil de conseguir. Sin tope, al final todo el mundo tendría pokemon al máximo.
-- **Mínimo:** 0,75, como ahora.
-
-### Objetos de cría (en la tienda)
-- Uno que asegura que el hijo hereda las 2 mejores stats de uno de los padres.
-- Uno que quita el ruido negativo durante una cría.
+### Objetos de cría (en la tienda, categoría "Cría")
+Se equipan a un padre antes de dejarlo en la guardería y se gastan al salir el huevo:
+- **Lazo destino** (4.000): las dos mejores stats de ese padre pasan tal cual (si lo llevan los dos, cuenta el de mejores stats).
+- **Piedra eterna** (3.000): el azar solo suma (sin ruido ni mutaciones negativas).
 
 ### Vitaminas
-Suben un poco una stat concreta, **solo hasta 1,0** (la media). Sirven para arreglar un pokemon malo que te gusta; la excelencia sigue saliendo solo de criar.
+Más PS, Proteína, Hierro, Calcio, Zinc y Carburante (2.000 cada una): +0,03 al multiplicador de su stat, **solo hasta 1,0** (la media). Arreglan un pokemon malo; la excelencia solo sale criando.
 
-### PvP
-Un ±25 % por stat ya pesa mucho. Si criando todo el mundo llega a S, el PvP lo gana quien más horas haya echado. Opciones:
-- en el PvP los multiplicadores se igualan a 1,0 (o se estrechan a un rango pequeño), o
-- dos modos de PvP, igualado y libre, igual que ya se elige entre nivel 50 y niveles reales.
+### PvP (decidido y hecho)
+El PvP será poco habitual y el trabajo de criar buenas stats tiene que verse recompensado. Quien reta elige:
+- **Nivel 50:** todos a nivel 50 y con los multiplicadores a 1 (las stats de la media de la especie). Combate igualado.
+- **Niveles y stats reales:** cada pokemon con su nivel y sus multiplicadores.
 
-**Pendiente de decidir.**
+De paso se arregló que el modo nivel 50 calculaba ataque, defensa, etc. con el nivel real (solo bajaba el nivel que se ve y los PS).
 
 ---
 
@@ -165,6 +159,5 @@ Sacar de la base de datos cuánto dinero tienen ahora los usuarios (media, media
 
 ## Decisiones pendientes
 
-- Cómo tratar los multiplicadores en el PvP (ver Fase 3).
 - Cifras definitivas: capacidad del PC, precios, cortes de la nota de calidad, ruido y mutación de la cría, comisión del mercado.
 - Si la venta directa usa el mismo descuento para todos los pokemon o depende de la rareza.

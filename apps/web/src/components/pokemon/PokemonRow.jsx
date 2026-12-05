@@ -1,6 +1,7 @@
 import Sprite from "./Sprite";
 import Type from "../types/Type";
 import GradeBadge from "./GradeBadge";
+import GenderIcon from "./GenderIcon";
 import { cap, STATUS_NAMES } from "../../utils/battleEvents";
 import { typeNames } from "../../utils/pokemonStats";
 import "./Pokemon.scss";
@@ -23,6 +24,7 @@ const PokemonRow = ({ pokemon, onClick, badge = null, state = "", maxLevel = nul
             <span className="pokemon-row__main">
                 <span className="pokemon-row__title">
                     <strong>{cap(pokemon.name)}</strong>
+                    <GenderIcon gender={pokemon.gender} />
                     {pokemon.shiny && <span className="pokemon-row__shiny" title="Shiny">★</span>}
                     {pokemon.favorite && <span className="pokemon-row__favorite" title="Favorito" aria-label="favorito">♥</span>}
                     <GradeBadge grade={pokemon.grade} />

@@ -555,3 +555,12 @@ label {
 .grade-badge.grade-B { background: #dbeafe; color: #1e40af; }
 .grade-badge.grade-A { background: #dcfce7; color: #166534; }
 .grade-badge.grade-S { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #78350f; }
+
+/* Sexo de un pokemon (ver GenderIcon.jsx) */
+.gender-icon {
+  font-weight: 800;
+  line-height: 1;
+}
+
+.gender-icon.male { color: #2563eb; }
+.gender-icon.female { color: #db2777; }

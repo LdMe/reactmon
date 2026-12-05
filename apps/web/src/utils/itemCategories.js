@@ -5,6 +5,7 @@ export const ITEM_CATEGORIES = [
     { key: "moves", label: "MT", kinds: ["tm", "hm", "reminder"] },
     { key: "held", label: "Para equipar", kinds: ["held"] },
     { key: "field", label: "Exploración", kinds: ["incense", "lure"] },
+    { key: "breeding", label: "Cría", kinds: ["breeding", "vitamin"] },
     { key: "other", label: "Evolución y más", kinds: null },
 ];
 

@@ -178,7 +178,8 @@ export const describeEvent = (raw) => {
         case "evolve": return `¡${e.from} ha evolucionado en ${e.to}!`;
         case "enemy-switch": return `El rival saca a ${e.pokemon}.`;
         case "next-trainer": return e.streak ? `¡Racha de ${e.streak}! ${e.trainer} saca a ${e.pokemon}.` : `${e.trainer} saca a ${e.pokemon}.`;
-        case "hatch": return `¡Un huevo ha eclosionado: es ${e.pokemon}${e.shiny ? " ¡y es shiny!" : "!"}`;
+        case "hatch": return `¡Un huevo ha eclosionado: es ${e.pokemon}${e.shiny ? " ¡y es shiny!" : "!"}${e.grade ? ` (calidad ${e.grade})` : ""}`;
+        case "vitamin": return `${e.pokemon} toma ${e.itemName}: su multiplicador pasa de ×${e.from.toFixed(2).replace(".", ",")} a ×${e.to.toFixed(2).replace(".", ",")}.`;
         case "champion": return e.times > 1 ? `¡Vuelves a ser campeón de la Liga! (${e.times} veces)` : "¡Eres el nuevo campeón de la Liga Pokémon!";
         case "tower-end": return `Fin de la racha en la Torre: ${e.streak} entrenadores (récord: ${e.record}).`;
         case "swap":

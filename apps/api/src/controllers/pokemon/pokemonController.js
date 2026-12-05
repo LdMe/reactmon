@@ -22,6 +22,7 @@ const pickAbility = (abilities = []) => {
     return normal.length ? normal[Math.floor(Math.random() * normal.length)].ability.name : null;
 };
 import { MAX_POKEMON } from "../../config/pokemon.js";
+import { genderFor } from "../../config/breeding.js";
 
 /** Descarga (lo que falte de) las especies 1..MAX_POKEMON con sus tipos, especie y cadena evolutiva. */
 const fetchAllPokemonsFromApi = async ({ onProgress } = {}) => {
@@ -134,6 +135,7 @@ const getNewPokemon = async (id, options = {}) => {
             // Una de las habilidades normales de su especie, al azar
             ability: pickAbility(pokemon.abilities),
             shiny: isShiny,
+            gender: genderFor(species?.gender_rate),
             types: types,
             species: species._id,
             activeMoves: dbActiveMoves

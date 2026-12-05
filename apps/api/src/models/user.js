@@ -98,7 +98,7 @@ const userSchema = new Schema({
     /** Cebo activo: { zone, type, left } (ver items.js y useLure en explore.js) */
     lure: { type: Schema.Types.Mixed, default: null },
     hallOfFame: { type: [Schema.Types.Mixed], default: [] },
-    /** Guardería: { pokemon, since, eggAt } y huevos [{ species, id, progress, needed, since }] (ver daycare.js) */
+    /** Guardería: { slots: [{ pokemon, since }], eggAt } y huevos [{ species, id, progress, needed, since, stats, parents }] (ver daycare.js) */
     daycare: { type: Schema.Types.Mixed, default: null },
     eggs: { type: [Schema.Types.Mixed], default: [] },
     /** Premios de la Pokédex cobrados (número de especies) */

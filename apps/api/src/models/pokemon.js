@@ -45,6 +45,8 @@ const pokemonSchema = new Schema({
     weight: Number,
     // Habilidad (nombre de PokeAPI); los antiguos usan la primera no oculta de su especie (ver battle/traits.js)
     ability: { type: String, default: null },
+    // Sexo: 'male', 'female' o null (sin sexo). Sin el campo = de antes de la cría (ver ensureGenders en breeding.js)
+    gender: { type: String, enum: ['male', 'female', null] },
     // Favorito: no se puede soltar ni intercambiar hasta quitarle la marca
     favorite: { type: Boolean, default: false },
     // Objeto equipado (clave de items.js) o null

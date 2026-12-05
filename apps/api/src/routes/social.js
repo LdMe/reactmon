@@ -14,5 +14,5 @@ tradesRouter.post('/:id/close', async (req, res) => res.json(await closeTrade(re
 export const daycareRouter = Router();
 daycareRouter.get('/', async (req, res) => res.json(await daycareView(req.user.username)));
 daycareRouter.post('/deposit', async (req, res) => res.json(await deposit(req.user.username, req.body.pokemonId)));
-daycareRouter.post('/withdraw', async (req, res) => res.json(await withdraw(req.user.username)));
+daycareRouter.post('/withdraw', async (req, res) => res.json(await withdraw(req.user.username, req.body?.pokemonId || null)));
 daycareRouter.post('/egg', async (req, res) => res.json(await collectEgg(req.user.username)));

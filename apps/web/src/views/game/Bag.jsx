@@ -42,6 +42,7 @@ const ppSummary = (p) => {
 const usageOf = (item) => {
     if (item.kind === "ball") return { chip: "Para capturar", text: "Se usan en combate, al capturar." };
     if (item.kind === "held") return { chip: "Se equipa", action: "Dar", text: "Se lo das a un pokemon: lo lleva puesto y hace efecto en combate. Puedes quitárselo desde Mi equipo y vuelve a la mochila." };
+    if (item.kind === "breeding") return { chip: "Se equipa", action: "Dar", text: "Se lo das a un pokemon y lo dejas en la guardería: hace efecto (y se gasta) cuando sale el huevo." };
     if (item.kind === "hm") return { chip: "No se gasta", action: "Usar" };
     if (item.kind === "incense") return { chip: "En la zona", action: "Usar aquí" };
     if (item.kind === "lure") return { chip: "En la zona", action: "Elegir tipo" };
@@ -187,6 +188,12 @@ const Bag = ({ onFinish }) => {
                 const n = relearnCount(p);
                 return n > 0 ? { ok: true, note: `${n} para recordar` } : { ok: false, note: "Nada que recordar" };
             }
+            case "vitamin": {
+                const m = Number(p.stats?.[item.stat]?.multiplier) || 1;
+                const shown = `×${m.toFixed(2).replace(".", ",")}`;
+                return m < 1 ? { ok: true, note: `${shown} → mejora` } : { ok: false, note: `${shown}: ya en la media` };
+            }
+            case "breeding":
             case "held":
                 if (p.heldItem === item.key) return { ok: false, note: "Ya lo lleva" };
                 return { ok: true, note: p.heldItem ? `Cambia ${catalog[p.heldItem]?.name || p.heldItem}` : "Sin objeto" };
@@ -251,7 +258,7 @@ const Bag = ({ onFinish }) => {
                                 </div>
                                 <span className="count">× {count}</span>
                             </div>
-                            <span className={"chip item-usage" + (item.kind === "held" ? " held" : "")}>{usage.chip}</span>
+                            <span className={"chip item-usage" + (item.kind === "held" || item.kind === "breeding" ? " held" : "")}>{usage.chip}</span>
                             {usage.action
                                 ? <button onClick={() => select(key)}>{open ? "Cancelar" : usage.action}</button>
                                 : <small className="muted">{usage.text}</small>}
@@ -277,7 +284,7 @@ const Bag = ({ onFinish }) => {
                                             ))}
                                         </div>)}
                                 </div>}
-                            {open && item.kind === "held" && <small className="muted">{usage.text}</small>}
+                            {open && (item.kind === "held" || item.kind === "breeding") && <small className="muted">{usage.text}</small>}
                             {/* MT y MO: qué hace el movimiento antes de elegir a quién enseñárselo */}
                             {open && item.move && <MoveCard name={item.move} label={item.name.replace(/^M[TO] /, "")} />}
                             {open && !isField &&
