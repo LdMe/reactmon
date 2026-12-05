@@ -6,6 +6,9 @@
  *   2. más un ruido de ±NOISE;
  *   3. con MUTATION_CHANCE, una mutación de ±MUTATION;
  *   4. dentro de [MIN_MULTIPLIER, MAX_MULTIPLIER].
+ * Movimientos (como en Oro y Plata), hasta 4, en lugar de los que tendría al nacer:
+ *   - los movimientos huevo de la cría que sepa el padre;
+ *   - los que saben los dos padres y la cría aprende subiendo de nivel.
  * Objetos (equipados a un padre, se gastan al salir el huevo):
  *   Lazo destino  las 2 mejores stats de ese padre pasan tal cual
  *   Piedra eterna el azar solo suma: sin ruido ni mutaciones negativas
@@ -56,4 +59,18 @@ export const inheritStats = (a, b, { random = Math.random, knot = null, smooth =
         if (smooth) change = Math.max(0, change);
         return round(clamp(base + change));
     });
+};
+
+/** Métodos con los que aprende un movimiento (plantillas nuevas: `methods`; las antiguas, solo `method`). */
+const methodsOf = (entry) => (Array.isArray(entry?.methods) && entry.methods.length ? entry.methods : [entry?.method].filter(Boolean));
+
+/**
+ * Movimientos que hereda la cría. `babyMoves`: movimientos de la plantilla de su especie
+ * ([{ name, method, methods }]); `father` y `mother`: nombres de los movimientos que saben (father puede ser null).
+ */
+export const inheritedMoves = (babyMoves, father, mother) => {
+    const learn = new Map((babyMoves || []).map((m) => [m.name ?? m.move?.name, methodsOf(m)]));
+    const fromFather = (father || []).filter((name) => learn.get(name)?.includes('egg'));
+    const shared = (father || []).filter((name) => (mother || []).includes(name) && learn.get(name)?.includes('level-up'));
+    return [...new Set([...fromFather, ...shared])].slice(0, 4);
 };

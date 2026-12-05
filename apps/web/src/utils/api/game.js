@@ -42,6 +42,8 @@ export const getDaycare = () => fetchData("/api/daycare", "get");
 export const depositDaycare = (pokemonId) => fetchData("/api/daycare/deposit", "post", { pokemonId });
 export const withdrawDaycare = (pokemonId) => fetchData("/api/daycare/withdraw", "post", { pokemonId });
 export const collectEgg = () => fetchData("/api/daycare/egg", "post");
+/** Con un pokemon dentro: con cuáles podría criar { partner, candidates: { [id]: { ok, reason?, mother? } } } */
+export const getDaycareCompatibility = () => fetchData("/api/daycare/compatibility", "get");
 export const getMoveInfo = (name) => fetchData(`/api/game/moves/${encodeURIComponent(name)}`, "get");
 export const getPacks = () => fetchData("/api/packs", "get");
 export const openPack = (key) => fetchData(`/api/packs/${encodeURIComponent(key)}/open`, "post");

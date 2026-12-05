@@ -65,8 +65,9 @@ const fetchPokemon = async (idOrName) => {
 
 const getNewPokemon = async (id, options = {}) => {
     // adjustForm: pokemon que aparece al azar (salvaje o entrenador): se ajusta su forma a su nivel
-    const defaultOptions = { level: 5, stats: null, activeMoves: [], canBeShiny: false, shinyChance: 0.01, save: false, trainer: false, adjustForm: false };
-    const { level, stats, activeMoves, canBeShiny, shinyChance, save, trainer, adjustForm } = { ...defaultOptions, ...options };
+    // inheritedMoves: nombres de movimientos que van primero (huevos de la guardería); el resto, los de siempre
+    const defaultOptions = { level: 5, stats: null, activeMoves: [], inheritedMoves: [], canBeShiny: false, shinyChance: 0.01, save: false, trainer: false, adjustForm: false };
+    const { level, stats, activeMoves, inheritedMoves, canBeShiny, shinyChance, save, trainer, adjustForm } = { ...defaultOptions, ...options };
     try {
 
         let pokemon = await fetchPokemon(id);
@@ -104,6 +105,10 @@ const getNewPokemon = async (id, options = {}) => {
             if (trainer) {
                 newActiveMoves = await changeBadMoveForGoodMove(newActiveMoves, pokemon.moves, level);
             }
+        }
+        if (inheritedMoves?.length) {
+            const inherited = [...new Set(inheritedMoves)].map((name) => ({ name }));
+            newActiveMoves = [...inherited, ...newActiveMoves.filter((m) => !inheritedMoves.includes(m?.name))].slice(0, 4);
         }
         const isShiny = canBeShiny && Math.random() < shinyChance;
         if (stats) {
@@ -396,7 +401,9 @@ const getReducedPokemonData = (pokemon, short = false) => {
             return {
                 name: move.move.name,
                 level: move.version_group_details[0].level_learned_at,
-                method: move.version_group_details[0].move_learn_method.name
+                method: move.version_group_details[0].move_learn_method.name,
+                // Todos los métodos con los que lo aprende en algún juego (huevo, MT, tutor...)
+                methods: [...new Set(move.version_group_details.map((d) => d.move_learn_method.name))],
             }
         });
     }

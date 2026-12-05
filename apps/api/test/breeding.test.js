@@ -3,7 +3,7 @@ import { api, createPokemon, userWithSession } from './helpers/factories.js';
 import Pokemon from '../src/models/pokemon.js';
 import User from '../src/models/user.js';
 import SpeciesTemplate from '../src/models/templates/species.js';
-import { genderFor, inheritStats, MAX_MULTIPLIER, MIN_MULTIPLIER } from '../src/config/breeding.js';
+import { genderFor, inheritStats, inheritedMoves, MAX_MULTIPLIER, MIN_MULTIPLIER } from '../src/config/breeding.js';
 import { pairInfo, ensureGenders } from '../src/breeding.js';
 
 const withStats = (...m) => ({ stats: m.map((multiplier) => ({ multiplier })) });
@@ -62,21 +62,60 @@ describe('herencia de stats', () => {
     });
 });
 
-describe('parejas', () => {
-    const species = { capture_rate: 255 };
-    const mon = (name, gender, base = name, extra = {}) => ({ name, gender, base, species: { ...species, ...extra } });
+describe('parejas (como en Oro y Plata)', () => {
+    const mon = (name, gender, groups = ['field'], extra = {}) => ({ name, gender, base: name, species: { capture_rate: 255, egg_groups: groups.map((g) => ({ name: g })), ...extra } });
 
-    test('macho y hembra de la misma familia', () => {
-        expect(pairInfo(mon('rattata', 'male'), mon('raticate', 'female', 'rattata'))).toEqual({ ok: true, species: 'rattata' });
+    test('macho y hembra con un grupo huevo en común, aunque sean de especies distintas; el huevo es de la madre', () => {
+        const pair = pairInfo(mon('rattata', 'male', ['field']), mon('pikachu', 'female', ['field', 'fairy']));
+        expect(pair).toMatchObject({ ok: true, species: 'pikachu' });
+        expect(pair.father.name).toBe('rattata');
         expect(pairInfo(mon('rattata', 'male'), mon('rattata', 'male')).reason).toMatch(/macho y una hembra/);
-        expect(pairInfo(mon('rattata', 'male'), mon('pidgey', 'female')).reason).toMatch(/familia/);
+        expect(pairInfo(mon('rattata', 'male', ['field']), mon('goldeen', 'female', ['water2'])).reason).toMatch(/no son compatibles/);
     });
 
     test('con Ditto cría cualquiera (también sin sexo); dos Ditto y los legendarios, no', () => {
-        expect(pairInfo(mon('ditto', null), mon('magnemite', null))).toEqual({ ok: true, species: 'magnemite' });
-        expect(pairInfo(mon('magnemite', null), mon('magnemite', null)).reason).toMatch(/Ditto/);
-        expect(pairInfo(mon('ditto', null), mon('ditto', null)).ok).toBe(false);
-        expect(pairInfo(mon('ditto', null), mon('mew', null, 'mew', { is_mythical: true })).reason).toMatch(/Mew no puede/);
+        const ditto = mon('ditto', null, ['ditto']);
+        expect(pairInfo(ditto, mon('magnemite', null, ['mineral']))).toMatchObject({ ok: true, species: 'magnemite', father: null });
+        expect(pairInfo(ditto, mon('rattata', 'male')).father.name).toBe('rattata');
+        expect(pairInfo(mon('magnemite', null, ['mineral']), mon('magnemite', null, ['mineral'])).reason).toMatch(/Ditto/);
+        expect(pairInfo(ditto, ditto).ok).toBe(false);
+        expect(pairInfo(ditto, mon('mew', null, ['no-eggs'], { is_mythical: true })).reason).toMatch(/Mew no puede/);
+    });
+
+    test('movimientos heredados: los huevo del padre y los que saben los dos', () => {
+        const baby = [
+            { name: 'tackle', method: 'level-up', methods: ['level-up'] },
+            { name: 'bite', method: 'level-up', methods: ['level-up'] },
+            { name: 'reversal', method: 'egg', methods: ['egg'] },
+            // Plantilla antigua: solo el primer método
+            { name: 'flail', method: 'egg' },
+            { name: 'surf', method: 'machine', methods: ['machine', 'egg'] },
+        ];
+        expect(inheritedMoves(baby, ['reversal', 'flail', 'bite', 'growl'], ['bite', 'tackle'])).toEqual(['reversal', 'flail', 'bite']);
+        expect(inheritedMoves(baby, ['surf'], [])).toEqual(['surf']);
+        // Sin padre (Ditto + hembra): solo los que saben los dos, que aquí no hay
+        expect(inheritedMoves(baby, null, ['reversal'])).toEqual([]);
+        expect(inheritedMoves(baby, ['reversal', 'flail', 'surf', 'bite', 'tackle'], ['bite', 'tackle'])).toHaveLength(4);
+    });
+
+    test('antes de dejar el segundo, la guardería dice con cuáles podría criar', async () => {
+        const { user, cookie } = await userWithSession();
+        await SpeciesTemplate.create({ id: 19, name: 'rattata', capture_rate: 255, gender_rate: 4, egg_groups: [{ name: 'field' }] });
+        await SpeciesTemplate.create({ id: 118, name: 'goldeen', capture_rate: 225, gender_rate: 4, egg_groups: [{ name: 'water2' }] });
+        const mom = await createPokemon({ owner: user });
+        const dad = await createPokemon({ owner: user });
+        const fish = await createPokemon({ owner: user, name: 'goldeen', id: 118 });
+        await Pokemon.updateOne({ _id: mom._id }, { gender: 'female' });
+        await Pokemon.updateOne({ _id: dad._id }, { gender: 'male' });
+        await Pokemon.updateOne({ _id: fish._id }, { gender: 'male' });
+        expect((await api().get('/api/daycare/compatibility').set('Cookie', cookie)).body).toEqual({ partner: null, candidates: {} });
+
+        await api().post('/api/daycare/deposit').set('Cookie', cookie).send({ pokemonId: mom._id });
+        const res = await api().get('/api/daycare/compatibility').set('Cookie', cookie);
+        expect(res.body.partner).toBe('rattata');
+        expect(res.body.candidates[String(dad._id)]).toEqual({ ok: true, mother: 'rattata' });
+        expect(res.body.candidates[String(fish._id)]).toMatchObject({ ok: false });
+        expect(res.body.candidates[String(fish._id)].reason).toMatch(/no son compatibles/);
     });
 });
 

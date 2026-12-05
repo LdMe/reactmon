@@ -86,12 +86,20 @@ Los porcentajes de venta se cambian en el panel (Ajustes → Venta al sistema); 
 ### Guardería con dos huecos (`apps/api/src/daycare.js`)
 - `user.daycare = { slots: [{ pokemon, since }], eggAt }`. La de antes (`{ pokemon, since, eggAt }`) se sigue leyendo.
 - Cada pokemon gana experiencia y se recoge por separado (`POST /api/daycare/withdraw { pokemonId }`), pagando lo suyo.
-- **Hay huevo si** (`pairInfo` en `breeding.js`): macho y hembra de la misma familia evolutiva, o cualquiera que pueda criar con un Ditto. Los que no tienen sexo solo crían con Ditto; dos Ditto, no. Siguen sin criar los legendarios, los míticos y los del grupo `no-eggs`.
-- El reloj del huevo (4 horas) empieza cuando hay pareja y se para si se recoge uno. El huevo es de la especie base de la familia (con Ditto, la del otro padre).
+- **Hay huevo si** (`pairInfo` en `breeding.js`, como en Oro y Plata): macho y hembra que compartan algún **grupo huevo** (`egg_groups` de la especie), aunque sean de especies distintas, o cualquiera que pueda criar con un Ditto. Los que no tienen sexo solo crían con Ditto; dos Ditto, no. Siguen sin criar los legendarios, los míticos y los del grupo `no-eggs`.
+- **El huevo es de la especie (base) de la madre**; con Ditto, de la del otro padre. Así, para criar una especie rara basta con una hembra de esa especie y un macho común compatible, que además aporta sus stats.
+- **Aviso antes de dejar el segundo:** `GET /api/daycare/compatibility` dice, para cada pokemon del equipo y del PC, si tendría huevos con el que ya está. En la lista se ve "♥ Huevos de X" o "Sin huevos", y al elegir uno incompatible se pide confirmación (se puede dejar igual: gana experiencia, pero no habrá huevos).
+- El reloj del huevo (4 horas) empieza cuando hay pareja y se para si se recoge uno.
 - Sin pareja ya no salen huevos (antes salían con un solo pokemon).
+- Fuera a propósito: los casos especiales (Nidoran♀ que da Nidoran♂, bebés con incienso...).
 
 ### Herencia de stats (`inheritStats` en `config/breeding.js`)
 Por cada stat: el multiplicador de un padre, el del otro o la media (un tercio cada uno); ±0,03 de ruido; 5 % de mutación de ±0,10; entre 0,75 y **1,30** (por encima del 1,25 que sale al capturar: solo se llega criando). El huevo guarda las stats (`egg.stats`) y los padres; al eclosionar nace con ellas. Los huevos de antes nacen al azar, como siempre.
+
+### Movimientos heredados (`inheritedMoves` en `config/breeding.js`)
+Como en Oro y Plata, hasta 4, por delante de los que tendría al nacer: los **movimientos huevo** de la cría que sepa el padre, y los que saben **los dos padres** y la cría aprende subiendo de nivel. El huevo los guarda (`egg.moves`) y la guardería los enseña.
+
+Para saber cuáles son movimientos huevo, las plantillas de especie guardan ahora **todos los métodos** con los que se aprende cada movimiento (`moves[].methods`: `level-up`, `egg`, `machine`, `tutor`...), además del primero (`method`), que es el que usa el resto del juego. **Tras desplegar hay que ejecutar `npm run seed` una vez** para completar las especies ya descargadas (vuelve a pedir a PokeAPI las que no tengan `methods`; tarda unos minutos). Sin eso, solo cuentan como movimientos huevo los que en la plantilla antigua ya figuraban como `egg`.
 
 ### Objetos de cría (en la tienda, categoría "Cría")
 Se equipan a un padre antes de dejarlo en la guardería y se gastan al salir el huevo:

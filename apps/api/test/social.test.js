@@ -120,7 +120,7 @@ describe('guardería y huevos', () => {
         await as(ashCookie).post('/daycare/deposit', { pokemonId: mom._id });
         expect((await as(ashCookie).post('/daycare/egg')).status).toBe(409); // sin pareja
         const both = (await as(ashCookie).post('/daycare/deposit', { pokemonId: dad._id })).body;
-        expect(both.pair).toEqual({ ok: true, species: 'rattata' });
+        expect(both.pair).toEqual({ ok: true, species: 'rattata', mother: 'rattata' });
         expect((await as(ashCookie).post('/daycare/egg')).status).toBe(409); // aún no han pasado 4 horas
         await User.updateOne({ _id: ash._id }, { $set: { 'daycare.eggAt': new Date(Date.now() - 5 * 3600e3) } });
         const egg = await as(ashCookie).post('/daycare/egg');
@@ -135,6 +135,7 @@ describe('guardería y huevos', () => {
         for (let i = 0; i < 3; i++) await advanceEggs(user, events);
         expect(events).toEqual([expect.objectContaining({ type: 'hatch', pokemon: 'rattata' })]);
         expect(born.mock.calls[0][1].stats.map((s) => s.multiplier)).toEqual(egg.body.eggs[0].stats);
+        expect(born.mock.calls[0][1].inheritedMoves).toEqual(egg.body.eggs[0].moves);
         expect(user.eggs).toHaveLength(0);
         expect(user.pokemons).toHaveLength(2);
     });

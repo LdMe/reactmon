@@ -3,7 +3,7 @@ import { Coins, Egg, Heart, Home, RefreshCw, Plus } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import { getPc } from "../../utils/fetchPokemons";
-import { collectEgg, depositDaycare, getDaycare, withdrawDaycare, getItems } from "../../utils/api/game";
+import { collectEgg, depositDaycare, getDaycare, withdrawDaycare, getItems, getDaycareCompatibility } from "../../utils/api/game";
 import { cap, describeEvent } from "../../utils/battleEvents";
 import "./Game.css";
 import Sprite from "../../components/pokemon/Sprite";
@@ -25,6 +25,7 @@ const Daycare = ({ onFinish }) => {
     const [pc, setPc] = useState([]);
     const [catalog, setCatalog] = useState({});
     const [picking, setPicking] = useState(false);
+    const [compat, setCompat] = useState(null); // con un pokemon dentro: { partner, candidates }
     const [message, setMessage] = useState(null);
 
     const load = useCallback(async () => {
@@ -36,6 +37,21 @@ const Daycare = ({ onFinish }) => {
         load();
         getItems().then((list) => Array.isArray(list) && setCatalog(Object.fromEntries(list.map((i) => [i.key, i]))));
     }, [load]);
+
+    const startPicking = async () => {
+        setPicking(true);
+        setCompat(null);
+        if (data?.slots.length === 1) {
+            const res = await getDaycareCompatibility();
+            if (!res?.error) setCompat(res);
+        }
+    };
+    /** Dejar uno: si con el que ya está no tendrían huevos, se avisa antes (se puede dejar igual). */
+    const depositPokemon = (p) => {
+        const c = compat?.candidates?.[p._id];
+        if (c && !c.ok && !confirm(`${c.reason}. Si lo dejas, no tendrán huevos (aunque los dos ganarán experiencia). ¿Dejarlo igualmente?`)) return;
+        run(depositDaycare(p._id), `${cap(p.name)} se queda en la guardería.`);
+    };
 
     const run = async (promise, okText) => {
         const res = await promise;
@@ -96,7 +112,7 @@ const Daycare = ({ onFinish }) => {
                         </div>
                     ))}
                     {!full && !picking &&
-                        <button className="daycare__empty" onClick={() => setPicking(true)}>
+                        <button className="daycare__empty" onClick={startPicking}>
                             <Plus size={24} aria-hidden="true" /> Dejar un pokemon
                         </button>}
                 </div>
@@ -104,22 +120,32 @@ const Daycare = ({ onFinish }) => {
                 {data.pair &&
                     <p className={"daycare__pair " + (data.pair.ok ? "ok" : "no")}>
                         <Heart size={16} aria-hidden="true" fill={data.pair.ok ? "currentColor" : "none"} />
-                        {data.pair.ok ? `Se llevan bien: sus huevos serán de ${cap(data.pair.species)}.` : data.pair.reason}
+                        {data.pair.ok ? `Se llevan bien: sus huevos serán de ${cap(data.pair.species)} (la especie de la madre).` : `${data.pair.reason}: no tendrán huevos.`}
                     </p>}
                 <button className="btn-ghost" onClick={load} aria-label="Actualizar"><RefreshCw size={16} aria-hidden="true" /> Actualizar</button>
 
                 {picking &&
                     <>
                         <h3>¿Cuál dejas?</h3>
-                        <p className="muted small">Para usar un Lazo destino o una Piedra eterna, dáselo antes desde la mochila.</p>
+                        <p className="muted small">
+                            {data.slots.length === 1
+                                ? `Crían un macho y una hembra con algún grupo huevo en común, o cualquiera con un Ditto. Junto a cada uno ves si podría tener huevos con ${cap(data.slots[0].pokemon?.name)}.`
+                                : "Para usar un Lazo destino o una Piedra eterna, dáselo antes desde la mochila."}
+                        </p>
+                        {data.slots.length === 1 && !compat && <p className="muted small">Mirando con cuáles se llevaría bien...</p>}
                         <div className="target-list">
-                            {candidates.map((p) => (
-                                <button key={p._id} className="target" onClick={() => run(depositDaycare(p._id), `${cap(p.name)} se queda en la guardería.`)}>
-                                    <Sprite pokemon={p} />
-                                    <span>{cap(p.name)} <GenderIcon gender={p.gender} /></span>
-                                    <small>Nv. {p.level}{p.inPc ? " · PC" : ""} <GradeBadge grade={p.grade} /></small>
-                                </button>
-                            ))}
+                            {candidates.map((p) => {
+                                const c = compat?.candidates?.[p._id];
+                                return (
+                                    <button key={p._id} className={"target" + (c && !c.ok ? " unfit" : "")} onClick={() => depositPokemon(p)}
+                                        title={c ? (c.ok ? `Huevos de ${cap(c.mother)}` : c.reason) : undefined}>
+                                        <Sprite pokemon={p} />
+                                        <span>{cap(p.name)} <GenderIcon gender={p.gender} /></span>
+                                        <small>Nv. {p.level}{p.inPc ? " · PC" : ""} <GradeBadge grade={p.grade} /></small>
+                                        {c && <small className={"target__note" + (c.ok ? " ok" : "")}>{c.ok ? `♥ Huevos de ${cap(c.mother)}` : "Sin huevos"}</small>}
+                                    </button>
+                                );
+                            })}
                         </div>
                         <button className="btn-ghost" onClick={() => setPicking(false)}>Cancelar</button>
                     </>}
@@ -140,6 +166,7 @@ const Daycare = ({ onFinish }) => {
                                     <span>
                                         <strong>Huevo</strong>
                                         {egg.parents?.length === 2 && <small className="muted">De {egg.parents.map(cap).join(" y ")}</small>}
+                                        {egg.moves?.length > 0 && <small className="muted">Hereda {egg.moves.map(cap).join(", ")}</small>}
                                         <small className="muted">{egg.left > 0 ? `Eclosionará tras ganar ${egg.left} combate${egg.left === 1 ? "" : "s"}` : "¡Está a punto!"}</small>
                                         <span className="mission__bar"><span style={{ width: `${(egg.progress / egg.needed) * 100}%` }} /></span>
                                     </span>

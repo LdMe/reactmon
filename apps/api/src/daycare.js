@@ -2,13 +2,14 @@
  * Guardería y huevos.
  * - Caben dos pokemon (salen del equipo o del PC) y ganan experiencia con el tiempo real.
  *   Al sacar uno se paga según los niveles que haya subido; sube con evoluciones y movimientos nuevos.
- * - Con una pareja que pueda criar (ver pairInfo en breeding.js), cada EGG_HOURS aparece un huevo.
- *   El hijo hereda las stats de los padres con algo de azar (ver config/breeding.js) y los objetos de
- *   cría que lleven equipados se gastan.
+ * - Con una pareja que pueda criar (macho y hembra con un grupo huevo en común, o con Ditto; ver pairInfo
+ *   en breeding.js), cada EGG_HOURS aparece un huevo de la especie de la madre. El hijo hereda las stats
+ *   de los dos con algo de azar y algunos movimientos (ver config/breeding.js); los objetos de cría que
+ *   lleven equipados se gastan.
  * - Los huevos eclosionan tras ganar unos cuantos combates (más cuanto más rara es la especie).
  *
  * user.daycare = { slots: [{ pokemon, since }], eggAt } | null (las antiguas: { pokemon, since, eggAt })
- * user.eggs = [{ species, id, progress, needed, since, stats: [6 multiplicadores], parents }]
+ * user.eggs = [{ species, id, progress, needed, since, stats: [6 multiplicadores], moves: [heredados], parents }]
  */
 import Pokemon from './models/pokemon.js';
 import SpeciesTemplate from './models/templates/species.js';
@@ -19,8 +20,8 @@ import { xpToNext, gainXp } from './battle/experience.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
 import { getSettings } from './settings.js';
 import { defaultRarity } from './config/pokemon.js';
-import { inheritStats, KNOT_ITEM, SMOOTH_ITEM, BREEDING_ITEMS } from './config/breeding.js';
-import { ensureGenders, parentInfo, pairInfo } from './breeding.js';
+import { inheritStats, inheritedMoves, KNOT_ITEM, SMOOTH_ITEM, BREEDING_ITEMS } from './config/breeding.js';
+import { ensureGenders, parentInfo, pairInfo, pairSummary, compatibilityWith } from './breeding.js';
 import { trackMissions, happeningsFromEvents } from './missions.js';
 import { MAX_TEAM, storageFull } from './storage.js';
 
@@ -98,7 +99,7 @@ export const daycareView = async (username, now = new Date()) => {
             };
         }),
         maxSlots: MAX_SLOTS,
-        pair,
+        pair: pairSummary(pair),
         eggReady: Boolean(pair?.ok) && waited >= EGG_HOURS * 60 && eggs.length < MAX_EGGS,
         nextEggIn: pair?.ok ? Math.max(0, EGG_HOURS * 60 - waited) : null,
         eggs,
@@ -106,6 +107,21 @@ export const daycareView = async (username, now = new Date()) => {
         xpPerMinute: XP_PER_MINUTE,
         eggHours: EGG_HOURS,
     };
+};
+
+/**
+ * Con un pokemon en la guardería: si podría tener huevos con cada uno de los demás (equipo y PC),
+ * para saberlo antes de dejar el segundo. { partner, candidates: { [id]: { ok, reason?, mother? } } }
+ */
+export const daycareCompatibility = async (username) => {
+    const user = await getUserOr404(username);
+    const slots = daycareSlots(user);
+    if (slots.length !== 1) return { partner: null, candidates: {} };
+    const partner = await Pokemon.findById(slots[0].pokemon, { name: 1, id: 1, gender: 1 }).lean();
+    const candidates = await Pokemon.find({ _id: { $in: [...user.pokemons, ...user.savedPokemons] } }, { name: 1, id: 1, gender: 1 }).lean();
+    await ensureGenders([partner, ...candidates].filter(Boolean));
+    if (!partner) return { partner: null, candidates: {} };
+    return { partner: partner.name, candidates: await compatibilityWith(partner, candidates) };
 };
 
 export const deposit = async (username, pokemonId) => {
@@ -161,7 +177,8 @@ export const collectEgg = async (username, now = new Date()) => {
     }
     const slots = daycareSlots(user);
     const parents = await Promise.all(slots.map((s) => Pokemon.findById(s.pokemon)));
-    const name = view.pair.species;
+    const pair = await pairOf(parents);
+    const name = pair.species;
     const template = await pokemonController.fetchPokemon(name);
     const species = await SpeciesTemplate.findOne({ id: Number(template?.id) }).lean();
     if (!template?.id) throw new HttpError(503, 'No se ha podido preparar el huevo');
@@ -175,9 +192,13 @@ export const collectEgg = async (username, now = new Date()) => {
     const used = parents.filter((p) => BREEDING_ITEMS.includes(p.heldItem));
     await Promise.all(used.map((p) => Pokemon.updateOne({ _id: p._id }, { $set: { heldItem: null } })));
 
+    // Movimientos que hereda: los huevo del padre y los que saben los dos (ver config/breeding.js)
+    const known = (p) => (p?.activeMoves || []).map((m) => m?.name).filter(Boolean);
+    const moves = inheritedMoves(template.moves, known(pair.father?.pokemon), known(pair.mother?.pokemon));
+
     saveSlots(user, slots, now);
     const needed = EGG_STEPS[defaultRarity(species)] || 5;
-    user.eggs = [...(user.eggs || []), { species: name, id: Number(template.id), progress: 0, needed, since: now, stats, parents: parents.map((p) => p.name) }];
+    user.eggs = [...(user.eggs || []), { species: name, id: Number(template.id), progress: 0, needed, since: now, stats, moves, parents: parents.map((p) => p.name) }];
     user.markModified('eggs');
     await user.save();
     return { ...(await daycareView(username, now)), usedItems: used.map((p) => ({ pokemon: p.name, item: p.heldItem })) };
@@ -200,6 +221,7 @@ export const advanceEggs = async (user, events) => {
             level: 5, save: true, canBeShiny: true, shinyChance: Math.min(1, getSettings().shinyChance * 2),
             // Huevos de antes de la cría (sin stats): al azar, como siempre
             stats: Array.isArray(egg.stats) && egg.stats.length === 6 ? egg.stats.map((multiplier) => ({ multiplier })) : null,
+            inheritedMoves: egg.moves || [],
         });
         if (!baby?._id) {
             keep.push(egg);

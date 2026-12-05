@@ -45,31 +45,61 @@ export const canBreed = (species) => Boolean(species) && !species.is_legendary &
 
 const isDitto = (p) => p.name === 'ditto';
 const cap = (name) => String(name || '').charAt(0).toUpperCase() + String(name || '').slice(1);
+const groupsOf = (p) => (p.species?.egg_groups || []).map((g) => g?.name ?? g).filter(Boolean);
 
 /**
- * ¿Puede tener huevos esta pareja? Cada padre: { name, gender, base (especie base), species }.
- * Devuelve { ok: true, species: especie del huevo } o { ok: false, reason }.
- *   - Macho y hembra de la misma familia evolutiva, o cualquiera que pueda criar con un Ditto.
- *   - Los que no tienen sexo solo crían con Ditto. Dos Ditto, no.
+ * ¿Puede tener huevos esta pareja? (como en Oro y Plata). Cada padre: { name, gender, species, base? }.
+ *   - Macho y hembra que compartan algún grupo huevo, aunque sean de especies distintas.
+ *   - Ditto cría con cualquiera que pueda criar (también los que no tienen sexo); dos Ditto, no.
+ *   - Los que no tienen sexo solo crían con Ditto.
+ *   - El huevo es de la especie (base) de la madre; con Ditto, de la del otro padre.
+ * Devuelve { ok: true, mother, father, species } (species = base de la madre, si se conoce)
+ * o { ok: false, reason }. `father` es el macho (o null con Ditto + hembra / sin sexo).
  */
 export const pairInfo = (a, b) => {
     for (const p of [a, b]) {
         if (!canBreed(p.species)) return { ok: false, reason: `${cap(p.name)} no puede tener huevos` };
     }
     if (isDitto(a) && isDitto(b)) return { ok: false, reason: 'Dos Ditto no pueden tener huevos' };
-    if (isDitto(a) || isDitto(b)) return { ok: true, species: isDitto(a) ? b.base : a.base };
-    if (a.base !== b.base) return { ok: false, reason: 'Tienen que ser de la misma familia (o que uno sea un Ditto)' };
+    if (isDitto(a) || isDitto(b)) {
+        const other = isDitto(a) ? b : a;
+        return { ok: true, mother: other, father: other.gender === 'male' ? other : null, species: other.base };
+    }
     const genderless = [a, b].find((p) => !p.gender);
     if (genderless) return { ok: false, reason: `${cap(genderless.name)} no tiene sexo: solo puede criar con un Ditto` };
     if (a.gender === b.gender) return { ok: false, reason: 'Hacen falta un macho y una hembra' };
-    return { ok: true, species: a.base };
+    const shared = groupsOf(a).filter((g) => groupsOf(b).includes(g));
+    if (shared.length === 0) return { ok: false, reason: `${cap(a.name)} y ${cap(b.name)} no son compatibles (no comparten grupo huevo)` };
+    const mother = a.gender === 'female' ? a : b;
+    const father = mother === a ? b : a;
+    return { ok: true, mother, father, species: mother.base };
 };
 
-/** Datos de un padre para pairInfo (especie base y plantilla de especie). */
+/** Lo que se enseña de una pareja: { ok, species, reason } sin los objetos de los padres. */
+export const pairSummary = (pair) => (pair ? { ok: pair.ok, ...(pair.ok ? { species: pair.species, mother: pair.mother.name } : { reason: pair.reason }) } : null);
+
+const SPECIES_FIELDS = { id: 1, is_legendary: 1, is_mythical: 1, egg_groups: 1, capture_rate: 1, gender_rate: 1 };
+
+/** Datos de un padre para pairInfo (con la especie base, que necesita la cadena evolutiva). */
 export const parentInfo = async (pokemon) => {
     const [base, species] = await Promise.all([
         eggSpecies(pokemon),
-        SpeciesTemplate.findOne({ id: Number(pokemon.id) }, { id: 1, is_legendary: 1, is_mythical: 1, egg_groups: 1, capture_rate: 1 }).lean(),
+        SpeciesTemplate.findOne({ id: Number(pokemon.id) }, SPECIES_FIELDS).lean(),
     ]);
-    return { name: pokemon.name, gender: pokemon.gender ?? null, base, species };
+    return { name: pokemon.name, gender: pokemon.gender ?? null, base, species, pokemon };
+};
+
+/**
+ * Compatibilidad de un pokemon con cada candidato (para avisar antes de dejarlo en la guardería):
+ * { [id]: { ok, reason?, mother? } }. Sin la especie del huevo, que necesita la cadena evolutiva.
+ */
+export const compatibilityWith = async (partner, candidates) => {
+    const ids = [...new Set([partner, ...candidates].map((p) => Number(p.id)))];
+    const species = new Map((await SpeciesTemplate.find({ id: { $in: ids } }, SPECIES_FIELDS).lean()).map((s) => [Number(s.id), s]));
+    const info = (p) => ({ name: p.name, gender: p.gender ?? null, species: species.get(Number(p.id)) });
+    const a = info(partner);
+    return Object.fromEntries(candidates.map((c) => {
+        const pair = pairInfo(a, info(c));
+        return [String(c._id), pair.ok ? { ok: true, mother: pair.mother.name } : { ok: false, reason: pair.reason }];
+    }));
 };

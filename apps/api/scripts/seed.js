@@ -67,9 +67,29 @@ if (withoutMeta.length > 0) {
     for (const move of withoutMeta) await backfillMeta(move);
 }
 
-// Peso y altura de las especies descargadas antes de guardarlos (Patada baja, Hierba lazo...)
 const PokemonTemplate = (await import('../src/models/templates/pokemon.js')).default;
 const { fetchData } = await import('../src/controllers/pokemon/utils.js');
+
+// Métodos de aprendizaje de los movimientos (huevo, MT, tutor...): antes solo se guardaba el primero.
+// La cría los necesita para los movimientos huevo
+const withoutMethods = await PokemonTemplate.find({ 'moves.0': { $exists: true }, 'moves.0.methods': { $exists: false } }, { id: 1, name: 1 }).lean();
+if (withoutMethods.length > 0) {
+    console.log(`Métodos de aprendizaje de ${withoutMethods.length} especies...`);
+    for (const [i, t] of withoutMethods.entries()) {
+        const [error, data] = await fetchData(`https://pokeapi.co/api/v2/pokemon/${t.id || t.name}`);
+        if (error || !data?.moves) continue;
+        const moves = data.moves.map((move) => ({
+            name: move.move.name,
+            level: move.version_group_details[0].level_learned_at,
+            method: move.version_group_details[0].move_learn_method.name,
+            methods: [...new Set(move.version_group_details.map((d) => d.move_learn_method.name))],
+        }));
+        await PokemonTemplate.updateOne({ _id: t._id }, { $set: { moves } });
+        if ((i + 1) % 25 === 0) console.log(`  ${i + 1}/${withoutMethods.length}`);
+    }
+}
+
+// Peso y altura de las especies descargadas antes de guardarlos (Patada baja, Hierba lazo...)
 const withoutWeight = await PokemonTemplate.find({ weight: { $exists: false } }, { id: 1, name: 1 }).lean();
 if (withoutWeight.length > 0) {
     console.log(`Peso de ${withoutWeight.length} especies...`);
