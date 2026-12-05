@@ -1,7 +1,7 @@
 # Economía, PC, cría y mercado
 
 Diseño acordado el 2026-12-05 para darle más recorrido a la partida: un PC más grande y fácil de usar, más formas de ganar y gastar dinero, cría que permita mejorar la calidad de los pokemon y un mercado de pokemon.
-Estado: fases 1, 2 y 3 y Pokédex hechas (2026-12-05). Las cifras son **propuestas de partida**: hay que ajustarlas con los datos reales (ver [Antes de poner precios](#antes-de-poner-precios)).
+Estado: fases 1 a 4 y Pokédex hechas (2026-12-06). Las cifras son **propuestas de partida**: hay que ajustarlas con los datos reales (ver [Antes de poner precios](#antes-de-poner-precios)).
 
 | Fase | Qué | Depende de |
 |---|---|---|
@@ -120,29 +120,31 @@ De paso se arregló que el modo nivel 50 calculaba ataque, defensa, etc. con el 
 
 ---
 
-## Fase 4 — Mercado
+## Fase 4 — Mercado (hecha)
 
-Inspirado en Planet Zoo: unos pokemon aparecen solos y otros los ponen a la venta los usuarios.
+Inspirado en Planet Zoo: unos pokemon aparecen solos y otros los ponen a la venta los jugadores. Código en `apps/api/src/market.js`, rutas `/api/market`, pantalla "Mercado" en la pestaña Pokémon del mapa. Todos los números se cambian en el panel (pestaña Mercado, `settings.market`).
 
 ### Ofertas del sistema
-- Cada cierto tiempo (como las ofertas del día de la tienda) aparecen pokemon a la venta.
-- Sirven para conseguir especies que no salen en tus zonas o pokemon de buena calidad, a precio alto (valoración × un recargo).
-- Riesgo bajo: se hace primero.
+- Cada 6 horas salen 4 pokemon nuevos, los mismos para todos, que duran 24 horas (así se ven unos 16 a la vez).
+- Especies de cualquier zona (sin legendarios), de nivel 5 a 40, con algo más de calidad de lo normal (cada stat, la mejor de dos tiradas) y el doble de probabilidad de shiny.
+- Precio: valoración × 1,5.
+- No hay tareas programadas: las ofertas que faltan se crean al abrir el mercado. Un índice único por hueco ("periodo-número") evita duplicados si entran varios jugadores a la vez. Las caducadas se cierran y su pokemon se borra.
 
-### Ventas entre usuarios
-- Cualquier usuario pone un pokemon a la venta por el precio que quiera, **entre ~0,5× y ~3× su valoración**.
-- La oferta caduca pasado un tiempo (p. ej. 3 días) y el pokemon vuelve al PC.
-- Mientras está a la venta no se puede usar ni intercambiar, y **sigue ocupando sitio en el PC** (que no sirva de almacén gratis).
-- Los favoritos no se pueden poner a la venta.
+### Ventas entre jugadores
+- Hace falta 1 medalla. Solo pokemon del PC, que no sean favoritos ni estén en un intercambio.
+- Precio libre entre 0,5× y 3× la valoración (`GET /api/market/quote/:id` da el valor y los límites).
+- Como mucho 5 a la venta a la vez, durante 3 días. Al caducar o retirarla, el pokemon vuelve a estar libre.
+- Mientras está a la venta (`Pokemon.listed`) sigue en el PC y ocupa sitio, pero no se puede pasar al equipo, soltar, vender al sistema, intercambiar, dejar en la guardería ni usar objetos con él. El objeto que llevara vuelve a la mochila al ponerlo a la venta.
+- Al venderse, el vendedor cobra el precio menos un 10 % de comisión (aunque no esté conectado).
+- Reiniciar la partida cierra las ofertas abiertas.
 
-### Para que no se rompa
-- **Comisión del 5–10 %** al vender. También saca dinero de la economía.
-- Los límites de precio impiden pasar dinero entre cuentas falsas (un Rattata por 50.000).
-- Máximo de ofertas abiertas por usuario (p. ej. 5).
-- Las cuentas nuevas no pueden vender hasta tener X medallas.
-- Historial de ventas visible en el panel de administración para detectar abusos.
+### Comprar
+- Nadie puede comprar un pokemon por encima de su nivel máximo (no sirve para saltarse la progresión), ni lo suyo, ni con el equipo y el PC llenos.
+- Primero se cobra al comprador (solo si le llega) y luego se reserva la oferta de forma atómica; si otro la compró antes, se devuelve el dinero.
+- El pokemon va al equipo si cabe o al PC, y cuenta como capturado en la Pokédex.
 
----
+### Panel
+Pestaña Mercado: los ajustes y las últimas 100 ventas de jugadores con vendedor, comprador, precio y cuántas veces su valor. En rojo las vendidas a 2,5× o más, por si alguien se pasa dinero entre cuentas.
 
 ## Otras formas de gastar dinero
 

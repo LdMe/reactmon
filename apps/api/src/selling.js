@@ -33,6 +33,7 @@ export const sellPokemons = async (user, ids, { from = 'pc', strict = false } = 
     for (const p of docs) {
         const id = String(p._id);
         if (p.favorite) { fail('Es uno de tus favoritos: quítale la marca antes de venderlo'); continue; }
+        if (p.listed) { fail('Está a la venta en el mercado: retira la oferta antes'); continue; }
         if (busy.has(id)) { fail('Ese pokemon está en un intercambio'); continue; }
         if (inTeam.has(id)) {
             if (teamLeft <= 1) { fail('No puedes vender a tu último pokemon'); continue; }

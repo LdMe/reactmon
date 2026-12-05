@@ -28,6 +28,7 @@ const PokemonRow = ({ pokemon, onClick, badge = null, state = "", maxLevel = nul
                     {pokemon.shiny && <span className="pokemon-row__shiny" title="Shiny">★</span>}
                     {pokemon.favorite && <span className="pokemon-row__favorite" title="Favorito" aria-label="favorito">♥</span>}
                     <GradeBadge grade={pokemon.grade} />
+                    {pokemon.listed && <span className="chip pokemon-row__listed" title="A la venta en el mercado">En venta</span>}
                     {status && <span className={"status-badge " + pokemon.status} title={status.label}>{status.short}</span>}
                 </span>
                 <span className="pokemon-row__types">

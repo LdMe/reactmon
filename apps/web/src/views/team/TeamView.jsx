@@ -243,6 +243,7 @@ const TeamView = ({ onFinish }) => {
         if (mode.kind === "swap" && where === "team") return swapWithTeam(mode.pcPokemon, pokemon);
         if (mode.kind === "release") {
             if (pokemon.favorite) return say("error", "Los favoritos no se pueden soltar.");
+            if (pokemon.listed) return say("error", "Está a la venta en el mercado: retira la oferta antes.");
             const picked = mode.picked.includes(pokemon._id) ? mode.picked.filter((id) => id !== pokemon._id) : [...mode.picked, pokemon._id];
             return setMode({ ...mode, picked });
         }
@@ -254,7 +255,7 @@ const TeamView = ({ onFinish }) => {
         if (mode.kind === "order") return mode.picked === pokemon._id ? "selected" : mode.picked ? "pickable" : "";
         if (mode.kind === "compare") return mode.picked.some((p) => p.id === pokemon._id) ? "selected" : "pickable";
         if (mode.kind === "swap") return where === "team" ? "pickable" : "dim";
-        if (mode.kind === "release") return pokemon.favorite ? "dim" : mode.picked.includes(pokemon._id) ? "selected" : "pickable";
+        if (mode.kind === "release") return pokemon.favorite || pokemon.listed ? "dim" : mode.picked.includes(pokemon._id) ? "selected" : "pickable";
         return "";
     };
     const rowBadge = (pokemon, where, index) => {
@@ -282,7 +283,7 @@ const TeamView = ({ onFinish }) => {
             </div>
         );
     } else if (mode?.kind === "release") {
-        const selectable = lists.pc.filter((p) => !p.favorite).map((p) => p._id);
+        const selectable = lists.pc.filter((p) => !p.favorite && !p.listed).map((p) => p._id);
         const allPicked = selectable.length > 0 && selectable.every((id) => mode.picked.includes(id));
         const pickedValue = pc.filter((p) => mode.picked.includes(p._id)).reduce((sum, p) => sum + (p.sellPrice || 0), 0);
         toolbar = (
@@ -408,6 +409,12 @@ const TeamView = ({ onFinish }) => {
                             <button disabled={busy || team.length <= 1} onClick={() => toPc(pokemon)}>Al PC</button>
                             <button className="btn-danger" disabled={busy || team.length <= 1 || pokemon.favorite} onClick={() => free(pokemon, "team")}>Soltar</button>
                             {pokemon.sellPrice > 0 && <button disabled={busy || team.length <= 1 || pokemon.favorite} onClick={() => sell(pokemon, "team")} aria-label={`Vender por ${pokemon.sellPrice} monedas`}><Coins size={18} aria-hidden="true" /> {pokemon.sellPrice}</button>}
+                        </>
+                        : pokemon.listed
+                        ? <>
+                            {/* A la venta: no se puede hacer nada con él hasta retirar la oferta */}
+                            <button className="btn-ghost" onClick={() => startCompare({ id: pokemon._id, where: "pc" })}><Scale size={18} aria-hidden="true" /> Comparar</button>
+                            <button className="btn-primary" onClick={() => onFinish("market")}>Está a la venta: ver en el mercado</button>
                         </>
                         : <>
                             <FavoriteButton pokemon={pokemon} disabled={busy} onClick={() => toggleFavorite(pokemon, "pc")} />

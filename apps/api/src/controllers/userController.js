@@ -9,6 +9,7 @@ import { getMoveData } from "./pokemon/moveController.js";
 import { withListInfo } from "../valuation.js";
 import { daycareSlots } from "../daycare.js";
 import { ensureGenders } from "../breeding.js";
+import { Listing } from "../market.js";
 import { MAX_TEAM, pcCapacity, pcHasRoom, teamHasRoom, pcInfo } from "../storage.js";
 const STARTER_IDS = [1, 4, 7];
 
@@ -92,6 +93,9 @@ const removePokemonFromPc = async (username, pokemonId) => {
         const pokemon = user.savedPokemons.find((pokemon) => { return pokemon._id.toString() === pokemonId });
         if (!pokemon) {
             return { error: "No se ha encontrado el pokemon" };
+        }
+        if (pokemon.listed) {
+            return { error: "Está a la venta en el mercado: retira la oferta antes" };
         }
         user.pokemons.push(pokemon);
         user.savedPokemons = user.savedPokemons.filter((pokemon) => { return pokemon._id.toString() !== pokemonId });
@@ -227,6 +231,9 @@ const swapPokemons = async (username, id1, id2) => {
     }
     const pokemon1 = index1 === -1 ? savedPokemons[index1Pc] : pokemons[index1];
     const pokemon2 = index2 === -1 ? savedPokemons[index2Pc] : pokemons[index2];
+    if (pokemon1.listed || pokemon2.listed) {
+        return { error: "Está a la venta en el mercado: retira la oferta antes" };
+    }
 
     if ((index1 === 0 && pokemon2.hp === 0) || (index2 === 0 && pokemon1.hp === 0)) {
         return {
@@ -284,6 +291,9 @@ const removePokemon = async (username, id) => {
         if (pokemon.favorite) {
             return { error: "Es uno de tus favoritos: quítale la marca antes de soltarlo" };
         }
+        if (pokemon.listed) {
+            return { error: "Está a la venta en el mercado: retira la oferta antes" };
+        }
         if (pokemon.heldItem && allItems()[pokemon.heldItem]) addItems(user, pokemon.heldItem, 1);
         await Pokemon.findByIdAndDelete(pokemon._id);
         pokemons.splice(index, 1);
@@ -324,7 +334,7 @@ const releaseMany = async (username, ids) => {
     if (!user) throw new HttpError(404, "Usuario no encontrado");
     const wanted = new Set(ids.map(String));
     const inPc = user.savedPokemons.filter((p) => wanted.has(String(p)));
-    const pokemons = await Pokemon.find({ _id: { $in: inPc }, owner: user._id, favorite: { $ne: true } }, { heldItem: 1 }).lean();
+    const pokemons = await Pokemon.find({ _id: { $in: inPc }, owner: user._id, favorite: { $ne: true }, listed: { $ne: true } }, { heldItem: 1 }).lean();
     const items = allItems();
     for (const pokemon of pokemons) {
         if (pokemon.heldItem && items[pokemon.heldItem]) addItems(user, pokemon.heldItem, 1);
@@ -385,6 +395,8 @@ const resetUser = async (username, { ironMan } = {}) => {
     if (!user) throw new HttpError(404, "Usuario no encontrado");
     const daycarePokemon = daycareSlots(user).map((s) => s.pokemon);
     await Pokemon.deleteMany({ _id: { $in: [...user.pokemons, ...user.savedPokemons, ...user.enemies, ...daycarePokemon] } });
+    // Lo que tuviera a la venta en el mercado ya no existe
+    await Listing.updateMany({ seller: user._id, status: 'open' }, { $set: { status: 'cancelled' } });
     user.pokemons = [];
     user.savedPokemons = [];
     user.enemies = [];

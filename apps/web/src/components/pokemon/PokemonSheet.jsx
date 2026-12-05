@@ -16,7 +16,7 @@ const SWIPE = 60;
  * mismo sitio y es fácil compararlas. footer(pokemon): botones fijos abajo.
  * pokemonProps: lo que se pasa a la ficha (reordenar movimientos, quitar objeto, mostrar PS...).
  */
-const PokemonSheet = ({ list, index, onIndex, onClose, footer = null, pokemonProps = {}, where = null }) => {
+const PokemonSheet = ({ list, index, onIndex, onClose, footer = null, pokemonProps = {}, where = null, showSellPrice = true }) => {
     const pokemon = list[index];
     const touch = useRef(null);
     const direction = useRef("");
@@ -72,7 +72,7 @@ const PokemonSheet = ({ list, index, onIndex, onClose, footer = null, pokemonPro
                     <p className="sheet-quality muted small">
                         <GradeBadge grade={pokemon.grade} /> Calidad {pokemon.grade}
                         {pokemon.quality ? ` · stats ×${pokemon.quality.toFixed(2).replace(".", ",")} de media` : ""}
-                        {pokemon.sellPrice ? ` · se vende por ${pokemon.sellPrice} monedas` : ""}
+                        {showSellPrice && pokemon.sellPrice ? ` · se vende por ${pokemon.sellPrice} monedas` : ""}
                     </p>}
                 {list.length > 1 && <p className="pokemon-sheet__hint muted">Desliza a los lados para ver el anterior o el siguiente.</p>}
             </div>

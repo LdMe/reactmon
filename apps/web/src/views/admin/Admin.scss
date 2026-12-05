@@ -1903,3 +1903,13 @@ span.admin-row__main {
     min-width: 0;
   }
 }
+
+/* Mercado: historial de ventas */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.prize-table tr.warn td {
+  color: #991b1b;
+  font-weight: 700;
+}

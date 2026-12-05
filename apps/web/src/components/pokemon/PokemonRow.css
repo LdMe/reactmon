@@ -136,3 +136,10 @@
 .pokemon-row__favorite {
   color: #e11d48;
 }
+
+.pokemon-row__listed {
+  padding: 0 6px;
+  font-size: 0.68rem;
+  background: #fef3c7;
+  color: #92400e;
+}

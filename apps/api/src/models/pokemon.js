@@ -47,6 +47,8 @@ const pokemonSchema = new Schema({
     ability: { type: String, default: null },
     // Sexo: 'male', 'female' o null (sin sexo). Sin el campo = de antes de la cría (ver ensureGenders en breeding.js)
     gender: { type: String, enum: ['male', 'female', null] },
+    // A la venta en el mercado (ver market.js): no se puede mover del PC, soltar, vender, intercambiar ni usar
+    listed: { type: Boolean, default: false },
     // Favorito: no se puede soltar ni intercambiar hasta quitarle la marca
     favorite: { type: Boolean, default: false },
     // Objeto equipado (clave de items.js) o null

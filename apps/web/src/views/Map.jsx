@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useState } from "react";
-import {
+import { Tag,
     Trees, Swords, Shield, HeartPulse, Users, Backpack, Store, BookOpen, Map as MapIcon,
     Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Home, Moon, PackageOpen,
     Gamepad2, PawPrint, Target, ChevronRight,
@@ -38,6 +38,7 @@ const POKEMON_ACTIONS = [
     { state: "pokedex", label: "Pokédex", icon: BookOpen },
     { state: "daycare", label: "Guardería", icon: Home },
     { state: "trades", label: "Intercambios", icon: ArrowLeftRight },
+    { state: "market", label: "Mercado", icon: Tag },
 ];
 
 /** Pestaña "Retos": competir y ver cómo vas. */

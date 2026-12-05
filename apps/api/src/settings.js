@@ -27,6 +27,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
     pc: { base: 60, perBadge: 15, maxFree: 180, boxSize: 30, maxBoxes: 4, boxPrice: 2000, priceGrowth: 2 },
     // Venta (ver valuation.js): parte del valor que se cobra al vender un pokemon o un objeto
     economy: { pokemonSellRate: 0.5, itemSellRate: 0.5 },
+    // Mercado (ver market.js)
+    market: {
+        systemOffers: 4, systemPeriodHours: 6, systemDurationHours: 24, systemMarkup: 1.5, systemMinLevel: 5, systemMaxLevel: 40,
+        commission: 0.1, minPriceRate: 0.5, maxPriceRate: 3, maxListings: 5, listingDays: 3, minBadges: 1,
+    },
 });
 
 const settingsSchema = new Schema({
@@ -47,6 +52,7 @@ const merge = (data = {}) => ({
     customItems: { ...(data.customItems || {}) },
     pc: { ...DEFAULT_SETTINGS.pc, ...(data.pc || {}) },
     economy: { ...DEFAULT_SETTINGS.economy, ...(data.economy || {}) },
+    market: { ...DEFAULT_SETTINGS.market, ...(data.market || {}) },
 });
 
 export const getSettings = () => current;
@@ -131,6 +137,27 @@ export const updateSettings = async (patch, { items, zoneExists }) => {
     if (patch.economy !== undefined) {
         if (patch.economy.pokemonSellRate !== undefined) next.economy.pokemonSellRate = number(patch.economy.pokemonSellRate, 'Venta de pokemon', 0, 1, false);
         if (patch.economy.itemSellRate !== undefined) next.economy.itemSellRate = number(patch.economy.itemSellRate, 'Venta de objetos', 0, 1, false);
+    }
+    if (patch.market !== undefined) {
+        const limits = {
+            systemOffers: ['Mercado: ofertas del sistema', 0, 30, true],
+            systemPeriodHours: ['Mercado: horas entre ofertas', 1, 168, true],
+            systemDurationHours: ['Mercado: horas que dura una oferta', 1, 336, true],
+            systemMarkup: ['Mercado: recargo del sistema', 0.5, 10, false],
+            systemMinLevel: ['Mercado: nivel mínimo', 1, 100, true],
+            systemMaxLevel: ['Mercado: nivel máximo', 1, 100, true],
+            commission: ['Mercado: comisión', 0, 0.9, false],
+            minPriceRate: ['Mercado: precio mínimo', 0, 10, false],
+            maxPriceRate: ['Mercado: precio máximo', 0.1, 100, false],
+            maxListings: ['Mercado: ofertas por jugador', 0, 50, true],
+            listingDays: ['Mercado: días a la venta', 1, 30, true],
+            minBadges: ['Mercado: medallas para vender', 0, 50, true],
+        };
+        for (const [key, [name, min, max, integer]] of Object.entries(limits)) {
+            if (patch.market[key] !== undefined) next.market[key] = number(patch.market[key], name, min, max, integer);
+        }
+        if (next.market.systemMinLevel > next.market.systemMaxLevel) throw new HttpError(400, 'Mercado: el nivel mínimo no puede ser mayor que el máximo');
+        if (next.market.minPriceRate > next.market.maxPriceRate) throw new HttpError(400, 'Mercado: el precio mínimo no puede ser mayor que el máximo');
     }
     // Ya validados por items.js (normalizeCustomItem)
     if (patch.customItems !== undefined) next.customItems = { ...patch.customItems };

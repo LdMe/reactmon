@@ -39,6 +39,7 @@ const assertTradeable = async (user, pokemonId) => {
     if (!inTeam && !inPc) throw new HttpError(404, 'Ese pokemon no es tuyo');
     if (inTeam && user.pokemons.length === 1) throw new HttpError(409, 'No puedes quedarte sin equipo');
     if (await Pokemon.exists({ _id: pokemonId, favorite: true })) throw new HttpError(409, 'Es uno de tus favoritos: quítale la marca antes de intercambiarlo');
+    if (await Pokemon.exists({ _id: pokemonId, listed: true })) throw new HttpError(409, 'Está a la venta en el mercado: retira la oferta antes');
     const busy = await Trade.exists({ status: { $in: OPEN }, $or: [{ fromPokemon: pokemonId }, { toPokemon: pokemonId }] });
     if (busy) throw new HttpError(409, 'Ese pokemon ya está en otro intercambio');
     await assertNoActiveBattle(user.username);

@@ -132,6 +132,7 @@ export const deposit = async (username, pokemonId) => {
     const inPc = user.savedPokemons.some((p) => sameId(p, pokemonId));
     if (!inTeam && !inPc) throw new HttpError(404, 'Ese pokemon no es tuyo');
     if (inTeam && user.pokemons.length === 1) throw new HttpError(409, 'No puedes quedarte sin equipo');
+    if (await Pokemon.exists({ _id: pokemonId, listed: true })) throw new HttpError(409, 'Está a la venta en el mercado: retira la oferta antes');
     await assertNoActiveBattle(username);
     user.pokemons = user.pokemons.filter((p) => !sameId(p, pokemonId));
     user.savedPokemons = user.savedPokemons.filter((p) => !sameId(p, pokemonId));

@@ -582,6 +582,7 @@ export const useItemOutsideBattle = async (user, key, pokemonId, { move = null, 
     }
     const pokemon = await (item.kind === 'pp' ? Pokemon.findById(pokemonId).populate('activeMoves') : Pokemon.findById(pokemonId)).catch(() => null);
     if (!pokemon || String(pokemon.owner) !== String(user._id)) throw new HttpError(404, 'Pokemon no encontrado');
+    if (pokemon.listed) throw new HttpError(409, 'Está a la venta en el mercado: retira la oferta antes');
 
     let event;
     if (item.kind === 'held' || item.kind === 'breeding') {

@@ -24,6 +24,7 @@ import Leaderboard from "../views/game/Leaderboard";
 import { LeagueView, TowerView } from "../views/game/ChallengeView";
 import Trades from "../views/game/Trades";
 import Daycare from "../views/game/Daycare";
+import Market from "../views/game/Market";
 
 const gameStates = {
     "choose": {
@@ -100,6 +101,9 @@ const gameStates = {
     },
     "daycare": {
         component: Daycare
+    },
+    "market": {
+        component: Market
     }
 }
 
