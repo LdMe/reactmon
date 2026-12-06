@@ -115,7 +115,8 @@ describe('seed con opciones para actualizar', () => {
         expect(s.zonesUpdated).toBe(1);
         const zone = await Zone.findOne({ name: 'Llanuras Doradas' });
         expect(zone.description).toBe(GEN1_ZONES[0].description);
-        expect(zone.trainers.map((t) => t.name)).toEqual(['Dani', 'Lola']);
+        // Los entrenadores del contenido no llevan nombre: sale uno al azar de su título
+        expect(zone.trainers.map((t) => [t.title, t.name])).toEqual([['Joven', ''], ['Granjera', '']]);
     });
 
     test('--update-packs: los sobres por defecto vuelven a sus valores; los propios no se tocan', async () => {

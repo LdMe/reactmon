@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { startBattle, act, getCurrent, leagueRequirement, leaveWildBattle } from '../battle/service.js';
+import { startBattle, act, getCurrent, leagueRequirement, leagueOf, leaveWildBattle } from '../battle/service.js';
 import { loadPokemons } from '../battle/snapshot.js';
 import { exploreStep } from '../explore.js';
 import Gym from '../models/gym.js';
@@ -8,6 +8,7 @@ import { getActivePvp, viewFor } from '../battle/pvp.js';
 import { ensureRival, rivalView } from '../rival.js';
 import { villainView } from '../villains.js';
 import { legendsView } from '../legends.js';
+import { userRegion, regionBadges, isChampionOf } from '../regions.js';
 
 const router = Router();
 
@@ -85,15 +86,19 @@ router.post('/tower', async (req, res) => {
 /** Estado de la Liga para el jugador: si existe, medallas necesarias y veces ganada. */
 router.get('/league', async (req, res) => {
     const user = await getUserOr404(req.user.username);
-    const gym = await Gym.findOne({ league: true }, { name: 1, trainers: 1 }).lean();
-    const required = await leagueRequirement();
+    // La Liga de la región en la que está, con sus medallas
+    const region = userRegion(user);
+    const gym = await leagueOf(region);
+    const required = await leagueRequirement(region);
+    const badges = regionBadges(user, region);
     res.json({
         exists: Boolean(gym?.trainers?.length),
         name: gym?.name || 'Liga Pokémon',
         trainers: (gym?.trainers || []).map((t) => t.name),
         required,
-        badges: user.badges.length,
-        unlocked: Boolean(gym?.trainers?.length) && user.badges.length >= required,
+        badges,
+        unlocked: Boolean(gym?.trainers?.length) && badges >= required,
+        champion: isChampionOf(user, region),
         championships: user.championships || 0,
         towerRecord: user.towerRecord || 0,
     });

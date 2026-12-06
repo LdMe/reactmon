@@ -19,6 +19,7 @@ import Zone from './models/templates/zone.js';
 import Gym from './models/gym.js';
 import Type from './models/templates/type.js';
 import PokemonTemplate from './models/templates/pokemon.js';
+import { DEFAULT_REGION } from './regions.js';
 
 const typeIds = async (names) => (await Type.find({ name: { $in: names } }, { _id: 1 }).lean()).map((t) => t._id);
 
@@ -54,7 +55,7 @@ const gymDoc = async (data, log) => ({
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-export const applyContent = async ({ zones = [], league = null, generation = 1 }, log = console.log,
+export const applyContent = async ({ zones = [], league = null, generation = 1, region = DEFAULT_REGION }, log = console.log,
     { updateZones = false, updateGyms = false, dryRun = false } = {}) => {
     const summary = { zonesCreated: 0, zonesFilled: 0, zonesUpdated: 0, gymsCreated: 0, gymsUpdated: 0, gymsRemoved: 0, gymsSkipped: [], league: false, leagueUpdated: false, actions: [] };
     const act = (text) => summary.actions.push(text);
@@ -63,7 +64,7 @@ export const applyContent = async ({ zones = [], league = null, generation = 1 }
     for (const z of zones) {
         let zone = await Zone.findOne({ name: z.name });
         const created = !zone;
-        if (!zone) zone = new Zone({ name: z.name, habitat: z.habitat, generations: [generation] });
+        if (!zone) zone = new Zone({ name: z.name, habitat: z.habitat, generations: [generation], region });
         const changedKeys = [];
         // Sin --update-zones solo se rellena lo vacío; con él, se sobrescribe
         const put = (key, value, empty) => {
@@ -80,6 +81,7 @@ export const applyContent = async ({ zones = [], league = null, generation = 1 }
         put('pokemon_species', z.spawn || [], (v) => !v?.length);
         put('trainers', z.trainers, (v) => !v?.length);
         put('generations', [generation], (v) => !v?.length);
+        put('region', region, (v) => !v);
         if (created || changedKeys.length) {
             await save(zone);
             if (created) {
@@ -143,13 +145,15 @@ export const applyContent = async ({ zones = [], league = null, generation = 1 }
     }
 
     if (league) {
-        const existing = await Gym.findOne({ league: true });
+        // La Liga de la región (las de antes de las regiones, sin región, son la de Auria)
+        const existing = await Gym.findOne({ league: true, region })
+            || (region === DEFAULT_REGION ? await Gym.findOne({ league: true, region: { $in: [null, undefined] } }) : null);
         if (!existing) {
             act(`Liga creada: ${league.name}`);
             summary.league = true;
-            if (!dryRun) await Gym.create({ ...(await gymDoc(league, log)), league: true });
+            if (!dryRun) await Gym.create({ ...(await gymDoc(league, log)), league: true, region });
         } else if (updateGyms) {
-            Object.assign(existing, await gymDoc(league, log), { league: true });
+            Object.assign(existing, await gymDoc(league, log), { league: true, region });
             await save(existing);
             summary.leagueUpdated = true;
             act(`Liga actualizada: ${existing.name}`);

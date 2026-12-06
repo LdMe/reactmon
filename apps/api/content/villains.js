@@ -105,4 +105,102 @@ export const VILLAIN_CHAPTERS = [
         outro: 'La máquina de Umbra estalla y él huye para siempre. Entre los restos queda una Master Ball sin usar. En el mapa de la máquina brillan tres puntos: la Bahía Coralina, la Metrópolis Luminosa y el Cañón Escarpado. Algo ha despertado en ellos.',
         rewards: { money: 8000, items: [{ item: 'master-ball', quantity: 1 }, { item: 'ultra-ball', quantity: 10 }] },
     },
+
+    // --- Brumaria: lo que queda del Equipo Ocaso busca a las bestias legendarias ---------------------
+    {
+        id: 'gen2-arrozales', zone: 'Arrozales de Niebla', minBadges: 1, blocksGym: true,
+        title: 'Niebla en los arrozales',
+        story: 'Unos tipos de uniforme oscuro han cortado el agua de los arrozales para buscar algo bajo el barro. Seda no abre su gimnasio mientras los pokemon de la zona sufren.',
+        taunt: 'En la niebla nadie te oye perder. Vuelve a casa.',
+        steps: [
+            step('Recluta de Ocaso', [['spinarak', 12], ['hoothoot', 13]], '¿Ocaso? Pensabas que nos habíamos ido, ¿eh? Ahora mandamos en Brumaria.', 'Vale, vale... Esto no se lo cuento a Cierzo.'),
+            step('Recluta de Ocaso', [['wooper', 13], ['murkrow', 13]], 'Los arrozales están cerrados. Órdenes de arriba.', 'Me has dejado más embarrado que los arrozales...'),
+            step('Cierzo, administrador de Ocaso', [['murkrow', 14], ['houndour', 14], ['gligar', 15]],
+                'Soy Cierzo. Umbra cayó, pero sus planes no. Bajo esta tierra duerme algo que nos devolverá el poder.',
+                'Tsk. Esto solo era el principio. Nébula no será tan amable.'),
+        ],
+        outro: 'El agua vuelve a los arrozales y los pokemon regresan a sus terrazas. Seda vuelve a abrir su gimnasio.',
+        rewards: { money: 1200, items: [{ item: 'great-ball', quantity: 5 }, { item: 'tm-toxic', quantity: 1 }] },
+    },
+    {
+        id: 'gen2-faro', zone: 'Puerto Faro', minBadges: 5, blocksGym: true,
+        title: 'El faro apagado',
+        story: 'El Equipo Ocaso ha apagado el faro para que los barcos no lleguen al puerto. Yunque no deja el faro solo ni para abrir su gimnasio.',
+        taunt: 'A oscuras todos los barcos se hunden. Tú también.',
+        steps: [
+            step('Recluta de Ocaso', [['qwilfish', 32], ['remoraid', 32]], 'Sin faro no hay barcos, y sin barcos el puerto es nuestro.', '¡Ay! ¡Que alguien encienda la luz!'),
+            step('Científica de Ocaso', [['elekid', 33], ['pineco', 33], ['porygon2', 34]], 'Con la energía del faro podemos localizar a las bestias. No lo vas a impedir.', 'Mis aparatos... ¡Has desordenado todo!'),
+            step('Nébula, administradora de Ocaso', [['houndoom', 35], ['skarmory', 35], ['sneasel', 36], ['ariados', 36]],
+                'Cierzo me habló de ti. Yo no pierdo el tiempo hablando. Acabemos.',
+                'Esto no ha terminado. Lo que buscamos está en lo alto de la niebla, y llegaremos antes que tú.'),
+        ],
+        outro: 'El faro vuelve a brillar y los barcos entran en el puerto entre aplausos. Yunque vuelve a su gimnasio.',
+        rewards: { money: 3000, items: [{ item: 'ultra-ball', quantity: 5 }, { item: 'leftovers', quantity: 1 }] },
+    },
+    {
+        // Post-juego: en el Templo, solo campeones. Al echarles despiertan las leyendas de Brumaria.
+        id: 'gen2-templo', zone: 'Templo de las Campanas', minBadges: 8, blocksGym: false,
+        title: 'Las campanas del templo',
+        story: 'Nébula y Cierzo han subido al Templo de las Campanas. Quieren hacerlas sonar todas a la vez para llamar a los pokemon legendarios de Brumaria.',
+        taunt: 'Las campanas ya están sonando. Llegas tarde, campeón.',
+        steps: [
+            step('Cierzo, administrador de Ocaso', [['gligar', 58], ['houndoom', 59], ['crobat', 59], ['tyranitar', 60]],
+                'Otra vez tú. Esta vez no hay arrozales que salvar: solo un templo y un final.',
+                'Nébula... ya es cosa tuya.'),
+            step('Nébula, administradora de Ocaso', [['skarmory', 60], ['sneasel', 60], ['houndoom', 61], ['scizor', 61], ['kingdra', 62]],
+                'Si suenan todas las campanas, Brumaria será nuestra. Y lo harán, aunque tenga que apartarte yo misma.',
+                'No... Las campanas se han callado. Se acabó.'),
+        ],
+        outro: 'Cierzo y Nébula huyen y las campanas se quedan en silencio. Pero el eco ha llegado lejos: dicen que tres bestias recorren ahora Brumaria y que dos aves gigantes han visto el templo desde el cielo.',
+        rewards: { money: 8000, items: [{ item: 'ultra-ball', quantity: 10 }, { item: 'max-elixir', quantity: 2 }] },
+    },
+
+    // --- Coralia: el Equipo Ocaso quiere despertar a los colosos del mar y de la tierra -----------
+    {
+        id: 'gen3-volcan', zone: 'Volcán Ceniza', minBadges: 3, blocksGym: true,
+        title: 'Humo en el volcán',
+        story: 'El Equipo Ocaso ha instalado una máquina en la cima del Volcán Ceniza para hacerlo despertar. Lava no se mueve del volcán hasta echarlos.',
+        taunt: 'El volcán va a despertar contigo dentro. Corre mientras puedas.',
+        steps: [
+            step('Recluta de Ocaso', [['numel', 22], ['poochyena', 22]], '¿Qué haces aquí? El volcán está en obras. Obras nuestras.', '¡Quema! ¡Quema! ¡Me voy!'),
+            step('Recluta de Ocaso', [['carvanha', 23], ['spoink', 23]], 'Cuando el volcán despierte, todo Coralia sabrá quiénes somos.', 'No me esperaba esto... ¡Abismo! ¡Ayuda!'),
+            step('Abismo, administrador de Ocaso', [['mightyena', 24], ['torkoal', 25], ['sharpedo', 25]],
+                'Soy Abismo. Mientras otros buscan leyendas en la niebla, aquí despertamos a algo mucho más grande.',
+                'Retirada. Pero recuerda: lo que duerme bajo el mar no necesita volcanes.'),
+        ],
+        outro: 'La máquina se apaga y el volcán vuelve a su humo de siempre. Lava vuelve a su gimnasio, con más ganas que nunca de combatir.',
+        rewards: { money: 2000, items: [{ item: 'great-ball', quantity: 5 }, { item: 'charcoal', quantity: 1 }] },
+    },
+    {
+        id: 'gen3-arrecife', zone: 'Ciudad Arrecife', minBadges: 7, blocksGym: true,
+        title: 'La cueva bajo el arrecife',
+        story: 'El Equipo Ocaso ha tomado la cueva que hay bajo Ciudad Arrecife. Perla ha cerrado el gimnasio para vigilar los canales.',
+        taunt: 'La marea sube. Y tú te hundes con ella.',
+        steps: [
+            step('Marinero de Ocaso', [['wailmer', 42], ['corphish', 42]], 'Los canales son nuestros. Da la vuelta o nada de vuelta.', '¡Me has dejado a la deriva!'),
+            step('Recluta de Ocaso', [['sharpedo', 43], ['crawdaunt', 43]], 'Dentro de la cueva hay algo enorme durmiendo. Y lo vamos a despertar.', 'Abismo me va a echar la bronca...'),
+            step('Resaca, administradora de Ocaso', [['sealeo', 44], ['whiscash', 44], ['sharpedo', 45], ['crawdaunt', 45]],
+                'Soy Resaca. Abismo te subestimó. Yo no cometo el mismo error.',
+                'Está bien. Pero lo que hemos visto ahí abajo ya no se puede olvidar. Ni detener.'),
+        ],
+        outro: 'El Equipo Ocaso abandona la cueva y los canales vuelven a llenarse de barcas. Perla te espera en su gimnasio.',
+        rewards: { money: 4000, items: [{ item: 'ultra-ball', quantity: 5 }, { item: 'mystic-water', quantity: 1 }] },
+    },
+    {
+        // Post-juego: en el Cielo Antiguo, solo campeones. Al echarles despiertan las leyendas de Coralia.
+        id: 'gen3-cielo', zone: 'Cielo Antiguo', minBadges: 8, blocksGym: false,
+        title: 'La torre del cielo',
+        story: 'Abismo y Resaca han subido a la torre del Cielo Antiguo. Quieren despertar a la vez al coloso del mar y al de la tierra.',
+        taunt: 'Desde aquí arriba se ve cómo pierdes. Vuelve abajo.',
+        steps: [
+            step('Resaca, administradora de Ocaso', [['walrein', 58], ['sharpedo', 59], ['crawdaunt', 59], ['milotic', 60]],
+                'Si el mar y la tierra despiertan juntos, el mundo cambiará. Y nosotros estaremos arriba.',
+                'Abismo... te toca.'),
+            step('Abismo, administrador de Ocaso', [['mightyena', 60], ['camerupt', 60], ['cacturne', 61], ['absol', 61], ['salamence', 62]],
+                'Hemos esperado mucho. Ni un campeón va a estropearlo ahora.',
+                'Imposible... El cielo... algo se mueve en el cielo...'),
+        ],
+        outro: 'Abismo y Resaca huyen escaleras abajo. En lo alto de la torre ruge algo que vuela entre las nubes, y en todo Coralia la tierra y el mar se agitan.',
+        rewards: { money: 8000, items: [{ item: 'ultra-ball', quantity: 10 }, { item: 'choice-band', quantity: 1 }] },
+    },
 ];

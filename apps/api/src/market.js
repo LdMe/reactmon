@@ -31,6 +31,7 @@ import { marketValue, withListInfo } from './valuation.js';
 import { allItems, addItems } from './items.js';
 import { MAX_TEAM, storageFull } from './storage.js';
 import SpeciesTemplate from './models/templates/species.js';
+import { userRegion, regionOfZone, DEFAULT_REGION } from './regions.js';
 
 const listingSchema = new Schema({
     // null = oferta del sistema
@@ -47,8 +48,10 @@ const listingSchema = new Schema({
     earned: Number,
     // Venta de un jugador que el vendedor aún no ha visto (aviso en el mapa)
     sellerNotified: { type: Boolean, default: undefined },
-    // Ofertas del sistema: "periodo-hueco", único
+    // Ofertas del sistema: "región-periodo-hueco", único
     systemSlot: { type: String, default: undefined },
+    // Región de las ofertas del sistema (cada región tiene las suyas, con sus especies)
+    region: { type: String, default: undefined },
     // Para el historial aunque el pokemon cambie o desaparezca
     summary: { name: String, level: Number, shiny: Boolean, grade: String },
 }, { timestamps: true });
@@ -81,9 +84,9 @@ const expireOld = async (now = new Date()) => {
     if (fromSystem.length) await Pokemon.deleteMany({ _id: { $in: fromSystem }, owner: null });
 };
 
-/** Especies que pueden salir en el mercado: las de todas las zonas, sin legendarios. */
-const marketSpecies = async () => {
-    const zones = await Zone.find({}).lean();
+/** Especies que pueden salir en el mercado de una región: las de sus zonas, sin legendarios. */
+const marketSpecies = async (region) => {
+    const zones = (await Zone.find({}).lean()).filter((z) => regionOfZone(z) === region);
     const names = new Set();
     for (const zone of zones) {
         for (const entry of await spawnTable(zone)) {
@@ -98,33 +101,35 @@ const goodStats = () => Array.from({ length: 6 }, () => ({
     multiplier: Math.round(Math.max(0.75 + random() * 0.5, 0.75 + random() * 0.5) * 1000) / 1000,
 }));
 
-/** Crea las ofertas del sistema del periodo actual que falten. */
-const ensureSystemOffers = async (now = new Date()) => {
+/** Crea las ofertas del sistema del periodo actual que falten en una región. */
+const ensureSystemOffers = async (region, now = new Date()) => {
     const cfg = marketSettings();
     if (cfg.systemOffers <= 0) return;
     const periodMs = cfg.systemPeriodHours * HOUR;
     const period = Math.floor(now.getTime() / periodMs);
-    const slots = Array.from({ length: cfg.systemOffers }, (_, i) => `${period}-${i}`);
+    const slots = Array.from({ length: cfg.systemOffers }, (_, i) => `${region}-${period}-${i}`);
     const existing = new Set((await Listing.find({ systemSlot: { $in: slots } }, { systemSlot: 1 }).lean()).map((l) => l.systemSlot));
     const missing = slots.filter((s) => !existing.has(s));
     if (missing.length === 0) return;
     // El índice único por hueco es lo que evita duplicados: hay que esperar a que exista
     await Listing.init();
-    const species = await marketSpecies();
+    const species = await marketSpecies(region);
     if (species.length === 0) return;
     const expiresAt = new Date(period * periodMs + cfg.systemDurationHours * HOUR);
     for (const slot of missing) {
         const name = species[Math.floor(random() * species.length)];
         const level = cfg.systemMinLevel + Math.floor(random() * (cfg.systemMaxLevel - cfg.systemMinLevel + 1));
+        // adjustForm: la forma que toca a su nivel (un Primeape de nivel 7 sale como Mankey; un Mankey
+        // de nivel 30, como Primeape), como los salvajes
         const pokemon = await generate(name, {
-            level, save: true, stats: goodStats(), canBeShiny: true, shinyChance: Math.min(1, getSettings().shinyChance * 2),
+            level, save: true, stats: goodStats(), canBeShiny: true, shinyChance: Math.min(1, getSettings().shinyChance * 2), adjustForm: true,
         });
         if (!pokemon?._id) continue;
         const speciesDoc = await SpeciesTemplate.findOne({ id: Number(pokemon.id) }, { capture_rate: 1, is_legendary: 1, is_mythical: 1 }).lean();
         const value = marketValue(pokemon, speciesDoc);
         try {
             await Listing.create({
-                seller: null, pokemon: pokemon._id, price: Math.round(value * cfg.systemMarkup), value, expiresAt, systemSlot: slot,
+                seller: null, pokemon: pokemon._id, price: Math.round(value * cfg.systemMarkup), value, expiresAt, systemSlot: slot, region,
                 summary: { name: pokemon.name, level: pokemon.level, shiny: Boolean(pokemon.shiny), grade: pokemon.grade },
             });
         } catch (error) {
@@ -166,9 +171,14 @@ const present = async (listings, user) => {
 export const marketView = async (username, now = new Date()) => {
     const user = await getUserOr404(username);
     await expireOld(now);
-    await ensureSystemOffers(now);
+    // Las ofertas del sistema son las de su región; las de otros jugadores, de cualquiera (se pueden comerciar)
+    const region = userRegion(user);
+    await ensureSystemOffers(region, now);
     const cfg = marketSettings();
-    const open = await Listing.find({ status: 'open', expiresAt: { $gt: now } }).sort({ createdAt: -1 }).limit(200).lean();
+    const open = await Listing.find({
+        status: 'open', expiresAt: { $gt: now },
+        $or: [{ seller: { $ne: null } }, { region }, ...(region === DEFAULT_REGION ? [{ seller: null, region: { $in: [null, undefined] } }] : [])],
+    }).sort({ createdAt: -1 }).limit(200).lean();
     const mine = await Listing.find({ seller: user._id }).sort({ updatedAt: -1 }).limit(30).lean();
     return {
         offers: (await present(open.filter((l) => !l.seller || !sameId(l.seller, user._id)), user)).filter((o) => o.pokemon),

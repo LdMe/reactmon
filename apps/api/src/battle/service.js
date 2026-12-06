@@ -6,7 +6,7 @@ import { givePack, findPackType, packSources, giveNewPokemon } from '../packs.js
 import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById } from '../rival.js';
 import { useTrail, useLure } from '../explore.js';
 import { labelEvents } from './traits.js';
-import { nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
+import { chapterBoost, nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
 import { legendHere, legendById } from '../legends.js';
 import { advanceEggs } from '../daycare.js';
 import Zone from '../models/templates/zone.js';
@@ -28,7 +28,8 @@ import {
 import { MAX_TEAM, storageFull } from '../storage.js';
 import { markSeenAt, registerCaught } from '../pokedex.js';
 import { gymSprite, trainerSprite } from '../style.js';
-import { pickLines, withOwnLines, trainerFullName } from '../trainerLines.js';
+import { pickLines, withOwnLines, trainerFullName, namesForTitle } from '../trainerLines.js';
+import { DEFAULT_REGION, regionOfZone, userRegion, startRegion, regionBadges, isChampionOf, championRegions } from '../regions.js';
 
 const itemNames = () => Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name]));
 
@@ -262,9 +263,22 @@ const holdAce = async (pokemons, item) => {
     await Pokemon.updateOne({ _id: ace._id }, { $set: { heldItem: item } });
 };
 
-/** Medallas necesarias para la Liga (Ajustes, o una por cada zona con gimnasio). */
-export const leagueRequirement = async () =>
-    getSettings().leagueBadges || await Zone.countDocuments({ gym: { $ne: null } });
+/** Medallas necesarias para la Liga de una región (Ajustes, o una por cada zona con gimnasio de la región). */
+export const leagueRequirement = async (region = DEFAULT_REGION) => {
+    if (getSettings().leagueBadges) return getSettings().leagueBadges;
+    const zones = await Zone.find({ gym: { $ne: null } }, { region: 1, generations: 1 }).lean();
+    return zones.filter((z) => regionOfZone(z) === region).length;
+};
+
+/** La Liga de una región (las de antes de las regiones, sin región, son la de Auria). */
+export const leagueOf = async (region) => (await Gym.findOne({ league: true, region }))
+    || (region === DEFAULT_REGION ? Gym.findOne({ league: true, region: { $in: [null, undefined] } }) : null);
+
+/** Nombre del entrenador de un gimnasio: si es solo un título ("Joven"), con un nombre al azar de su lista. */
+const gymTrainerName = (name, fallback) => {
+    const text = String(name || '').trim() || fallback;
+    return namesForTitle(text) ? trainerFullName(text, '', rng) : text;
+};
 
 const TOWER_TITLES = ['As', 'Experta', 'Veterano', 'Domadora', 'Campeón', 'Estratega', 'Psíquica', 'Karateka'];
 
@@ -450,28 +464,31 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
         const blocked = gymBlockedReason(user);
         if (blocked) throw new HttpError(409, blocked);
         battle.gym = gym._id;
-        battle.trainerName = gym.trainers[0].name || 'Entrenador';
-        // Revancha: si ya tiene la medalla, los rivales suben hasta su nivel máximo
-        if (user.badges.some((b) => sameId(b.gym, gym._id))) {
+        battle.trainerName = gymTrainerName(gym.trainers[0].name, 'Entrenador');
+        // Revancha (ya tiene la medalla) o región que no es la de inicio: los rivales suben hasta su nivel máximo
+        if (user.badges.some((b) => sameId(b.gym, gym._id)) || userRegion(user) !== startRegion(user)) {
             battle.levelBoost = Math.max(0, user.maxLevel - (gym.maxLevel || 0));
         }
         enemies = await generateGymTrainer(gym, 0, battle.levelBoost);
     } else if (kind === 'league') {
-        const gym = await Gym.findOne({ league: true });
-        if (!gym) throw new HttpError(404, 'Todavía no hay Liga Pokémon');
-        const required = await leagueRequirement();
-        if (user.badges.length < required) throw new HttpError(403, `Necesitas ${required} medallas para entrar en la Liga`);
+        const region = userRegion(user);
+        const gym = await leagueOf(region);
+        if (!gym) throw new HttpError(404, 'Todavía no hay Liga en esta región');
+        const required = await leagueRequirement(region);
+        if (regionBadges(user, region) < required) throw new HttpError(403, `Necesitas ${required} medallas de esta región para entrar en la Liga`);
         if (!gym.trainers?.length) throw new HttpError(409, 'La Liga no tiene entrenadores');
         battle.gym = gym._id;
         battle.trainerName = gym.trainers[0].name || 'Alto Mando';
-        enemies = await generateGymTrainer(gym, 0);
+        // En una región que no es la de inicio, la Liga se adapta al nivel del jugador
+        if (region !== startRegion(user)) battle.levelBoost = Math.max(0, user.maxLevel - (gym.maxLevel || 0));
+        enemies = await generateGymTrainer(gym, 0, battle.levelBoost || 0);
     } else if (kind === 'rival') {
         ensureRival(user);
         const encounter = pendingEncounter(user);
         if (!encounter) throw new HttpError(409, 'Tu rival no te espera en esta zona');
         battle.rivalEncounter = encounter.id;
         battle.trainerName = rivalName(user);
-        const list = rivalTeam(user.rival, encounter);
+        const list = rivalTeam(user.rival, encounter, user);
         enemies = (await Promise.all(list.map((p) => generators.trainerSpecies(p.name, p.level)))).filter(Boolean);
         if (encounter.level >= 30) await holdAce(enemies, encounter.level >= 50 ? 'leftovers' : 'sitrus-berry');
     } else if (kind === 'villain') {
@@ -480,7 +497,9 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
         battle.villainChapter = next.chapter.id;
         battle.villainStep = next.index;
         battle.trainerName = next.step.trainer;
-        enemies = (await Promise.all(next.step.team.map(([name, level]) => generators.trainerSpecies(name, level)))).filter(Boolean);
+        // En una región que no es la de inicio, sus combates se adaptan al nivel del jugador
+        const boost = chapterBoost(user, next.chapter);
+        enemies = (await Promise.all(next.step.team.map(([name, level]) => generators.trainerSpecies(name, Math.min(100, level + boost))))).filter(Boolean);
         // Los administradores y el jefe llevan un objeto en su estrella
         if (next.index === next.chapter.steps.length - 1) await holdAce(enemies, next.step.team.at(-1)[1] >= 50 ? 'leftovers' : 'sitrus-berry');
     } else if (kind === 'tower') {
@@ -690,7 +709,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             const team = await generateGymTrainer(gym, nextTrainer, battle.levelBoost || 0);
             if (team.length > 0) {
                 battle.trainerIndex = nextTrainer;
-                battle.trainerName = gym.trainers[nextTrainer].name || 'Entrenador';
+                battle.trainerName = gymTrainerName(gym.trainers[nextTrainer].name, 'Entrenador');
                 battle.enemyTeam = await tagEnemies(team, 'trainer');
                 battle.enemyActive = 0;
                 markSeen(user, team.slice(0, 1));
@@ -703,13 +722,15 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         if (gym && battle.kind === 'league') {
             const bonus = moneyForGym(gym.maxLevel) * 2;
             user.money = (user.money || 0) + bonus;
-            const firstTitle = !(user.championships > 0);
+            // Campeón de esta región por primera vez: premios y nivel máximo (y se abren las demás regiones)
+            const region = gym.region || DEFAULT_REGION;
+            const firstTitle = !isChampionOf(user, region);
             user.championships = (user.championships || 0) + 1;
-            // La Liga solo sube el nivel máximo y da sus premios si se configuran (abre la siguiente generación)
             if (firstTitle) {
+                user.champions = [...new Set([...championRegions(user), region])];
                 const before = user.maxLevel;
                 const levelBonus = gym.rewards?.levelBonus || 0;
-                if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, (gym.maxLevel || 0) + levelBonus));
+                if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, (gym.maxLevel || 0) + (battle.levelBoost || 0) + levelBonus));
                 if (user.maxLevel > before) events.push({ type: 'max-level', from: before, to: user.maxLevel });
                 await giveGymRewards(user, gym, events);
             }
@@ -721,13 +742,16 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         } else if (gym) {
             const levelBonus = gym.rewards?.levelBonus ?? getSettings().gymLevelBonus;
             const before = user.maxLevel;
-            if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, (gym.maxLevel || 0) + levelBonus));
+            const firstWin = !user.badges.some((b) => sameId(b.gym, gym._id));
+            // En una región que no es la de inicio, la primera victoria sube el nivel máximo desde el nivel al que se ha luchado
+            const outside = userRegion(user) !== startRegion(user);
+            const base = (gym.maxLevel || 0) + (firstWin && outside ? battle.levelBoost || 0 : 0);
+            if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, base + levelBonus));
             const bonus = moneyForGym(gym.maxLevel + (battle.levelBoost || 0));
             user.money = (user.money || 0) + bonus;
             events.push({ type: 'money', amount: bonus, total: user.money, gym: true });
-            const firstWin = !user.badges.some((b) => sameId(b.gym, gym._id));
             if (firstWin) {
-                user.badges.push({ gym: gym._id, name: gym.name, zone: user.zone });
+                user.badges.push({ gym: gym._id, name: gym.name, zone: user.zone, region: userRegion(user) });
                 events.push({ type: 'badge', gym: gym.name });
                 if (user.maxLevel > before) events.push({ type: 'max-level', from: before, to: user.maxLevel });
                 await giveGymRewards(user, gym, events);

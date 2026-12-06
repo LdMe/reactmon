@@ -17,15 +17,16 @@ import HttpError from './utils/httpError.js';
 import Pokemon from './models/pokemon.js';
 import PokemonTemplate from './models/templates/pokemon.js';
 import SpeciesTemplate from './models/templates/species.js';
-import Zone from './models/templates/zone.js';
+import Zone, { zoneGenerations } from './models/templates/zone.js';
 import { allItems, addItems, countOf, MAX_ITEM_STACK, ITEM_ICONS } from './items.js';
 import { getSettings } from './settings.js';
-import { MAX_POKEMON } from './config/pokemon.js';
+import { MAX_POKEMON, generationOf } from './config/pokemon.js';
 import { spawnTable, pickSpawn } from './spawns.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
 import { MAX_TEAM, storageFull } from './storage.js';
 import { APPEARANCES } from '../content/appearances.js';
 import { appearancePrice } from './style.js';
+import { userRegion, regionOfZone } from './regions.js';
 
 export const PACK_TIERS = ['common', 'rare', 'epic'];
 /** Rarezas de los aspectos que pueden salir en cada tipo de sobre. */
@@ -252,7 +253,13 @@ export const pickPackSpecies = async (pack, user, random = Math.random) => {
         const names = species.filter(Boolean);
         return names.length ? names[Math.floor(random() * names.length)] : null;
     }
-    const candidates = (await commonSpeciesIds()).filter((t) => source !== 'types' || t.types.some((x) => types.includes(x)));
+    // Solo de las generaciones de las zonas de la región del jugador (en Auria, nada de la 2ª ni la 3ª)
+    const region = userRegion(user);
+    const zones = (await Zone.find({}, { generations: 1, region: 1 }).lean()).filter((z) => regionOfZone(z) === region);
+    const generations = new Set(zones.flatMap((z) => zoneGenerations(z)));
+    const candidates = (await commonSpeciesIds())
+        .filter((t) => generations.size === 0 || generations.has(generationOf(t.id)))
+        .filter((t) => source !== 'types' || t.types.some((x) => types.includes(x)));
     return candidates.length ? candidates[Math.floor(random() * candidates.length)].name : null;
 };
 

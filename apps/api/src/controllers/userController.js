@@ -10,10 +10,13 @@ import { withListInfo } from "../valuation.js";
 import { daycareSlots } from "../daycare.js";
 import { ensureGenders } from "../breeding.js";
 import { syncOwnedSpecies } from "../pokedex.js";
+import Zone from "../models/templates/zone.js";
+import { REGIONS, DEFAULT_REGION } from "../regions.js";
 import { Listing } from "../market.js";
 import { APPEARANCES } from "../../content/appearances.js";
 import { MAX_TEAM, pcCapacity, pcHasRoom, teamHasRoom, pcInfo } from "../storage.js";
-const STARTER_IDS = [1, 4, 7];
+/** Región de un inicial (cada región tiene los suyos), o null si no lo es. */
+const starterRegion = (speciesId) => Object.entries(REGIONS).find(([, r]) => r.starters.includes(Number(speciesId)))?.[0] || null;
 
 const addOwnedPokemon = async (user, pokemon) => {
     pokemon.owner = user._id;
@@ -30,18 +33,29 @@ const addOwnedPokemon = async (user, pokemon) => {
     };
 }
 
-/** Pokémon inicial: solo uno de los tres iniciales y solo si el usuario no tiene ningún pokemon. */
+/**
+ * Pokémon inicial: uno de los de una región (la región en la que empieza) y solo si el usuario no tiene
+ * ningún pokemon. Empieza en la primera zona de esa región.
+ */
 const addStarter = async (username, speciesId) => {
     const user = await User.findOne({ username });
     if (!user) throw new HttpError(404, "Usuario no encontrado");
     if (user.pokemons.length > 0 || user.savedPokemons.length > 0) {
         throw new HttpError(409, "Ya tienes pokemons");
     }
-    if (!STARTER_IDS.includes(Number(speciesId))) {
+    const region = starterRegion(speciesId);
+    if (!region) {
         throw new HttpError(400, "Ese pokemon no es un inicial");
     }
+    const firstZone = await Zone.findOne({ region }).sort({ order: 1 }).lean()
+        || (region === DEFAULT_REGION ? null : undefined);
+    if (firstZone === undefined) throw new HttpError(409, "Esa región todavía no está preparada");
     const data = await getNewPokemon(Number(speciesId), { level: 5 });
     if (!data) throw new HttpError(503, "No se ha podido crear el pokemon");
+    user.region = region;
+    user.startRegion = region;
+    // Sin zonas con región (datos de antes de las regiones), la zona inicial de los Ajustes
+    if (firstZone) user.zone = firstZone.name;
     // Con el inicial llega el rival: elige el que tiene ventaja sobre el tuyo
     ensureRival(user, Number(speciesId));
     return addOwnedPokemon(user, new Pokemon(data));
@@ -431,6 +445,10 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.packs = {};
     user.missions = null;
     if (ironMan !== undefined) user.ironMan = Boolean(ironMan);
+    // Al empezar de nuevo se vuelve a elegir región (con el inicial)
+    user.region = null;
+    user.startRegion = null;
+    user.champions = [];
     user.zone = null; // el hook pre-save la devuelve a la zona inicial
     await user.save();
     return user;

@@ -7,6 +7,7 @@ import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./
 import SpeciesPicker from "./SpeciesPicker";
 import Sprite from "../../components/pokemon/Sprite";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
+import { getRegions } from "../../utils/api/regions";
 
 const MAX_TEAM = 6;
 const EMPTY_REWARDS = { levelBonus: null, items: [], pokemon: { species: "", level: 0 }, pack: "" };
@@ -58,6 +59,8 @@ const GymForm = ({ gym, onSaved, onDeleted, onDraft }) => {
     const [packs, setPacks] = useState([]);
     useEffect(() => { adminApi.packs().then((s) => !s?.error && setPacks(s.packs || [])); }, []);
     const [appearances, setAppearances] = useState([]);
+    const [regions, setRegions] = useState([]);
+    useEffect(() => { getRegions().then((data) => Array.isArray(data?.regions) && setRegions(data.regions)); }, []);
     useEffect(() => { adminApi.appearances().then((list) => Array.isArray(list) && setAppearances(list)); }, []);
     const [form, setForm] = useState(original);
     const [picking, setPicking] = useState(null); // índice del entrenador al que se añade un pokemon
@@ -97,6 +100,7 @@ const GymForm = ({ gym, onSaved, onDeleted, onDraft }) => {
     const save = async () => {
         const body = {
             name: form.name, maxLevel: form.maxLevel, types: form.types, zone: form.league ? null : form.zone || null, league: form.league,
+            ...(form.league ? { region: form.region || "auria" } : {}),
             leader: form.leader, sprite: form.sprite || null, dialogue: form.dialogue,
             rewards: { ...form.rewards, levelBonus: form.rewards.levelBonus === "" ? null : form.rewards.levelBonus },
             trainers: form.trainers.map((t) => ({ name: t.name, pokemons: t.pokemons.map(({ id, level }) => ({ id, level })) })),
@@ -134,8 +138,14 @@ const GymForm = ({ gym, onSaved, onDeleted, onDraft }) => {
                     </Field>
                     <label className="check-row wide-check">
                         <input type="checkbox" checked={form.league} onChange={(e) => set("league")(e.target.checked)} />
-                        Es la Liga Pokémon (Alto Mando y campeón: se entra con las medallas)
+                        Es la Liga Pokémon (Alto Mando y campeón: se entra con las medallas de su región)
                     </label>
+                    {form.league &&
+                        <Field label="Región de la Liga" hint="Una Liga por región">
+                            <select value={form.region || "auria"} onChange={(e) => set("region")(e.target.value)}>
+                                {regions.map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}
+                            </select>
+                        </Field>}
                     <Field label="Nivel del gimnasio" wide
                         hint={`Hace falta este nivel máximo para entrar en su zona (si la zona no pide otro). Al ganarlo, el nivel máximo del jugador sube a ${(Number(form.maxLevel) || 0) + (form.rewards.levelBonus ?? bonus)}.`}>
                         <NumberInput value={form.maxLevel} onChange={set("maxLevel")} min={1} max={100} />

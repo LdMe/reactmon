@@ -5,9 +5,10 @@
  */
 import { LEGENDARIES } from '../content/legendaries.js';
 import { chapterById, chapterDone } from './villains.js';
+import { regionOfZoneName, userRegion } from './regions.js';
 
 /** Número de especie de cada legendario (capturedPokemons guarda números). */
-const SPECIES_IDS = { articuno: 144, zapdos: 145, moltres: 146, mewtwo: 150, mew: 151 };
+const SPECIES_IDS = Object.fromEntries(LEGENDARIES.map((l) => [l.species, l.speciesId]));
 
 const has = (user, species) => (user.capturedPokemons || []).map(Number).includes(SPECIES_IDS[species]);
 const unlocked = (user, legend) => {
@@ -28,7 +29,8 @@ export const legendsView = (user) => {
     const here = legendHere(user);
     return {
         here: here ? { id: here.id, clue: here.clue, level: here.level } : null,
-        clues: availableLegends(user).filter((l) => l !== here).map((l) => ({ zone: l.zone, clue: l.clue })),
+        // Pistas de las de su región
+        clues: availableLegends(user).filter((l) => l !== here && regionOfZoneName(l.zone) === userRegion(user)).map((l) => ({ zone: l.zone, clue: l.clue })),
         caught: LEGENDARIES.filter((l) => has(user, l.species)).length,
         total: LEGENDARIES.length,
     };

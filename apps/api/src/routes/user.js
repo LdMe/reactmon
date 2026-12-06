@@ -8,6 +8,7 @@ import Zone, { zoneLockReason } from "../models/templates/zone.js";
 import { Router } from "express";
 import { pcInfo, buyPcBox } from "../storage.js";
 import { sellPokemons } from "../selling.js";
+import { REGIONS, availableRegions, regionOfZone, userRegion, regionsView } from "../regions.js";
 
 const router = Router();
 
@@ -128,10 +129,26 @@ router.put("/zone", async (req, res) => {
     const user = await getUserOr404(req.user.username);
     const zone = await Zone.findOne({ name: req.body.zone }).populate("gym");
     if (!zone) throw new HttpError(404, "Zona no encontrada");
+    if (regionOfZone(zone) !== userRegion(user)) throw new HttpError(403, "Esa zona es de otra región: primero viaja a ella");
     const locked = zoneLockReason(zone, user);
     if (locked) throw new HttpError(403, locked);
     await userController.setZone(user.username, zone.name);
     res.json({ message: "ok" });
+});
+
+/** Viajar a otra región (de las disponibles): se llega a su primera zona. */
+router.put("/region", async (req, res) => {
+    await assertNoActiveBattle(req.user.username);
+    const user = await getUserOr404(req.user.username);
+    const region = String(req.body?.region || "");
+    if (!REGIONS[region]) throw new HttpError(404, "Esa región no existe");
+    if (!availableRegions(user).includes(region)) throw new HttpError(403, "Para viajar a otras regiones, primero gana la Liga de la tuya");
+    const zones = (await Zone.find({}).lean()).filter((z) => regionOfZone(z) === region).sort((a, b) => (a.order || 0) - (b.order || 0));
+    if (zones.length === 0) throw new HttpError(409, "Esa región todavía no está preparada");
+    user.region = region;
+    user.zone = zones[0].name;
+    await user.save();
+    res.json(regionsView(user));
 });
 
 router.put("/reset", async (req, res) => {

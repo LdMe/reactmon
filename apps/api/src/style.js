@@ -22,6 +22,7 @@ import {
 import { VILLAIN_CHAPTERS } from '../content/villains.js';
 import { chapterDone } from './villains.js';
 import { trainerTypes, typeKeyFor } from './trainerLines.js';
+import { isChampionOf } from './regions.js';
 
 export const SHOP_RARITIES = ['common', 'rare', 'epic'];
 const config = () => getSettings().style;
@@ -50,9 +51,10 @@ export const featuredAppearance = (date = todayKey()) => {
 // ---------------------------------------------------------------------------
 
 const badgeGyms = (user) => new Set((user.badges || []).map((b) => String(b.gym)));
+/** Umbra derrotado (el capítulo del Santuario Arcano, en Auria). */
 const bossDefeated = (user) => {
-    const last = VILLAIN_CHAPTERS.at(-1);
-    return Boolean(last) && chapterDone(user, last);
+    const chapter = VILLAIN_CHAPTERS.find((c) => c.id === 'gen1-santuario');
+    return Boolean(chapter) && chapterDone(user, chapter);
 };
 
 /**
@@ -66,7 +68,7 @@ const rewardUnlocked = (key, user, gyms) => {
             const won = badgeGyms(user);
             return gyms.some((g) => won.has(String(g._id)) && gymSprite(g) === key);
         }
-        case 'champion': return (user.championships || 0) > 0;
+        case 'champion': return unlock.region ? isChampionOf(user, unlock.region) : (user.championships || 0) > 0;
         case 'tower': return (user.towerRecord || 0) >= unlock.streak;
         case 'pokedex': return (user.capturedPokemons || []).length >= unlock.count;
         case 'villain': return bossDefeated(user);
@@ -192,7 +194,10 @@ export const wearStyle = (user, { appearance, title }, gyms = []) => {
 export const gymSprite = (gym) => (gym?.sprite && APPEARANCES[gym.sprite] ? gym.sprite : LEADER_SPRITES[gym?.leader] || null);
 
 /** Personajes del Equipo Ocaso por su nombre (lo que va antes de la coma). */
-const VILLAIN_NAMES = { Umbra: VILLAIN_SPRITES.boss, Grajo: 'saturn', Cobalto: 'charon', Sílex: 'mars', Marga: 'jupiter' };
+const VILLAIN_NAMES = {
+    Umbra: VILLAIN_SPRITES.boss, Grajo: 'saturn', Cobalto: 'charon', Sílex: 'mars', Marga: 'jupiter',
+    Cierzo: 'proton', Nébula: 'ariana', Abismo: 'archer', Resaca: 'courtney',
+};
 const VILLAIN_TITLES = { 'Científica': 'scientistf', 'Científico': 'scientist' };
 
 const hash = (text) => [...String(text)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0);

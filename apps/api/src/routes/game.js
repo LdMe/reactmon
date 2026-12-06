@@ -6,6 +6,8 @@ import { MAX_POKEMON, availableGenerations, TIME_ZONE, NIGHT_START, NIGHT_END, t
 import { moveInfo } from '../battle/moveInfo.js';
 import { allItems } from '../items.js';
 import { seenLocations } from '../pokedex.js';
+import Zone from '../models/templates/zone.js';
+import { regionsView, regionOfZone } from '../regions.js';
 
 /** /api/game: configuración, fichas de movimientos, premios de la Pokédex y eventos para los jugadores */
 const router = Router();
@@ -21,6 +23,14 @@ router.get('/config', (req, res) => {
 /** Ficha de un movimiento: datos, descripción y lo que hace en el juego */
 router.get('/moves/:name', async (req, res) => {
     res.json(await moveInfo(req.params.name));
+});
+
+/** Regiones: cuál es la del jugador, a cuáles puede ir y cuáles están preparadas (tienen zonas) */
+router.get('/regions', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const view = regionsView(user);
+    const ready = new Set((await Zone.find({}, { region: 1, generations: 1 }).lean()).map((z) => regionOfZone(z)));
+    res.json({ ...view, regions: view.regions.map((r) => ({ ...r, ready: ready.has(r.key) })) });
 });
 
 /** Zonas donde el jugador ha visto una especie (solo esas) */

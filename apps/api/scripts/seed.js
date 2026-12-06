@@ -143,17 +143,44 @@ for (const zone of zones) {
     }
 }
 
-// Contenido de la 1ª generación: descripciones, entrenadores, gimnasios y Liga (sin pisar lo que haya)
+// Regiones: lo de antes de las regiones pasa a la de su generación (Auria). Zonas, Liga y medallas
+{
+    const Gym = (await import('../src/models/gym.js')).default;
+    const User = (await import('../src/models/user.js')).default;
+    const { regionOfZone, DEFAULT_REGION } = await import('../src/regions.js');
+    if (!options.dryRun) {
+        const allZones = await Zone.find({}).lean();
+        const zoneRegion = new Map(allZones.map((z) => [z.name, regionOfZone(z)]));
+        let fixed = 0;
+        for (const z of allZones.filter((x) => !x.region)) {
+            await Zone.updateOne({ _id: z._id }, { $set: { region: regionOfZone(z) } });
+            fixed += 1;
+        }
+        const leagues = await Gym.updateMany({ league: true, region: { $in: [null, undefined] } }, { $set: { region: DEFAULT_REGION } });
+        let badges = 0;
+        for (const u of await User.find({ 'badges.0': { $exists: true } }, { badges: 1 }).lean()) {
+            if (!u.badges.some((b) => !b.region)) continue;
+            const next = u.badges.map((b) => (b.region ? b : { ...b, region: zoneRegion.get(b.zone) || DEFAULT_REGION }));
+            await User.updateOne({ _id: u._id }, { $set: { badges: next } });
+            badges += 1;
+        }
+        if (fixed || leagues.modifiedCount || badges) console.log(`Regiones: ${fixed} zonas, ${leagues.modifiedCount} Ligas y las medallas de ${badges} jugadores pasan a su región`);
+    }
+}
+
+// Contenido de cada región: descripciones, entrenadores, gimnasios y Liga (sin pisar lo que haya)
 const { applyContent } = await import('../src/content.js');
-const { GEN1_ZONES, GEN1_LEAGUE } = await import('../content/gen1.js');
-console.log(`Contenido de la 1ª generación${options.dryRun ? ' (simulación: no se guarda nada)' : ''}...`);
-// El hábitat de cada zona está en zones.json
+const { REGION_CONTENT } = await import('../content/index.js');
+// El hábitat de cada zona de Auria está en zones.json
 const habitats = Object.fromEntries(zones.map((z) => [z.name, z.habitat]));
-const contentZones = GEN1_ZONES.map((z) => ({ habitat: habitats[z.name], ...z }));
-const summary = await applyContent({ zones: contentZones, league: GEN1_LEAGUE, generation: 1 }, (m) => console.log(m), options);
-for (const action of summary.actions) console.log(`  ${action}`);
-for (const skipped of summary.gymsSkipped) console.log(`  Sin cambios en el gimnasio de ${skipped} (usa --update-gyms para sobrescribirlo)`);
-if (summary.actions.length === 0 && summary.gymsSkipped.length === 0) console.log('  Nada que cambiar');
+for (const [region, content] of Object.entries(REGION_CONTENT)) {
+    console.log(`Contenido de ${region}${options.dryRun ? ' (simulación: no se guarda nada)' : ''}...`);
+    const contentZones = content.zones.map((z) => ({ habitat: habitats[z.name], ...z }));
+    const summary = await applyContent({ zones: contentZones, league: content.league, generation: content.generation, region }, (m) => console.log(m), options);
+    for (const action of summary.actions) console.log(`  ${action}`);
+    for (const skipped of summary.gymsSkipped) console.log(`  Sin cambios en el gimnasio de ${skipped} (usa --update-gyms para sobrescribirlo)`);
+    if (summary.actions.length === 0 && summary.gymsSkipped.length === 0) console.log('  Nada que cambiar');
+}
 
 // Sobres por defecto (básico, plata, oro): solo con --update-packs
 if (options.updatePacks) {

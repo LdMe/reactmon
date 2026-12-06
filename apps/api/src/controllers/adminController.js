@@ -22,6 +22,14 @@ import userController from "./userController.js";
 import pokemonController from "./pokemon/pokemonController.js";
 import { MAX_TEAM, pcHasRoom } from "../storage.js";
 import { gymSprite } from "../style.js";
+import { REGIONS, DEFAULT_REGION, regionOfZone } from "../regions.js";
+
+/** Región válida (content/regions.js). */
+const regionField = (value) => {
+    const region = String(value || DEFAULT_REGION);
+    if (!REGIONS[region]) throw new HttpError(400, "Esa región no existe");
+    return region;
+};
 import { APPEARANCES } from "../../content/appearances.js";
 
 
@@ -370,6 +378,7 @@ const zoneView = (zone, habitatSpecies, usersByZone, spawn = []) => ({
     trainerLevel: { min: zone.trainerLevel?.min ?? null, max: zone.trainerLevel?.max ?? null },
     species: (zone.pokemon_species || []).map((p) => p?.name ?? p),
     generations: zoneGenerations(zone),
+    region: regionOfZone(zone),
     rarity: zone.rarity || {},
     timeRarity: { day: zone.timeRarity?.day || {}, night: zone.timeRarity?.night || {} },
     trainers: zone.trainers || [],
@@ -507,6 +516,7 @@ const zoneData = async (body, current = null) => {
         trainerLevel: { min: trainerMin, max: trainerMax },
         pokemon_species: names,
         generations,
+        region: regionField(body.region ?? current?.region ?? regionOfZone({ generations })),
         rarity,
         timeRarity,
         trainers,
@@ -570,6 +580,7 @@ const gymView = (gym, zonesByGym) => ({
     name: gym.name,
     maxLevel: gym.maxLevel || 10,
     league: Boolean(gym.league),
+    region: gym.league ? gym.region || DEFAULT_REGION : null,
     types: (gym.types || []).map((t) => t?.name ?? t).filter(Boolean),
     zone: zonesByGym.get(String(gym._id)) || null,
     leader: gym.leader || "",
@@ -660,13 +671,17 @@ const gymData = async (body, current = null) => {
     });
 
     const league = Boolean(body.league ?? current?.league);
+    // Una Liga por región
+    const region = league ? regionField(body.region ?? current?.region ?? DEFAULT_REGION) : undefined;
     if (league) {
-        const other = await Gym.findOne({ league: true, _id: { $ne: current?._id } }, { name: 1 }).lean();
-        if (other) throw new HttpError(409, `La Liga ya es ${other.name}`);
+        const others = await Gym.find({ league: true, _id: { $ne: current?._id } }, { name: 1, region: 1 }).lean();
+        const other = others.find((g) => (g.region || DEFAULT_REGION) === region);
+        if (other) throw new HttpError(409, `La Liga de esa región ya es ${other.name}`);
     }
     return {
         name,
         league,
+        ...(league ? { region } : {}),
         ...(await gymStory(body, current)),
         maxLevel: int(body.maxLevel ?? current?.maxLevel ?? 10, "Nivel del gimnasio", 1, 100),
         types: types.map((t) => t._id),

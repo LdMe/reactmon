@@ -7,6 +7,7 @@ import PokemonTemplate from '../src/models/templates/pokemon.js';
 import SpeciesTemplate from '../src/models/templates/species.js';
 import { Listing, setMarketGenerator, setMarketRandom } from '../src/market.js';
 
+let generatorOptions = [];
 const badges = (n) => Array.from({ length: n }, (_, i) => ({ name: `g${i}`, zone: 'z' }));
 
 beforeEach(async () => {
@@ -24,10 +25,12 @@ describe('ofertas del sistema', () => {
         await Zone.create({ name: 'Llanuras', pokemon_species: [{ name: 'rattata' }] });
         // El movimiento de los pokemon de prueba, antes: si no, las dos peticiones a la vez lo crearían dos veces
         await createMove();
-        setMarketGenerator((name, { level, stats }) => createPokemon({ name, level }).then(async (p) => {
+        generatorOptions = [];
+        setMarketGenerator((name, options) => { generatorOptions.push(options); return createPokemon({ name, level: options.level }).then(async (p) => {
+            const { stats } = options;
             await Pokemon.updateOne({ _id: p._id }, { $set: { stats: p.stats.map((s, i) => ({ ...s.toObject?.() ?? s, multiplier: stats[i].multiplier })) } });
             return Pokemon.findById(p._id);
-        }));
+        }); });
     });
 
     test('salen las del periodo una sola vez, aunque entren dos jugadores a la vez', async () => {
@@ -46,6 +49,8 @@ describe('ofertas del sistema', () => {
         // Nivel 5 + mitad del rango (5-40) con azar 0,5
         expect(offer.pokemon.level).toBe(23);
         expect(offer.price).toBeGreaterThan(0);
+        // La forma que toca a su nivel, como los salvajes (nada de un Dragonite de nivel 1)
+        expect(generatorOptions.every((o) => o.adjustForm === true)).toBe(true);
     });
 
     test('las caducadas se borran con su pokemon', async () => {

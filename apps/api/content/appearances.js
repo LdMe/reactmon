@@ -41,7 +41,16 @@ export const APPEARANCES = Object.fromEntries([
     reward('cheren', 'Trigo', { type: 'gym' }), reward('viola', 'Hiedra', { type: 'gym' }), reward('nessa', 'Marea', { type: 'gym' }),
     reward('volkner', 'Voltio', { type: 'gym' }), reward('roark', 'Cuarzo', { type: 'gym' }), reward('candice', 'Coral', { type: 'gym' }),
     reward('chuck', 'Tesón', { type: 'gym' }), reward('clair', 'Cima', { type: 'gym' }),
-    reward('cynthia', 'Campeona Aurora', { type: 'champion', text: 'Gana la Liga' }),
+    // Brumaria y Coralia
+    reward('falkner', 'Céfiro', { type: 'gym' }), reward('bugsy', 'Seda', { type: 'gym' }), reward('whitney', 'Alegra', { type: 'gym' }),
+    reward('morty', 'Velo', { type: 'gym' }), reward('maylene', 'Brío', { type: 'gym' }), reward('byron', 'Yunque', { type: 'gym' }),
+    reward('pryce', 'Escarcha', { type: 'gym' }), reward('drayden', 'Escama', { type: 'gym' }),
+    reward('roxanne', 'Basalto', { type: 'gym' }), reward('brawly', 'Tabla', { type: 'gym' }), reward('wattson', 'Chispa', { type: 'gym' }),
+    reward('flannery', 'Lava', { type: 'gym' }), reward('norman', 'Avena', { type: 'gym' }), reward('winona', 'Pluma', { type: 'gym' }),
+    reward('liza', 'Espejo', { type: 'gym' }), reward('juan', 'Perla', { type: 'gym' }),
+    reward('cynthia', 'Campeona Aurora', { type: 'champion', region: 'auria', text: 'Gana la Liga de Auria' }),
+    reward('lance', 'Campeón Albor', { type: 'champion', region: 'brumaria', text: 'Gana la Liga de Brumaria' }),
+    reward('steven', 'Campeona Nácar', { type: 'champion', region: 'coralia', text: 'Gana la Liga de Coralia' }),
     reward('palmer', 'Magnate de la Torre', { type: 'tower', streak: 20, text: 'Racha de 20 en la Torre' }),
     reward('oak', 'Profesor', { type: 'pokedex', count: 151, text: 'Registra 151 especies en la Pokédex' }),
     reward('galacticgrunt', 'Soldado Ocaso', { type: 'villain', text: 'Derrota a Umbra' }),
@@ -51,6 +60,11 @@ export const APPEARANCES = Object.fromEntries([
     npc('worker', 'Mecánica'), npc('scubadiver', 'Buceadora'), npc('dragontamer', 'Domador de dragones'),
     npc('medium', 'Médium'), npc('psychic', 'Psíquico'), npc('psychicf', 'Psíquica'), npc('birdkeeper', 'Ornitólogo'),
     npc('saturn', 'Grajo'), npc('charon', 'Cobalto'), npc('mars', 'Sílex'), npc('jupiter', 'Marga'),
+    npc('proton', 'Cierzo'), npc('ariana', 'Nébula'), npc('archer', 'Abismo'), npc('courtney', 'Resaca'),
+    // Alto Mando de las tres Ligas
+    npc('janine', 'Ortiga'), npc('blaine', 'Ascua'), npc('erika', 'Savia'), npc('brock', 'Roca'),
+    npc('will', 'Visión'), npc('koga', 'Cicuta'), npc('bruno', 'Puño'), npc('karen', 'Noctis'),
+    npc('sidney', 'Umbría'), npc('shauntal', 'Espectra'), npc('glacia', 'Glaciar'), npc('zinnia', 'Escamar'),
 ]);
 
 /**
@@ -89,6 +103,14 @@ export const DEFAULT_TRAINER_SPRITE = 'acetrainer';
 export const LEADER_SPRITES = {
     'Trigo': 'cheren', 'Hiedra': 'viola', 'Marea': 'nessa', 'Voltio': 'volkner', 'Cuarzo': 'roark',
     'Coral': 'candice', 'Tesón': 'chuck', 'Cima': 'clair', 'Campeona Aurora': 'cynthia',
+    'Céfiro': 'falkner', 'Seda': 'bugsy', 'Alegra': 'whitney', 'Velo': 'morty', 'Brío': 'maylene',
+    'Yunque': 'byron', 'Escarcha': 'pryce', 'Escama': 'drayden', 'Campeón Albor': 'lance',
+    'Basalto': 'roxanne', 'Tabla': 'brawly', 'Chispa': 'wattson', 'Lava': 'flannery', 'Avena': 'norman',
+    'Pluma': 'winona', 'Espejo': 'liza', 'Perla': 'juan', 'Campeona Nácar': 'steven',
+    // Alto Mando (por su nombre completo en la Liga)
+    'Alto Mando Ortiga': 'janine', 'Alto Mando Ascua': 'blaine', 'Alto Mando Savia': 'erika', 'Alto Mando Roca': 'brock',
+    'Alto Mando Visión': 'will', 'Alto Mando Cicuta': 'koga', 'Alto Mando Puño': 'bruno', 'Alto Mando Noctis': 'karen',
+    'Alto Mando Umbría': 'sidney', 'Alto Mando Espectra': 'shauntal', 'Alto Mando Glaciar': 'glacia', 'Alto Mando Escamar': 'zinnia',
 };
 export const RIVAL_SPRITES = { 'Álex': 'silver', 'Noa': 'barry', 'Bruma': 'n', 'Vera': 'bianca' };
 export const VILLAIN_SPRITES = { boss: 'cyrus', grunts: ['galacticgrunt', 'galacticgruntf'] };

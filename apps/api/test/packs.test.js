@@ -122,3 +122,21 @@ describe('sobres', () => {
         expect((await as(cookie).post('/bag/use', { item: 'burn-heal', pokemonId: mon._id })).body.pokemon.status).toBeNull();
     });
 });
+
+describe('pokemon de cualquier sitio', () => {
+    test('solo de las generaciones de la región del jugador', async () => {
+        const PokemonTemplate = (await import('../src/models/templates/pokemon.js')).default;
+        const Zone = (await import('../src/models/templates/zone.js')).default;
+        const { pickPackSpecies } = await import('../src/packs.js');
+        await PokemonTemplate.create({ id: '19', name: 'rattata', types: ['normal'] });
+        await PokemonTemplate.create({ id: '161', name: 'sentret', types: ['normal'] });
+        await Zone.create({ name: 'Kanto', generations: [1] });
+        const picks = new Set();
+        for (const r of [0, 0.5, 0.99]) picks.add(await pickPackSpecies({ pokemon: { source: 'any' } }, {}, () => r));
+        expect([...picks]).toEqual(['rattata']);
+        await Zone.create({ name: 'Senda', generations: [2], region: 'brumaria' });
+        // En Auria, solo de la 1ª aunque haya zonas de otras regiones; en Brumaria, de la 2ª
+        expect(await pickPackSpecies({ pokemon: { source: 'any' } }, {}, () => 0.99)).toBe('rattata');
+        expect(await pickPackSpecies({ pokemon: { source: 'any' } }, { region: 'brumaria' }, () => 0.99)).toBe('sentret');
+    });
+});

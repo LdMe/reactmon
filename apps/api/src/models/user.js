@@ -79,11 +79,16 @@ const userSchema = new Schema({
         of: Number,
         default: () => ({ ...getSettings().startingItems }),
     },
-    /** Medallas: un gimnasio ganado por primera vez */
+    /** Región en la que está, en la que empezó y cuyas Ligas ha ganado (ver regions.js) */
+    region: { type: String, default: null },
+    startRegion: { type: String, default: null },
+    champions: { type: [String], default: [] },
+    /** Medallas: un gimnasio ganado por primera vez (region: la de su zona; las de antes, Auria) */
     badges: [{
         gym: { type: Schema.Types.ObjectId, ref: "Gym" },
         name: String,
         zone: String,
+        region: String,
         date: { type: Date, default: Date.now },
     }],
     /** Liga ganada: veces y salón de la fama [{ date, team: [nombres] }] */

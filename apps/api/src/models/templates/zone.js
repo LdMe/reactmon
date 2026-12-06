@@ -19,6 +19,8 @@
  * - trainers: entrenadores propios de la zona para los combates contra entrenadores.
  */
 import mongoose, { Schema } from "mongoose";
+import { zoneGenerations } from "../../config/zones.js";
+import { regionOfZone, regionBadges, isChampionOf, REGIONS } from "../../regions.js";
 
 const zoneSchema = new Schema({
     name: { type: String, required: true, trim: true },
@@ -41,6 +43,8 @@ const zoneSchema = new Schema({
     },
     pokemon_species: [],
     generations: { type: [Number], default: undefined },
+    // Región (content/regions.js). Sin valor (zonas de antes de las regiones): la de su generación
+    region: { type: String, default: undefined },
     rarity: { type: Map, of: String, default: undefined },
     timeRarity: { type: Schema.Types.Mixed, default: undefined },
     trainers: { type: [{ _id: false, name: String, title: String, species: [String] }], default: undefined },
@@ -48,7 +52,7 @@ const zoneSchema = new Schema({
 });
 
 /** Generaciones que pueden aparecer en la zona (las zonas antiguas, solo la 1ª). */
-export const zoneGenerations = (zone) => (zone?.generations?.length ? zone.generations : [1]);
+export { zoneGenerations };
 
 /** Requisitos efectivos para entrar en la zona (con el gimnasio poblado o su nivel). */
 export const zoneRequirements = (zone) => ({
@@ -57,12 +61,17 @@ export const zoneRequirements = (zone) => ({
     champion: Boolean(zone.requiredChampion),
 });
 
-/** Por qué un usuario no puede entrar en una zona, o null si puede. */
+/**
+ * Por qué un usuario no puede entrar en una zona, o null si puede. Las medallas y la Liga son las de la
+ * región de la zona.
+ */
 export const zoneLockReason = (zone, user) => {
     const { level, badges } = zoneRequirements(zone);
+    const region = regionOfZone(zone);
+    const regionName = REGIONS[region]?.name || region;
     if ((user.maxLevel || 0) < level) return `Necesitas nivel máximo ${level} para entrar en ${zone.name}`;
-    if ((user.badges?.length || 0) < badges) return `Necesitas ${badges} medalla${badges === 1 ? "" : "s"} para entrar en ${zone.name}`;
-    if (zone.requiredChampion && !(user.championships > 0)) return `Tienes que ganar la Liga para entrar en ${zone.name}`;
+    if (regionBadges(user, region) < badges) return `Necesitas ${badges} medalla${badges === 1 ? "" : "s"} de ${regionName} para entrar en ${zone.name}`;
+    if (zone.requiredChampion && !isChampionOf(user, region)) return `Tienes que ganar la Liga de ${regionName} para entrar en ${zone.name}`;
     return null;
 };
 

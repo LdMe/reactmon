@@ -25,7 +25,7 @@ describe('armario', () => {
         expect(all.red).toMatchObject({ owned: true, rarity: 'starter' });
         expect(all.youngster).toMatchObject({ owned: false, price: 5000 });
         expect(all.acetrainer).toMatchObject({ owned: false, price: 25000 });
-        expect(all.cynthia).toMatchObject({ owned: false, price: null, unlock: 'Gana la Liga' });
+        expect(all.cynthia).toMatchObject({ owned: false, price: null, unlock: 'Gana la Liga de Auria' });
         // Los de personajes del juego no salen en el armario
         expect(all.cyrus).toBeUndefined();
 

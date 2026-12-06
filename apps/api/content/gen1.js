@@ -8,6 +8,9 @@
  * las zonas que piden ser campeón: el Santuario Arcano (post-juego, con los legendarios) y, más
  * adelante, las de la generación siguiente.
  *
+ * Los entrenadores normales no llevan nombre: sale uno al azar de la lista de su título (ver
+ * content/trainerLines.js).
+ *
  * Las zonas salen de dos formas: por hábitat de PokeAPI (spawn: null) o por una lista de especies
  * elegida por tipos (spawn: [...]). Solo especies de la 1ª generación (1-151).
  */
@@ -21,8 +24,8 @@ export const GEN1_ZONES = [
         description: 'Campos de trigo donde empieza todo. Pokemon tranquilos para tus primeros combates.',
         spawn: null,
         trainers: [
-            { title: 'Joven', name: 'Dani', species: ['pidgey', 'rattata', 'spearow', 'nidoran-m'] },
-            { title: 'Granjera', name: 'Lola', species: ['nidoran-f', 'doduo', 'meowth', 'jigglypuff'] },
+            { title: 'Joven', name: '', species: ['pidgey', 'rattata', 'spearow', 'nidoran-m'] },
+            { title: 'Granjera', name: '', species: ['nidoran-f', 'doduo', 'meowth', 'jigglypuff'] },
         ],
         gym: {
             name: 'Gimnasio Pradera', leader: 'Trigo', types: ['normal'], maxLevel: 10,
@@ -31,7 +34,7 @@ export const GEN1_ZONES = [
                 after: 'Tienes buen pulso. El camino al bosque ya está abierto para ti.',
             },
             trainers: [
-                t('Joven Dani', [p('rattata', 8), p('pidgey', 8)]),
+                t('Joven', [p('rattata', 8), p('pidgey', 8)]),
                 t('Líder Trigo', [p('pidgey', 9), p('meowth', 10), p('eevee', 11)]),
             ],
             rewards: { levelBonus: 5, items: [{ item: 'exp-share', quantity: 1 }, { item: 'tm-return', quantity: 1 }, { item: 'oran-berry', quantity: 3 }] },
@@ -42,8 +45,8 @@ export const GEN1_ZONES = [
         description: 'Un bosque tan espeso que la luz apenas llega al suelo. Está lleno de bichos.',
         spawn: null,
         trainers: [
-            { title: 'Cazabichos', name: 'Leo', species: ['caterpie', 'metapod', 'weedle', 'kakuna', 'paras'] },
-            { title: 'Exploradora', name: 'Iris', species: ['oddish', 'bellsprout', 'venonat', 'pikachu'] },
+            { title: 'Cazabichos', name: '', species: ['caterpie', 'metapod', 'weedle', 'kakuna', 'paras'] },
+            { title: 'Exploradora', name: '', species: ['oddish', 'bellsprout', 'venonat', 'pikachu'] },
         ],
         gym: {
             name: 'Gimnasio Enramada', leader: 'Hiedra', types: ['bug'], maxLevel: 15,
@@ -52,7 +55,7 @@ export const GEN1_ZONES = [
                 after: 'Has sabido leer el bosque. Llévate esto: te ayudará a recordar lo olvidado.',
             },
             trainers: [
-                t('Cazabichos Leo', [p('caterpie', 13), p('weedle', 13), p('metapod', 14)]),
+                t('Cazabichos', [p('caterpie', 13), p('weedle', 13), p('metapod', 14)]),
                 t('Líder Hiedra', [p('butterfree', 14), p('beedrill', 14), p('venonat', 15), p('scyther', 16)]),
             ],
             rewards: { levelBonus: 5, items: [{ item: 'heart-scale', quantity: 2 }, { item: 'tm-bullet-seed', quantity: 1 }, { item: 'silver-powder', quantity: 1 }] },
@@ -63,8 +66,8 @@ export const GEN1_ZONES = [
         description: 'Playas de arena blanca y rocas donde rompen las olas. Pescadores y nadadores por todas partes.',
         spawn: null,
         trainers: [
-            { title: 'Pescador', name: 'Tomás', species: ['magikarp', 'poliwag', 'krabby', 'goldeen'] },
-            { title: 'Nadadora', name: 'Sol', species: ['horsea', 'staryu', 'psyduck', 'tentacool'] },
+            { title: 'Pescador', name: '', species: ['magikarp', 'poliwag', 'krabby', 'goldeen'] },
+            { title: 'Nadadora', name: '', species: ['horsea', 'staryu', 'psyduck', 'tentacool'] },
         ],
         gym: {
             name: 'Gimnasio Marejada', leader: 'Marea', types: ['water'], maxLevel: 20,
@@ -73,8 +76,8 @@ export const GEN1_ZONES = [
                 after: 'Me has arrastrado como la resaca. Toma, con esto podrás surcar cualquier mar.',
             },
             trainers: [
-                t('Pescador Tomás', [p('magikarp', 17), p('poliwag', 18), p('krabby', 18)]),
-                t('Nadadora Sol', [p('horsea', 18), p('goldeen', 19)]),
+                t('Pescador', [p('magikarp', 17), p('poliwag', 18), p('krabby', 18)]),
+                t('Nadadora', [p('horsea', 18), p('goldeen', 19)]),
                 t('Líder Marea', [p('staryu', 19), p('poliwhirl', 20), p('kingler', 20), p('starmie', 22)]),
             ],
             rewards: { levelBonus: 5, items: [{ item: 'hm-surf', quantity: 1 }, { item: 'tm-water-pulse', quantity: 1 }, { item: 'mystic-water', quantity: 1 }] },
@@ -85,8 +88,8 @@ export const GEN1_ZONES = [
         description: 'La gran ciudad: fábricas, cables y luces que nunca se apagan. Los pokemon eléctricos y venenosos se han adaptado a ella.',
         spawn: ['pikachu', 'voltorb', 'magnemite', 'grimer', 'koffing', 'ekans', 'meowth', 'rattata', 'pidgey', 'electabuzz', 'porygon', 'ditto'],
         trainers: [
-            { title: 'Científico', name: 'Ramón', species: ['voltorb', 'magnemite', 'koffing', 'porygon'] },
-            { title: 'Mecánica', name: 'Ada', species: ['pikachu', 'magnemite', 'grimer', 'electabuzz'] },
+            { title: 'Científico', name: '', species: ['voltorb', 'magnemite', 'koffing', 'porygon'] },
+            { title: 'Mecánica', name: '', species: ['pikachu', 'magnemite', 'grimer', 'electabuzz'] },
         ],
         gym: {
             name: 'Gimnasio Voltaje', leader: 'Voltio', types: ['electric'], maxLevel: 25,
@@ -95,8 +98,8 @@ export const GEN1_ZONES = [
                 after: '¡Me has dejado sin batería! Esta MT es lo más brillante que tengo.',
             },
             trainers: [
-                t('Científico Ramón', [p('voltorb', 23), p('magnemite', 24)]),
-                t('Mecánica Ada', [p('pikachu', 24), p('magneton', 25)]),
+                t('Científico', [p('voltorb', 23), p('magnemite', 24)]),
+                t('Mecánica', [p('pikachu', 24), p('magneton', 25)]),
                 t('Líder Voltio', [p('electrode', 24), p('magneton', 26), p('raichu', 26), p('electabuzz', 27)]),
             ],
             rewards: { levelBonus: 5, items: [{ item: 'tm-thunderbolt', quantity: 1 }, { item: 'thunder-stone', quantity: 1 }, { item: 'magnet', quantity: 1 }] },
@@ -107,8 +110,8 @@ export const GEN1_ZONES = [
         description: 'Cuevas llenas de cristales que brillan en la oscuridad. Dicen que en el fondo hay fósiles muy antiguos.',
         spawn: null,
         trainers: [
-            { title: 'Montañero', name: 'Íñigo', species: ['geodude', 'onix', 'zubat', 'machop'] },
-            { title: 'Excursionista', name: 'Rosa', species: ['sandshrew', 'diglett', 'geodude', 'paras'] },
+            { title: 'Montañero', name: '', species: ['geodude', 'onix', 'zubat', 'machop'] },
+            { title: 'Excursionista', name: '', species: ['sandshrew', 'diglett', 'geodude', 'paras'] },
         ],
         gym: {
             name: 'Gimnasio Geoda', leader: 'Cuarzo', types: ['rock', 'ground'], maxLevel: 30,
@@ -117,8 +120,8 @@ export const GEN1_ZONES = [
                 after: 'Has partido la roca. Te confío algo que encontré en lo más hondo de la gruta.',
             },
             trainers: [
-                t('Montañero Íñigo', [p('geodude', 28), p('onix', 28), p('graveler', 29)]),
-                t('Excursionista Rosa', [p('sandshrew', 28), p('diglett', 29), p('marowak', 29)]),
+                t('Montañero', [p('geodude', 28), p('onix', 28), p('graveler', 29)]),
+                t('Excursionista', [p('sandshrew', 28), p('diglett', 29), p('marowak', 29)]),
                 t('Líder Cuarzo', [p('sandslash', 30), p('omastar', 31), p('kabutops', 32), p('rhydon', 33)]),
             ],
             rewards: { levelBonus: 5, items: [{ item: 'tm-dig', quantity: 1 }, { item: 'hard-stone', quantity: 1 }], pokemon: { species: 'aerodactyl', level: 30 } },
@@ -129,8 +132,8 @@ export const GEN1_ZONES = [
         description: 'Aguas profundas y heladas mar adentro. Los arrecifes esconden pokemon que no se ven desde la orilla.',
         spawn: null,
         trainers: [
-            { title: 'Marinero', name: 'Jon', species: ['tentacool', 'shellder', 'seel', 'krabby'] },
-            { title: 'Buceadora', name: 'Mar', species: ['horsea', 'seel', 'staryu', 'goldeen'] },
+            { title: 'Marinero', name: '', species: ['tentacool', 'shellder', 'seel', 'krabby'] },
+            { title: 'Buceadora', name: '', species: ['horsea', 'seel', 'staryu', 'goldeen'] },
         ],
         gym: {
             name: 'Gimnasio Glaciar', leader: 'Coral', types: ['ice'], maxLevel: 35,
@@ -139,8 +142,8 @@ export const GEN1_ZONES = [
                 after: 'Me has hecho sudar en pleno hielo. Toma, el frío ahora será tu aliado.',
             },
             trainers: [
-                t('Marinero Jon', [p('tentacool', 33), p('shellder', 33), p('seel', 34)]),
-                t('Buceadora Mar', [p('seadra', 34), p('dewgong', 34)]),
+                t('Marinero', [p('tentacool', 33), p('shellder', 33), p('seel', 34)]),
+                t('Buceadora', [p('seadra', 34), p('dewgong', 34)]),
                 t('Líder Coral', [p('cloyster', 35), p('dewgong', 36), p('jynx', 36), p('lapras', 38)]),
             ],
             rewards: { levelBonus: 5, items: [{ item: 'tm-ice-beam', quantity: 1 }, { item: 'hm-waterfall', quantity: 1 }, { item: 'never-melt-ice', quantity: 1 }] },
@@ -151,8 +154,8 @@ export const GEN1_ZONES = [
         description: 'Paredes de roca roja y un calor que derrite. Aquí entrenan los luchadores más duros y los pokemon de fuego.',
         spawn: ['mankey', 'machop', 'growlithe', 'ponyta', 'vulpix', 'cubone', 'sandshrew', 'geodude', 'tauros', 'charmander', 'hitmonlee', 'hitmonchan', 'magmar'],
         trainers: [
-            { title: 'Karateka', name: 'Kai', species: ['mankey', 'machop', 'machoke', 'primeape'] },
-            { title: 'Domadora', name: 'Nerea', species: ['growlithe', 'ponyta', 'vulpix', 'tauros'] },
+            { title: 'Karateka', name: '', species: ['mankey', 'machop', 'machoke', 'primeape'] },
+            { title: 'Domadora', name: '', species: ['growlithe', 'ponyta', 'vulpix', 'tauros'] },
         ],
         gym: {
             name: 'Gimnasio Forja', leader: 'Tesón', types: ['fighting'], maxLevel: 40,
@@ -161,8 +164,8 @@ export const GEN1_ZONES = [
                 after: 'Golpeas con el corazón. Esto te servirá para romper cualquier defensa.',
             },
             trainers: [
-                t('Karateka Kai', [p('mankey', 38), p('machoke', 39)]),
-                t('Luchadora Nerea', [p('primeape', 39), p('hitmonchan', 40)]),
+                t('Karateka', [p('mankey', 38), p('machoke', 39)]),
+                t('Luchadora', [p('primeape', 39), p('hitmonchan', 40)]),
                 t('Líder Tesón', [p('primeape', 40), p('hitmonlee', 41), p('hitmonchan', 41), p('machamp', 43)]),
             ],
             rewards: { levelBonus: 5, items: [{ item: 'tm-brick-break', quantity: 1 }, { item: 'hm-strength', quantity: 1 }, { item: 'black-belt', quantity: 1 }, { item: 'focus-sash', quantity: 1 }], pack: 'plata' },
@@ -173,8 +176,8 @@ export const GEN1_ZONES = [
         description: 'Cumbres siempre entre nubes. El viento sopla tan fuerte que solo los pokemon más fuertes viven tan alto.',
         spawn: null,
         trainers: [
-            { title: 'Montañera', name: 'Alba', species: ['fearow', 'dodrio', 'graveler', 'machoke'] },
-            { title: 'Domador de dragones', name: 'Elio', species: ['dratini', 'dragonair', 'pidgeotto', 'onix'] },
+            { title: 'Montañera', name: '', species: ['fearow', 'dodrio', 'graveler', 'machoke'] },
+            { title: 'Domador de dragones', name: '', species: ['dratini', 'dragonair', 'pidgeotto', 'onix'] },
         ],
         gym: {
             name: 'Gimnasio Cumbre', leader: 'Cima', types: ['dragon', 'flying'], maxLevel: 45,
@@ -183,8 +186,8 @@ export const GEN1_ZONES = [
                 after: 'Hacía años que nadie me bajaba de las nubes. Ahora tú también podrás volar... hasta la Liga.',
             },
             trainers: [
-                t('Montañera Alba', [p('fearow', 43), p('dodrio', 44)]),
-                t('Domador Elio', [p('dragonair', 44), p('pidgeot', 44)]),
+                t('Montañera', [p('fearow', 43), p('dodrio', 44)]),
+                t('Domador de dragones', [p('dragonair', 44), p('pidgeot', 44)]),
                 t('Líder Cima', [p('pidgeot', 45), p('aerodactyl', 46), p('dragonair', 46), p('gyarados', 47), p('dragonite', 48)]),
             ],
             // El último gimnasio sube el nivel máximo 15 (a 60) para llegar a la Liga
@@ -198,8 +201,8 @@ export const GEN1_ZONES = [
         // Los legendarios no salen al azar: son encuentros de la historia (content/legendaries.js)
         spawn: ['abra', 'kadabra', 'drowzee', 'hypno', 'gastly', 'haunter', 'slowpoke', 'mr-mime', 'jynx', 'exeggcute', 'porygon', 'ditto'],
         trainers: [
-            { title: 'Médium', name: 'Luna', species: ['haunter', 'gengar', 'hypno', 'mr-mime'] },
-            { title: 'Psíquico', name: 'Teo', species: ['kadabra', 'alakazam', 'slowbro', 'exeggutor'] },
+            { title: 'Médium', name: '', species: ['haunter', 'gengar', 'hypno', 'mr-mime'] },
+            { title: 'Psíquico', name: '', species: ['kadabra', 'alakazam', 'slowbro', 'exeggutor'] },
         ],
     },
 ];

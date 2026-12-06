@@ -7,6 +7,7 @@ import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./
 import SpeciesPicker from "./SpeciesPicker";
 import Sprite from "../../components/pokemon/Sprite";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
+import { getRegions } from "../../utils/api/regions";
 import ZoneBackdrop from "../../components/zone/ZoneBackdrop";
 import { prepareImage } from "../../utils/imageUpload";
 
@@ -76,6 +77,8 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
     // Tipos de entrenador (pestaña Entrenadores): el título de cada entrenador se elige de sus títulos
     const [trainerTypes, setTrainerTypes] = useState([]);
     useEffect(() => { adminApi.trainerTypes().then((list) => Array.isArray(list) && setTrainerTypes(list)); }, []);
+    const [regions, setRegions] = useState([]);
+    useEffect(() => { getRegions().then((data) => Array.isArray(data?.regions) && setRegions(data.regions)); }, []);
     const typeOfTitle = (title) => trainerTypes.find((t) => (t.titles || []).includes(title)) || null;
     // Vista previa de lo que sale con los cambios sin guardar (de día y de noche)
     const [preview, setPreview] = useState({ now: null, spawn: zone?.spawn || [], loading: false });
@@ -142,7 +145,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
             requiredLevel: form.requiredLevel || null, requiredBadges: form.requiredBadges || 0, requiredChampion: Boolean(form.requiredChampion),
             wildLevel: { min: form.wildLevel.min || null, max: form.wildLevel.max || null },
             trainerLevel: { min: form.trainerLevel?.min || null, max: form.trainerLevel?.max || null },
-            generations: form.generations, rarity: form.rarity, timeRarity: form.timeRarity,
+            generations: form.generations, rarity: form.rarity, timeRarity: form.timeRarity, region: form.region || undefined,
             trainers: form.trainers.map(({ title, name, species }) => ({ title, name, species })),
         };
         const zones = await run(zone ? adminApi.updateZone(zone._id, body) : adminApi.createZone(body), zone ? "Zona guardada" : "Zona creada");
@@ -198,12 +201,18 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
                         <NumberInput value={form.requiredLevel} onChange={set("requiredLevel")} min={1} max={100} allowEmpty
                             placeholder={zone?.gym ? String(zone.gym.maxLevel) : "Sin requisito"} />
                     </Field>
-                    <Field label="Medallas necesarias">
+                    <Field label="Región" hint="Los jugadores solo ven las zonas de la región en la que están">
+                        <select value={form.region || ""} onChange={(e) => set("region")(e.target.value)}>
+                            <option value="">Según su generación</option>
+                            {regions.map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}
+                        </select>
+                    </Field>
+                    <Field label="Medallas necesarias" hint="De su región">
                         <NumberInput value={form.requiredBadges} onChange={set("requiredBadges")} min={0} max={50} />
                     </Field>
                     <label className="check-row wide-check">
                         <input type="checkbox" checked={Boolean(form.requiredChampion)} onChange={(e) => set("requiredChampion")(e.target.checked)} />
-                        Hay que haber ganado la Liga (zonas de la siguiente generación)
+                        Hay que haber ganado la Liga de su región (zonas del final)
                     </label>
                 </div>
                 {zone && (
