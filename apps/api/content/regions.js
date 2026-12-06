@@ -24,3 +24,9 @@ export const REGIONS = {
         starters: [252, 255, 258],
     },
 };
+
+/**
+ * Iniciales de todas las regiones con sus evoluciones (nº de especie). No salen salvajes: solo se
+ * consiguen al empezar, por intercambio, en el mercado o como premio.
+ */
+export const STARTER_LINE_IDS = new Set(Object.values(REGIONS).flatMap((r) => r.starters.flatMap((id) => [id, id + 1, id + 2])));

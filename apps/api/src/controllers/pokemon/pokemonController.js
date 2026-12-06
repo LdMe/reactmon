@@ -9,6 +9,7 @@ import evolutionController,{ evolve, getEvolutions } from "./evolutionController
 import speciesController from "./speciesController.js";
 import { fetchData, findOrCreate } from "./utils.js";
 import zoneController from "./zoneController.js";
+import { STARTER_LINE_IDS } from "../../../content/regions.js";
 import { spawnTable, pickSpawn } from "../../spawns.js";
 import { eventSpawnOptions, eventMultiplierSync } from "../../events.js";
 import { getSettings } from "../../settings.js";
@@ -173,7 +174,8 @@ const canBeFoundInWild = async (pokemonId) => {
     if (!species) {
         return false;
     }
-    if (species.is_baby || species.is_mythical || species.is_legendary) {
+    // Los iniciales (y sus evoluciones) tampoco salen salvajes
+    if (species.is_baby || species.is_mythical || species.is_legendary || STARTER_LINE_IDS.has(Number(pokemonId))) {
         return false;
     }
     return true;

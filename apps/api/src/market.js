@@ -89,7 +89,8 @@ const marketSpecies = async (region) => {
     const zones = (await Zone.find({}).lean()).filter((z) => regionOfZone(z) === region);
     const names = new Set();
     for (const zone of zones) {
-        for (const entry of await spawnTable(zone)) {
+        // Los iniciales no salen salvajes, pero sí se pueden comprar
+        for (const entry of await spawnTable(zone, { includeStarters: true })) {
             if (entry.rarity !== 'legendary' && TIMES.some((t) => rarityAt(entry, t) !== 'none')) names.add(entry.name);
         }
     }

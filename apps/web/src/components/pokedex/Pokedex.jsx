@@ -57,7 +57,7 @@ const Pokedex = ({ onFinish }) => {
         });
     }, [seenPokemons]);
 
-    const generations = config?.generations || [{ number: 1, label: "1ª (Kanto)", first: 1, last: 151 }];
+    const generations = config?.generations || [{ number: 1, label: "Auria", first: 1, last: 151 }];
     const current = generations.find((g) => g.number === generation) || generations[0];
     const seen = new Set((seenPokemons || []).map(Number));
     const captured = new Set((capturedPokemons || []).map(Number));

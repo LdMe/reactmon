@@ -10,10 +10,11 @@ export const MAX_POKEMON = parseInt(process.env.MAX_POKEMON || 386, 10);
 
 /** Última especie de cada generación. */
 export const GENERATIONS = [
-    { number: 1, last: 151, label: "1ª (Kanto)" },
-    { number: 2, last: 251, label: "2ª (Johto)" },
-    { number: 3, last: 386, label: "3ª (Hoenn)" },
-    { number: 4, last: 493, label: "4ª (Sinnoh)" },
+    // Con el nombre de la región del juego que tiene sus especies (content/regions.js)
+    { number: 1, last: 151, label: "Auria" },
+    { number: 2, last: 251, label: "Brumaria" },
+    { number: 3, last: 386, label: "Coralia" },
+    { number: 4, last: 493, label: "4ª generación" },
 ];
 
 export const generationOf = (id) => GENERATIONS.find((g) => Number(id) <= g.last)?.number ?? GENERATIONS.length + 1;
@@ -73,8 +74,3 @@ export const timeOfDay = (date = new Date()) => {
     return hour >= NIGHT_END && hour < NIGHT_START ? "day" : "night";
 };
 
-/** De noche salen más los fantasma y siniestro; de día, los bicho. */
-export const TIME_BOOSTS = {
-    night: { ghost: 3, dark: 3, bug: 0.5 },
-    day: { bug: 1.5, ghost: 0.5, dark: 0.5 },
-};

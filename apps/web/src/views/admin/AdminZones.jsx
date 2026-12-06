@@ -11,6 +11,9 @@ import { getRegions } from "../../utils/api/regions";
 import ZoneBackdrop from "../../components/zone/ZoneBackdrop";
 import { prepareImage } from "../../utils/imageUpload";
 
+/** Horarios automáticos de las especies en una zona (ver spawns.js en la API) */
+const TIME_PROFILE_LABELS = { day: "solo de día", night: "solo de noche", "more-day": "más de día", "more-night": "más de noche" };
+
 /** Campo de imagen: URL o ruta escrita a mano, o subir un archivo (se reduce y se pasa a WebP). */
 const ImageField = ({ label, hint, value, onChange, placeholder }) => {
     const { notify } = useAdmin();
@@ -89,13 +92,13 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
         setOwnList(Boolean(zone?.species?.length));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [zone]);
-    const previewKey = JSON.stringify([form.habitat, ownList ? form.species : [], form.generations, form.rarity, form.timeRarity]);
+    const previewKey = JSON.stringify([form.name, form.habitat, ownList ? form.species : [], form.generations, form.rarity, form.timeRarity]);
     useEffect(() => {
         let cancelled = false;
         setPreview((p) => ({ ...p, loading: true }));
         const timer = setTimeout(async () => {
             const result = await adminApi.previewZone({
-                habitat: form.habitat, species: ownList ? form.species : [], generations: form.generations, rarity: form.rarity, timeRarity: form.timeRarity,
+                name: form.name, habitat: form.habitat, species: ownList ? form.species : [], generations: form.generations, rarity: form.rarity, timeRarity: form.timeRarity,
             });
             if (!cancelled && !result?.error) setPreview({ now: result.now, spawn: result.spawn, loading: false });
         }, 300);
@@ -324,12 +327,14 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
                                         <small>
                                             #{entry.id} · gen. {entry.generation}
                                             {otherChosen === "none" && ` · solo de ${shownTime === "day" ? "día" : "noche"}`}
+                                            {/* Horario automático de la especie en esta zona (si no se elige a mano) */}
+                                            {!chosen && !otherChosen && entry.timeProfile && entry.timeProfile !== "both" && ` · ${TIME_PROFILE_LABELS[entry.timeProfile]}`}
                                             {otherChosen && otherChosen !== "none" && otherChosen !== chosen && ` · de ${otherTime === "day" ? "día" : "noche"}: ${rarityLabel(otherChosen).toLowerCase()}`}
                                         </small>
                                     </span>
                                     <select value={chosen} onChange={(e) => setRarity(entry.name, shownTime, e.target.value)}
                                         aria-label={`Rareza de ${entry.name} de ${shownTime === "day" ? "día" : "noche"}`}>
-                                        <option value="">Auto ({rarityLabel(entry.autoRarity || entry.rarity)})</option>
+                                        <option value="">Auto ({!chosen && effective === "none" ? "no sale" : rarityLabel(entry.autoRarity || entry.rarity)})</option>
                                         {rarities.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
                                         <option value="none">No sale {shownTime === "day" ? "de día" : "de noche"}</option>
                                     </select>
@@ -343,8 +348,9 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
                         })}
                     </ul>
                     <p className="muted small">
-                        «Auto» sale de lo difícil que es capturar la especie y cambia con la hora según su tipo: de noche, fantasma y
-                        siniestro ×3 y bicho ×0,5; de día, bicho ×1,5 y fantasma y siniestro ×0,5. Una rareza elegida a mano vale tal cual.
+                        «Auto» sale de lo difícil que es capturar la especie, y cada especie tiene en cada zona su horario (solo de día,
+                        solo de noche, más de día, más de noche o igual), fijo y sorteado según la especie. En cada zona hay alguna solo
+                        de día y otra solo de noche. Una rareza elegida a mano vale tal cual. Los iniciales no salen salvajes.
                         ▲▼: sale más o menos que en el otro momento del día. Si el nivel del salvaje es bajo, sale su forma anterior.
                     </p>
                 </div>

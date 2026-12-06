@@ -162,7 +162,7 @@ export const getStats = async () => {
     }
     const unusedGenerations = species.generations.filter((g) => g.enabled && g.number > 1 && g.downloaded > 0 && g.zones === 0);
     if (unusedGenerations.length) {
-        warnings.push({ level: "info", section: "zones", text: `Ninguna zona tiene pokemon de la ${unusedGenerations.map((g) => g.label).join(" ni de la ")}: márcalo en Zonas › Generaciones.` });
+        warnings.push({ level: "info", section: "zones", text: `Ninguna zona tiene pokemon de ${unusedGenerations.map((g) => g.label).join(" ni de ")}: márcalo en Zonas › Generaciones.` });
     }
     for (const gym of gyms) {
         const trainers = (gym.trainers || []).filter((t) => t?.pokemons?.length);
@@ -393,7 +393,7 @@ const zoneView = (zone, habitatSpecies, usersByZone, spawn = []) => ({
 /** Tabla para el panel: probabilidad de día y de noche, rareza de cada momento y la automática. */
 const spawnView = (table) => spawnOddsByTime(table).map((e) => ({
     name: e.name, id: e.id, generation: e.generation, rarity: e.rarity, autoRarity: e.autoRarity,
-    day: e.day, night: e.night, dayRarity: rarityAt(e, "day"), nightRarity: rarityAt(e, "night"),
+    day: e.day, night: e.night, dayRarity: rarityAt(e, "day"), nightRarity: rarityAt(e, "night"), timeProfile: e.timeProfile,
 }));
 
 /** Valida { day: { nombre: rareza | 'none' }, night: {...} }. */
@@ -415,6 +415,8 @@ const timeRarityData = (value) => {
  */
 export const previewSpawn = async (body = {}) => {
     const zone = {
+        // El horario de cada especie depende del nombre de la zona
+        name: typeof body.name === "string" ? body.name.trim() : "",
         habitat: typeof body.habitat === "string" ? body.habitat : "",
         pokemon_species: Array.isArray(body.species) ? body.species.filter((n) => typeof n === "string").map((name) => ({ name })) : [],
         generations: Array.isArray(body.generations) ? body.generations.map(Number).filter(Number.isInteger) : [1],

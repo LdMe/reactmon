@@ -42,3 +42,16 @@ docker compose -f docker-compose.prod.yml exec api npm run setup -- --update-zon
 (Sobrescribe la descripción, especies y entrenadores de las zonas del contenido y sus gimnasios; las medallas ganadas siguen valiendo. Lo cambiado a mano en el panel en esas zonas se pierde: compruébalo antes con `npm run seed -- --update-zones --update-gyms --dry-run`.)
 
 En el panel: cada zona tiene su región (Mundo › Zonas) y cada Liga la suya (Mundo › Gimnasios y Liga).
+
+## Día y noche
+
+Cada especie tiene en cada zona un horario fijo (`timeProfiles` en `apps/api/src/spawns.js`): solo de día, solo de noche, más de día (×2,5 de día, ×0,3 de noche), más de noche o igual. Se sortea con un número fijo por zona y especie, así que el mismo pokemon puede ser nocturno en una zona y salir a todas horas en otra. El sorteo se inclina según la especie: las nocturnas (Zubat, Gastly, Hoothoot, Murkrow, Duskull...) casi nunca salen solo de día, y las diurnas (Pidgey, Ledyba, Sunkern, Taillow...) al revés; las demás tiran un poco según sus tipos.
+
+- En cada zona con 5 especies o más hay al menos una solo de día y otra solo de noche, y a cualquier hora sale al menos la mitad.
+- Legendarios y especies de eventos salen a cualquier hora.
+- Una rareza elegida a mano en el panel para un momento manda sobre el horario.
+- El juego no avisa de qué sale más a cada hora: se descubre jugando (la Pokédex apunta a qué horas se vio cada especie en cada zona).
+
+## Iniciales
+
+Los iniciales de todas las regiones y sus evoluciones (`STARTER_LINE_IDS` en `apps/api/content/regions.js`) no salen salvajes. Se consiguen al empezar, por intercambio, en el mercado, en sobres o como premio.

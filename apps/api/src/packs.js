@@ -246,7 +246,8 @@ export const pickPackSpecies = async (pack, user, random = Math.random) => {
     const { source, zone, types = [], species = [] } = pack.pokemon || {};
     if (source === 'zone' || source === 'fixed-zone') {
         const zoneName = source === 'zone' ? user.zone : zone;
-        const table = (await spawnTable(zoneName)).filter((e) => e.rarity !== 'legendary');
+        // Un sobre es un premio o una compra: puede traer un inicial (aunque no salgan salvajes)
+        const table = (await spawnTable(zoneName, { includeStarters: true })).filter((e) => e.rarity !== 'legendary');
         return pickSpawn(table, { random })?.name || null;
     }
     if (source === 'list') {

@@ -20,7 +20,7 @@ const AppHeader = ({ user, isLogged, onHome }) => {
                         </span>
                     }
                     {night &&
-                        <span className="app-header__chip night" title="Es de noche (de 21:00 a 7:00): salen más pokemon fantasma y siniestro, y menos bicho">
+                        <span className="app-header__chip night" title="Es de noche (de 21:00 a 7:00): salen otros pokemon">
                             <Moon size={16} aria-hidden="true" /><span className="sr-only">Es de noche</span>
                         </span>
                     }
