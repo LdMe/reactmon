@@ -48,6 +48,12 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
         await sleep(800);
         await refreshUserData();
         if (battle.status === "lost") {
+            // Primer combate con el rival: perder no tiene consecuencias (ya están curados), al mapa
+            if (events.at(-1)?.harmless) {
+                await getMisPokemons();
+                onFinish("map");
+                return;
+            }
             if (events.at(-1)?.ironMan) {
                 await getMisPokemons();
                 onFinish("choose");

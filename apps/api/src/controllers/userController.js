@@ -58,6 +58,9 @@ const addStarter = async (username, speciesId) => {
     if (firstZone) user.zone = firstZone.name;
     // Con el inicial llega el rival: elige el que tiene ventaja sobre el tuyo
     ensureRival(user, Number(speciesId));
+    // ...y te reta nada más elegirlo
+    user.rival = { ...user.rival, firstPending: true };
+    user.markModified('rival');
     return addOwnedPokemon(user, new Pokemon(data));
 }
 

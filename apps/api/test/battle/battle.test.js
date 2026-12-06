@@ -726,6 +726,40 @@ describe('rival', () => {
         expect((await post('/api/battle/rival')).status).toBe(409);
     });
 
+    test('nada más elegir el inicial te reta con el suyo, al mismo nivel, en cualquier zona', async () => {
+        await team({ level: 5, baseStat: 200 });
+        enemySpec = [{ hp: 1 }];
+        await setRival({ zone: 'Llanuras Doradas', startRegion: 'auria' });
+        await User.updateOne({ _id: ash._id }, { $set: { 'rival.firstPending': true } });
+        const { body: view } = await get('/api/battle/rival');
+        expect(view.pending).toMatchObject({ id: 'auria-0', size: 1, level: 5 });
+        expect(view.total).toBe(15); // el primero no cuenta en la lista de encuentros
+        const start = await post('/api/battle/rival');
+        expect(start.body.battle.enemyTeam).toHaveLength(1);
+        expect(start.body.battle.rival.intro).toMatch(/pokemon|combatir/i);
+        const res = await act(start.body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.battle.status).toBe('won');
+        const after = await User.findById(ash._id);
+        expect(after.rival).toMatchObject({ firstPending: false, beaten: ['auria-0'] });
+        expect((await get('/api/battle/rival')).body.pending).toBeNull();
+    });
+
+    test('perder el primer combate no tiene consecuencias: se curan y no vuelve a salir', async () => {
+        const [mine] = await team({ level: 5, baseStat: 10, hp: 1 });
+        enemySpec = [{ level: 5, baseStat: 200 }];
+        await setRival({ startRegion: 'auria', ironMan: true });
+        await User.updateOne({ _id: ash._id }, { $set: { 'rival.firstPending': true } });
+        const start = await post('/api/battle/rival');
+        const res = await act(start.body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.battle.status).toBe('lost');
+        expect(res.body.events.at(-1)).toMatchObject({ type: 'lost', harmless: true, ironMan: false });
+        const healed = await Pokemon.findById(mine._id);
+        expect(healed.hp).toBe(healed.maxHp);
+        const after = await User.findById(ash._id);
+        expect(after.pokemons).toHaveLength(1); // modo Iron Man: no se reinicia la partida
+        expect(after.rival).toMatchObject({ firstPending: false, beaten: ['auria-0'] });
+    });
+
     test('sin rival en la zona no se puede retar', async () => {
         await team({});
         await setRival({ zone: 'Llanuras Doradas' });

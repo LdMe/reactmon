@@ -27,6 +27,23 @@ describe('tipos y frases', () => {
         expect(lines).toEqual({ intro: 'Hola, ash', win: TRAINER_TYPES.karateka.win[0], lose: TRAINER_TYPES.karateka.lose[0] });
     });
 
+    test('las frases no nombran especies (los entrenadores salen en todas las regiones)', async () => {
+        const { RIVALS } = await import('../content/rivals.js');
+        const { REGION_CONTENT } = await import('../content/index.js');
+        // Especies que salen en el contenido (las de 4 letras o menos chocan con palabras: "abra"...)
+        const species = new Set([
+            ...Object.values(RIVALS).flatMap((r) => [r.companions, ...Object.values(r.companionsByRegion || {})].flat(2).filter((x) => typeof x === 'string')),
+            ...Object.values(REGION_CONTENT).flatMap((c) => c.zones.flatMap((z) => [...(z.species || z.pokemon_species || []), ...(z.trainers || []).flatMap((t) => t.species || [])])),
+            'rattata', 'caterpie', 'metapod', 'pidgey', 'magikarp', 'geodude', 'gastly', 'dratini',
+        ].map((n) => String(n?.name ?? n).toLowerCase()).filter((n) => n.length > 4));
+        const pattern = new RegExp(`\\b(${[...species].join('|')})\\b`, 'i');
+        for (const [key, type] of Object.entries(TRAINER_TYPES)) {
+            for (const kind of ['intro', 'win', 'lose']) {
+                for (const line of type[kind]) expect([key, line, pattern.test(line)]).toEqual([key, line, false]);
+            }
+        }
+    });
+
     test('cada tipo predefinido tiene al menos 10 frases por lista y un sprite del catálogo', async () => {
         const { APPEARANCES } = await import('../content/appearances.js');
         for (const [key, type] of Object.entries(TRAINER_TYPES)) {

@@ -35,6 +35,12 @@ export const RIVALS = {
                 [['trapinch', 0], ['vibrava', 35], ['flygon', 45]],
             ],
         },
+        // Primer combate, nada más elegir los iniciales
+        first: {
+            intro: '¿Ya has elegido? Yo me he quedado con el mejor, claro. Venga, {player}, vamos a probarlos.',
+            defeated: '¿Qué? ¡Si acabo de elegirlo! Bah, ha sido el primer combate, no cuenta.',
+            victory: '¿Lo ves? Elegí mejor. Pero tranquilo, te dejo ventaja para la próxima.',
+        },
         intro: [
             '¿{player}? Ah, sí, el que eligió después que yo. Vamos a acabar rápido.',
             'Mira quién sigue intentándolo. Yo ya voy por delante, que lo sepas.',
@@ -75,6 +81,11 @@ export const RIVALS = {
                 [['swablu', 0], ['altaria', 35]],
                 [['wailmer', 0], ['wailord', 40]],
             ],
+        },
+        first: {
+            intro: '¡{player}! ¡Ya tenemos pokemon! ¡Tenemos que combatir ahora mismo, no puedo esperar!',
+            defeated: '¡Qué pasada! ¡Nuestro primer combate! ¡Ha sido genial aunque haya perdido!',
+            victory: '¡He ganado mi primer combate! ¡Gracias, {player}! ¡Tú también lo has hecho muy bien!',
         },
         intro: [
             '¡{player}! ¡Qué ganas tenía de verte! ¿Combatimos? ¡Di que sí!',
@@ -117,6 +128,11 @@ export const RIVALS = {
                 [['absol', 0]],
             ],
         },
+        first: {
+            intro: 'Has elegido. Yo también. Veamos qué dice el primer combate de los dos.',
+            defeated: 'El primer paso ya es tuyo. Habrá más.',
+            victory: 'Solo es el principio. No le des más vueltas.',
+        },
         intro: [
             'Te estaba esperando, {player}. Bueno... alguien te estaba esperando.',
             'Las luces de esta ciudad no dejan ver las sombras. Yo sí las veo.',
@@ -157,6 +173,11 @@ export const RIVALS = {
                 [['lileep', 0], ['cradily', 40]],
                 [['bagon', 0], ['shelgon', 30], ['salamence', 50]],
             ],
+        },
+        first: {
+            intro: 'He elegido el que tiene ventaja de tipo sobre el tuyo. Es lógica, no algo personal. ¿Combatimos?',
+            defeated: 'La ventaja de tipo no lo es todo. Primera lección apuntada.',
+            victory: 'Ventaja de tipo, como estaba previsto. No te preocupes: es el primer dato de muchos.',
         },
         intro: [
             'He calculado que tienes un 38 % de probabilidades de ganarme. Demuéstrame que me equivoco.',
@@ -202,6 +223,11 @@ export const STARTER_LINES = {
  * `level`: nivel de su equipo (el inicial, dos más). Premios al ganarle por primera vez.
  */
 export const RIVAL_ENCOUNTERS = [
+    // Nada más elegir el inicial, como en los juegos de siempre: solo su inicial, al mismo nivel que el tuyo.
+    // Si pierdes no pasa nada (tus pokemon se curan). Ver `first` en src/rival.js.
+    { id: 'auria-0', first: true, region: 'auria', minBadges: 0, level: 5, starterBonus: 0, companions: 0, money: 300, items: [{ item: 'poke-ball', quantity: 5 }] },
+    { id: 'brumaria-0', first: true, region: 'brumaria', minBadges: 0, level: 5, starterBonus: 0, companions: 0, money: 300, items: [{ item: 'poke-ball', quantity: 5 }] },
+    { id: 'coralia-0', first: true, region: 'coralia', minBadges: 0, level: 5, starterBonus: 0, companions: 0, money: 300, items: [{ item: 'poke-ball', quantity: 5 }] },
     { id: 'gen1-1', zone: 'Bosque Susurrante', minBadges: 1, level: 14, companions: 1, money: 800, items: [{ item: 'great-ball', quantity: 3 }] },
     { id: 'gen1-2', zone: 'Metrópolis Luminosa', minBadges: 3, level: 24, companions: 2, money: 1500, items: [{ item: 'heart-scale', quantity: 1 }, { item: 'super-potion', quantity: 3 }] },
     { id: 'gen1-3', zone: 'Bahía Coralina', minBadges: 5, level: 34, companions: 3, money: 2500, items: [{ item: 'revive', quantity: 2 }, { item: 'quick-claw', quantity: 1 }] },

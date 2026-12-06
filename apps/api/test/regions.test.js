@@ -118,7 +118,7 @@ describe('contenido de las regiones', () => {
 
     test('el rival, el Equipo Ocaso y las leyendas están en zonas del contenido', () => {
         const zones = new Set(Object.values(REGION_CONTENT).flatMap((c) => c.zones.map((z) => z.name)));
-        for (const e of RIVAL_ENCOUNTERS) expect([e.id, zones.has(e.zone)]).toEqual([e.id, true]);
+        for (const e of RIVAL_ENCOUNTERS.filter((x) => !x.first)) expect([e.id, zones.has(e.zone)]).toEqual([e.id, true]);
         for (const c of VILLAIN_CHAPTERS) expect([c.id, zones.has(c.zone)]).toEqual([c.id, true]);
         for (const l of LEGENDARIES) expect([l.id, zones.has(l.zone), l.speciesId > 0]).toEqual([l.id, true, true]);
     });

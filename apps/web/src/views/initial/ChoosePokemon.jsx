@@ -87,6 +87,7 @@ const ChoosePokemon = ({ onFinish }) => {
             alert("No se ha podido añadir el pokemon");
             setSelectedPokemon(null);
         }
+        return Boolean(result);
     }
     // Tocar un inicial abre la ventana de confirmar; elegirlo de verdad es al confirmar
     const handleSelectPokemon = (pokemon) => {
@@ -95,13 +96,13 @@ const ChoosePokemon = ({ onFinish }) => {
     }
     const confirmStarter = async (pokemon) => {
         setConfirming(null);
-        if (misPokemons.length < 6) {
-            await choosePokemon(pokemon);
+        if (misPokemons.length > 0) {
+            onFinish("map");
+            return;
         }
-        else {
-            alert("Profesor Oak: ya tienes 6 pokemons, no te pases chaval")
-        }
-        onFinish("map");
+        // Nada más elegirlo, el rival te reta con el suyo (como en los juegos de siempre)
+        const ok = await choosePokemon(pokemon);
+        onFinish(ok ? "rival" : "map");
     }
 
 

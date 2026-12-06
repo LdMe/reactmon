@@ -693,7 +693,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
     if (battle.kind === 'rival') {
         const encounter = encounterById(battle.rivalEncounter);
         if (encounter && user.rival && !(user.rival.beaten || []).includes(encounter.id)) {
-            user.rival = { ...user.rival, beaten: [...(user.rival.beaten || []), encounter.id] };
+            user.rival = { ...user.rival, beaten: [...(user.rival.beaten || []), encounter.id], ...(encounter.first ? { firstPending: false } : {}) };
             user.markModified('rival');
             user.money = (user.money || 0) + encounter.money;
             events.push({ type: 'money', amount: encounter.money, total: user.money, rival: true });
@@ -937,7 +937,15 @@ export const act = async (username, battleId, action = {}) => {
                 }
                 // El entrenador que te ha ganado dice su frase
                 trainerSays(events, battle, 'win', battle.gym ? await Gym.findById(battle.gym) : null);
-                events.push({ type: 'lost', ironMan: user.ironMan && battle.kind !== 'tower' });
+                // Primer combate con el rival (recién elegido el inicial): perder no tiene consecuencias
+                const first = battle.kind === 'rival' && encounterById(battle.rivalEncounter)?.first;
+                if (first) {
+                    user.rival = { ...user.rival, firstPending: false, beaten: [...(user.rival.beaten || []), battle.rivalEncounter] };
+                    user.markModified('rival');
+                    user.$locals.healAfter = true;
+                    events.push({ type: 'story', title: 'Tu primer combate', text: 'No pasa nada: tus pokemon ya se han recuperado. ¡La aventura empieza ahora!' });
+                }
+                events.push({ type: 'lost', ironMan: user.ironMan && battle.kind !== 'tower' && !first, harmless: Boolean(first) });
             }
         }
     }
@@ -960,7 +968,9 @@ export const act = async (username, battleId, action = {}) => {
     registerCaught(user, events.filter((e) => e.type === 'evolve').map((e) => e.speciesId));
     await Promise.all([battle.save(), user.save()]);
 
-    if (battle.status === 'lost' && user.ironMan && battle.kind !== 'tower') {
+    if (user.$locals.healAfter) {
+        await userController.healPokemons(user.username);
+    } else if (battle.status === 'lost' && user.ironMan && battle.kind !== 'tower') {
         await userController.resetUser(user.username);
     }
     const fresh = await User.findById(user._id);
