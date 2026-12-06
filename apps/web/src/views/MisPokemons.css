@@ -1,0 +1,152 @@
+/* Equipo en combate: 6 huecos fijos (3 × 2 en el móvil, 6 en fila si cabe) */
+.team-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 720px) {
+  .team-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.team-grid > li {
+  min-width: 0;
+}
+
+.team-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 112px;
+  padding: 6px 6px 8px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-solid, var(--surface));
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &.empty {
+    border-style: dashed;
+    background: none;
+    opacity: 0.5;
+  }
+
+  &.active {
+    border-color: var(--blue);
+    background: var(--surface-muted);
+  }
+
+  &.fainted {
+    opacity: 0.55;
+
+    .team-slot__sprite {
+      filter: grayscale(1);
+    }
+  }
+
+  &.selected {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 2px var(--amber);
+  }
+
+  &:not(:disabled):hover {
+    border-color: var(--amber);
+  }
+}
+
+.team-slot__sprite {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.team-slot__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.team-slot__level {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.team-slot__status {
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--text-muted);
+  color: var(--text-inverse);
+  font-size: 0.62rem;
+  font-weight: 700;
+
+  &.burn { background: #c2410c; }
+  &.poison { background: #7e22ce; }
+  &.paralysis { background: #a16207; }
+  &.sleep { background: #475569; }
+  &.freeze { background: #0369a1; }
+}
+
+.team-slot__hp {
+  width: 100%;
+  height: 5px;
+  margin-top: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.team-slot__hp-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+
+  &.high { background: var(--green); }
+  &.mid { background: var(--yellow-dark, var(--yellow)); }
+  &.low { background: var(--red); }
+}
+
+.team-slot__hp-text {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.team-slot__tag {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--blue);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &.go {
+    background: var(--amber);
+    color: var(--navy);
+  }
+}
