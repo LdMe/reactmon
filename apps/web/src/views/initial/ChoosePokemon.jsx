@@ -7,6 +7,11 @@ import PokemonCarousel from "../../components/pokemon/carousel/PokemonCarousel";
 import loggedInContext from "../../context/loggedInContext";
 import { getWardrobe, wearStyle } from "../../utils/api/style";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
+import Modal from "../../components/modal/Modal";
+import Sprite from "../../components/pokemon/Sprite";
+import Type from "../../components/types/Type";
+import { typeNames } from "../../utils/pokemonStats";
+import { cap } from "../../utils/battleEvents";
 
 /** Protagonistas de cada región: salen los primeros al elegir aspecto. */
 const REGION_HEROES = { auria: ["red", "green"], brumaria: ["ethan", "lyra"], coralia: ["brendan", "may"] };
@@ -18,6 +23,8 @@ const ChoosePokemon = ({ onFinish }) => {
     const [region, setRegion] = useState(null);
     const [, setError] = useState(null);
     const [selectedPokemon, setSelectedPokemon] = useState(null);
+    // Inicial tocado, esperando a que se confirme (como en los juegos)
+    const [confirming, setConfirming] = useState(null);
     const { misPokemons, addPokemon } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
     // Paso del aspecto (entre la región y el inicial): protagonistas gratis y el elegido
@@ -74,17 +81,20 @@ const ChoosePokemon = ({ onFinish }) => {
             return;
         }
 
+        // Ya se ha confirmado en la ventana: sin más avisos
         const result = await addPokemon(pokemon);
-        if (result) {
-            alert("Has elegido a " + pokemon.name + " como tu pokemon inicial, cuidalo bien");
-        }
-        else {
+        if (!result) {
             alert("No se ha podido añadir el pokemon");
             setSelectedPokemon(null);
         }
     }
-    const handleSelectPokemon = async (pokemon) => {
-
+    // Tocar un inicial abre la ventana de confirmar; elegirlo de verdad es al confirmar
+    const handleSelectPokemon = (pokemon) => {
+        if (selectedPokemon) return;
+        setConfirming(pokemon);
+    }
+    const confirmStarter = async (pokemon) => {
+        setConfirming(null);
         if (misPokemons.length < 6) {
             await choosePokemon(pokemon);
         }
@@ -155,6 +165,22 @@ const ChoosePokemon = ({ onFinish }) => {
                     />
                 }
             </div>}
+            {confirming &&
+                <Modal onClose={() => setConfirming(null)} title={<h2>¿Eliges a {cap(confirming.name)}?</h2>}
+                    footer={<>
+                        <button className="btn-ghost" onClick={() => setConfirming(null)}>Cancelar</button>
+                        <button className="btn-primary" onClick={() => confirmStarter(confirming)}>¡Lo quiero!</button>
+                    </>}>
+                    <div className="starter-confirm">
+                        <Sprite pokemon={confirming} className="starter-confirm__sprite" alt={cap(confirming.name)} />
+                        <div className="starter-confirm__info">
+                            <strong>{cap(confirming.name)} <span className="chip">Nv. {confirming.level || 5}</span></strong>
+                            {confirming.genus && <span className="muted">{confirming.genus}</span>}
+                            <span className="starter-confirm__types">{typeNames(confirming).map((t) => <Type key={t} type={t} />)}</span>
+                        </div>
+                        {confirming.description && <p className="starter-confirm__text">{confirming.description}</p>}
+                    </div>
+                </Modal>}
         </section>
     )
 }

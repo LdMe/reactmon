@@ -50,6 +50,9 @@ const speciesSchema = new Schema({
         url: String,
     },
     gender_rate: Number,
+    // Descripción de la Pokédex y categoría ("Pokémon Semilla") en castellano (ver speciesController.speciesText)
+    description_es: String,
+    genus_es: String,
     generation: {
         name: String,
         url: String,

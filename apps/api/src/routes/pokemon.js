@@ -4,6 +4,7 @@ import habitatController from '../controllers/pokemon/habitatController.js';
 import typeController from '../controllers/pokemon/typeController.js';
 import { isAdmin } from '../middleware/authMiddleware.js';
 import { REGIONS, DEFAULT_REGION } from '../regions.js';
+import { speciesText } from '../controllers/pokemon/speciesController.js';
 
 const router = Router();
 
@@ -30,7 +31,9 @@ router.get('/fetch/all', isAdmin, async (req, res) => {
 /** Iniciales de una región (?region=brumaria); sin ella, los de Auria */
 router.get('/starter', async (req, res) => {
     const region = REGIONS[req.query.region] ? req.query.region : DEFAULT_REGION;
-    res.json(await pokemonController.getPokemons(REGIONS[region].starters, 5));
+    const starters = await pokemonController.getPokemons(REGIONS[region].starters, 5);
+    // Con su descripción de la Pokédex y su categoría, para la ventana de confirmar
+    res.json(await Promise.all(starters.filter(Boolean).map(async (p) => ({ ...p, ...(await speciesText(Number(p.id))) }))));
 });
 
 router.get("/habitats", habitatController.getHabitats);
