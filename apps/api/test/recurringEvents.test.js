@@ -1,7 +1,7 @@
 import { describe, test, expect, afterEach } from '@jest/globals';
 import { api, createUser, login, userWithSession } from './helpers/factories.js';
 import {
-    GameEvent, PRESETS, seedPresetEvents, isActive, occurrences, midnightOf, eventSpawnOptions, eventMultiplier, clearEventCache, dayKeyOf,
+    GameEvent, PRESETS, seedPresetEvents, isActive, occurrences, midnightOf, eventSpawnOptions, eventMultiplier, clearEventCache, dayKeyOf, typesFor,
 } from '../src/events.js';
 
 /** Eventos que se repiten: días de la semana y temporadas del año. */
@@ -61,6 +61,46 @@ describe('efectos', () => {
         await GameEvent.create(weekly([(today + 1) % 7], { multipliers: { money: 5 } }));
         expect(await eventMultiplier('money')).toBe(2);
         expect((await eventSpawnOptions('Ruta 1')).typeBoosts).toEqual({ fire: 3 });
+    });
+});
+
+describe('tipos que rotan', () => {
+    const TYPES = ['fire', 'water', 'grass', 'electric'];
+    const tuesdays = (n) => Array.from({ length: n }, (_, w) => new Date(Date.parse('2026-12-08T12:00:00Z') + w * 7 * 86400000).toISOString().slice(0, 10));
+
+    test('cada día que toca, uno distinto: pasa por todos antes de repetir', () => {
+        const event = weekly([2], { preset: 'prueba', types: TYPES, rotateTypes: 1 });
+        const picked = tuesdays(8).map((key) => typesFor(event, key));
+        expect(picked.every((t) => t.length === 1)).toBe(true);
+        expect(new Set(picked.slice(0, 4).flat()).size).toBe(4);
+        expect(picked.slice(4)).toEqual(picked.slice(0, 4));
+        // Siempre igual para el mismo día
+        expect(typesFor(event, '2026-12-08')).toEqual(typesFor({ ...event }, '2026-12-08'));
+    });
+
+    test('sin rotación, todos; con dos días seguidos, cada uno sale aparte con su tipo', () => {
+        expect(typesFor(weekly([2], { types: TYPES }), '2026-12-08')).toEqual(TYPES);
+        const event = weekly([6, 0], { preset: 'finde', types: TYPES, rotateTypes: 1 });
+        const next = occurrences(event, new Date('2026-12-04T12:00:00+01:00'), 4);
+        expect(next).toHaveLength(2);
+        expect(typesFor(event, dayKeyOf(next[0].start))).not.toEqual(typesFor(event, dayKeyOf(next[1].start)));
+    });
+
+    test('los martes y jueves de serie rotan y nunca coinciden', () => {
+        const tuesday = PRESETS.find((p) => p.preset === 'martes');
+        const thursday = PRESETS.find((p) => p.preset === 'jueves');
+        expect(tuesday.rotateTypes).toBe(1);
+        expect(tuesday.types.some((t) => thursday.types.includes(t))).toBe(false);
+        expect(new Set(tuesdays(7).map((k) => typesFor(tuesday, k)[0])).size).toBe(7);
+    });
+
+    test('los de antes (tipo fijo, sin tocar) se actualizan; los editados, no', async () => {
+        await GameEvent.create(weekly([2], { preset: 'martes', name: 'Martes de fuego', types: ['fire'] }));
+        await GameEvent.collection.updateOne({ preset: 'martes' }, { $unset: { rotateTypes: 1 } });
+        await GameEvent.create(weekly([4], { preset: 'jueves', name: 'Mi jueves', types: ['dragon'], rotateTypes: 0 }));
+        await seedPresetEvents();
+        expect(await GameEvent.findOne({ preset: 'martes' }).lean()).toMatchObject({ name: 'Martes de tipo', rotateTypes: 1 });
+        expect(await GameEvent.findOne({ preset: 'jueves' }).lean()).toMatchObject({ name: 'Mi jueves', types: ['dragon'] });
     });
 });
 

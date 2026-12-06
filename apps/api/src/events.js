@@ -8,6 +8,9 @@
  * - `weekly`: los días de la semana de `recurrence.days` (0 = domingo), el día entero en la hora del juego.
  * - `yearly`: cada año del `recurrence.from` al `recurrence.to` (MM-DD, ambos incluidos; puede cruzar el año).
  * En los recurrentes, `start` y `end` limitan cuándo valen (por defecto, siempre). `enabled: false` lo apaga.
+ * Tipos (`types`): salen más en las zonas del evento. Con `rotateTypes` = N > 0, no son todos a la vez:
+ * cada día que toca salen N de la lista, en un orden fijo (barajado una vez por evento) que va rotando,
+ * igual para todos los jugadores y sin repetir hasta pasar por todos (ver `typesFor`).
  * Algunos vienen de serie (`preset`, ver PRESETS): se crean una vez y luego se editan como cualquier otro.
  */
 import mongoose, { Schema } from "mongoose";
@@ -40,6 +43,8 @@ const eventSchema = new Schema({
     // Tipos que salen más (en las zonas del evento) y cuánto más
     types: { type: [String], default: [] },
     typeBoost: { type: Number, default: 2 },
+    // 0 = todos los tipos siempre; N = cada día, N de ellos (rotando)
+    rotateTypes: { type: Number, default: 0 },
     // Productos estrella: se venden en la tienda mientras dura el evento (limit 0 = sin límite por jugador)
     shopItems: {
         type: [{ _id: false, item: { type: String, required: true }, price: { type: Number, required: true }, limit: { type: Number, default: 1 } }],
@@ -75,6 +80,40 @@ export const recursOn = (event, key) => {
     return false;
 };
 
+// Barajado fijo por evento (misma semilla, mismo orden)
+const seedOf = (text) => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+const seeded = (seed) => () => {
+    seed = (seed + 0x6D2B79F5) >>> 0;
+    let t = seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const dayNumber = (key) => Math.floor(Date.parse(`${key}T12:00:00Z`) / 86400000);
+
+/**
+ * Tipos del evento el día `key`. Sin rotación, todos. Con rotación, N de la lista barajada: el
+ * n-ésimo día que toca el evento empieza en la posición n·N (así pasa por todos antes de repetir).
+ */
+export const typesFor = (event, key = dayKeyOf()) => {
+    const pool = event.types || [];
+    const n = Math.floor(event.rotateTypes || 0);
+    if (n <= 0 || n >= pool.length) return [...pool];
+    const order = [...pool];
+    const random = seeded(seedOf(String(event.preset || event._id || event.name)));
+    for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+    }
+    // Cuántas veces ha tocado antes de este día (en los semanales, solo cuentan sus días)
+    const day = dayNumber(key);
+    const days = [...(event.recurrence?.days || [])].sort();
+    const index = event.recurrence?.kind === "weekly" && days.length
+        ? Math.floor((day + 4) / 7) * days.length + Math.max(0, days.indexOf(weekdayOf(key)))
+        : day;
+    return Array.from({ length: n }, (_, i) => order[(index * n + i) % order.length]);
+};
+
 /** ¿Está activo el evento en `now`? */
 export const isActive = (event, now = new Date()) => {
     if (event.enabled === false) return false;
@@ -99,10 +138,11 @@ export const occurrences = (event, now = new Date(), days = 7) => {
     for (let i = 0; i <= days; i++) {
         const key = shiftKey(today, i);
         if (recursOn(event, key)) {
+            if (run && event.rotateTypes > 0) { result.push(run); run = null; }
             if (!run) {
                 // La primera vez que toca hoy: busca hacia atrás cuándo empezó (hasta un año)
                 let first = key;
-                if (i === 0) while (recursOn(event, shiftKey(first, -1)) && first > shiftKey(today, -366)) first = shiftKey(first, -1);
+                if (i === 0 && !(event.rotateTypes > 0)) while (recursOn(event, shiftKey(first, -1)) && first > shiftKey(today, -366)) first = shiftKey(first, -1);
                 run = { start: midnightOf(first) };
             }
             run.end = midnightOf(shiftKey(key, 1));
@@ -114,7 +154,7 @@ export const occurrences = (event, now = new Date(), days = 7) => {
     if (run) {
         // Sigue después del horizonte: busca cuándo acaba (hasta un año)
         let last = shiftKey(today, days);
-        while (recursOn(event, shiftKey(last, 1)) && last < shiftKey(today, 366)) last = shiftKey(last, 1);
+        while (!(event.rotateTypes > 0) && recursOn(event, shiftKey(last, 1)) && last < shiftKey(today, 366)) last = shiftKey(last, 1);
         run.end = midnightOf(shiftKey(last, 1));
         result.push(run);
     }
@@ -158,11 +198,14 @@ export const eventSpawnOptions = async (zoneName, now = new Date()) => {
             extraNames.push(name);
             boosts[name] = (boosts[name] ?? 1) * (event.speciesBoost || 1);
         }
-        for (const type of event.types || []) typeBoosts[type] = (typeBoosts[type] ?? 1) * (event.typeBoost || 1);
+        for (const type of typesFor(event, dayKeyOf(now))) typeBoosts[type] = (typeBoosts[type] ?? 1) * (event.typeBoost || 1);
     }
     return { extraNames, boosts, typeBoosts };
 };
 
+// Martes y jueves rotan entre tipos distintos (nunca coinciden)
+const TUESDAY_TYPES = ["fire", "water", "grass", "electric", "ice", "fighting", "poison"];
+const THURSDAY_TYPES = ["psychic", "ghost", "dragon", "rock", "ground", "bug", "flying", "dark", "steel"];
 const ALWAYS = { start: new Date("2020-01-01T00:00:00Z"), end: new Date("2100-01-01T00:00:00Z") };
 const weekly = (days) => ({ kind: "weekly", days });
 const yearly = (from, to) => ({ kind: "yearly", from, to });
@@ -173,9 +216,9 @@ const yearly = (from, to) => ({ kind: "yearly", from, to });
  */
 export const PRESETS = [
     { preset: "lunes", name: "Lunes de entrenamiento", description: "Empieza la semana con fuerza: más experiencia.", recurrence: weekly([1]), multipliers: { xp: 1.5 } },
-    { preset: "martes", name: "Martes de fuego", description: "Los pokémon de fuego salen mucho más.", recurrence: weekly([2]), types: ["fire"], typeBoost: 3 },
+    { preset: "martes", name: "Martes de tipo", description: "Cada martes, un tipo distinto sale mucho más.", recurrence: weekly([2]), types: TUESDAY_TYPES, rotateTypes: 1, typeBoost: 3 },
     { preset: "miercoles", name: "Miércoles de captura", description: "Las pokéballs funcionan mejor.", recurrence: weekly([3]), multipliers: { capture: 1.5 } },
-    { preset: "jueves", name: "Jueves eléctrico", description: "Los pokémon eléctricos y de agua salen más.", recurrence: weekly([4]), types: ["electric", "water"], typeBoost: 2.5 },
+    { preset: "jueves", name: "Jueves de tipo", description: "Cada jueves, un tipo distinto sale mucho más.", recurrence: weekly([4]), types: THURSDAY_TYPES, rotateTypes: 1, typeBoost: 3 },
     { preset: "viernes", name: "Viernes brillante", description: "Más posibilidades de encontrar shiny.", recurrence: weekly([5]), multipliers: { shiny: 2 } },
     { preset: "finde", name: "Fin de semana de recompensas", description: "Más dinero y experiencia todo el fin de semana.", recurrence: weekly([0, 6]), multipliers: { money: 1.5, xp: 1.25 } },
     { preset: "halloween", name: "Noche de Halloween", description: "Fantasmas y siniestros por todas partes.", recurrence: yearly("10-25", "11-02"), types: ["ghost", "dark"], typeBoost: 4, multipliers: { shiny: 1.5 } },
@@ -187,7 +230,15 @@ export const PRESETS = [
 
 /** Crea los eventos de serie si todavía no hay ninguno. */
 export const seedPresetEvents = async () => {
-    if (await GameEvent.exists({ preset: { $ne: null } })) return 0;
+    if (await GameEvent.exists({ preset: { $ne: null } })) {
+        // Martes y jueves de antes (un tipo fijo): pasan a rotar si nadie los ha tocado desde el panel
+        for (const [key, before] of [["martes", ["fire"]], ["jueves", ["electric", "water"]]]) {
+            const { name, description, types, rotateTypes, typeBoost } = PRESETS.find((p) => p.preset === key);
+            await GameEvent.updateOne({ preset: key, rotateTypes: { $exists: false }, types: before }, { $set: { name, description, types, rotateTypes, typeBoost } });
+        }
+        clearEventCache();
+        return 0;
+    }
     await GameEvent.insertMany(PRESETS.map((p) => ({ ...ALWAYS, ...p })));
     clearEventCache();
     return PRESETS.length;

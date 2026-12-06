@@ -821,6 +821,11 @@ const eventData = async (body) => {
         recurrence, types,
         enabled: body.enabled !== false,
         typeBoost: multiplier(body.typeBoost ?? 2, "aparición por tipo"),
+        rotateTypes: (() => {
+            const n = Number(body.rotateTypes ?? 0);
+            if (!Number.isInteger(n) || n < 0 || n > 17) throw new HttpError(400, "Tipos por día: entre 0 (todos) y 17");
+            return n;
+        })(),
         name: text(body.name, "El nombre", { required: true }),
         description: text(body.description, "La descripción", { max: 300 }),
         start, end, species, zones, shopItems,

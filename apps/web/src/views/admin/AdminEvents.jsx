@@ -50,14 +50,14 @@ const newEvent = () => {
     return {
         name: "", description: "", start: toLocal(start), end: toLocal(end), enabled: true,
         recurrence: { kind: "once", days: [], from: "", to: "" },
-        multipliers: { xp: 1, money: 1, capture: 1, shiny: 1 }, zones: [], species: [], speciesBoost: 3, types: [], typeBoost: 2, shopItems: [],
+        multipliers: { xp: 1, money: 1, capture: 1, shiny: 1 }, zones: [], species: [], speciesBoost: 3, types: [], typeBoost: 2, rotateTypes: 0, shopItems: [],
     };
 };
 const fromEvent = (event) => {
     const recurrence = { kind: "once", days: [], from: "", to: "", ...(event.recurrence || {}) };
     const open = recurrence.kind !== "once";
     return {
-        shopItems: [], types: [], typeBoost: 2, enabled: true, ...event, recurrence: { ...recurrence, from: recurrence.from || "", to: recurrence.to || "" },
+        shopItems: [], types: [], typeBoost: 2, rotateTypes: 0, enabled: true, ...event, recurrence: { ...recurrence, from: recurrence.from || "", to: recurrence.to || "" },
         start: open && isOpenDate(event.start) ? "" : toLocal(event.start),
         end: open && isOpenDate(event.end) ? "" : toLocal(event.end),
     };
@@ -177,9 +177,14 @@ const EventForm = ({ event, onSaved }) => {
                     <Field label="Tipos: cuánto más salen ×" hint="Los de los tipos marcados, en las zonas del evento">
                         <NumberInput value={form.typeBoost} min={0.1} max={20} step={0.5} onChange={set("typeBoost")} />
                     </Field>
+                    <Field label="Tipos por día" hint="0 = todos los marcados a la vez. 1 o más = cada día que toca, solo esos, rotando entre los marcados (igual para todos)">
+                        <NumberInput value={form.rotateTypes} min={0} max={17} step={1} onChange={set("rotateTypes")} />
+                    </Field>
                 </div>
                 <div className="generation-toggles" role="group" aria-label="Tipos del evento">
-                    <span className="admin-field__label">Tipos que salen más {form.types.length === 0 && <small className="muted">(ninguno)</small>}</span>
+                    <span className="admin-field__label">
+                        {form.rotateTypes > 0 ? `Tipos posibles (${form.rotateTypes} cada día)` : "Tipos que salen más"} {form.types.length === 0 && <small className="muted">(ninguno)</small>}
+                    </span>
                     {TYPES.map((t) => (
                         <label key={t} className="check-row">
                             <input type="checkbox" checked={form.types.includes(t)} onChange={() => toggleType(t)} /> {typeLabel(t)}
@@ -269,7 +274,7 @@ const AdminEvents = () => {
                                 </span>
                                 <span className="admin-row__text">
                                     <strong>{e.name}</strong>
-                                    <small>{STATUS_LABEL[status]} · {whenOf(e)}</small>
+                                    <small>{STATUS_LABEL[status]} · {whenOf(e)}{e.rotateTypes > 0 && e.types?.length > e.rotateTypes ? ` · tipo rotando entre ${e.types.length}` : ""}</small>
                                 </span>
                             </button>
                         </li>
