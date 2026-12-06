@@ -63,9 +63,12 @@ const savedTab = () => {
     return TABS.some((t) => t.key === tab) ? tab : "adventure";
 };
 
-/** Rejilla de botones grandes (dos columnas en el móvil). */
-const TileGrid = ({ actions, onFinish, label, badges = {} }) => (
-    <nav className="tile-grid" aria-label={label}>
+/**
+ * Rejilla de botones grandes (dos columnas en el móvil). `thumb`: abajo del todo, junto a la barra de
+ * pestañas (donde llega el pulgar), con tres columnas si son tres.
+ */
+const TileGrid = ({ actions, onFinish, label, badges = {}, thumb = false }) => (
+    <nav className={"tile-grid" + (thumb ? " thumb" : "")} aria-label={label} style={thumb ? { "--cols": actions.length === 3 ? 3 : 2 } : undefined}>
         {actions.map(({ state, label: text, icon: Icon }) => (
             <button key={state} className="tile" onClick={() => onFinish(state)}>
                 <Icon size={24} aria-hidden="true" />
@@ -254,6 +257,9 @@ const Map = ({ onFinish }) => {
     const fainted = misPokemons.length > 0 && misPokemons.every((p) => p.hp === 0);
     const pendingMoves = misPokemons.filter((p) => p.pendingMoves?.length > 0).length;
     const claimable = (missions || []).filter((m) => m.done).length;
+    // Guardería (formato nuevo con huecos o el antiguo de uno solo) y huevos
+    const daycareCount = Array.isArray(user?.daycare?.slots) ? user.daycare.slots.length : user?.daycare?.pokemon ? 1 : 0;
+    const eggs = user?.eggs?.length || 0;
 
     // Estado del gimnasio de la zona, para verlo sin entrar
     const gym = zone?.gym || null;
@@ -327,12 +333,32 @@ const Map = ({ onFinish }) => {
                 </section>
             </div>
 
-            <div {...panel("pokemon")}>
-                <TileGrid actions={POKEMON_ACTIONS} onFinish={onFinish} label="Tus pokemon" badges={{ list: pendingMoves }} />
+            <div {...panel("pokemon")} className="map-tab thumb-tab">
+                {/* Resumen arriba; los botones, abajo (al alcance del pulgar) */}
+                <section className="panel tab-summary">
+                    <h2>Tus pokemon</h2>
+                    <ul className="summary-list">
+                        <li><BookOpen size={18} aria-hidden="true" /> Pokédex <strong>{user?.capturedPokemons?.length ?? 0}</strong> capturados · {user?.seenPokemons?.length ?? 0} vistos</li>
+                        <li><Users size={18} aria-hidden="true" /> Equipo <strong>{misPokemons.length}/6</strong>{user?.pc ? <> · PC <strong>{user.pc.used}/{user.pc.capacity}</strong></> : null}</li>
+                        <li><Home size={18} aria-hidden="true" /> Guardería <strong>{daycareCount}</strong> pokemon · {eggs} {eggs === 1 ? "huevo" : "huevos"}</li>
+                        {pendingMoves > 0 && <li className="summary-list__alert"><Sparkles size={18} aria-hidden="true" /> {pendingMoves === 1 ? "Un pokemon quiere aprender un movimiento" : `${pendingMoves} pokemon quieren aprender movimientos`}</li>}
+                    </ul>
+                </section>
+                <TileGrid thumb actions={POKEMON_ACTIONS} onFinish={onFinish} label="Tus pokemon" badges={{ list: pendingMoves }} />
             </div>
 
-            <div {...panel("items")}>
-                <TileGrid actions={ITEM_ACTIONS} onFinish={onFinish} label="Objetos" badges={{ bag: unopened, shop: freshOffers, market: sales.length, wardrobe: user?.appearance ? 0 : 1 }} />
+            <div {...panel("items")} className="map-tab thumb-tab">
+                <section className="panel tab-summary">
+                    <h2>Objetos</h2>
+                    <ul className="summary-list">
+                        <li><Coins size={18} aria-hidden="true" /> Dinero <strong>{(user?.money ?? 0).toLocaleString("es-ES")}</strong></li>
+                        {unopened > 0 && <li className="summary-list__alert"><PackageOpen size={18} aria-hidden="true" /> {unopened === 1 ? "Un sobre sin abrir" : `${unopened} sobres sin abrir`}</li>}
+                        {freshOffers > 0 && <li className="summary-list__alert"><Store size={18} aria-hidden="true" /> {freshOffers === 1 ? "Un producto estrella nuevo" : `${freshOffers} productos estrella nuevos`}</li>}
+                        {sales.length > 0 && <li className="summary-list__alert"><Tag size={18} aria-hidden="true" /> {sales.length === 1 ? "Has vendido un pokemon en el mercado" : `Has vendido ${sales.length} pokemon en el mercado`}</li>}
+                        {!user?.appearance && <li className="summary-list__alert"><Shirt size={18} aria-hidden="true" /> Elige tu aspecto en el Armario</li>}
+                    </ul>
+                </section>
+                <TileGrid thumb actions={ITEM_ACTIONS} onFinish={onFinish} label="Objetos" badges={{ bag: unopened, shop: freshOffers, market: sales.length, wardrobe: user?.appearance ? 0 : 1 }} />
             </div>
 
             <div {...panel("trainer")}>

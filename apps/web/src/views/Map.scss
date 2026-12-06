@@ -945,3 +945,54 @@
     svg { color: var(--red); }
   }
 }
+
+/* --- Pestañas Pokémon y Objetos: resumen arriba, botones abajo (junto al pulgar) ---------- */
+.map-tab.thumb-tab {
+  /* Toda la altura disponible entre la cabecera y la barra de pestañas: los botones se van al fondo */
+  min-height: calc(100dvh - var(--header-height) - var(--safe-top) - var(--footer-height) - var(--space-4) - var(--space-5));
+
+  .tile-grid.thumb {
+    margin-top: auto;
+  }
+}
+
+.tile-grid.thumb {
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+
+  .tile {
+    min-height: 110px;
+  }
+}
+
+.tab-summary {
+  display: grid;
+  gap: var(--space-2);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.summary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+
+    svg { color: var(--red); flex-shrink: 0; }
+  }
+}
+
+.summary-list__alert {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: #fff4c2;
+  font-weight: 700;
+}
