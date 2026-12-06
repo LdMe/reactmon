@@ -7,6 +7,8 @@
  * - Debilitar al rival: los pokemon del combate en curso se quedan con 1 PS.
  * - Huevos: eclosionan ya. Medallas y Liga de la región en la que está. Misiones del día nuevas.
  * - Todos los aspectos y títulos, dinero y objetos.
+ * - Pokemon a medida (especie, nivel, shiny, sexo, objeto y cualquier movimiento) y editar los del equipo.
+ * - Curar el equipo (vida, estado y PP).
  */
 import User from './models/user.js';
 import Zone from './models/templates/zone.js';
@@ -21,6 +23,13 @@ import { allItems, MAX_ITEM_STACK } from './items.js';
 import { APPEARANCES, TITLES } from '../content/appearances.js';
 import { regionOfZone, userRegion, championRegions } from './regions.js';
 import { advanceEggs } from './daycare.js';
+import MoveTemplate from './models/templates/move.js';
+import pokemonController from './controllers/pokemon/pokemonController.js';
+import { getMoveData } from './controllers/pokemon/moveController.js';
+import { getMaxHp } from './controllers/pokemon/statsController.js';
+import { MAX_TEAM, storageFull } from './storage.js';
+
+const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
 
 export { isTester, timeFor, takeNextWild } from './testMode.js';
 
@@ -54,15 +63,64 @@ export const setTestTime = async (username, time) => {
     return testingView(user);
 };
 
-export const setNextWild = async (username, { species, shiny = false } = {}) => {
+/** Especie por nombre o número de la Pokédex. */
+const findSpecies = async (species) => {
+    const value = String(species || '').trim().toLowerCase().replace(/\s+/g, '-');
+    const template = value && await PokemonTemplate.findOne({ $or: [{ id: value }, { name: value }] }, { name: 1, id: 1 }).lean();
+    if (!template) throw new HttpError(400, `La especie «${species}» no existe`);
+    return template;
+};
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const moveLabel = (move) => move?.names?.find((n) => n.language?.name === 'es')?.name || move?.name;
+
+/**
+ * Movimiento por su nombre en castellano o en inglés (el de PokeAPI: "thunder-wave").
+ * Los que aún no están guardados se traen de PokeAPI por su nombre en inglés.
+ */
+const findMove = async (text) => {
+    const raw = String(text || '').trim();
+    if (!raw) return null;
+    const slug = raw.toLowerCase().replace(/\s+/g, '-');
+    const stored = await MoveTemplate.findOne({ name: slug })
+        || await MoveTemplate.findOne({ 'names.name': new RegExp(`^${escapeRegex(raw)}$`, 'i') });
+    if (stored) return { name: stored.name, label: moveLabel(stored) };
+    const fetched = await getMoveData({ name: slug }).catch(() => null);
+    if (!fetched?.name) throw new HttpError(400, `El movimiento «${raw}» no existe`);
+    return { name: fetched.name, label: moveLabel(fetched) };
+};
+const findMoves = async (list = []) => {
+    const moves = [];
+    for (const text of (Array.isArray(list) ? list : []).slice(0, 4)) {
+        const move = await findMove(text);
+        if (move && !moves.some((m) => m.name === move.name)) moves.push(move);
+    }
+    return moves;
+};
+
+const checkItem = (item) => {
+    if (!item) return null;
+    if (!allItems()[item]) throw new HttpError(400, 'Ese objeto no existe');
+    return item;
+};
+const GENDERS = ['male', 'female'];
+/** Crea el pokemon (en los tests se cambia para no llamar a PokeAPI). */
+let makePokemon = (name, options) => pokemonController.getNewPokemon(name, options);
+export const setTestPokemonGenerator = (fn) => { makePokemon = fn || ((name, options) => pokemonController.getNewPokemon(name, options)); };
+const clampLevel = (level, fallback = 5) => Math.max(1, Math.min(100, Math.round(Number(level) || fallback)));
+
+export const setNextWild = async (username, { species, shiny = false, level = null, moves = [] } = {}) => {
     const user = await tester(username);
     if (!species) {
         setDebug(user, { nextWild: null });
     } else {
-        const value = String(species).trim().toLowerCase();
-        const template = await PokemonTemplate.findOne({ $or: [{ id: value }, { name: value }] }, { name: 1 }).lean();
-        if (!template) throw new HttpError(400, 'Esa especie no existe');
-        setDebug(user, { nextWild: { species: template.name, shiny: Boolean(shiny) } });
+        const template = await findSpecies(species);
+        const chosen = await findMoves(moves);
+        setDebug(user, { nextWild: {
+            species: template.name, shiny: Boolean(shiny),
+            level: level ? clampLevel(level) : null,
+            moves: chosen.map((m) => m.name),
+        } });
     }
     await user.save();
     return testingView(user);
@@ -137,5 +195,96 @@ export const giveResources = async (username, { money = 100000, items = 10 } = {
         user.markModified('items');
     }
     await user.save();
+    return testingView(user);
+};
+
+/** Movimientos guardados (para el autocompletado): [{ name, label, type }]. */
+export const listMoves = async (username) => {
+    await tester(username);
+    const moves = await MoveTemplate.find({}, { name: 1, names: 1, type: 1 }).populate('type', 'name').lean();
+    return moves.map((m) => ({ name: m.name, label: moveLabel(m), type: m.type?.name || null }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'es'));
+};
+
+/** Su equipo, con lo que se puede editar. */
+export const testTeam = async (username) => {
+    const user = await tester(username);
+    const team = await Pokemon.find({ _id: { $in: user.pokemons } }).populate('activeMoves').lean();
+    return user.pokemons.map((id) => team.find((p) => sameId(p._id, id))).filter(Boolean).map((p) => ({
+        _id: p._id, name: p.name, id: p.id, level: p.level, hp: p.hp, maxHp: p.maxHp, shiny: Boolean(p.shiny),
+        gender: p.gender || null, heldItem: p.heldItem || null,
+        moves: (p.activeMoves || []).filter(Boolean).map((m) => ({ name: m.name, label: moveLabel(m) })),
+    }));
+};
+
+/**
+ * Pokemon a medida: { species, level, shiny, gender, heldItem, moves: [hasta 4 nombres] }.
+ * Justo esa especie (sin evolucionar por nivel). Sin movimientos, los de su nivel. Al equipo o, si está lleno, al PC.
+ */
+export const addTestPokemon = async (username, { species, level = 5, shiny = false, gender = null, heldItem = null, moves = [] } = {}) => {
+    const user = await tester(username);
+    if (storageFull(user)) throw new HttpError(409, 'Tienes el equipo y el PC llenos');
+    const template = await findSpecies(species);
+    const chosen = await findMoves(moves);
+    const item = checkItem(heldItem);
+    const pokemon = await makePokemon(template.name, {
+        level: clampLevel(level), save: true, exact: true,
+        activeMoves: chosen.map((m) => ({ name: m.name })),
+        canBeShiny: Boolean(shiny), shinyChance: shiny ? 1 : 0,
+    });
+    if (!pokemon?._id) throw new HttpError(503, 'No se ha podido crear el pokemon');
+    pokemon.owner = user._id;
+    pokemon.origin = undefined;
+    pokemon.xp = 0;
+    pokemon.heldItem = item;
+    if (GENDERS.includes(gender)) pokemon.gender = gender;
+    await pokemon.save();
+    const where = user.pokemons.length < MAX_TEAM ? 'team' : 'pc';
+    if (where === 'team') user.pokemons.push(pokemon._id); else user.savedPokemons.push(pokemon._id);
+    user.capturedPokemons = [...new Set([...(user.capturedPokemons || []), Number(pokemon.id)])];
+    user.seenPokemons = [...new Set([...(user.seenPokemons || []), Number(pokemon.id)])];
+    await user.save();
+    return { ...testingView(user), added: { name: pokemon.name, level: pokemon.level, shiny: Boolean(pokemon.shiny), where } };
+};
+
+/**
+ * Cambia un pokemon del equipo: { level, moves: [hasta 4 nombres, cualquiera], heldItem (null = nada), gender }.
+ * Cambiar el nivel recalcula la vida y lo cura. Los movimientos nuevos empiezan con los PP llenos.
+ */
+export const editTestPokemon = async (username, pokemonId, { level, moves, heldItem, gender } = {}) => {
+    const user = await tester(username);
+    if (!user.pokemons.some((id) => sameId(id, pokemonId))) throw new HttpError(404, 'Ese pokemon no está en tu equipo');
+    const pokemon = await Pokemon.findById(pokemonId);
+    if (level !== undefined && level !== null && level !== '') {
+        pokemon.level = clampLevel(level, pokemon.level);
+        pokemon.xp = 0;
+        pokemon.maxHp = getMaxHp({ stats: JSON.parse(JSON.stringify(pokemon.stats)), level: pokemon.level });
+        pokemon.hp = pokemon.maxHp;
+    }
+    if (Array.isArray(moves)) {
+        const chosen = await findMoves(moves);
+        if (chosen.length === 0) throw new HttpError(400, 'Necesita al menos un movimiento');
+        const docs = [];
+        for (const m of chosen) docs.push(await getMoveData({ name: m.name }));
+        pokemon.activeMoves = docs.filter(Boolean).map((d) => d._id);
+        pokemon.movePp = new Map();
+    }
+    if (heldItem !== undefined) pokemon.heldItem = checkItem(heldItem);
+    if (gender !== undefined) pokemon.gender = GENDERS.includes(gender) ? gender : null;
+    await pokemon.save();
+    return { ...testingView(user), team: await testTeam(username) };
+};
+
+/** Equipo a tope: vida, estado y PP. */
+export const healTestTeam = async (username) => {
+    const user = await tester(username);
+    const team = await Pokemon.find({ _id: { $in: user.pokemons } });
+    await Promise.all(team.map((p) => {
+        p.hp = p.maxHp;
+        p.status = null;
+        p.sleepTurns = 0;
+        p.movePp = new Map();
+        return p.save();
+    }));
     return testingView(user);
 };

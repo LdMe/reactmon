@@ -4,6 +4,7 @@ import Modal from "../modal/Modal";
 import loggedInContext from "../../context/loggedInContext";
 import PokemonContext from "../../context/pokemonContext";
 import adminApi from "../../utils/api/admin";
+import TestingPokemon from "./TestingPokemon";
 import "./TestingDock.css";
 
 const api = adminApi.testing;
@@ -26,6 +27,7 @@ const TestingDock = () => {
     const [shiny, setShiny] = useState(false);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState(null);
+    const [tab, setTab] = useState("game");
 
     useEffect(() => {
         if (!open) return;
@@ -42,7 +44,7 @@ const TestingDock = () => {
             setMessage({ type: "error", text: result.error });
             return;
         }
-        setState(result);
+        setState((prev) => ({ ...prev, ...result }));
         setMessage({ type: "success", text: typeof done === "function" ? done(result) : done });
         refreshUserData?.();
         if (team) getMisPokemons?.();
@@ -58,6 +60,13 @@ const TestingDock = () => {
                 <Modal title={<span className="testing-title"><FlaskConical size={20} aria-hidden="true" /> Modo prueba</span>} onClose={() => setOpen(false)} className="testing-modal">
                     <p className="muted small">Atajos para probar sin esperar. Solo afectan a tu cuenta.</p>
                     {message && <p className={"toast " + message.type} role="status">{message.text}</p>}
+                    <div className="segmented full testing-tabs" role="tablist" aria-label="Secciones del modo prueba">
+                        {[["game", "Juego"], ["pokemon", "Pokémon"]].map(([key, label]) => (
+                            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>
+                        ))}
+                    </div>
+                    {tab === "pokemon" && <TestingPokemon run={run} busy={busy} state={state} />}
+                    {tab === "game" && <>
 
                     <section className="testing-section">
                         <h3>Hora del juego</h3>
@@ -113,6 +122,7 @@ const TestingDock = () => {
                             </button>
                         </div>
                     </section>
+                    </>}
                 </Modal>}
         </>
     );

@@ -226,7 +226,10 @@ const generateWild = async (user, team) => {
     // Modo prueba: el salvaje elegido por el admin
     const next = takeNextWild(user);
     if (next) {
-        const chosen = await pokemonController.getNewPokemon(next.species, { level, save: true, adjustForm: true, canBeShiny: true, shinyChance: next.shiny ? 1 : 0 });
+        const chosen = await pokemonController.getNewPokemon(next.species, {
+            level: next.level || level, save: true, exact: true, canBeShiny: true, shinyChance: next.shiny ? 1 : 0,
+            activeMoves: (next.moves || []).map((name) => ({ name })),
+        });
         if (chosen?._id) return [chosen];
     }
     const pokemon = await generators.random(level, false, user.zone, { trail, lure, time: timeFor(user) });

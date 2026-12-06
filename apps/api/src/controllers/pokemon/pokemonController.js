@@ -68,8 +68,9 @@ const fetchPokemon = async (idOrName) => {
 const getNewPokemon = async (id, options = {}) => {
     // adjustForm: pokemon que aparece al azar (salvaje o entrenador): se ajusta su forma a su nivel
     // inheritedMoves: nombres de movimientos que van primero (huevos de la guardería); el resto, los de siempre
-    const defaultOptions = { level: 5, stats: null, activeMoves: [], inheritedMoves: [], canBeShiny: false, shinyChance: 0.01, save: false, trainer: false, adjustForm: false };
-    const { level, stats, activeMoves, inheritedMoves, canBeShiny, shinyChance, save, trainer, adjustForm } = { ...defaultOptions, ...options };
+    // exact: justo esa especie, sin evolucionar por nivel (modo prueba)
+    const defaultOptions = { level: 5, stats: null, activeMoves: [], inheritedMoves: [], canBeShiny: false, shinyChance: 0.01, save: false, trainer: false, adjustForm: false, exact: false };
+    const { level, stats, activeMoves, inheritedMoves, canBeShiny, shinyChance, save, trainer, adjustForm, exact } = { ...defaultOptions, ...options };
     try {
 
         let pokemon = await fetchPokemon(id);
@@ -89,7 +90,7 @@ const getNewPokemon = async (id, options = {}) => {
             }
         }
 
-        const evolvedName = evolutionController.evolve(pokemon);
+        const evolvedName = exact ? null : evolutionController.evolve(pokemon);
         if (evolvedName && evolvedName !== pokemon.name) {
             const newPokemon = await fetchPokemon(evolvedName);
             if (newPokemon.id <= MAX_POKEMON) {

@@ -94,6 +94,11 @@ router.post("/testing/region", async (req, res) => res.json(await testing.grantR
 router.post("/testing/missions", async (req, res) => res.json(await testing.resetMissions(req.user.username)));
 router.post("/testing/styles", async (req, res) => res.json(await testing.unlockStyles(req.user.username)));
 router.post("/testing/resources", async (req, res) => res.json(await testing.giveResources(req.user.username, req.body)));
+router.get("/testing/moves", async (req, res) => res.json(await testing.listMoves(req.user.username)));
+router.get("/testing/team", async (req, res) => res.json(await testing.testTeam(req.user.username)));
+router.post("/testing/pokemon", async (req, res) => res.json(await testing.addTestPokemon(req.user.username, req.body)));
+router.patch("/testing/pokemon/:id", async (req, res) => res.json(await testing.editTestPokemon(req.user.username, req.params.id, req.body)));
+router.post("/testing/heal", async (req, res) => res.json(await testing.healTestTeam(req.user.username)));
 
 router.get("/users", async (req, res) => res.json(await admin.listUsers()));
 router.get("/users/:id", async (req, res) => res.json(await admin.getUserDetail(req.params.id)));
