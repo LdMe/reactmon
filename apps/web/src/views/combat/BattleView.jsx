@@ -10,7 +10,7 @@ import MisPokemons from "../MisPokemons";
 import EvolutionModal from "../../components/pokemon/EvolutionModal";
 import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
-import Sprite from "../../components/pokemon/Sprite";
+import ArenaSprite from "../../components/combat/ArenaSprite";
 import { describeEvent, cap } from "../../utils/battleEvents";
 import "../game/Game.css";
 
@@ -189,7 +189,7 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
                     <span className="explore-card__icon">
                         {fled || !enemy
                             ? <Footprints size={40} aria-hidden="true" />
-                            : <Sprite pokemon={enemy} alt={cap(enemy.name)} className="battle-summary__sprite" />}
+                            : <ArenaSprite pokemon={enemy} alt={cap(enemy.name)} boxClass="battle-summary__sprite" />}
                     </span>
                     <h1>{endTitle(ended.status, enemy)}</h1>
                     {summary.length > 0 &&

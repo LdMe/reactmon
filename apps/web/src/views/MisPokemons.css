@@ -96,11 +96,12 @@
 }
 
 .team-slot__sprite {
+  --sprite-scale: 1;
+  --sprite-max: 1;
+  --sprite-max-h: 1;
   flex: none;
   width: 36px;
   height: 36px;
-  object-fit: contain;
-  image-rendering: pixelated;
 }
 
 .team-slot__info {

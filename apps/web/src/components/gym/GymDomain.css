@@ -83,10 +83,11 @@
 }
 
 .domain-mon__sprite {
+  --sprite-scale: 1;
+  --sprite-max: 0.95;
+  --sprite-max-h: 0.95;
   width: 64px;
   height: 64px;
-  object-fit: contain;
-  image-rendering: pixelated;
 }
 
 .domain-mon__name {

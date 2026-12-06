@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Crown, Swords, Coins, Shield, Lock, Clock, Dices, Undo2, Pencil, X } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
 import PokemonContext from "../../context/pokemonContext";
-import Sprite from "../pokemon/Sprite";
+import ArenaSprite from "../combat/ArenaSprite";
 import Type from "../types/Type";
 import { cap } from "../../utils/battleEvents";
 import { getDomain, placeDefenders, withdrawDefenders } from "../../utils/api/domain";
@@ -19,7 +19,7 @@ const heldFor = (date) => {
 /** Pokemon pequeño con nivel, valor y marcas (apostado, favorito). */
 const Mon = ({ pokemon, children, className = "" }) => (
     <div className={"domain-mon " + className}>
-        <Sprite pokemon={pokemon} alt={cap(pokemon.name)} className="domain-mon__sprite" />
+        <ArenaSprite pokemon={pokemon} alt={cap(pokemon.name)} boxClass="domain-mon__sprite" />
         <span className="domain-mon__name">{cap(pokemon.name)}{pokemon.shiny ? " ★" : ""}</span>
         <span className="domain-mon__meta">Nv. {pokemon.level} · <Coins size={12} aria-hidden="true" /> {pokemon.value}</span>
         {pokemon.staked && <span className="chip gold domain-mon__tag"><Dices size={12} aria-hidden="true" /> Apostado</span>}

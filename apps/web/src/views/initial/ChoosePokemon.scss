@@ -53,6 +53,7 @@
   }
 
   .pokemon-card__sprite {
+    --sprite-scale: 2 !important;
     height: 120px !important;
   }
 }
@@ -67,6 +68,7 @@
   }
 
   .starter-card .pokemon-card__sprite {
+    --sprite-scale: 2.6 !important;
     height: 170px !important;
   }
 }
@@ -150,10 +152,11 @@
 }
 
 .starter-confirm__sprite {
+  --sprite-scale: 2;
+  --sprite-max: 0.95;
+  --sprite-max-h: 0.95;
   width: 120px;
   height: 120px;
-  object-fit: contain;
-  image-rendering: pixelated;
 }
 
 .starter-confirm__info {

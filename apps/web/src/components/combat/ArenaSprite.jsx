@@ -16,17 +16,18 @@ const STATIC_FALLBACK = { boost: 1.3, drop: 0.14 };
  * coloca ese contorno, no la imagen entera.
  *
  * El factor y el tope salen de variables CSS del hueco (--sprite-scale, --sprite-max: veces el ancho del
- * hueco), distintas en la arena para el rival (lejos) y el tuyo (cerca) y en las filas de la caja.
- * boxClass: clase del hueco (en la arena, la de la tarjeta; en la caja, la de la fila).
+ * hueco; --sprite-max-h: veces su alto, si no puede salirse por arriba), distintas en la arena para el
+ * rival (lejos) y el tuyo (cerca) y en cada sitio donde sale un pokemon (tarjetas, caja, guardería...).
+ * boxClass: clase del hueco, que le da el tamaño. pokemon, o bien src + id (+ shiny), como en Sprite.
  */
-const ArenaSprite = ({ pokemon, back = false, alt = "", onLoad, boxClass = "pokemon-card__sprite", loading }) => {
+const ArenaSprite = ({ pokemon, src, id, shiny, back = false, alt = "", onLoad, boxClass = "pokemon-card__sprite", loading }) => {
     const boxRef = useRef(null);
     // Última imagen cargada: una medida que llega tarde de otra anterior no cuenta
     const latest = useRef(null);
     // Imagen cargada: { w, h, src, box } (tamaño natural y contorno del dibujo, si es fija y se ha podido medir)
     const [natural, setNatural] = useState(null);
     const [size, setSize] = useState(null);
-    const key = `${spriteOf(pokemon, { back }) || ""}|${pokemon?.id}|${pokemon?.shiny}|${back}`;
+    const key = `${src ?? spriteOf(pokemon, { back }) ?? ""}|${id ?? pokemon?.id}|${shiny ?? pokemon?.shiny}|${back}`;
 
     // Otro pokemon: hasta que cargue no se sabe su tamaño (ni se enseña la sombra del anterior)
     useEffect(() => {
@@ -41,14 +42,18 @@ const ArenaSprite = ({ pokemon, back = false, alt = "", onLoad, boxClass = "poke
         const style = getComputedStyle(el);
         const scale = parseFloat(style.getPropertyValue("--sprite-scale")) || 1.5;
         const max = parseFloat(style.getPropertyValue("--sprite-max")) || 1;
-        const cap = el.clientWidth * max;
+        const maxH = parseFloat(style.getPropertyValue("--sprite-max-h"));
+        // Tope del lado mayor por el ancho del hueco y, si se pide, del alto por su altura
+        const capW = el.clientWidth * max;
+        const capH = maxH > 0 ? el.clientHeight * maxH : Infinity;
+        const fit = (bw, bh) => Math.min(scale, capW / Math.max(bw, bh), capH / bh);
         const { w, h, box } = natural;
         const fixed = !isAnimated(natural.src);
         if (fixed && box) {
             // Lo que cuenta es el dibujo: se escala como si fuera un GIF recortado y se coloca por él
             const cw = box.x1 - box.x0;
             const ch = box.y1 - box.y0;
-            const s = scale * Math.min(1, cap / (Math.max(cw, ch) * scale));
+            const s = fit(cw, ch);
             setSize({
                 w: Math.round(w * s), h: Math.round(h * s),
                 dx: Math.round((w / 2 - (box.x0 + box.x1) / 2) * s), dy: Math.round((h - box.y1) * s),
@@ -56,7 +61,7 @@ const ArenaSprite = ({ pokemon, back = false, alt = "", onLoad, boxClass = "poke
             return;
         }
         const boost = fixed ? STATIC_FALLBACK.boost : 1;
-        const s = scale * boost * Math.min(1, (cap * boost) / (Math.max(w, h) * scale * boost));
+        const s = fixed ? fit(w / boost, h / boost) * boost : fit(w, h);
         setSize({ w: Math.round(w * s), h: Math.round(h * s), dx: 0, dy: fixed ? Math.round(h * s * STATIC_FALLBACK.drop) : 0 });
     }, [natural]);
 
@@ -88,7 +93,7 @@ const ArenaSprite = ({ pokemon, back = false, alt = "", onLoad, boxClass = "poke
         <div ref={boxRef} className={`${boxClass} arena-sprite` + (size ? " sized" : "")} style={style}>
             {/* Sombra sacada de su propia silueta: siempre centrada en el pokemon (no en el hueco) */}
             {size && <span className="arena-sprite__shadow" aria-hidden="true"><img src={natural.src} alt="" /></span>}
-            <Sprite pokemon={pokemon} back={back} alt={alt} className="arena-sprite__img" onLoad={handleLoad} loading={loading} />
+            <Sprite pokemon={pokemon} src={src} id={id} shiny={shiny} back={back} alt={alt} className="arena-sprite__img" onLoad={handleLoad} loading={loading} />
         </div>
     );
 };

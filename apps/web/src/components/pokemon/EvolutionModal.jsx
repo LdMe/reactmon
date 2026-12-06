@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import Sprite from "./Sprite";
+import ArenaSprite from "../combat/ArenaSprite";
 import { cap } from "../../utils/battleEvents";
 import "./EvolutionModal.css";
 
@@ -38,8 +38,8 @@ const EvolutionModal = ({ from, to, onDone }) => {
             onClick={() => phase !== "done" && setPhase("done")}>
             <div className="evolution-modal__stage">
                 <span className="evolution-modal__glow" aria-hidden="true" />
-                {phase !== "done" && <Sprite pokemon={from} className="evo-sprite from" alt={fromName} />}
-                {phase !== "start" && <Sprite pokemon={to} className="evo-sprite to" alt={phase === "done" ? toName : ""} />}
+                {phase !== "done" && <ArenaSprite pokemon={from} boxClass="evo-sprite from" alt={fromName} />}
+                {phase !== "start" && <ArenaSprite pokemon={to} boxClass="evo-sprite to" alt={phase === "done" ? toName : ""} />}
                 {phase === "done" && <span className="evolution-modal__sparkles" aria-hidden="true" />}
             </div>
             <p className="evolution-modal__text" aria-live="polite">{text}</p>

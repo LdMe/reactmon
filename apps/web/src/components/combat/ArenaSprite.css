@@ -3,9 +3,13 @@
  * real × --sprite-scale y como mucho --sprite-max veces el ancho del hueco. --sw/--sh: tamaño de la
  * imagen; --dx/--dy: cuánto se mueve para centrar el dibujo y bajarlo al suelo (imágenes con margen).
  */
-.arena-sprite {
+/* Valores por defecto sin peso: cada sitio pone los suyos */
+:where(.arena-sprite) {
   --sprite-scale: 1.35;
   --sprite-max: 1;
+}
+
+.arena-sprite {
   position: relative;
   display: flex;
   align-items: flex-end;
@@ -15,7 +19,13 @@
   background: none;
 }
 
-/* En la arena: el rival se ve más pequeño (está lejos) y el tuyo más grande */
+/* En la arena: el rival se ve más pequeño (está lejos) y el tuyo más grande; puede salirse por arriba */
+.battle-side .arena-sprite {
+  --sprite-scale: 1.35;
+  --sprite-max: 1;
+  --sprite-max-h: 0;
+}
+
 .battle-side.player .arena-sprite {
   --sprite-scale: 1.7;
   --sprite-max: 1.2;

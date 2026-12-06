@@ -39,21 +39,14 @@
   }
 }
 
+/* El pokemon de pie con su sombra, sin cuadro de fondo (ver ArenaSprite) */
 .pokemon-card__sprite {
+  --sprite-scale: 1;
+  --sprite-max: 0.95;
+  --sprite-max-h: 0.95;
   flex-shrink: 0;
   width: 72px;
   height: 72px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  background: radial-gradient(circle at 50% 60%, #ffffff 0%, var(--surface-muted) 70%);
-
-  img {
-    max-width: 88%;
-    max-height: 88%;
-    object-fit: contain;
-    image-rendering: pixelated;
-  }
 }
 
 .pokemon-card__body {
@@ -173,12 +166,15 @@
   }
 }
 
-/* Los sprites de PokeAPI son pequeños: en cajas grandes se amplían sin suavizar */
-.pokemon-card.no-hp .pokemon-card__sprite img,
-.pokemon-card.full-info .pokemon-card__sprite img {
-  width: auto;
-  height: 80%;
-  max-width: 90%;
+/* Los sprites de PokeAPI son pequeños: en huecos grandes se amplían (sin suavizar) */
+.pokemon-card.no-hp .pokemon-card__sprite,
+.pokemon-card.full-info .pokemon-card__sprite {
+  --sprite-scale: 1.5;
+  --sprite-max-h: 0.9;
+}
+
+.pokemon-card.full-info .pokemon-card__sprite {
+  --sprite-scale: 2;
 }
 
 .pokemon-card__details {

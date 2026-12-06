@@ -6,12 +6,11 @@ import Stats from "../stats/Stats";
 import pokemonContext from "../../context/pokemonContext";
 import { STATUS_NAMES } from "../../utils/battleEvents";
 import './Pokemon.scss';
-import Sprite from "./Sprite";
 import ArenaSprite from "../combat/ArenaSprite";
 import ItemIcon from "../../views/game/ItemIcon";
 import useItemCatalog from "../../utils/useItemCatalog";
 import { X } from "lucide-react";
-const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, isSelected = false, isEnemy = false, showJustLevel = false, children, defaultClassName = "" ,fullInfo = false,showPokeball = false, markMaxLevel = true, onReorderMoves = null, onRemoveItem = null, arena = false}) => {
+const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, isSelected = false, isEnemy = false, showJustLevel = false, children, defaultClassName = "" ,fullInfo = false,showPokeball = false, markMaxLevel = true, onReorderMoves = null, onRemoveItem = null}) => {
     const [loaded, setLoaded] = useState(false);
     const {capturedPokemons,getMaxLevel,} = useContext(pokemonContext);
     let className = "pokemon-card " + defaultClassName + (isSelected ? " selected" : "") + (isFront ? " " : " reverse") + (showHp ? " hp" : "no-hp") + (fullInfo ? " full-info" : "") + (isCombat ? " combat" : "") + (isEnemy ? " enemy" : "");
@@ -44,12 +43,8 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
     const status = data.status && STATUS_NAMES[data.status];
     return (
         <article className={className + (loaded ? " loaded" : "")} onClick={onClick}>
-            {/* En la arena: a su tamaño real, con los pies en el suelo y sombra (ver ArenaSprite) */}
-            {arena
-                ? <ArenaSprite pokemon={data} back={!isFront} alt={`imagen de ${data.name}`} onLoad={() => setLoaded(true)} />
-                : <div className="pokemon-card__sprite">
-                    <Sprite pokemon={data} back={!isFront} alt={`imagen de ${data.name}`} onLoad={() => setLoaded(true)} />
-                </div>}
+            {/* A su tamaño real, con los pies en el suelo y su sombra (ver ArenaSprite) */}
+            <ArenaSprite pokemon={data} back={!isFront} alt={`imagen de ${data.name}`} onLoad={() => setLoaded(true)} />
             <div className="pokemon-card__body">
                 <div className="pokemon-card__title">
                     <h3>{data.name}</h3>

@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import PokemonContext from "../context/pokemonContext";
-import Sprite from "../components/pokemon/Sprite";
+import ArenaSprite from "../components/combat/ArenaSprite";
 import { cap, STATUS_NAMES } from "../utils/battleEvents";
 import "./MisPokemons.css";
 
@@ -58,7 +58,7 @@ const MisPokemons = ({ onCombatSwap, disabled = false, hint = null, title = null
                                 aria-pressed={isSelected}
                                 aria-label={`${cap(pokemon.name)}, nivel ${pokemon.level}, ${pokemon.hp} de ${pokemon.maxHp} PS${active ? ", en combate" : fainted ? ", debilitado" : ""}`}
                             >
-                                <Sprite pokemon={pokemon} alt="" className="team-slot__sprite" />
+                                <ArenaSprite pokemon={pokemon} alt="" boxClass="team-slot__sprite" />
                                 <span className="team-slot__info">
                                     <span className="team-slot__name">{cap(pokemon.name)}</span>
                                     <span className="team-slot__level">Nv. {pokemon.level}

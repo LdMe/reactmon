@@ -27,12 +27,18 @@
 }
 
 .evo-sprite {
-  position: absolute;
+  --sprite-scale: 2.6;
+  --sprite-max: 0.95;
+  --sprite-max-h: 0.9;
+  position: absolute !important;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  image-rendering: pixelated;
+}
+
+/* La sombra solo con la evolución ya hecha (mientras brilla en blanco no tiene sentido) */
+.evolution-modal:not(.phase-done) .evo-sprite .arena-sprite__shadow {
+  display: none;
 }
 
 /* Brillo detrás del pokemon */

@@ -292,10 +292,11 @@
 .pack-card__coins { color: var(--yellow-dark); }
 
 .pack-card__sprite {
+  --sprite-scale: 1.2;
+  --sprite-max: 0.95;
+  --sprite-max-h: 0.95;
   width: 72px;
   height: 72px;
-  object-fit: contain;
-  image-rendering: pixelated;
 }
 
 .pack-card__shiny { color: #f59e0b; }

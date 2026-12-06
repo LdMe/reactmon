@@ -19,14 +19,20 @@
       width: 76px;
     }
 
-    img,
+    .compare__sprite {
+      --sprite-scale: 1.3;
+      --sprite-max: 0.95;
+      --sprite-max-h: 0.95;
+      width: 80px;
+      height: 80px;
+      margin: 0 auto;
+    }
+
     .sprite-missing {
       display: block;
       width: 80px;
       height: 80px;
       margin: 0 auto;
-      object-fit: contain;
-      image-rendering: pixelated;
     }
 
     strong,

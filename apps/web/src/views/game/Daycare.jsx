@@ -7,6 +7,7 @@ import { collectEgg, depositDaycare, getDaycare, withdrawDaycare, getItems, getD
 import { cap, describeEvent } from "../../utils/battleEvents";
 import "./Game.css";
 import Sprite from "../../components/pokemon/Sprite";
+import ArenaSprite from "../../components/combat/ArenaSprite";
 import GradeBadge from "../../components/pokemon/GradeBadge";
 import GenderIcon from "../../components/pokemon/GenderIcon";
 import ItemIcon from "./ItemIcon";
@@ -92,7 +93,7 @@ const Daycare = ({ onFinish }) => {
                 <div className="daycare__slots">
                     {data.slots.map((slot) => slot.pokemon && (
                         <div key={slot.pokemon._id} className="daycare__slot">
-                            <Sprite pokemon={slot.pokemon} alt="" />
+                            <ArenaSprite pokemon={slot.pokemon} alt="" boxClass="daycare__sprite" />
                             <div>
                                 <h2>
                                     {cap(slot.pokemon.name)} <GenderIcon gender={slot.pokemon.gender} />

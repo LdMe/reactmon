@@ -570,11 +570,13 @@
   align-items: center;
   gap: var(--space-2);
 
-  img {
+  .trade-mon__sprite {
+    --sprite-scale: 1;
+    --sprite-max: 0.95;
+    --sprite-max-h: 0.95;
+    flex: none;
     width: 48px;
     height: 48px;
-    object-fit: contain;
-    image-rendering: pixelated;
   }
 
   > span {
@@ -673,11 +675,13 @@
     margin: 0 0 var(--space-2);
   }
 
-  img {
+  .daycare__sprite {
+    --sprite-scale: 1.5;
+    --sprite-max: 0.95;
+    --sprite-max-h: 0.95;
+    flex: none;
     width: 96px;
     height: 96px;
-    object-fit: contain;
-    image-rendering: pixelated;
   }
 
   h2 {
@@ -1138,10 +1142,11 @@
 .battle-summary.captured .explore-card__icon { background: #dcfce7; }
 .battle-summary.fled .explore-card__icon { color: var(--text-muted, #6b7280); }
 .battle-summary__sprite {
+  --sprite-scale: 1.5;
+  --sprite-max: 0.95;
+  --sprite-max-h: 0.95;
   width: 96px;
   height: 96px;
-  object-fit: contain;
-  image-rendering: pixelated;
 }
 .battle-summary__list {
   list-style: none;

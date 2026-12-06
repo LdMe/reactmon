@@ -6,6 +6,7 @@ import { answerTrade, closeTrade, confirmTrade, getLeaderboard, getTrades, offer
 import { cap } from "../../utils/battleEvents";
 import "./Game.css";
 import Sprite from "../../components/pokemon/Sprite";
+import ArenaSprite from "../../components/combat/ArenaSprite";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
 import usePlayerStyles from "../../hooks/usePlayerStyles";
 
@@ -13,7 +14,7 @@ const STATUS = { offered: "Esperando respuesta", answered: "Esperando confirmaci
 
 const MiniMon = ({ pokemon }) => (pokemon ? (
     <span className="trade-mon">
-        <Sprite src={pokemon.sprite} id={pokemon.id} shiny={pokemon.shiny} loading="lazy" />
+        <ArenaSprite src={pokemon.sprite} id={pokemon.id} shiny={pokemon.shiny} loading="lazy" boxClass="trade-mon__sprite" />
         <span><strong>{cap(pokemon.name)}{pokemon.shiny ? " ✨" : ""}</strong><small>Nv. {pokemon.level}</small></span>
     </span>
 ) : <span className="trade-mon empty">?</span>);

@@ -1,5 +1,5 @@
 import Modal from "../modal/Modal";
-import Sprite from "./Sprite";
+import ArenaSprite from "../combat/ArenaSprite";
 import Type from "../types/Type";
 import ItemIcon from "../../views/game/ItemIcon";
 import useItemCatalog from "../../utils/useItemCatalog";
@@ -47,7 +47,7 @@ const CompareSheet = ({ pair, onClose, footer = null }) => {
     );
     const head = ({ pokemon, where }) => (
         <th scope="col">
-            <Sprite pokemon={pokemon} alt="" />
+            <ArenaSprite pokemon={pokemon} alt="" boxClass="compare__sprite" />
             <strong>{cap(pokemon.name)}</strong>
             <small>Nv. {pokemon.level}{where ? ` · ${where}` : ""}</small>
         </th>

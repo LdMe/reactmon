@@ -1,6 +1,6 @@
 import { Coins, Sparkles } from "lucide-react";
 import ItemIcon from "../../views/game/ItemIcon";
-import Sprite from "../pokemon/Sprite";
+import ArenaSprite from "../combat/ArenaSprite";
 import TrainerSprite from "../trainer/TrainerSprite";
 import { cap } from "../../utils/battleEvents";
 
@@ -37,7 +37,7 @@ export const PackCardFace = ({ prize }) => {
         <>
             {prize.converted
                 ? <Coins size={40} className="pack-card__coins" aria-hidden="true" />
-                : <Sprite src={prize.sprite || null} id={prize.id} shiny={prize.shiny} className="pack-card__sprite" />}
+                : <ArenaSprite src={prize.sprite || null} id={prize.id} shiny={prize.shiny} boxClass="pack-card__sprite" />}
             <strong>{cap(prize.name)}{prize.shiny && <Sparkles size={14} className="pack-card__shiny" aria-label="shiny" />}</strong>
             <small>
                 {prize.converted

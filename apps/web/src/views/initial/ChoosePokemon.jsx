@@ -8,7 +8,7 @@ import loggedInContext from "../../context/loggedInContext";
 import { getWardrobe, wearStyle } from "../../utils/api/style";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
 import Modal from "../../components/modal/Modal";
-import Sprite from "../../components/pokemon/Sprite";
+import ArenaSprite from "../../components/combat/ArenaSprite";
 import Type from "../../components/types/Type";
 import { typeNames } from "../../utils/pokemonStats";
 import { cap } from "../../utils/battleEvents";
@@ -173,7 +173,7 @@ const ChoosePokemon = ({ onFinish }) => {
                         <button className="btn-primary" onClick={() => confirmStarter(confirming)}>¡Lo quiero!</button>
                     </>}>
                     <div className="starter-confirm">
-                        <Sprite pokemon={confirming} className="starter-confirm__sprite" alt={cap(confirming.name)} />
+                        <ArenaSprite pokemon={confirming} boxClass="starter-confirm__sprite" alt={cap(confirming.name)} />
                         <div className="starter-confirm__info">
                             <strong>{cap(confirming.name)} <span className="chip">Nv. {confirming.level || 5}</span></strong>
                             {confirming.genus && <span className="muted">{confirming.genus}</span>}
