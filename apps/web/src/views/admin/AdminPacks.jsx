@@ -7,7 +7,8 @@ import SpeciesPicker from "./SpeciesPicker";
 import Modal from "../../components/modal/Modal";
 import PackArt from "../../components/packs/PackArt";
 import { PackCardFace } from "../../components/packs/PackCard";
-import { itemSprite } from "../game/ItemIcon";
+import { itemSprite, remoteItemSprite } from "../game/ItemIcon";
+import { remoteFallback } from "../../utils/sprites";
 import Sprite from "../../components/pokemon/Sprite";
 import "../../components/packs/Packs.css";
 
@@ -132,7 +133,7 @@ const PackForm = ({ pack, icons, onSaved, onDeleted, onDraft }) => {
                         {icons.map((icon) => (
                             <button key={icon} type="button" role="radio" aria-checked={form.icon === icon} title={icon.replace(/-/g, " ")}
                                 className={"icon-option" + (form.icon === icon ? " active" : "")} onClick={() => set("icon")(icon)}>
-                                <img src={itemSprite(icon)} alt={icon} loading="lazy" />
+                                <img src={itemSprite(icon)} onError={remoteFallback(remoteItemSprite(icon))} alt={icon} loading="lazy" />
                             </button>
                         ))}
                     </div>
@@ -154,7 +155,7 @@ const PackForm = ({ pack, icons, onSaved, onDeleted, onDraft }) => {
                             <tr key={i}>
                                 <td>
                                     <span className="prize-table__item">
-                                        <img src={itemSprite(itemOf(p.item)?.icon || p.item)} alt="" />
+                                        <img src={itemSprite(itemOf(p.item)?.icon || p.item)} onError={remoteFallback(remoteItemSprite(itemOf(p.item)?.icon || p.item))} alt="" />
                                         <select value={p.item} onChange={(e) => setPrize(i, { item: e.target.value })} aria-label="Objeto">
                                             {items.map((it) => <option key={it.key} value={it.key}>{it.name}</option>)}
                                         </select>

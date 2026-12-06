@@ -52,9 +52,12 @@ services:
       LETSENCRYPT_HOST: ${API_HOST}
       LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
       UPLOAD_DIR: /app/uploads
-    # Imágenes subidas desde el panel (zonas de día y de noche): fuera del contenedor para no perderlas
+      SPRITES_DIR: /app/sprites
+    # Imágenes subidas desde el panel (zonas de día y de noche) y copia local de los sprites de PokeAPI
+    # (npm run setup): fuera del contenedor para no perderlas
     volumes:
       - uploads:/app/uploads
+      - sprites:/app/sprites
     expose:
       - "3000"
     networks:
@@ -79,6 +82,7 @@ services:
 
 volumes:
   uploads: {}
+  sprites: {}
 
 networks:
   internal: {}

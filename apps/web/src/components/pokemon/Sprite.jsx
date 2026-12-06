@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { localSprite, POKEAPI_SPRITES } from "../../utils/sprites";
 
-const STATIC_BASE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon";
+const STATIC_BASE = `${POKEAPI_SPRITES}pokemon`;
 
 /** Sprite guardado del pokemon (animado de PokeAPI): de frente o de espaldas, normal o shiny. */
 export const spriteOf = (pokemon, { back = false } = {}) =>
@@ -11,23 +12,25 @@ export const staticSprite = (id, { back = false, shiny = false } = {}) =>
     (Number(id) > 0 ? `${STATIC_BASE}/${back ? "back/" : ""}${shiny ? "shiny/" : ""}${Number(id)}.png` : null);
 
 /**
- * Imagen de un pokemon. Si no tiene sprite guardado o no carga, usa la imagen fija de PokeAPI
- * por su número; si tampoco hay, muestra un hueco con "?".
+ * Imagen de un pokemon. Prueba, por orden: su sprite guardado en la copia local, el mismo en GitHub,
+ * la imagen fija por número (local y GitHub) y, si nada carga, un hueco con "?".
  * `pokemon` ({ sprites, id, shiny }) o bien `src` + `id` (+ `shiny`).
  */
 const Sprite = ({ pokemon, src, id, shiny, back = false, className = "", alt = "", ...props }) => {
     const primary = src ?? spriteOf(pokemon, { back });
     const fallback = staticSprite(id ?? pokemon?.id, { back, shiny: shiny ?? pokemon?.shiny });
-    const [failed, setFailed] = useState(0); // 0 = principal, 1 = imagen fija, 2 = ninguna
-    useEffect(() => setFailed(0), [primary, fallback]);
+    const candidates = [...new Set([localSprite(primary), primary, localSprite(fallback), fallback].filter(Boolean))];
+    const key = candidates.join("|");
+    const [step, setStep] = useState(0);
+    useEffect(() => setStep(0), [key]);
 
-    const url = failed === 0 && primary ? primary : failed <= 1 ? fallback : null;
+    const url = candidates[step];
     if (!url) return <span className={"sprite-missing " + className} aria-hidden="true">?</span>;
     // key: con otra imagen se monta un <img> nuevo. Si se cambiara solo el src, el navegador seguiría
     // enseñando la imagen anterior (el pokemon que se ha ido) hasta que termine de cargar la nueva.
     return (
         <img key={url} src={url} alt={alt} className={className} {...props}
-            onError={() => setFailed((f) => (f === 0 && primary ? 1 : 2))} />
+            onError={() => setStep((s) => s + 1)} />
     );
 };
 

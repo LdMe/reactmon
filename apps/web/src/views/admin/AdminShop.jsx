@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Coins, Plus, Save, Store, Trash2, Lock } from "lucide-react";
 import adminApi from "../../utils/api/admin";
-import ItemIcon, { itemSprite } from "../game/ItemIcon";
+import ItemIcon, { itemSprite, remoteItemSprite } from "../game/ItemIcon";
+import { remoteFallback } from "../../utils/sprites";
 import { useAction, useAdmin, useUnsaved, confirmDiscard } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
 import "../game/Game.css";
@@ -185,7 +186,7 @@ const CustomForm = ({ item, icons, onSaved, onDeleted, onDraft }) => {
                     {icons.map((icon) => (
                         <button key={icon} type="button" role="radio" aria-checked={form.icon === icon} title={icon.replace(/-/g, " ")}
                             className={"icon-option" + (form.icon === icon ? " active" : "")} onClick={() => set("icon")(icon)}>
-                            <img src={itemSprite(icon)} alt={icon} loading="lazy" />
+                            <img src={itemSprite(icon)} onError={remoteFallback(remoteItemSprite(icon))} alt={icon} loading="lazy" />
                         </button>
                     ))}
                 </div>

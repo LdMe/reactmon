@@ -139,7 +139,13 @@ git pull
 docker compose -f docker-compose.prod.yml up -d --build   # añadir --profile web si se usa
 ```
 
-`npm run seed` es idempotente: se puede volver a ejecutar tras actualizar si alguna versión nueva necesita completar datos.
+Tras actualizar, completa lo que haga falta (datos e imágenes nuevos) con:
+
+```bash
+docker compose -f docker-compose.prod.yml exec api npm run setup
+```
+
+Es idempotente: lo que ya está no se vuelve a descargar ni a crear (ver [Rellenar la base de datos y las imágenes](#rellenar-la-base-de-datos-y-las-imágenes)).
 
 Sin opciones, el seed solo crea lo que falta y no pisa nada. Para actualizar contenido que ya existe:
 
@@ -157,6 +163,28 @@ docker compose -f docker-compose.prod.yml exec api npm run seed -- --force      
 | `--dry-run` | Enseña lo que cambiaría, sin guardar nada. |
 
 **Ojo con el `-f docker-compose.prod.yml`:** sin él, `docker compose` usa el `docker-compose.yml` de desarrollo y falla porque busca `apps/api/.env`, que en el servidor no existe. Para no tener que escribirlo, añade `COMPOSE_FILE=docker-compose.prod.yml` al `.env` de la raíz (está en `.env.prod.example`).
+
+### Rellenar la base de datos y las imágenes
+
+Un solo comando deja el juego con todo lo que necesita para no depender de PokeAPI ni de GitHub mientras se juega:
+
+```bash
+docker compose -f docker-compose.prod.yml exec api npm run setup
+```
+
+Hace, por orden (y en local igual, con `npm run setup` en `apps/api`):
+
+| Paso | Qué hace |
+|---|---|
+| `npm run seed` | Pokemon (1-`MAX_POKEMON`), especies, tipos, evoluciones, hábitats, **todos los movimientos que pueden aprender con su descripción**, zonas y contenido de la 1ª generación. Las opciones del seed se pasan igual: `npm run setup -- --update-packs`. |
+| `npm run fetch-sprites` | Copia local de las imágenes de pokemon (animadas de Negro/Blanco y fijas, normales y shiny, de frente y de espaldas) y de los iconos de objetos, en el volumen `sprites`. La API las sirve en `/api/sprites/...`. |
+| `npm run check-data` | Comprueba que no falta nada y lo dice. |
+
+- **Solo descarga lo que falta.** La primera vez tarda (miles de peticiones; unos 50–60 MB de imágenes); después, segundos. Si se corta, se vuelve a ejecutar y sigue donde se quedó.
+- Las imágenes que no existen en PokeAPI se apuntan en `.missing.json` (dentro del volumen) para no volver a pedirlas.
+- Mientras una imagen no esté en la copia local, el juego usa la de GitHub: nada se rompe si aún no se ha ejecutado.
+- Los sprites de entrenadores van en el repositorio (`apps/web/public/trainers`), no hace falta descargarlos.
+- Copia de seguridad del volumen de imágenes: como la de `uploads` (abajo), con `reactmon_sprites`. Aunque no hace falta: se pueden volver a descargar con `npm run setup`.
 
 ### Imágenes subidas desde el panel (zonas de día y de noche)
 
@@ -203,11 +231,11 @@ Restaurar: lo mismo con `mongorestore --archive --gzip --drop` y el fichero por 
 
 ## Instalación nueva (sin datos)
 
-Con `MONGO_DATA_DIR` apuntando a un directorio vacío, Mongo crea solo los dos usuarios (`deploy/mongo-init/`). Después hay que descargar los datos de PokeAPI y crear las zonas, que tarda unos minutos:
+Con `MONGO_DATA_DIR` apuntando a un directorio vacío, Mongo crea solo los dos usuarios (`deploy/mongo-init/`). Después hay que descargar los datos y las imágenes y crear las zonas (tarda un buen rato la primera vez):
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d
-docker compose -f docker-compose.prod.yml exec api npm run seed
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml exec api npm run setup
 ```
 
 Las zonas, los gimnasios y los ajustes del juego (zona y objetos iniciales, multiplicadores, precios de la tienda) se configuran desde el **panel de administración** (botón *Admin* del mapa). El primer administrador hay que crearlo en la base de datos; los siguientes, desde el propio panel (*Jugadores > Rol*):

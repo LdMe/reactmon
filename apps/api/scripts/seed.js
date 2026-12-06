@@ -1,7 +1,8 @@
 /**
  * Prepara una base de datos vacía: descarga de PokeAPI los pokemon (hasta MAX_POKEMON, 386 por defecto:
  * tres generaciones),
- * sus tipos, especies, evoluciones y hábitats, y crea las zonas de zones.json.
+ * sus tipos, especies, evoluciones, hábitats y todos los movimientos que pueden aprender (con su
+ * descripción), y crea las zonas de zones.json. Para todo de una vez (datos e imágenes): npm run setup.
  * En una base de datos existente completa lo que falte (p. ej. los efectos de los movimientos).
  * Es idempotente: lo que ya existe no se vuelve a descargar ni a crear.
  *
@@ -96,6 +97,40 @@ if (withoutWeight.length > 0) {
     for (const t of withoutWeight) {
         const [error, data] = await fetchData(`https://pokeapi.co/api/v2/pokemon/${t.id || t.name}`);
         if (!error && data?.weight) await PokemonTemplate.updateOne({ _id: t._id }, { $set: { weight: data.weight, height: data.height } });
+    }
+}
+
+// Movimientos: todos los que pueden aprender las especies (y los de las MT/MO), con su descripción en
+// castellano. Así el juego no tiene que pedir nada a PokeAPI mientras se juega
+{
+    const { getMoveData } = await import('../src/controllers/pokemon/moveController.js');
+    const { pickDescription } = await import('../src/battle/moveInfo.js');
+    const { allItems } = await import('../src/items.js');
+    const learnsets = await PokemonTemplate.find({}, { id: 1, moves: 1 }).lean();
+    const names = new Set();
+    for (const t of learnsets) {
+        if (Number(t.id) > MAX_POKEMON) continue;
+        for (const m of t.moves || []) if (m?.name) names.add(m.name);
+    }
+    for (const item of Object.values(allItems())) if (item.move) names.add(item.move);
+    const saved = new Set((await MoveTemplate.find({ name: { $in: [...names] } }, { name: 1 }).lean()).map((m) => m.name));
+    const missing = [...names].filter((n) => !saved.has(n));
+    if (missing.length > 0) {
+        console.log(`Movimientos: ${missing.length} de ${names.size} por descargar...`);
+        for (const [i, name] of missing.entries()) {
+            await getMoveData({ name });
+            if ((i + 1) % 50 === 0) console.log(`  ${i + 1}/${missing.length}`);
+        }
+    }
+    const withoutText = await MoveTemplate.find({ name: { $in: [...names] }, description_es: { $exists: false } }, { name: 1, meta: 1 }).lean();
+    if (withoutText.length > 0) {
+        console.log(`Descripciones de ${withoutText.length} movimientos...`);
+        for (const [i, move] of withoutText.entries()) {
+            const [error, data] = await fetchData(`https://pokeapi.co/api/v2/move/${move.name}`);
+            if (error || !data) continue;
+            await MoveTemplate.updateOne({ _id: move._id }, { $set: { description_es: pickDescription(data.flavor_text_entries), ...(move.meta === undefined ? { meta: data.meta || null } : {}) } });
+            if ((i + 1) % 50 === 0) console.log(`  ${i + 1}/${withoutText.length}`);
+        }
     }
 }
 

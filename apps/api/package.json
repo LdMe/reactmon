@@ -10,7 +10,10 @@
     "coverage": "npm test -- --coverage",
     "dev": "nodemon src/index.js",
     "seed": "node scripts/seed.js",
-    "fetch-trainers": "node scripts/fetch-trainers.js"
+    "fetch-trainers": "node scripts/fetch-trainers.js",
+    "fetch-sprites": "node scripts/fetch-sprites.js",
+    "check-data": "node scripts/check-data.js",
+    "setup": "node scripts/setup.js"
   },
   "keywords": [],
   "author": "",

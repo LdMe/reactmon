@@ -6,3 +6,5 @@ coverage/
 docker-compose.yml
 dump
 uploads/
+# Copia local de los sprites de PokeAPI (npm run fetch-sprites)
+sprites/

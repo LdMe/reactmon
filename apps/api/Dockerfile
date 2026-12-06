@@ -18,8 +18,8 @@ COPY src ./src
 COPY scripts ./scripts
 COPY zones.json ./
 COPY content ./content
-# Carpeta de imágenes subidas (volumen en docker-compose.prod.yml): del usuario node para poder escribir
-RUN mkdir -p /app/uploads && chown node:node /app/uploads
+# Carpetas de imágenes subidas y de sprites (volúmenes en docker-compose.prod.yml): del usuario node para poder escribir
+RUN mkdir -p /app/uploads /app/sprites && chown node:node /app/uploads /app/sprites
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
