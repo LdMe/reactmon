@@ -177,6 +177,7 @@ export const describeEvent = (raw) => {
         case "learn-move": return `${e.pokemon} quiere aprender ${e.moveLabel || e.move}, pero ya sabe cuatro movimientos.`;
         case "evolve": return `¡${e.from} ha evolucionado en ${e.to}!`;
         case "enemy-switch": return `El rival saca a ${e.pokemon}.`;
+        case "trainer-intro": return `¡${e.trainer} quiere luchar!`;
         case "next-trainer": return e.streak ? `¡Racha de ${e.streak}! ${e.trainer} saca a ${e.pokemon}.` : `${e.trainer} saca a ${e.pokemon}.`;
         case "hatch": return `¡Un huevo ha eclosionado: es ${e.pokemon}${e.shiny ? " ¡y es shiny!" : "!"}${e.grade ? ` (calidad ${e.grade})` : ""}`;
         case "vitamin": return `${e.pokemon} toma ${e.itemName}: su multiplicador pasa de ×${e.from.toFixed(2).replace(".", ",")} a ×${e.to.toFixed(2).replace(".", ",")}.`;
@@ -288,15 +289,31 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
             continue;
         }
 
+        // Llega el siguiente entrenador (gimnasio, Liga, Torre): entra en la arena y dice su frase
+        if (event.type === "trainer-intro") {
+            update({ fx: null, trainerShow: event.sprite || null });
+            setMessage(describeEvent(event));
+            if (event.text && setSpeech) {
+                setSpeech({ speaker: event.trainer, text: event.text });
+                await pause(readingTime(event.text));
+                setSpeech(null);
+            } else {
+                await pause(EVENT_DELAY);
+            }
+            update({ trainerShow: null });
+            continue;
+        }
+
         // Lo que dice un líder, entrenador o rival (o lo que pasa en la historia): en un bocadillo,
-        // el tiempo de leerlo (o hasta tocarlo)
+        // el tiempo de leerlo (o hasta tocarlo). Si trae sprite, el entrenador vuelve a la arena mientras habla
         if ((event.type === "leader-says" || event.type === "story") && setSpeech) {
-            update({ fx: null });
+            update({ fx: null, ...(event.sprite ? { trainerShow: event.sprite } : {}) });
             setSpeech(event.type === "story"
                 ? { speaker: event.title, text: event.text, story: true }
                 : { speaker: event.leader, text: event.text });
             await pause(readingTime(event.text));
             setSpeech(null);
+            if (event.sprite) update({ trainerShow: null });
             continue;
         }
 

@@ -242,8 +242,13 @@ const Map = ({ onFinish }) => {
                 <PendingMoves />
                 <article className="panel trainer-card">
                     <div className="trainer-card__head">
-                        <div>
-                            <p className="muted trainer-card__label">Entrenador</p>
+                        {/* Tu aspecto: tocarlo abre el Armario */}
+                        <button type="button" className="trainer-card__avatar" onClick={() => onFinish("wardrobe")}
+                            title={user?.appearance ? "Tu aspecto (Armario)" : "Elige tu aspecto"} aria-label="Armario">
+                            <TrainerSprite sprite={user?.appearance} size={72} />
+                        </button>
+                        <div className="trainer-card__who">
+                            <p className="muted trainer-card__label">{user?.title ? `«${user.title}»` : "Entrenador"}</p>
                             <h1 className="trainer-card__name">{user?.username}</h1>
                         </div>
                         <div className="trainer-card__facts">

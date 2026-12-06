@@ -10,7 +10,7 @@ import TrainerSprite from "../../components/trainer/TrainerSprite";
 
 const MAX_TEAM = 6;
 const EMPTY_REWARDS = { levelBonus: null, items: [], pokemon: { species: "", level: 0 }, pack: "" };
-const EMPTY_GYM = { name: "", maxLevel: 10, types: [], zone: null, trainers: [], league: false, leader: "", sprite: "", dialogue: { before: "", after: "" }, rewards: EMPTY_REWARDS };
+const EMPTY_GYM = { name: "", maxLevel: 10, types: [], zone: null, trainers: [], league: false, leader: "", sprite: "", dialogue: { before: "", after: "", win: "" }, rewards: EMPTY_REWARDS };
 
 const TrainerCard = ({ trainer, index, total, isLeader, speciesById, onChange, onMove, onRemove, onAddPokemon }) => {
     const setPokemon = (i, changes) => onChange({ ...trainer, pokemons: trainer.pokemons.map((p, j) => (j === i ? { ...p, ...changes } : p)) });
@@ -175,6 +175,9 @@ const GymForm = ({ gym, onSaved, onDeleted, onDraft }) => {
                     </Field>
                     <Field label="Dice al perder" wide>
                         <input type="text" value={form.dialogue.after} onChange={setDialogue("after")} maxLength={200} />
+                    </Field>
+                    <Field label="Dice si gana" wide hint="Vacío: una frase al azar de su tipo de entrenador (pestaña Frases)">
+                        <input type="text" value={form.dialogue.win || ""} onChange={setDialogue("win")} maxLength={200} />
                     </Field>
                 </div>
                 <p className="muted small">Premios de la primera victoria, además de la medalla y el dinero:</p>

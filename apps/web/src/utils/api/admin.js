@@ -77,6 +77,10 @@ const adminApi = {
     settings: () => get("/settings"),
     market: () => get("/market"),
     appearances: () => get("/appearances"),
+    trainerTypes: () => get("/trainer-types"),
+    createTrainerType: (data) => post("/trainer-types", data),
+    updateTrainerType: (key, data) => put(`/trainer-types/${key}`, data),
+    deleteTrainerType: (key) => del(`/trainer-types/${key}`),
     saveSettings: (data) => put("/settings", data),
 };
 

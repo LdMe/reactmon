@@ -29,6 +29,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     economy: { pokemonSellRate: 0.5, itemSellRate: 0.5, qualityWeight: 4 },
     // Estética (ver style.js): precio de los aspectos por rareza, descuento del destacado y cambios por aspecto
     style: { prices: { common: 5000, rare: 25000, epic: 100000 }, featuredDiscount: 0.2, items: {} },
+    // Tipos de entrenador del panel y cambios a los predefinidos (ver trainerLines.js)
+    trainerTypes: {},
     // Mercado (ver market.js)
     market: {
         valueScale: 5, systemOffers: 4, systemPeriodHours: 6, systemDurationHours: 24, systemMarkup: 1.5, systemMinLevel: 5, systemMaxLevel: 40,
@@ -55,6 +57,7 @@ const merge = (data = {}) => ({
     pc: { ...DEFAULT_SETTINGS.pc, ...(data.pc || {}) },
     economy: { ...DEFAULT_SETTINGS.economy, ...(data.economy || {}) },
     market: { ...DEFAULT_SETTINGS.market, ...(data.market || {}) },
+    trainerTypes: { ...(data.trainerTypes || {}) },
     style: {
         ...DEFAULT_SETTINGS.style, ...(data.style || {}),
         prices: { ...DEFAULT_SETTINGS.style.prices, ...(data.style?.prices || {}) },
@@ -187,6 +190,8 @@ export const updateSettings = async (patch, { items, zoneExists }) => {
     // Ya validados por items.js (normalizeCustomItem)
     if (patch.customItems !== undefined) next.customItems = { ...patch.customItems };
     if (patch.missions !== undefined) next.missions = patch.missions;
+    // Ya validados por trainerLines.js (normalizeTrainerType)
+    if (patch.trainerTypes !== undefined) next.trainerTypes = { ...patch.trainerTypes };
     if (patch.packSources !== undefined) next.packSources = patch.packSources;
     await SettingsModel.updateOne({ _id: 'game' }, { $set: { data: next } }, { upsert: true });
     current = next;

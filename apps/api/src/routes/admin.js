@@ -8,6 +8,12 @@ import { PackType, listPackTypes, normalizePack, packKey, packSources, normalize
 import User from "../models/user.js";
 import { getSettings, updateSettings } from "../settings.js";
 import { marketHistory } from "../market.js";
+import { trainerTypes, normalizeTrainerType, trainerTypeKey } from "../trainerLines.js";
+
+/** Tipos de entrenador para el panel, ordenados por nombre. */
+const trainerTypesView = () => Object.entries(trainerTypes())
+    .map(([key, t]) => ({ key, ...t }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 import { APPEARANCES } from "../../content/appearances.js";
 import Zone from "../models/templates/zone.js";
 
@@ -164,6 +170,29 @@ router.post("/users/:id/packs", async (req, res) => {
 router.get("/settings", (req, res) => res.json(getSettings()));
 /** Catálogo de aspectos de entrenador (para elegir el del líder de un gimnasio y los precios del estilo) */
 router.get("/appearances", (req, res) => res.json(Object.entries(APPEARANCES).map(([key, a]) => ({ key, name: a.name, rarity: a.rarity }))));
+/** Tipos de entrenador con sus frases (predefinidos y del panel) */
+router.get("/trainer-types", (req, res) => res.json(trainerTypesView()));
+/** Crear un tipo: { name, titles, sprite, intro, win, lose } (copiar otro: se mandan sus frases) */
+router.post("/trainer-types", async (req, res) => {
+    const type = normalizeTrainerType(req.body);
+    const key = trainerTypeKey(type.name);
+    await updateSettings({ trainerTypes: { ...getSettings().trainerTypes, [key]: type } }, settingsDeps());
+    res.status(201).json({ key, types: trainerTypesView() });
+});
+/** Cambiar un tipo (uno predefinido se guarda como cambio y se puede deshacer) */
+router.put("/trainer-types/:key", async (req, res) => {
+    if (!trainerTypes()[req.params.key]) throw new HttpError(404, "Ese tipo no existe");
+    const type = normalizeTrainerType(req.body);
+    await updateSettings({ trainerTypes: { ...getSettings().trainerTypes, [req.params.key]: type } }, settingsDeps());
+    res.json(trainerTypesView());
+});
+/** Borrar un tipo del panel, o devolver uno predefinido a sus frases de siempre */
+router.delete("/trainer-types/:key", async (req, res) => {
+    const { [req.params.key]: removed, ...rest } = getSettings().trainerTypes || {};
+    if (!removed) throw new HttpError(404, "Ese tipo no tiene cambios que deshacer");
+    await updateSettings({ trainerTypes: rest }, settingsDeps());
+    res.json(trainerTypesView());
+});
 /** Mercado: últimas ofertas de jugadores (para detectar abusos) */
 router.get("/market", async (req, res) => res.json(await marketHistory()));
 router.put("/settings", async (req, res) => {

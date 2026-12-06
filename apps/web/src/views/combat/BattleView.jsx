@@ -199,7 +199,9 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
                 buttons={buttons}
                 panel={panelNode}
                 speech={battle.speech}
-                speechSprite={battle.speech && !battle.speech.story ? state.trainer?.sprite : null}
+                // El sprite en el bocadillo solo si el entrenador no está ya en la arena
+                speechSprite={battle.speech && !battle.speech.story && !battle.trainerShow ? state.trainer?.sprite : null}
+                trainerShow={battle.trainerShow}
                 onSkip={battle.skip}
             >
                 <p className="battle-message" aria-live="polite">{battle.message}</p>

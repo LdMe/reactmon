@@ -31,6 +31,8 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
     const [evolution, setEvolution] = useState(null);
     const [learning, setLearning] = useState(null);
     const battleRef = useRef(null);
+    // Entrada del entrenador al empezar: lo que hay que hacer al terminarla (tocar el bocadillo)
+    const introEnd = useRef(null);
     // El contexto crea funciones nuevas en cada render: se guardan en refs para no relanzar el efecto.
     const onEndRef = useRef(onEnd);
     onEndRef.current = onEnd;
@@ -63,18 +65,30 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
             }
             apply(data.battle);
             const enemy = data.battle.enemy;
-            // Gimnasio o rival: lo que dice al empezar, en un bocadillo hasta que se toca o se actúa
-            const gym = data.battle.gym;
-            const rival = data.battle.rival;
-            if (!data.resumed && gym?.intro) setSpeech({ speaker: gym.leader || gym.name, text: gym.intro });
-            else if (!data.resumed && rival?.intro) setSpeech({ speaker: rival.name, text: rival.intro });
-            else if (!data.resumed && data.battle.villain?.intro) setSpeech({ speaker: data.battle.villain.name, text: data.battle.villain.intro });
-            else if (!data.resumed && data.battle.legendary?.intro) setSpeech({ speaker: "Leyenda", text: data.battle.legendary.intro, story: true });
+            const trainer = data.battle.trainer;
+            const sendOut = `${trainer?.name || "El entrenador"} saca a ${cap(enemy.name)}.`;
+            // Entrenador: entra en la arena y dice su frase (como en los juegos); al tocar, saca a su pokemon
+            if (!data.resumed && trainer?.sprite) {
+                const speaker = trainer.speaker || trainer.name;
+                setView((v) => ({ ...v, trainerShow: trainer.sprite }));
+                setMessage(`¡${speaker} quiere luchar!`);
+                introEnd.current = () => {
+                    introEnd.current = null;
+                    setSpeech(null);
+                    setView((v) => ({ ...v, trainerShow: null }));
+                    setMessage(sendOut);
+                    setBusy(false);
+                };
+                if (trainer.intro) setSpeech({ speaker, text: trainer.intro });
+                else setTimeout(() => introEnd.current?.(), 1600);
+                return;
+            }
+            if (!data.resumed && data.battle.legendary?.intro) setSpeech({ speaker: "Leyenda", text: data.battle.legendary.intro, story: true });
             const trail = data.trail ? "Sigues el rastro... " : "";
             setMessage(data.resumed
                 ? "Continúas el combate."
                 : kind === "legendary" ? `¡${cap(enemy.name)} aparece ante ti!`
-                : kind === "wild" ? `${trail}¡Un ${cap(enemy.name)} salvaje${enemy.shiny ? " ¡y es shiny!" : "!"}` : `${data.battle.trainer?.name || "El entrenador"} saca a ${cap(enemy.name)}.`);
+                : kind === "wild" ? `${trail}¡Un ${cap(enemy.name)} salvaje${enemy.shiny ? " ¡y es shiny!" : "!"}` : sendOut);
             setBusy(false);
         });
         return () => { cancelled = true; };
@@ -174,8 +188,15 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         effects: battle?.effects || null,
         message,
         speech,
-        // Tocar el mensaje o el bocadillo: pasa al siguiente mensaje (o cierra el bocadillo del principio)
-        skip: () => { if (!skipWait()) setSpeech(null); },
+        // Tocar el mensaje o el bocadillo: pasa al siguiente mensaje (o cierra el bocadillo del principio,
+        // y con él la entrada del entrenador)
+        skip: () => {
+            if (skipWait()) return;
+            if (introEnd.current) introEnd.current();
+            else setSpeech(null);
+        },
+        // El entrenador que se ve en la arena (al entrar, al hablar al final o al llegar el siguiente)
+        trainerShow: view?.trainerShow || null,
         busy,
         error,
         evolution,

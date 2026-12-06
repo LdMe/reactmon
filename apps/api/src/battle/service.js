@@ -28,6 +28,7 @@ import {
 import { MAX_TEAM, storageFull } from '../storage.js';
 import { markSeenAt } from '../pokedex.js';
 import { gymSprite, trainerSprite } from '../style.js';
+import { pickLines, withOwnLines } from '../trainerLines.js';
 
 const itemNames = () => Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name]));
 
@@ -294,6 +295,46 @@ const tagEnemies = async (pokemons, origin) => {
 // Estado que ve el cliente
 // ---------------------------------------------------------------------------
 
+/** Datos del gimnasio que hacen falta para el sprite del entrenador (a partir del documento). */
+const gymInfo = (battle, gymDoc) => (gymDoc
+    ? { league: battle.kind === 'league', trainers: gymDoc.trainers?.length || 0, sprite: gymSprite(gymDoc), leader: gymDoc.leader || '' }
+    : null);
+
+/**
+ * Frases del entrenador que acaba de aparecer (ver trainerLines.js): las propias del líder, del rival o
+ * del Equipo Ocaso (lo que falte, de su tipo) o las de su tipo.
+ */
+const linesFor = (battle, user, gymDoc = null) => {
+    const options = { user, random: rng };
+    const name = battle.trainerName;
+    if (battle.kind === 'rival') {
+        const encounter = encounterById(battle.rivalEncounter);
+        const own = encounter && user.rival?.key ? rivalLines(user, encounter) : {};
+        return withOwnLines({ intro: own.intro, win: own.victory, lose: own.defeated }, name, options);
+    }
+    if (battle.kind === 'villain') {
+        const chapter = chapterById(battle.villainChapter);
+        const step = chapter?.steps[battle.villainStep];
+        return withOwnLines({ intro: step?.before, win: chapter?.taunt, lose: step?.after }, name, options);
+    }
+    if (gymDoc && battle.trainerIndex === (gymDoc.trainers?.length || 0) - 1) {
+        // El líder (o quien cierra la Liga)
+        return withOwnLines({ intro: gymDoc.dialogue?.before, win: gymDoc.dialogue?.win, lose: gymDoc.dialogue?.after }, gymDoc.leader || name, options);
+    }
+    return pickLines(name, options);
+};
+
+/** Quién habla: el líder con su nombre de líder (el último entrenador del gimnasio); los demás, con el suyo. */
+const speakerName = (battle, gymDoc = null) =>
+    (gymDoc && battle.trainerIndex === (gymDoc.trainers?.length || 0) - 1 && gymDoc.leader ? gymDoc.leader : battle.trainerName);
+
+/** El entrenador habla (al ganar o perder): evento con su frase y su sprite, si tiene frase. */
+const trainerSays = (events, battle, kind, gymDoc = null) => {
+    const text = battle.lines?.[kind];
+    if (!text || battle.kind === 'wild') return;
+    events.push({ type: 'leader-says', leader: speakerName(battle, gymDoc), text, sprite: battleTrainerSprite(battle, gymInfo(battle, gymDoc)) });
+};
+
 /**
  * Sprite del entrenador rival: el líder (último entrenador del gimnasio, o la Liga: cada miembro por su
  * nombre), o el del nombre del entrenador (ver trainerSprite en style.js).
@@ -332,7 +373,13 @@ const serialize = async (battle, user) => {
         legendary,
         status: battle.status,
         turn: battle.turn,
-        trainer: battle.kind === 'wild' ? null : { name: battle.trainerName, index: battle.trainerIndex, sprite: battleTrainerSprite(battle, gym) },
+        trainer: battle.kind === 'wild' ? null : {
+            name: battle.trainerName, index: battle.trainerIndex, sprite: battleTrainerSprite(battle, gym),
+            // Quién habla en los bocadillos (el líder, con su nombre de líder)
+            speaker: gym && battle.trainerIndex === gym.trainers - 1 && gym.leader ? gym.leader : battle.trainerName,
+            // Lo que dice al empezar (solo antes del primer turno; los siguientes entrenadores llegan en eventos)
+            intro: battle.turn === 0 ? battle.lines?.intro || '' : '',
+        },
         // Aspecto del jugador (para verlo frente al rival)
         playerSprite: user.appearance || null,
         tower: battle.kind === 'tower' ? { streak: battle.towerStreak, record: user.towerRecord || 0 } : null,
@@ -449,6 +496,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
     if (enemies.length === 0) throw new HttpError(503, 'No se ha podido generar el rival');
 
     battle.enemyTeam = await tagEnemies(enemies, kind === 'wild' ? 'wild' : 'trainer');
+    if (kind !== 'wild') battle.lines = linesFor(battle, user, battle.gym ? await Gym.findById(battle.gym) : null);
     // Si el primero del equipo está debilitado, sale el primero que pueda luchar
     const firstAlive = team.findIndex((p) => p.hp > 0);
     if (firstAlive > 0) swapTeam(user, 0, firstAlive);
@@ -573,6 +621,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
     }
     if (battle.kind === 'tower') {
         // Torre: siempre hay otro entrenador; cada uno vencido suma a la racha y da dinero
+        trainerSays(events, battle, 'lose');
         battle.towerStreak += 1;
         const prize = moneyForGym(Math.min(100, 10 + battle.towerStreak * 2)) / 4;
         user.money = (user.money || 0) + Math.round(prize);
@@ -588,6 +637,8 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             battle.enemyTeam = await tagEnemies(trainer.pokemons, 'trainer');
             battle.enemyActive = 0;
             markSeen(user, trainer.pokemons.slice(0, 1));
+            battle.lines = linesFor(battle, user);
+            events.push({ type: 'trainer-intro', trainer: trainer.name, text: battle.lines.intro, sprite: battleTrainerSprite(battle, null) });
             events.push({ type: 'next-trainer', trainer: trainer.name, pokemon: trainer.pokemons[0].name, streak: battle.towerStreak });
             return;
         }
@@ -596,8 +647,8 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         const chapter = chapterById(battle.villainChapter);
         const done = user.villain?.progress?.[chapter?.id] || 0;
         // Solo cuenta si es el paso que tocaba (no se gana dos veces el mismo)
+        trainerSays(events, battle, 'lose');
         if (chapter && done === battle.villainStep) {
-            events.push({ type: 'leader-says', leader: battle.trainerName, text: chapter.steps[battle.villainStep].after });
             const finished = advanceChapter(user, chapter);
             if (finished) {
                 user.money = (user.money || 0) + chapter.rewards.money;
@@ -629,12 +680,13 @@ const advanceEnemy = async (battle, user, enemies, events) => {
                 if (room > 0) addItems(user, item, Math.min(room, quantity));
                 events.push({ type: 'reward-item', item, name: catalog.name, quantity });
             }
-            events.push({ type: 'leader-says', leader: battle.trainerName, text: rivalLines(user, encounter).defeated });
         }
+        trainerSays(events, battle, 'lose');
     }
     if (battle.kind === 'gym' || battle.kind === 'league') {
         const gym = await Gym.findById(battle.gym);
         const nextTrainer = battle.trainerIndex + 1;
+        trainerSays(events, battle, 'lose', gym);
         if (gym && nextTrainer < gym.trainers.length) {
             await deleteEnemies(battle);
             const team = await generateGymTrainer(gym, nextTrainer, battle.levelBoost || 0);
@@ -644,6 +696,8 @@ const advanceEnemy = async (battle, user, enemies, events) => {
                 battle.enemyTeam = await tagEnemies(team, 'trainer');
                 battle.enemyActive = 0;
                 markSeen(user, team.slice(0, 1));
+                battle.lines = linesFor(battle, user, gym);
+                events.push({ type: 'trainer-intro', trainer: speakerName(battle, gym), text: battle.lines.intro, sprite: battleTrainerSprite(battle, gymInfo(battle, gym)) });
                 events.push({ type: 'next-trainer', trainer: battle.trainerName, pokemon: team[0].name });
                 return;
             }
@@ -661,7 +715,6 @@ const advanceEnemy = async (battle, user, enemies, events) => {
                 if (user.maxLevel > before) events.push({ type: 'max-level', from: before, to: user.maxLevel });
                 await giveGymRewards(user, gym, events);
             }
-            if (gym.dialogue?.after) events.push({ type: 'leader-says', leader: gym.leader || gym.name, text: gym.dialogue.after });
             const team = await loadPokemons(user.pokemons);
             user.hallOfFame = [...(user.hallOfFame || []), { date: new Date(), team: team.map((p) => ({ name: p.name, level: p.level, id: p.id })) }];
             events.push({ type: 'money', amount: bonus, total: user.money, gym: true });
@@ -681,10 +734,10 @@ const advanceEnemy = async (battle, user, enemies, events) => {
                 if (user.maxLevel > before) events.push({ type: 'max-level', from: before, to: user.maxLevel });
                 await giveGymRewards(user, gym, events);
             }
-            if (gym.dialogue?.after) events.push({ type: 'leader-says', leader: gym.leader || gym.name, text: gym.dialogue.after });
             await awardPack(user, packSources().gym, events);
         }
     }
+    if (battle.kind === 'trainer') trainerSays(events, battle, 'lose');
     await finish(battle, 'won');
     events.push({ type: 'won', maxLevel: user.maxLevel });
 };
@@ -853,14 +906,8 @@ export const act = async (username, battleId, action = {}) => {
                     user.towerRecord = Math.max(user.towerRecord || 0, battle.towerStreak);
                     events.push({ type: 'tower-end', streak: battle.towerStreak, record: user.towerRecord });
                 }
-                if (battle.kind === 'villain') {
-                    const chapter = chapterById(battle.villainChapter);
-                    if (chapter?.taunt) events.push({ type: 'leader-says', leader: battle.trainerName, text: chapter.taunt });
-                }
-                if (battle.kind === 'rival' && user.rival?.key) {
-                    const encounter = encounterById(battle.rivalEncounter);
-                    if (encounter) events.push({ type: 'leader-says', leader: battle.trainerName, text: rivalLines(user, encounter).victory });
-                }
+                // El entrenador que te ha ganado dice su frase
+                trainerSays(events, battle, 'win', battle.gym ? await Gym.findById(battle.gym) : null);
                 events.push({ type: 'lost', ironMan: user.ironMan && battle.kind !== 'tower' });
             }
         }

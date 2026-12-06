@@ -44,11 +44,12 @@ const gymSchema = new Schema({
         },
     ],
     maxLevel: Number,
-    /** Líder (nombre) y lo que dice antes y después del combate */
+    /** Líder (nombre) y lo que dice al empezar, si pierde (after) y si gana (win). Lo que falte, de su tipo (trainerLines.js) */
     leader: { type: String, default: '' },
     dialogue: {
         before: { type: String, default: '' },
         after: { type: String, default: '' },
+        win: { type: String, default: '' },
     },
     /**
      * Premios al ganarlo por primera vez (además de la medalla y el dinero de siempre):

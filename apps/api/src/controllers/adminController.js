@@ -572,7 +572,7 @@ const gymView = (gym, zonesByGym) => ({
     // Aspecto del líder: el elegido o el de su nombre por defecto (ver style.js)
     sprite: gym.sprite || "",
     defaultSprite: gymSprite({ leader: gym.leader }) || "",
-    dialogue: { before: gym.dialogue?.before || "", after: gym.dialogue?.after || "" },
+    dialogue: { before: gym.dialogue?.before || "", after: gym.dialogue?.after || "", win: gym.dialogue?.win || "" },
     rewards: {
         levelBonus: gym.rewards?.levelBonus ?? null,
         items: (gym.rewards?.items || []).map((i) => ({ item: i.item, quantity: i.quantity || 1 })),
@@ -603,7 +603,7 @@ const gymStory = async (body, current) => {
         if (v.length > 200) throw new HttpError(400, `${name}: como mucho 200 caracteres`);
         return v;
     };
-    const dialogue = { before: say(dialogueIn.before, "Lo que dice antes"), after: say(dialogueIn.after, "Lo que dice después") };
+    const dialogue = { before: say(dialogueIn.before, "Lo que dice antes"), after: say(dialogueIn.after, "Lo que dice si pierde"), win: say(dialogueIn.win, "Lo que dice si gana") };
 
     const r = body.rewards ?? current?.rewards ?? {};
     const levelBonus = r.levelBonus === null || r.levelBonus === undefined || r.levelBonus === "" ? null : int(r.levelBonus, "Subida de nivel máximo", 0, 50);

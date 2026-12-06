@@ -49,6 +49,14 @@ Idea (a partir de lo que propuso un alumno): que cada jugador elija el aspecto d
 
 **Pendiente:** aspectos de temporada en los eventos, y los sprites en los avisos del mapa (rival, Equipo Ocaso).
 
+## Entrada de los entrenadores y frases (hecho, 2026-12-06)
+
+- En cualquier combate contra un entrenador (zonas, gimnasios, Liga, Torre, rival, Equipo Ocaso), antes de que salga su pokemon el entrenador entra en la arena con su frase. Al tocar el bocadillo, se aparta y saca a su pokemon. Al ganar o perder vuelve a salir con la frase que toca; en gimnasios, Liga y Torre, el siguiente entrenador entra igual.
+- **Frases por tipo de entrenador:** `apps/api/content/trainerLines.js`, 20 tipos con 10 frases por lista (al empezar, si gana, si pierde). El tipo sale del título del nombre ("Pescador Tomás"). Se elige una al azar de cada lista al aparecer el entrenador y se guarda en el combate (`battle.lines`). `{jugador}` se cambia por el nombre del jugador. Lógica en `apps/api/src/trainerLines.js`.
+- Los líderes (con su nueva frase "si gana", en el panel de gimnasios), el rival y el Equipo Ocaso usan sus frases propias; las que no tengan, las de su tipo.
+- **Panel, pestaña Frases:** cambiar las frases, títulos y aspecto de cualquier tipo (los predefinidos se pueden devolver a sus frases de siempre), crear tipos nuevos vacíos o copiando otro como plantilla. Se guardan en `settings.trainerTypes`.
+- El aspecto del jugador se quitó de la cabecera (salía aplastado): ahora está en la tarjeta de entrenador del mapa. Pendiente de un retoque general de la interfaz (sobre todo el menú principal y sus pestañas).
+
 ## Fases
 
 1. **Selección:** revisar la propuesta de abajo, descargar los elegidos al proyecto y crear el catálogo.

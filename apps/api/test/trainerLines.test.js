@@ -1,0 +1,65 @@
+import { describe, test, expect } from '@jest/globals';
+import { api, createUser, login } from './helpers/factories.js';
+import { pickLines, typeKeyFor, withOwnLines } from '../src/trainerLines.js';
+import { trainerSprite } from '../src/style.js';
+import { TRAINER_TYPES } from '../content/trainerLines.js';
+
+describe('tipos y frases', () => {
+    test('el tipo sale del título más largo con el que empieza el nombre', () => {
+        expect(typeKeyFor('Pescador Tomás')).toBe('pescador');
+        expect(typeKeyFor('Domador de dragones Elio')).toBe('dragones');
+        expect(typeKeyFor('Domadora Nerea')).toBe('domador');
+        expect(typeKeyFor('Excursionista Rosa')).toBe('montanero');
+        expect(typeKeyFor('Alguien')).toBeNull();
+    });
+
+    test('una frase al azar de cada lista, con el nombre del jugador', () => {
+        const lines = pickLines('Joven Dani', { random: () => 0 });
+        expect(lines).toEqual({ intro: TRAINER_TYPES.joven.intro[0], win: TRAINER_TYPES.joven.win[0], lose: TRAINER_TYPES.joven.lose[0] });
+        // Sin tipo: el genérico; {jugador} se cambia por el nombre
+        const generic = pickLines('Alguien', { user: { username: 'ash' }, random: () => 0.45 });
+        expect(generic.intro).toBe(TRAINER_TYPES.entrenador.intro[4].replace('{jugador}', 'ash'));
+        expect(generic.intro).toContain('ash');
+    });
+
+    test('las frases propias mandan; las que faltan, del tipo', () => {
+        const lines = withOwnLines({ intro: 'Hola, {jugador}', lose: '' }, 'Karateka Kai', { user: { username: 'ash' }, random: () => 0 });
+        expect(lines).toEqual({ intro: 'Hola, ash', win: TRAINER_TYPES.karateka.win[0], lose: TRAINER_TYPES.karateka.lose[0] });
+    });
+
+    test('cada tipo predefinido tiene al menos 10 frases por lista y un sprite del catálogo', async () => {
+        const { APPEARANCES } = await import('../content/appearances.js');
+        for (const [key, type] of Object.entries(TRAINER_TYPES)) {
+            for (const kind of ['intro', 'win', 'lose']) expect([key, kind, type[kind].length >= 10]).toEqual([key, kind, true]);
+            expect([key, Boolean(APPEARANCES[type.sprite])]).toEqual([key, true]);
+        }
+    });
+});
+
+describe('panel', () => {
+    test('crear un tipo, cambiar uno predefinido y deshacerlo', async () => {
+        await createUser({ username: 'oak', role: 'admin' });
+        const admin = await login('oak');
+        const as = (method, path, body) => api()[method](`/api/admin${path}`).set('Cookie', admin).send(body);
+
+        const created = await as('post', '/trainer-types', {
+            name: 'Bailarina', titles: 'Bailarina, Bailarín', sprite: 'idol',
+            intro: '¡A bailar!\n¡Un, dos, tres!', win: ['¡Bravo!'], lose: ['Me he tropezado...'],
+        });
+        expect(created.status).toBe(201);
+        expect(created.body.key).toBe('bailarina');
+        expect(pickLines('Bailarina Ana', { random: () => 0 })).toEqual({ intro: '¡A bailar!', win: '¡Bravo!', lose: 'Me he tropezado...' });
+        expect(trainerSprite('Bailarín Leo')).toBe('idol');
+
+        const edited = await as('put', '/trainer-types/pescador', { ...TRAINER_TYPES.pescador, intro: ['¡Solo esta!'], sprite: 'sailor' });
+        expect(edited.body.find((t) => t.key === 'pescador')).toMatchObject({ modified: true, intro: ['¡Solo esta!'] });
+        expect(pickLines('Pescador Tomás', { random: () => 0.9 }).intro).toBe('¡Solo esta!');
+        expect(trainerSprite('Pescador Tomás')).toBe('sailor');
+
+        await as('delete', '/trainer-types/pescador');
+        expect(pickLines('Pescador Tomás', { random: () => 0 }).intro).toBe(TRAINER_TYPES.pescador.intro[0]);
+        expect(trainerSprite('Pescador Tomás')).toBe('fisherman');
+        expect((await as('delete', '/trainer-types/pescador')).status).toBe(404);
+        expect((await as('post', '/trainer-types', { name: 'X', titles: '', sprite: 'idol' })).status).toBe(400);
+    });
+});

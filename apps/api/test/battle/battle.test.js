@@ -350,12 +350,48 @@ describe('entrenadores y gimnasio', () => {
         const { body } = await post(`/api/battle/gym/${gym._id}`);
         expect(body.battle.trainer).toMatchObject({ name: 'Toni', index: 0 });
 
+        // Cada entrenador llega con su frase de entrada (la de su tipo: genérico)
+        expect(body.battle.trainer.intro).toBeTruthy();
+        expect(body.battle.trainer.sprite).toBe('acetrainer');
+
         const r1 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
         expect(r1.body.events).toContainEqual(expect.objectContaining({ type: 'next-trainer', trainer: 'Cuca' }));
+        // Toni dice su frase al perder; entra Cuca con la suya
+        expect(r1.body.events).toContainEqual(expect.objectContaining({ type: 'leader-says', leader: 'Toni' }));
+        expect(r1.body.events).toContainEqual(expect.objectContaining({ type: 'trainer-intro', trainer: 'Cuca' }));
 
         const r2 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
         expect(r2.body.events.at(-1)).toMatchObject({ type: 'won', maxLevel: 20 });
         expect((await User.findById(ash._id)).maxLevel).toBe(20);
+    });
+});
+
+describe('frases de los entrenadores', () => {
+    test('al empezar, al perder y al ganar, del tipo del entrenador', async () => {
+        const { TRAINER_TYPES } = await import('../../content/trainerLines.js');
+        await team({});
+        await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', trainers: [{ title: 'Pescador', name: 'Tomás', species: ['magikarp'] }] });
+        enemySpec = [{ hp: 1 }];
+        const { body } = await post('/api/battle/trainer');
+        expect(body.battle.trainer).toMatchObject({ name: 'Pescador Tomás', sprite: 'fisherman' });
+        // setRandom(0,5): la frase del medio de cada lista
+        expect(body.battle.trainer.intro).toBe(TRAINER_TYPES.pescador.intro[5]);
+        // Puede llevar varios pokemon: hasta que acabe el combate
+        const events = [];
+        for (let i = 0; i < 8 && events.at(-1)?.type !== 'won'; i++) events.push(...(await act(body.battle._id, { type: 'move', moveIndex: 0 })).body.events);
+        expect(events.at(-1)).toMatchObject({ type: 'won' });
+        expect(events).toContainEqual(expect.objectContaining({ type: 'leader-says', leader: 'Pescador Tomás', text: TRAINER_TYPES.pescador.lose[5], sprite: 'fisherman' }));
+    });
+
+    test('si gana el entrenador, dice su frase de victoria', async () => {
+        const { TRAINER_TYPES } = await import('../../content/trainerLines.js');
+        await team({ hp: 1, baseStat: 5 });
+        await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', trainers: [{ title: 'Karateka', name: 'Kai', species: ['machop'] }] });
+        enemySpec = [{ baseStat: 200, level: 30 }];
+        const { body } = await post('/api/battle/trainer');
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'leader-says', text: TRAINER_TYPES.karateka.win[5] }));
+        expect(res.body.events.at(-1)).toMatchObject({ type: 'lost' });
     });
 });
 

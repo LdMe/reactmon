@@ -19,7 +19,7 @@ import './Combat.css';
  * locked: el pokemon está cargando o recargando: el botón de luchar sigue sin elegir movimiento.
  * markMaxLevel: marcar en rojo los niveles en el máximo del jugador (no tiene sentido en PvP, que es a nivel 50).
  */
-const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, fx = null, weather = null, effects = null, locked = false, levelUp = null, panel = null, speech = null, speechSprite = null, onSkip = null, children }) => {
+const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, fx = null, weather = null, effects = null, locked = false, levelUp = null, panel = null, speech = null, speechSprite = null, trainerShow = null, onSkip = null, children }) => {
     const handleAttack = () => {
         if (!isPlayerTurn) {
             return;
@@ -60,9 +60,11 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
                         <span>{speech.text}</span>
                         <small>Toca para continuar</small>
                     </button>}
-                <div className={"battle-side enemy " + sideClass("enemy", enemyPokemon) + (capture ? ` capture-${capture.phase}` : "")}>
+                <div className={"battle-side enemy " + sideClass("enemy", enemyPokemon) + (capture ? ` capture-${capture.phase}` : "") + (trainerShow ? " trainer-on-stage" : "")}>
                     {capture && <CaptureFx {...capture} />}
                     {fxFor("enemy")}
+                    {/* El entrenador en la arena (al entrar y al hablar): su pokemon espera detrás */}
+                    {trainerShow && <div className="trainer-appear" key={trainerShow}><TrainerSprite sprite={trainerShow} size={120} /></div>}
                     <Pokemon data={enemyPokemon} isEnemy={true} isCombat={true} showPokeball={true} markMaxLevel={markMaxLevel} />
                     {effectChips(effects?.enemy)}
                 </div>

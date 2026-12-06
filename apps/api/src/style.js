@@ -21,6 +21,7 @@ import {
 } from '../content/appearances.js';
 import { VILLAIN_CHAPTERS } from '../content/villains.js';
 import { chapterDone } from './villains.js';
+import { trainerTypes, typeKeyFor } from './trainerLines.js';
 
 export const SHOP_RARITIES = ['common', 'rare', 'epic'];
 const config = () => getSettings().style;
@@ -211,7 +212,13 @@ export const trainerSprite = (name = '', { seed = '' } = {}) => {
         if (role) return VILLAIN_TITLES[role];
         return VILLAIN_SPRITES.grunts[hash(`${text}:${seed}`) % VILLAIN_SPRITES.grunts.length];
     }
+    // Tipos creados o cambiados en el panel: su sprite manda
+    const types = trainerTypes();
+    const typeKey = typeKeyFor(text, types);
+    const type = typeKey ? types[typeKey] : null;
+    if (type && (type.custom || type.modified) && APPEARANCES[type.sprite]) return type.sprite;
     // El título más largo con el que empieza ("Domador de dragones Elio" antes que "Domador")
     const title = Object.keys(TRAINER_TITLE_SPRITES).sort((a, b) => b.length - a.length).find((t) => text === t || text.startsWith(`${t} `));
-    return title ? TRAINER_TITLE_SPRITES[title] : DEFAULT_TRAINER_SPRITE;
+    if (title) return TRAINER_TITLE_SPRITES[title];
+    return type?.sprite && APPEARANCES[type.sprite] ? type.sprite : DEFAULT_TRAINER_SPRITE;
 };
