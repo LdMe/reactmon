@@ -714,3 +714,232 @@
     border-color: var(--border);
   }
 }
+
+/* --- Aventura: la zona en la que estás (imagen, explorar y qué hacer aquí) --------------- */
+.zone-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 260px;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  /* Si la zona aún no tiene imagen, un degradado */
+  background: linear-gradient(160deg, #2a75bb, #14213d) center / cover no-repeat;
+  box-shadow: var(--shadow);
+  color: var(--text-inverse);
+
+  /* Velo para que se lea el texto sobre cualquier imagen */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(10, 16, 32, 0.55) 0%, rgba(10, 16, 32, 0.05) 45%, rgba(10, 16, 32, 0.65) 100%);
+    pointer-events: none;
+  }
+
+  &.dim::before {
+    background: linear-gradient(180deg, rgba(10, 16, 40, 0.7) 0%, rgba(10, 16, 40, 0.35) 45%, rgba(10, 16, 40, 0.8) 100%);
+  }
+
+  > * {
+    position: relative;
+  }
+}
+
+.zone-hero__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+
+  > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  small {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 700;
+    opacity: 0.85;
+  }
+
+  strong {
+    font-size: 1.35rem;
+    line-height: 1.15;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  }
+}
+
+.zone-hero__travel {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(6px);
+  color: inherit;
+  box-shadow: none;
+  font-weight: 800;
+}
+
+.zone-hero__explore {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 64px;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 900;
+  box-shadow: 0 6px 18px rgba(21, 128, 61, 0.45);
+}
+
+.zone-hero__actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+
+  > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-height: 64px;
+    padding: var(--space-2) var(--space-1);
+    border: none;
+    border-radius: var(--radius);
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--text);
+    font-weight: 800;
+    font-size: 0.85rem;
+    box-shadow: var(--shadow-sm);
+
+    svg { color: var(--red); }
+
+    small {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    &.done svg { color: #16a34a; }
+    &.closed svg { color: var(--text-muted); }
+    &.urgent { outline: 3px solid var(--yellow); }
+  }
+}
+
+.zone-hero__warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: #fee2e2;
+  color: #991b1b;
+  font-weight: 700;
+}
+
+/* Tu equipo (tira compacta) */
+.team-panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.team-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  .btn-ghost {
+    min-height: 32px;
+    padding: 2px 8px;
+    font-size: 0.85rem;
+  }
+}
+
+/* Novedades y misiones: una línea por cosa, en lugar de avisos sueltos */
+.news-panel {
+  padding: var(--space-1) var(--space-2);
+}
+
+.news-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.news-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  color: var(--text);
+
+  > svg:first-child { color: var(--red); flex-shrink: 0; }
+  > span { flex: 1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  > svg:last-child { color: var(--text-muted); flex-shrink: 0; }
+}
+
+.tab-badge.inline {
+  position: static;
+  padding: 0 8px;
+}
+
+.news-empty {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+/* Pistas de leyendas, plegadas */
+.story-clues {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 44px;
+  font-weight: 700;
+
+  svg:last-child { margin-left: auto; }
+}
+
+/* Perfil: estadísticas del entrenador */
+.profile-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-1) var(--space-3);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+
+    svg { color: var(--red); }
+  }
+}

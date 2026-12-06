@@ -1,17 +1,14 @@
-import { useCallback, useContext, useEffect, useState } from "react";
-import { Shirt, Tag,
-    Trees, Swords, Shield, HeartPulse, Users, Backpack, Store, BookOpen, Map as MapIcon,
+import { useContext, useEffect, useState } from "react";
+import { Shirt, Tag, Compass, UserRound, Bell, Lock, Check,
+    Trees, Swords, Shield, HeartPulse, Users, Backpack, Store, BookOpen,
     Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Home, Moon, PackageOpen,
-    Gamepad2, PawPrint, Target, ChevronRight,
+    PawPrint, Target, ChevronRight, Sparkles, Coins,
 } from "lucide-react";
-import MissionsPanel from "./game/MissionsPanel";
-import RivalBanner from "./game/RivalBanner";
-import VillainBanner from "./game/VillainBanner";
-import LegendBanner from "./game/LegendBanner";
 import RestartGame from "./game/RestartGame";
-import EventsBanner from "./game/EventsBanner";
-import ShopBanner from "./game/ShopBanner";
-import MarketSalesBanner from "./game/MarketSalesBanner";
+import StoryCard from "./game/StoryCard";
+import { getMissions } from "../utils/api/game";
+import { getZones } from "../utils/fetchPokemons";
+import { zoneArt } from "../utils/zoneArt";
 import TrainerSprite from "../components/trainer/TrainerSprite";
 import { getUnseenSales, markSalesSeen } from "../utils/api/market";
 import { getShop } from "../utils/api/game";
@@ -19,52 +16,48 @@ import { availableOffers, unseenOffers } from "../utils/shopSeen";
 import Logout from "../components/Logout";
 import loggedInContext from "../context/loggedInContext";
 import pokemonContext from "../context/pokemonContext";
-import PendingMoves from "../components/pokemon/PendingMoves";
 import "./Map.scss";
 import Sprite from "../components/pokemon/Sprite";
 import { useNight } from "../utils/zoneArt";
 import { cap } from "../utils/battleEvents";
 import { swapPokemons as swapRequest } from "../utils/fetchPokemons";
 
-const MAIN_ACTIONS = [
-    { state: "explore", label: "Explorar", hint: "Pokemon salvajes y alguna sorpresa", icon: Trees, tone: "green" },
-    { state: "trainer", label: "Buscar entrenador", hint: "Combate y gana experiencia", icon: Swords, tone: "red" },
-    { state: "gym", label: "Gimnasio", hint: "Consigue la medalla", icon: Shield, tone: "blue" },
-    { state: "heal", label: "Centro Pokémon", hint: "Cura a tu equipo", icon: HeartPulse, tone: "pink" },
-];
-
-/** Pestaña "Pokémon": el equipo y lo que se hace con él. */
+/** Pestaña "Pokémon": todo lo que es de tus pokemon. */
 const POKEMON_ACTIONS = [
     { state: "list", label: "Equipo y PC", icon: Users },
-    { state: "bag", label: "Mochila", icon: Backpack },
-    { state: "shop", label: "Tienda", icon: Store },
     { state: "pokedex", label: "Pokédex", icon: BookOpen },
     { state: "daycare", label: "Guardería", icon: Home },
-    { state: "trades", label: "Intercambios", icon: ArrowLeftRight },
+];
+
+/** Pestaña "Objetos": la mochila y todo lo que se compra y se vende. */
+const ITEM_ACTIONS = [
+    { state: "bag", label: "Mochila", icon: Backpack },
+    { state: "shop", label: "Tienda", icon: Store },
     { state: "market", label: "Mercado", icon: Tag },
     { state: "wardrobe", label: "Armario", icon: Shirt },
 ];
 
-/** Pestaña "Retos": competir y ver cómo vas. */
+/** Pestaña "Retos": medirte con otros (y relacionarte). */
 const CHALLENGE_ACTIONS = [
     { state: "league", label: "Liga", icon: Crown },
     { state: "tower", label: "Torre", icon: Castle },
     { state: "stadium", label: "Estadio", icon: Zap },
-    { state: "badges", label: "Medallas", icon: Award },
+    { state: "trades", label: "Intercambios", icon: ArrowLeftRight },
     { state: "leaderboard", label: "Clasificación", icon: Trophy },
 ];
 
 /** Pestañas de la pantalla principal (barra fija abajo, al alcance del pulgar). */
 const TABS = [
-    { key: "play", label: "Jugar", icon: Gamepad2 },
+    { key: "adventure", label: "Aventura", icon: Compass },
     { key: "pokemon", label: "Pokémon", icon: PawPrint },
-    { key: "missions", label: "Misiones", icon: Target },
+    { key: "items", label: "Objetos", icon: Backpack },
     { key: "challenges", label: "Retos", icon: Trophy },
+    { key: "profile", label: "Perfil", icon: UserRound },
 ];
 const TAB_KEY = "reactmon.mapTab";
 const savedTab = () => {
     const tab = sessionStorage.getItem(TAB_KEY);
-    return TABS.some((t) => t.key === tab) ? tab : "play";
+    return TABS.some((t) => t.key === tab) ? tab : "adventure";
 };
 
 /** Rejilla de botones grandes (dos columnas en el móvil). */
@@ -152,13 +145,22 @@ const TeamStrip = ({ team, onSwap }) => {
     );
 };
 
+/** Una línea de la lista de novedades: icono, texto y a dónde lleva. */
+const NewsRow = ({ icon: Icon, children, onClick }) => (
+    <li>
+        <button type="button" className="news-row" onClick={onClick}>
+            <Icon size={18} aria-hidden="true" />
+            <span>{children}</span>
+            <ChevronRight size={18} aria-hidden="true" />
+        </button>
+    </li>
+);
+
 const Map = ({ onFinish }) => {
     const { isLogged, getUserRole, refreshUserData, user } = useContext(loggedInContext);
     const { misPokemons, setPokemons, getMisPokemons } = useContext(pokemonContext);
     const [swapError, setSwapError] = useState(null);
     const [tab, setTabState] = useState(savedTab);
-    const [claimable, setClaimable] = useState(0);
-    const onClaimable = useCallback((n) => setClaimable(n), []);
     const setTab = (key) => {
         setTabState(key);
         sessionStorage.setItem(TAB_KEY, key);
@@ -196,7 +198,7 @@ const Map = ({ onFinish }) => {
         refreshUserData();
     }, []);
 
-    // Productos estrella de la tienda: se anuncian en "Jugar" y los no vistos se marcan en la Tienda
+    // Productos estrella de la tienda: se avisan en Novedades y los no vistos se marcan en la Tienda
     const [offers, setOffers] = useState([]);
     useEffect(() => {
         if (!isLogged) return;
@@ -210,12 +212,27 @@ const Map = ({ onFinish }) => {
         if (!isLogged) return;
         getUnseenSales().then((list) => Array.isArray(list) && setSales(list)).catch(() => { });
     }, [isLogged]);
-    const seeSales = (open) => {
+    const seeSales = () => {
         setSales([]);
         markSalesSeen();
         refreshUserData();
-        if (open) onFinish("market");
+        onFinish("market");
     };
+
+    // Misiones de hoy (resumen: hechas y por cobrar)
+    const [missions, setMissions] = useState(null);
+    useEffect(() => {
+        if (!isLogged) return;
+        getMissions().then((res) => !res?.error && setMissions(res.missions || [])).catch(() => { });
+    }, [isLogged]);
+
+    // La zona en la que está (imagen, gimnasio) y lo que pasa en ella (Equipo Ocaso, rival...)
+    const [zone, setZone] = useState(null);
+    useEffect(() => {
+        if (!isLogged || !user?.zone) return;
+        getZones().then((list) => Array.isArray(list) && setZone(list.find((z) => z.name === user.zone) || null));
+    }, [isLogged, user?.zone]);
+    const [story, setStory] = useState(null);
 
     if (!isLogged) {
         return (
@@ -233,13 +250,93 @@ const Map = ({ onFinish }) => {
 
     const fainted = misPokemons.length > 0 && misPokemons.every((p) => p.hp === 0);
     const pendingMoves = misPokemons.filter((p) => p.pendingMoves?.length > 0).length;
-    const tabBadges = { play: pendingMoves, pokemon: unopened + freshOffers, missions: claimable };
+    const claimable = (missions || []).filter((m) => m.done).length;
+
+    // Estado del gimnasio de la zona, para verlo sin entrar
+    const gym = zone?.gym || null;
+    const hasBadge = gym && (user?.badges || []).some((b) => String(b.gym) === String(gym._id));
+    const gymClosed = Boolean(story?.villain?.active?.blocksGym);
+    const gymStatus = !gym ? "Sin gimnasio" : gymClosed ? "Cerrado" : hasBadge ? "Revancha" : `Nivel ${gym.maxLevel}`;
+    const art = zone ? zoneArt(zone, night) : null;
+
+    // Novedades: lo pequeño que antes eran avisos sueltos
+    const news = [
+        !user?.appearance && { key: "skin", icon: Shirt, text: "Elige el aspecto de tu entrenador", to: () => onFinish("wardrobe") },
+        pendingMoves > 0 && { key: "moves", icon: Sparkles, text: pendingMoves === 1 ? "Un pokemon quiere aprender un movimiento" : `${pendingMoves} pokemon quieren aprender movimientos`, to: () => onFinish("list") },
+        unopened > 0 && { key: "packs", icon: PackageOpen, text: unopened === 1 ? "Tienes un sobre sin abrir" : `Tienes ${unopened} sobres sin abrir`, to: () => onFinish("bag") },
+        sales.length > 0 && { key: "sales", icon: Coins, text: sales.length === 1 ? `Has vendido a ${cap(sales[0].name)} por ${sales[0].earned} monedas` : `Has vendido ${sales.length} pokemon en el mercado`, to: seeSales },
+        freshOffers > 0 && { key: "offers", icon: Store, text: freshOffers === 1 ? "Hay un producto estrella nuevo en la tienda" : `Hay ${freshOffers} productos estrella nuevos en la tienda`, to: () => onFinish("shop") },
+    ].filter(Boolean);
+
+    const tabBadges = {
+        adventure: news.length + claimable,
+        items: unopened + freshOffers + sales.length,
+        profile: user?.appearance ? 0 : 1,
+    };
     // Las pestañas no se desmontan al cambiar (se ocultan): así no se pierde lo que estaban mostrando
     const panel = (key) => ({ id: `map-tab-${key}`, role: "tabpanel", "aria-labelledby": `map-tab-btn-${key}`, hidden: tab !== key, className: "map-tab" });
     return (
         <section className="page map-page">
-            <div {...panel("play")}>
-                <PendingMoves />
+            <div {...panel("adventure")}>
+                {/* La zona en la que estás: su imagen, viajar y lo que se puede hacer en ella */}
+                <article className={"zone-hero" + (art?.filter ? " dim" : "")} style={art?.src ? { backgroundImage: `url("${art.src}")` } : undefined}>
+                    <header className="zone-hero__head">
+                        <span>
+                            <small>{night ? <><Moon size={13} aria-hidden="true" /> De noche</> : "Estás en"}</small>
+                            <strong>{user?.zone || "—"}</strong>
+                        </span>
+                        <button type="button" className="zone-hero__travel" onClick={() => onFinish("zone")}>Viajar <ChevronRight size={16} aria-hidden="true" /></button>
+                    </header>
+                    <button type="button" className="zone-hero__explore" onClick={() => onFinish("explore")} disabled={fainted}>
+                        <Trees size={28} aria-hidden="true" /> Explorar
+                    </button>
+                    <nav className="zone-hero__actions" aria-label="Qué hacer aquí">
+                        <button type="button" onClick={() => onFinish("trainer")} disabled={fainted}><Swords size={20} aria-hidden="true" /><span>Entrenador</span></button>
+                        <button type="button" onClick={() => onFinish("gym")} disabled={!gym || fainted} className={gymClosed ? "closed" : hasBadge ? "done" : ""}>
+                            {gymClosed ? <Lock size={20} aria-hidden="true" /> : hasBadge ? <Check size={20} aria-hidden="true" /> : <Shield size={20} aria-hidden="true" />}
+                            <span>Gimnasio</span><small>{gymStatus}</small>
+                        </button>
+                        <button type="button" onClick={() => onFinish("heal")} className={fainted ? "urgent" : ""}><HeartPulse size={20} aria-hidden="true" /><span>Centro</span></button>
+                    </nav>
+                    {fainted && <p className="zone-hero__warning">Tu equipo está debilitado: pasa por el Centro Pokémon.</p>}
+                </article>
+
+                {!fainted && <StoryCard zone={user?.zone} onFight={onFinish} onStory={setStory} />}
+
+                <article className="panel team-panel">
+                    <header className="team-panel__head">
+                        <strong>Tu equipo</strong>
+                        <button type="button" className="btn-ghost" onClick={() => onFinish("list")}>Equipo y PC <ChevronRight size={16} aria-hidden="true" /></button>
+                    </header>
+                    <TeamStrip team={misPokemons} onSwap={handleSwap} />
+                    {swapError && <p className="trainer-card__warning">{swapError}</p>}
+                </article>
+
+                <section className="panel news-panel">
+                    <ul className="news-list">
+                        <NewsRow icon={Target} onClick={() => onFinish("missions")}>
+                            Misiones de hoy {missions ? <strong>{missions.filter((m) => m.done).length}/{missions.length}</strong> : null}
+                            {claimable > 0 && <span className="tab-badge inline">{claimable} por cobrar</span>}
+                        </NewsRow>
+                        {news.map((n) => <NewsRow key={n.key} icon={n.icon} onClick={n.to}>{n.text}</NewsRow>)}
+                    </ul>
+                    {news.length === 0 && <p className="muted small news-empty"><Bell size={14} aria-hidden="true" /> Sin novedades</p>}
+                </section>
+            </div>
+
+            <div {...panel("pokemon")}>
+                <TileGrid actions={POKEMON_ACTIONS} onFinish={onFinish} label="Tus pokemon" badges={{ list: pendingMoves }} />
+            </div>
+
+            <div {...panel("items")}>
+                <TileGrid actions={ITEM_ACTIONS} onFinish={onFinish} label="Objetos" badges={{ bag: unopened, shop: freshOffers, market: sales.length, wardrobe: user?.appearance ? 0 : 1 }} />
+            </div>
+
+            <div {...panel("challenges")}>
+                <TileGrid actions={CHALLENGE_ACTIONS} onFinish={onFinish} label="Retos" />
+            </div>
+
+            <div {...panel("profile")}>
                 <article className="panel trainer-card">
                     <div className="trainer-card__head">
                         {/* Tu aspecto: tocarlo abre el Armario */}
@@ -251,70 +348,16 @@ const Map = ({ onFinish }) => {
                             <p className="muted trainer-card__label">{user?.title ? `«${user.title}»` : "Entrenador"}</p>
                             <h1 className="trainer-card__name">{user?.username}</h1>
                         </div>
-                        <div className="trainer-card__facts">
-                            <span className="chip" title="Pokémon distintos capturados">
-                                <BookOpen size={14} aria-hidden="true" /> {user?.capturedPokemons?.length ?? 0}
-                            </span>
-                            <span className="chip" title="Nivel máximo de tus pokemon">Nv. máx. {user?.maxLevel ?? "-"}</span>
-                        </div>
                     </div>
-                    <TeamStrip team={misPokemons} onSwap={handleSwap} />
-                    {swapError && <p className="trainer-card__warning">{swapError}</p>}
-                    {night && <p className="trainer-card__night"><Moon size={15} aria-hidden="true" /> Es de noche: salen más pokemon fantasma y siniestro (y menos bicho) hasta las 7:00.</p>}
-                    {fainted && <p className="trainer-card__warning">Tu equipo está debilitado: pasa por el Centro Pokémon.</p>}
+                    <ul className="profile-facts">
+                        <li><Award size={16} aria-hidden="true" /> <strong>{user?.badges?.length ?? 0}</strong> medallas</li>
+                        <li><BookOpen size={16} aria-hidden="true" /> <strong>{user?.capturedPokemons?.length ?? 0}</strong> especies</li>
+                        <li><Zap size={16} aria-hidden="true" /> Nivel máximo <strong>{user?.maxLevel ?? "-"}</strong></li>
+                        <li><Crown size={16} aria-hidden="true" /> <strong>{user?.championships ?? 0}</strong> Ligas</li>
+                        <li><Castle size={16} aria-hidden="true" /> Récord de la Torre <strong>{user?.towerRecord ?? 0}</strong></li>
+                    </ul>
                 </article>
-
-                {!fainted && <VillainBanner zone={user?.zone} onFight={() => onFinish("villain")} />}
-                {!fainted && <RivalBanner zone={user?.zone} onFight={() => onFinish("rival")} />}
-                {!fainted && <LegendBanner zone={user?.zone} onApproach={() => onFinish("legendary")} />}
-
-                <nav className="action-grid" aria-label="Acciones principales">
-                    {MAIN_ACTIONS.map(({ state, label, hint, icon: Icon, tone }) => (
-                        <button key={state} className={`action-tile tone-${tone}`} onClick={() => onFinish(state)} aria-label={label}>
-                            <span className="action-tile__icon"><Icon size={26} aria-hidden="true" /></span>
-                            <span className="action-tile__text">
-                                <strong>{label}</strong>
-                                <small>{hint}</small>
-                            </span>
-                        </button>
-                    ))}
-                </nav>
-                {user && !user.appearance &&
-                    <button type="button" className="shop-banner" onClick={() => onFinish("wardrobe")}>
-                        <TrainerSprite sprite={null} size={44} />
-                        <span className="shop-banner__text">
-                            <small>Armario</small>
-                            <strong>Elige el aspecto de tu entrenador</strong>
-                            <small className="muted">Se verá en la clasificación, en el estadio y en tus combates</small>
-                        </span>
-                        <ChevronRight size={20} aria-hidden="true" />
-                    </button>}
-                <MarketSalesBanner sales={sales} onOpen={() => seeSales(true)} onDismiss={() => seeSales(false)} />
-                <ShopBanner offers={offers} fresh={freshOffers} onOpen={() => onFinish("shop")} />
-                <button className="zone-tile" onClick={() => onFinish("zone")}>
-                    <MapIcon size={22} aria-hidden="true" />
-                    <span><small>Estás en</small><strong>{user?.zone || "—"}</strong></span>
-                    <span className="zone-tile__go">Viajar <ChevronRight size={18} aria-hidden="true" /></span>
-                </button>
-            </div>
-
-            <div {...panel("pokemon")}>
-                {unopened > 0 && (
-                    <button type="button" className="packs-banner" onClick={() => onFinish("bag")}>
-                        <PackageOpen size={20} aria-hidden="true" />
-                        <span><strong>Tienes {unopened === 1 ? "un sobre" : `${unopened} sobres`} sin abrir</strong><small>Ábrelos en la mochila</small></span>
-                    </button>
-                )}
-                <TileGrid actions={POKEMON_ACTIONS} onFinish={onFinish} label="Tus pokemon" badges={{ bag: unopened, shop: freshOffers, market: sales.length }} />
-            </div>
-
-            <div {...panel("missions")}>
-                <EventsBanner />
-                <MissionsPanel onClaimable={onClaimable} />
-            </div>
-
-            <div {...panel("challenges")}>
-                <TileGrid actions={CHALLENGE_ACTIONS} onFinish={onFinish} label="Retos" />
+                <TileGrid actions={[{ state: "badges", label: "Medallas", icon: Award }, { state: "wardrobe", label: "Armario", icon: Shirt }]} onFinish={onFinish} label="Tu perfil" />
                 <section className="panel account-panel">
                     <h2>Cuenta</h2>
                     {getUserRole() === "admin" &&

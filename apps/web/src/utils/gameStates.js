@@ -26,6 +26,7 @@ import Trades from "../views/game/Trades";
 import Daycare from "../views/game/Daycare";
 import Market from "../views/game/Market";
 import Wardrobe from "../views/game/Wardrobe";
+import MissionsView from "../views/game/MissionsView";
 
 const gameStates = {
     "choose": {
@@ -108,6 +109,9 @@ const gameStates = {
     },
     "wardrobe": {
         component: Wardrobe
+    },
+    "missions": {
+        component: MissionsView
     }
 }
 
