@@ -20,21 +20,13 @@ const STATIC_FALLBACK = { boost: 1.3, drop: 0.14 };
  * rival (lejos) y el tuyo (cerca) y en cada sitio donde sale un pokemon (tarjetas, caja, guardería...).
  * boxClass: clase del hueco, que le da el tamaño. pokemon, o bien src + id (+ shiny), como en Sprite.
  */
-const ArenaSprite = ({ pokemon, src, id, shiny, back = false, alt = "", onLoad, boxClass = "pokemon-card__sprite", loading }) => {
+const ArenaSpriteBox = ({ pokemon, src, id, shiny, back = false, alt = "", onLoad, boxClass = "pokemon-card__sprite", loading }) => {
     const boxRef = useRef(null);
     // Última imagen cargada: una medida que llega tarde de otra anterior no cuenta
     const latest = useRef(null);
     // Imagen cargada: { w, h, src, box } (tamaño natural y contorno del dibujo, si es fija y se ha podido medir)
     const [natural, setNatural] = useState(null);
     const [size, setSize] = useState(null);
-    const key = `${src ?? spriteOf(pokemon, { back }) ?? ""}|${id ?? pokemon?.id}|${shiny ?? pokemon?.shiny}|${back}`;
-
-    // Otro pokemon: hasta que cargue no se sabe su tamaño (ni se enseña la sombra del anterior)
-    useEffect(() => {
-        latest.current = null;
-        setNatural(null);
-        setSize(null);
-    }, [key]);
 
     const measure = useCallback(() => {
         const el = boxRef.current;
@@ -96,6 +88,17 @@ const ArenaSprite = ({ pokemon, src, id, shiny, back = false, alt = "", onLoad, 
             <Sprite pokemon={pokemon} src={src} id={id} shiny={shiny} back={back} alt={alt} className="arena-sprite__img" onLoad={handleLoad} loading={loading} />
         </div>
     );
+};
+
+/**
+ * Con otro pokemon se monta de nuevo (key): empieza sin medida ni sombra del anterior. Reiniciar el estado
+ * con un efecto no vale: si la imagen ya estaba en caché, puede cargar antes del efecto, que borraría
+ * su medida, y el pokemon se quedaría oculto.
+ */
+const ArenaSprite = (props) => {
+    const { pokemon, src, id, shiny, back = false } = props;
+    const key = `${src ?? spriteOf(pokemon, { back }) ?? ""}|${id ?? pokemon?.id}|${shiny ?? pokemon?.shiny}|${back}`;
+    return <ArenaSpriteBox key={key} {...props} />;
 };
 
 export default ArenaSprite;
