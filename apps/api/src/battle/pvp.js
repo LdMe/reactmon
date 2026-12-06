@@ -143,6 +143,9 @@ export const viewFor = (battle, username) => {
         moves: activeOf(mine).combatant.moves.map(({ name, label, type, power, accuracy, pp, ppLeft, damageClass }) =>
             ({ name, label, type, power, accuracy, pp, ppLeft, damageClass })),
         waitingForRival: Boolean(mine.pending) && !battle.players[other(me)].pending,
+        // Cambio sin gastar turno: 'replace' (ha caído el tuyo: elige cuál sale) o 'free-switch' (ha caído el del rival)
+        choice: battle.status === 'active' ? mine.choice || null : null,
+        rivalChoosing: battle.status === 'active' && battle.players[other(me)].choice === 'replace',
         locked: isLocked(activeOf(mine).combatant),
         field: battle.field ? { ...battle.field, player: battle.field[me === 0 ? 'player' : 'enemy'], enemy: battle.field[me === 0 ? 'enemy' : 'player'] } : null,
     };
@@ -231,18 +234,63 @@ const resolve = async (battle) => {
     for (const { side, ...e } of result.events) {
         events.push({ ...e, player: side === 'player' ? 0 : 1 });
     }
-    // 4. Pokemon debilitados: sale el siguiente; si no queda ninguno, pierde
-    for (const i of [0, 1]) {
+    // 4. Pokemon debilitados: si pueden salir varios, el jugador elige cuál (acción 'switch'); si solo
+    //    queda uno, sale solo; si no queda ninguno, pierde. Al otro se le ofrecerá cambiar sin gastar turno.
+    const fainted = [0, 1].filter((i) => activeOf(battle.players[i]).combatant.hp <= 0);
+    for (const i of fainted) {
         const player = battle.players[i];
-        if (activeOf(player).combatant.hp > 0) continue;
         const next = firstAlive(player);
         if (next === -1) {
             end(battle, other(i), 'fainted', events);
             return events;
         }
-        player.active = next;
-        events.push({ type: 'swap', player: i, pokemon: activeOf(player).display.name, username: player.username, forced: true, ...entering(player) });
+        if (player.team.filter((p) => p.combatant.hp > 0).length > 1) {
+            player.choice = 'replace';
+            events.push({ type: 'choose-next', player: i, pokemon: activeOf(player).display.name, username: player.username });
+        } else {
+            player.active = next;
+            events.push({ type: 'swap', player: i, pokemon: activeOf(player).display.name, username: player.username, forced: true, ...entering(player) });
+        }
     }
+    for (const i of [0, 1]) {
+        if (fainted.includes(other(i)) && !fainted.includes(i)) battle.players[i].shiftPending = true;
+    }
+    offerFreeSwitch(battle, events);
+    return events;
+};
+
+/** Cuando ya ha salido el nuevo del rival: cambiar sin gastar turno (si tiene a quién y no ha elegido ya). */
+const offerFreeSwitch = (battle, events) => {
+    if (battle.players.some((p) => p.choice === 'replace')) return;
+    battle.players.forEach((player, i) => {
+        if (!player.shiftPending) return;
+        player.shiftPending = false;
+        const others = player.team.filter((p, index) => index !== player.active && p.combatant.hp > 0).length;
+        if (others === 0 || player.pending) return;
+        player.choice = 'free-switch';
+        events.push({ type: 'switch-offer', player: i });
+    });
+};
+
+/** Cambio sin gastar turno ({ type: 'switch', index }; sin índice, seguir con el mismo si era opcional). */
+const freeSwitch = (battle, me, action) => {
+    const player = battle.players[me];
+    if (!player.choice) throw new HttpError(409, 'Ahora no puedes cambiar sin gastar el turno');
+    const events = [];
+    if (action.index !== undefined && action.index !== null) {
+        const index = Number(action.index);
+        const target = player.team[index];
+        if (!target || index === player.active) throw new HttpError(400, 'Cambio no válido');
+        if (target.combatant.hp <= 0) throw new HttpError(409, 'Ese pokemon está debilitado');
+        activeOf(player).combatant.stages = {};
+        leaveBattle(activeOf(player).combatant);
+        player.active = index;
+        events.push({ type: 'swap', player: me, pokemon: activeOf(player).display.name, username: player.username, free: true, ...entering(player) });
+    } else if (player.choice === 'replace') {
+        throw new HttpError(400, 'Elige qué pokemon sale');
+    }
+    player.choice = null;
+    offerFreeSwitch(battle, events);
     return events;
 };
 
@@ -256,7 +304,18 @@ export const submitPvpAction = async (username, battleId, action = {}) => {
     const me = playerIndex(battle, username);
     if (battle.status !== 'active') throw new HttpError(409, 'El combate ya ha terminado');
     const player = battle.players[me];
+    if (action.type === 'switch') {
+        const events = freeSwitch(battle, me, action);
+        battle.log.push({ turn: battle.turn, events });
+        battle.expiresAt = new Date(Date.now() + BATTLE_TTL_MS);
+        battle.markModified('players');
+        await battle.save();
+        return { resolved: true, events, battle };
+    }
+    if (player.choice === 'replace' && action.type !== 'surrender') throw new HttpError(409, 'Elige qué pokemon sale');
     if (player.pending && action.type !== 'surrender') throw new HttpError(409, 'Ya has elegido; espera al rival');
+    // Elegir otra cosa: sigue con el que tiene (descarta el cambio ofrecido)
+    if (player.choice === 'free-switch') player.choice = null;
 
     switch (action.type) {
         case 'move':
@@ -282,7 +341,8 @@ export const submitPvpAction = async (username, battleId, action = {}) => {
             throw new HttpError(400, 'Acción no válida');
     }
 
-    const rivalReady = battle.players[other(me)].pending;
+    // El rival aún elige qué pokemon sale: se espera a que lo saque (luego se resuelve el turno)
+    const rivalReady = battle.players[other(me)].pending && battle.players[other(me)].choice !== 'replace';
     let events = null;
     if (action.type === 'surrender' || rivalReady) {
         if (action.type === 'surrender') {
@@ -290,7 +350,7 @@ export const submitPvpAction = async (username, battleId, action = {}) => {
             battle.players[other(me)].pending = battle.players[other(me)].pending || { type: 'wait' };
         }
         events = await resolve(battle);
-        battle.players.forEach((p) => { p.pending = null; });
+        battle.players.forEach((p) => { p.pending = null; if (battle.status !== 'active') { p.choice = null; p.shiftPending = false; } });
         battle.turn += 1;
         battle.log.push({ turn: battle.turn, events });
     }

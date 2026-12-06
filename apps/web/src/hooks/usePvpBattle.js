@@ -38,7 +38,8 @@ const usePvpBattle = (socket, initial, { onEnd } = {}) => {
                 onEndRef.current?.(final);
                 return;
             }
-            setBusy(false);
+            // Si ya había elegido (el rival estaba sacando a otro pokemon), sigue esperando
+            setBusy(Boolean(final.waitingForRival));
         };
         const handleRivalReady = () => setRivalReady(true);
         const handleRivalDisconnected = ({ username, graceMs }) =>
@@ -82,6 +83,11 @@ const usePvpBattle = (socket, initial, { onEnd } = {}) => {
         locked: Boolean(battle?.locked),
         attack: (moveIndex) => act({ type: "move", moveIndex }),
         swap: (index) => act({ type: "swap", index }),
+        // Cambio sin gastar turno: 'replace' (ha caído el tuyo) o 'free-switch' (ha caído el del rival)
+        choice: battle?.status === "active" ? battle?.choice || null : null,
+        rivalChoosing: Boolean(battle?.rivalChoosing),
+        switchTo: (index) => act({ type: "switch", index }),
+        keep: () => act({ type: "switch" }),
         surrender: () => act({ type: "surrender" }),
     };
 };

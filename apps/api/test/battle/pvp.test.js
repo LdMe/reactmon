@@ -117,6 +117,41 @@ describe('PvP en el servidor', () => {
         await expect(move(battle, 'ash')).rejects.toThrow('terminado');
     });
 
+    test('si cae el tuyo y pueden salir varios, eliges cuál; luego el rival puede cambiar sin gastar turno', async () => {
+        await createPokemon({ owner: ash, baseStat: 200 });
+        await createPokemon({ owner: ash, baseStat: 200, name: 'bulbasaur', id: 1 });
+        await createPokemon({ owner: gary, baseStat: 5 });
+        await createPokemon({ owner: gary, baseStat: 5, name: 'squirtle', id: 7 });
+        await createPokemon({ owner: gary, baseStat: 5, name: 'charmander', id: 4 });
+        const battle = await createPvpBattle('ash', 'gary');
+        let result;
+        for (let i = 0; i < 20; i++) {
+            await move(battle, 'ash');
+            result = await move(battle, 'gary');
+            if (viewFor(result.battle, 'gary').choice) break;
+        }
+        const garyView = viewFor(result.battle, 'gary');
+        expect(garyView.choice).toBe('replace');
+        expect(viewFor(result.battle, 'ash').rivalChoosing).toBe(true);
+        expect(eventsFor(result.battle, 'gary', result.events)).toContainEqual(expect.objectContaining({ type: 'choose-next', side: 'player' }));
+        // Hasta que elige, no puede atacar
+        await expect(move(battle, 'gary')).rejects.toThrow('Elige');
+        await expect(submitPvpAction('gary', battle._id, { type: 'switch' })).rejects.toThrow('Elige');
+
+        const chosen = await submitPvpAction('gary', battle._id, { type: 'switch', index: 2 });
+        expect(chosen.resolved).toBe(true);
+        expect(viewFor(chosen.battle, 'gary').me.active.name).toBe('charmander');
+        // Ya ha salido: ash puede cambiar sin gastar turno
+        expect(eventsFor(chosen.battle, 'ash', chosen.events)).toContainEqual({ type: 'switch-offer', side: 'player' });
+        expect(viewFor(chosen.battle, 'ash').choice).toBe('free-switch');
+        const shifted = await submitPvpAction('ash', battle._id, { type: 'switch', index: 1 });
+        expect(eventsFor(shifted.battle, 'gary', shifted.events)).toEqual([expect.objectContaining({ type: 'swap', side: 'enemy', pokemon: 'bulbasaur' })]);
+        expect(viewFor(shifted.battle, 'ash').choice).toBeNull();
+        // El turno sigue con normalidad
+        expect((await move(battle, 'ash')).resolved).toBe(false);
+        expect((await move(battle, 'gary')).resolved).toBe(true);
+    });
+
     test('rendirse termina el combate sin esperar al rival', async () => {
         await createPokemon({ owner: ash });
         await createPokemon({ owner: gary });
