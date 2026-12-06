@@ -36,15 +36,51 @@
   min-height: 0;
 }
 
-/* Contenido pegado arriba: si en algún móvil no cupiera, se recorta lo de abajo y no el nombre */
+/* Contenido pegado arriba (objetos y pokemon de la mochila) */
 .move-selector .move {
   justify-content: flex-start;
 }
 
-/* Pantallas bajas: el tipo ya se ve en el color del borde, así caben los cuatro sin desplazarse */
-@media (max-height: 700px) {
-  .move-selector--moves .move .type__name {
-    display: none;
+/* Movimientos: nombre arriba (siempre con hueco para dos líneas) y tipo + PP al pie, todas iguales */
+.move-selector--moves .move {
+  justify-content: space-between;
+  gap: 3px;
+  min-height: 0;
+  padding: 6px 10px;
+}
+
+.move__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.move-selector--moves .move__name {
+  font-size: 0.9rem;
+  min-height: 2.3em;
+}
+
+.move__foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+
+  .type__name {
+    padding: 1px 8px;
+    font-size: 0.68rem;
+  }
+
+  small {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -79,7 +115,7 @@
 
 .move-selector .move.back {
   grid-column: 1 / -1;
-  min-height: 40px;
+  min-height: 36px;
   align-items: center;
   border-left-width: 1px;
   background: var(--surface-muted);
@@ -152,7 +188,7 @@
     padding: 6px 10px;
 
     strong {
-      font-size: 0.88rem;
+      font-size: 0.85rem;
     }
 
     small {
