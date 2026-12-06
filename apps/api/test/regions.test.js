@@ -65,6 +65,14 @@ describe('regiones', () => {
         expect((await api().get('/api/zone').set('Cookie', cookie)).body.map((z) => z.name)).toEqual(['Senda', 'Arrozales']);
     });
 
+    test('las regiones dicen si están preparadas (tienen zonas)', async () => {
+        await Zone.create({ name: 'Llanuras', order: 1, region: 'auria' });
+        await Zone.create({ name: 'Senda', order: 1, region: 'brumaria' });
+        const { cookie } = await userWithSession();
+        const res = await api().get('/api/game/regions').set('Cookie', cookie);
+        expect(res.body.regions.map((r) => [r.key, r.ready])).toEqual([['auria', true], ['brumaria', true], ['coralia', false]]);
+    });
+
     test('cada región tiene su Liga y sus medallas', async () => {
         const old = await Gym.create({ name: 'Liga vieja', league: true });
         const second = await Gym.create({ name: 'Liga Bruma', league: true, region: 'brumaria' });

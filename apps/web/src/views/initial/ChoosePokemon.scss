@@ -95,3 +95,48 @@
 .choose-region__back {
   justify-self: start;
 }
+
+.choose-region__card.locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Elegir aspecto (entre la región y el inicial) */
+.choose-skin {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.choose-skin__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-2);
+}
+
+.choose-skin__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-2) var(--space-1);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  box-shadow: none;
+  font-weight: 700;
+  font-size: 0.85rem;
+
+  &.selected {
+    outline: 3px solid var(--yellow);
+    background: #fff4c2;
+  }
+}
+
+.choose-skin__ok {
+  justify-self: center;
+  min-width: 200px;
+  min-height: 48px;
+}
