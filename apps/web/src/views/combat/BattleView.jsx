@@ -122,8 +122,7 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
         // Ha caído tu pokemon: eliges cuál sale (no se puede cerrar)
         panelNode = (
             <section className="battle-panel battle-team">
-                <p className="battle-choice__title">¿Qué pokemon vas a sacar?</p>
-                <MisPokemons hint="Toca dos veces el que quieras sacar." disabled={waiting} onCombatSwap={(pokemon) => battle.switchTo(pokemon._id)} />
+                <MisPokemons title="¿Qué pokemon vas a sacar?" hint="Toca dos veces el que quieras." disabled={waiting} onCombatSwap={(pokemon) => battle.switchTo(pokemon._id)} />
             </section>
         );
     } else if (!waiting && pending === "free-switch" && panel !== "team") {
@@ -167,9 +166,9 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
                 <MisPokemons
                     hint={pending === "free-switch" ? "Toca dos veces para sacarlo (no gasta el turno)." : "Toca dos veces para sacarlo (gasta el turno)."}
                     disabled={waiting}
+                    onBack={() => setPanel(null)}
                     onCombatSwap={closeAnd((pokemon) => (pending === "free-switch" ? battle.switchTo(pokemon._id) : battle.swap(pokemon._id)))}
                 />
-                <button className="move back" onClick={() => setPanel(null)}>Volver</button>
             </section>
         );
     }

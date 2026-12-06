@@ -5,7 +5,33 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  /* Hueco vertical para las etiquetas que asoman por arriba ("En combate") */
+  gap: 10px 6px;
+  padding-top: 6px;
+}
+
+.team-grid__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+
+  p {
+    margin: 0;
+    min-width: 0;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+}
+
+.team-grid__back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.85rem;
 }
 
 @media (min-width: 720px) {
@@ -21,25 +47,26 @@
 .team-slot {
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   width: 100%;
-  min-height: 112px;
-  padding: 6px 6px 8px;
+  min-height: 52px;
+  height: 100%;
+  padding: 4px 6px;
   border: 2px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface-solid, var(--surface));
   color: var(--text);
   font: inherit;
   cursor: pointer;
-  text-align: center;
+  text-align: left;
 
   &:disabled {
     cursor: default;
   }
 
   &.empty {
+    height: 52px;
     border-style: dashed;
     background: none;
     opacity: 0.5;
@@ -69,10 +96,19 @@
 }
 
 .team-slot__sprite {
-  width: 48px;
-  height: 48px;
+  flex: none;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
   image-rendering: pixelated;
+}
+
+.team-slot__info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
 }
 
 .team-slot__name {
@@ -80,7 +116,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -109,7 +145,7 @@
 
 .team-slot__hp {
   width: 100%;
-  height: 5px;
+  height: 4px;
   margin-top: 2px;
   border-radius: var(--radius-pill);
   background: var(--surface-muted);
@@ -126,23 +162,19 @@
   &.low { background: var(--red); }
 }
 
-.team-slot__hp-text {
-  font-size: 0.68rem;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
 
 .team-slot__tag {
   position: absolute;
-  top: -8px;
+  top: -7px;
   left: 50%;
   transform: translateX(-50%);
   padding: 0 6px;
   border-radius: var(--radius-pill);
   background: var(--blue);
   color: #fff;
-  font-size: 0.62rem;
+  font-size: 0.6rem;
   font-weight: 700;
+  line-height: 1.4;
   white-space: nowrap;
 
   &.go {
