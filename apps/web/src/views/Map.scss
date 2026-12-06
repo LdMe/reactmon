@@ -544,7 +544,9 @@
   bottom: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Tantas columnas como pestañas, siempre en una fila */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   padding: 6px max(var(--space-2), env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));
   background: rgba(20, 33, 61, 0.96);
   transform: translateZ(0);

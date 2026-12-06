@@ -37,22 +37,25 @@ const ITEM_ACTIONS = [
     { state: "wardrobe", label: "Armario", icon: Shirt },
 ];
 
-/** Pestaña "Retos": medirte con otros (y relacionarte). */
+/** Retos (en la pestaña "Entrenador"): medirte con otros, relacionarte y ver cómo vas. */
 const CHALLENGE_ACTIONS = [
     { state: "league", label: "Liga", icon: Crown },
     { state: "tower", label: "Torre", icon: Castle },
     { state: "stadium", label: "Estadio", icon: Zap },
     { state: "trades", label: "Intercambios", icon: ArrowLeftRight },
     { state: "leaderboard", label: "Clasificación", icon: Trophy },
+    { state: "badges", label: "Medallas", icon: Award },
 ];
 
-/** Pestañas de la pantalla principal (barra fija abajo, al alcance del pulgar). */
+/**
+ * Pestañas de la pantalla principal (barra fija abajo, al alcance del pulgar). Las tres primeras son lo
+ * de cada día; "Entrenador" junta el perfil, los retos y la cuenta, que se usan menos.
+ */
 const TABS = [
     { key: "adventure", label: "Aventura", icon: Compass },
     { key: "pokemon", label: "Pokémon", icon: PawPrint },
     { key: "items", label: "Objetos", icon: Backpack },
-    { key: "challenges", label: "Retos", icon: Trophy },
-    { key: "profile", label: "Perfil", icon: UserRound },
+    { key: "trainer", label: "Entrenador", icon: UserRound },
 ];
 const TAB_KEY = "reactmon.mapTab";
 const savedTab = () => {
@@ -271,7 +274,7 @@ const Map = ({ onFinish }) => {
     const tabBadges = {
         adventure: news.length + claimable,
         items: unopened + freshOffers + sales.length,
-        profile: user?.appearance ? 0 : 1,
+        trainer: user?.appearance ? 0 : 1,
     };
     // Las pestañas no se desmontan al cambiar (se ocultan): así no se pierde lo que estaban mostrando
     const panel = (key) => ({ id: `map-tab-${key}`, role: "tabpanel", "aria-labelledby": `map-tab-btn-${key}`, hidden: tab !== key, className: "map-tab" });
@@ -332,11 +335,7 @@ const Map = ({ onFinish }) => {
                 <TileGrid actions={ITEM_ACTIONS} onFinish={onFinish} label="Objetos" badges={{ bag: unopened, shop: freshOffers, market: sales.length, wardrobe: user?.appearance ? 0 : 1 }} />
             </div>
 
-            <div {...panel("challenges")}>
-                <TileGrid actions={CHALLENGE_ACTIONS} onFinish={onFinish} label="Retos" />
-            </div>
-
-            <div {...panel("profile")}>
+            <div {...panel("trainer")}>
                 <article className="panel trainer-card">
                     <div className="trainer-card__head">
                         {/* Tu aspecto: tocarlo abre el Armario */}
@@ -357,7 +356,7 @@ const Map = ({ onFinish }) => {
                         <li><Castle size={16} aria-hidden="true" /> Récord de la Torre <strong>{user?.towerRecord ?? 0}</strong></li>
                     </ul>
                 </article>
-                <TileGrid actions={[{ state: "badges", label: "Medallas", icon: Award }, { state: "wardrobe", label: "Armario", icon: Shirt }]} onFinish={onFinish} label="Tu perfil" />
+                <TileGrid actions={CHALLENGE_ACTIONS} onFinish={onFinish} label="Retos" />
                 <section className="panel account-panel">
                     <h2>Cuenta</h2>
                     {getUserRole() === "admin" &&
