@@ -101,6 +101,27 @@ describe('objetos', () => {
     });
 });
 
+describe('objetos que se ven en el combate', () => {
+    test('el rival se come su baya: deja de verse que la lleva', async () => {
+        await team({});
+        const { body } = await post('/api/battle/trainer');
+        // Justo por encima de la mitad: el primer golpe la deja por debajo y se come la baya
+        await Pokemon.updateOne({ _id: body.battle.enemy._id }, { $set: { heldItem: 'sitrus-berry', maxHp: 400, hp: 201 } });
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(types(res)).toContain('item-used');
+        expect(res.body.battle.enemy.heldItem).toBeNull();
+    });
+    test('Desarme: el objeto perdido no se ve durante el combate (aunque vuelva al acabar)', async () => {
+        const [mine] = await team({});
+        await Pokemon.updateOne({ _id: mine._id }, { $set: { heldItem: 'leftovers' } });
+        enemySpec = [{ name: 'rattata', level: 3, moves: [await makeMove('knock-off', { power: 20, damageClass: 'physical' })] }];
+        const { body } = await post('/api/battle/wild');
+        const r1 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(types(r1)).toContain('knocked-off');
+        expect(r1.body.battle.team[0].heldItem).toBeNull();
+    });
+});
+
 describe('Persecución y Mal de ojo', () => {
     test('Persecución golpea al que se retira', async () => {
         const [first, second] = await team({}, { name: 'bulbasaur', id: 1 });

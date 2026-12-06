@@ -190,6 +190,16 @@ const battleCopy = async (pokemon) => {
     return Pokemon.create(data);
 };
 
+/**
+ * Título de guardián al día: el gimnasio que defiende desde hace más tiempo (o ninguno). Se guarda en el
+ * usuario (user.guardian) para no consultar los gimnasios cada vez que se enseña su título.
+ */
+export const refreshGuardian = async (userId) => {
+    const domains = await GymDomain.find({ owner: userId, 'pokemons.0': { $exists: true } }, { gym: 1, since: 1 }).sort({ since: 1 }).lean();
+    const gym = domains.length ? await Gym.findById(domains[0].gym, { name: 1, league: 1 }).lean() : null;
+    await User.updateOne({ _id: userId }, { $set: { guardian: gym ? { name: gym.name, league: Boolean(gym.league) } : null } });
+};
+
 // ---------------------------------------------------------------------------
 // Cargar un dominio
 // ---------------------------------------------------------------------------
@@ -308,6 +318,7 @@ export const placeDefenders = async (user, gymId, { pokemonIds = [], stakes = []
     }
     await user.save();
     if (back.length) await Pokemon.updateMany({ _id: { $in: back } }, { $set: { gymRestUntil: null } });
+    await refreshGuardian(user._id);
     return domainDetail(user, gym._id);
 };
 
@@ -325,6 +336,7 @@ export const withdrawDefenders = async (user, gymId, now = new Date()) => {
     }
     if (domain.since && defenders.length) setState(user, { stats: longestOf(stateOf(user).stats, now - domain.since) });
     await user.save();
+    await refreshGuardian(user._id);
     return domainDetail(user, gymId);
 };
 
@@ -445,6 +457,7 @@ export const resolveChallenge = async (battle, challenger, outcome, events = [],
         await GymDomain.updateOne({ _id: domain._id }, { $set: room
             ? { owner: challenger._id, username: challenger.username, pokemons: [], stakes: [], since: now, reservedUntil: new Date(now.getTime() + DOMAIN.reserveMs), defenses: 0, personality: 'estratega' }
             : { owner: null, username: null, pokemons: [], stakes: [], since: null, reservedUntil: null, defenses: 0 } });
+        if (defenderId) await refreshGuardian(defenderId);
         events.push({ type: 'domain-won', gym: gym.name, gymId: String(gym._id), defender: info.defenderName, money, reserved: room, minutes: minutes(DOMAIN.reserveMs) });
         return;
     }
@@ -620,6 +633,38 @@ export const releaseDomainsOf = async (userId) => {
     const ids = domains.flatMap((d) => d.pokemons || []);
     if (ids.length) await Pokemon.deleteMany({ _id: { $in: ids }, owner: userId });
     await GymDomain.updateMany({ owner: userId }, { $set: { owner: null, username: null, pokemons: [], stakes: [], since: null, reservedUntil: null, defenses: 0 } });
+    await User.updateOne({ _id: userId }, { $set: { guardian: null } });
+};
+
+/**
+ * Clasificación de guardianes: gimnasios que defiende ahora, retos defendidos, gimnasios conquistados y
+ * récord de días defendiendo uno (el reinado en curso también cuenta). Solo quien ha hecho algo.
+ */
+export const guardiansBoard = async (now = new Date()) => {
+    const [domains, gyms] = await Promise.all([
+        GymDomain.find({ owner: { $ne: null }, 'pokemons.0': { $exists: true } }, { gym: 1, owner: 1, since: 1, defenses: 1 }).lean(),
+        Gym.find({}, { name: 1, league: 1 }).lean(),
+    ]);
+    const ownerIds = [...new Set(domains.map((d) => String(d.owner)))];
+    const users = await User.find({ $or: [{ _id: { $in: ownerIds } }, { 'domain.stats': { $exists: true } }] },
+        { username: 1, appearance: 1, title: 1, guardian: 1, domain: 1 }).lean();
+    const rows = users.map((u) => {
+        const mine = domains.filter((d) => sameId(d.owner, u._id));
+        const stats = u.domain?.stats || {};
+        const current = Math.max(0, ...mine.map((d) => (d.since ? daysOf(now - new Date(d.since)) : 0)));
+        return {
+            username: u.username,
+            ...publicStyle(u),
+            held: mine.length,
+            gyms: mine.map((d) => gyms.find((g) => sameId(g._id, d.gym))?.name).filter(Boolean),
+            defenses: stats.defenses || 0,
+            conquests: stats.conquests || 0,
+            longest: Math.max(stats.longest || 0, current),
+        };
+    }).filter((r) => r.held || r.defenses || r.conquests || r.longest);
+    rows.sort((a, b) => b.held - a.held || b.defenses - a.defenses || b.longest - a.longest || b.conquests - a.conquests
+        || a.username.localeCompare(b.username));
+    return rows.slice(0, 50).map((row, i) => ({ position: i + 1, ...row }));
 };
 
 /** Marca las noticias como vistas. */

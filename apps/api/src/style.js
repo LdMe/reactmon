@@ -86,9 +86,24 @@ const titleUnlocked = (key, user) => {
         case 'tower': return (user.towerRecord || 0) >= unlock.streak;
         case 'pokedex': return (user.capturedPokemons || []).length >= unlock.count;
         case 'villain': return bossDefeated(user);
+        case 'guardian': return Boolean(user.guardian?.name);
         default: return false;
     }
 };
+
+/**
+ * Título de guardián con su gimnasio: user.guardian = { name, league } (lo mantiene domain.js con el
+ * gimnasio que defiende desde hace más tiempo).
+ */
+export const guardianTitle = (guardian) => {
+    if (!guardian?.name) return null;
+    const name = String(guardian.name);
+    if (guardian.league) return `Guardián de la ${name.startsWith('Liga') ? name : `Liga ${name}`}`;
+    return `Guardián del ${/^gimnasio/i.test(name) ? name : `Gimnasio ${name}`}`;
+};
+
+/** Nombre visible de un título del jugador (el de guardián, con su gimnasio; sin gimnasio, ninguno). */
+const titleName = (user, key) => (key === 'guardian' ? guardianTitle(user?.guardian) : TITLES[key]?.name || null);
 
 /** Aspectos que tiene el jugador (iniciales, comprados y premios ganados). */
 export const ownedAppearances = (user, gyms = []) => {
@@ -111,7 +126,7 @@ export const ownedTitles = (user) => {
 /** Lo que se enseña de un jugador a los demás: { appearance, title } (con el nombre del título). */
 export const publicStyle = (user) => ({
     appearance: user?.appearance && APPEARANCES[user.appearance] ? user.appearance : null,
-    title: user?.title && TITLES[user.title] ? TITLES[user.title].name : null,
+    title: user?.title && TITLES[user.title] ? titleName(user, user.title) : null,
 });
 
 // ---------------------------------------------------------------------------
@@ -147,7 +162,7 @@ export const wardrobeView = (user, gyms = []) => {
             // Los premios de gimnasios que no existen no se pueden conseguir: no se enseñan
             .filter((a) => a.rarity !== 'reward' || a.owned || APPEARANCES[a.key].unlock?.type !== 'gym' || gymFor(a.key)),
         titles: Object.entries(TITLES).map(([key, t]) => ({
-            key, name: t.name, owned: titles.has(key), price: t.price ?? null, unlock: t.unlock?.text || null,
+            key, name: (key === 'guardian' && titleName(user, key)) || t.name, owned: titles.has(key), price: t.price ?? null, unlock: t.unlock?.text || null,
         })),
     };
 };

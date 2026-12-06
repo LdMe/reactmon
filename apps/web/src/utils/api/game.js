@@ -13,6 +13,8 @@ export const sellItem = (item, quantity) => fetchData("/api/bag/sell", "post", {
 export const getLureTypes = () => fetchData("/api/bag/lure-types", "get");
 export const getRelearnMoves = (pokemonId) => fetchData(`/api/bag/relearn/${pokemonId}`, "get");
 export const getLeaderboard = () => fetchData("/api/leaderboard", "get");
+/** Clasificación de guardianes del dominio de gimnasios */
+export const getGuardians = () => fetchData("/api/leaderboard/guardians", "get");
 
 // Misiones diarias
 export const getMissions = () => fetchData("/api/missions", "get");

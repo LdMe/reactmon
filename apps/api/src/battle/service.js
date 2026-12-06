@@ -383,8 +383,20 @@ const battleTrainerSprite = (battle, gym) => {
     return trainerSprite(battle.trainerName, { seed: battle._id });
 };
 
+/**
+ * Objeto que se ve en el combate: el cambiado durante el combate (Ladrón, Desarme, Truco... y lo que se
+ * gaste después) manda sobre el del pokemon, que vuelve a ser el suyo al acabar.
+ */
+const withBattleItems = (battle, pokemons) => pokemons.map((p) => {
+    if (!hasBattleItem(battle, p._id)) return p;
+    const json = p.toJSON ? p.toJSON() : { ...p };
+    return { ...json, heldItem: battle.items[String(p._id)] || null };
+});
+
 const serialize = async (battle, user) => {
-    const [team, enemies] = await Promise.all([loadPokemons(user.pokemons), loadPokemons(battle.enemyTeam)]);
+    const [ownTeam, ownEnemies] = await Promise.all([loadPokemons(user.pokemons), loadPokemons(battle.enemyTeam)]);
+    const team = battle.status === 'active' ? withBattleItems(battle, ownTeam) : ownTeam;
+    const enemies = withBattleItems(battle, ownEnemies);
     const active = team[0];
     const enemy = enemies[battle.enemyActive] || null;
     let gym = null;

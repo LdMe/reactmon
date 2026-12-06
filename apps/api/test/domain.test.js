@@ -343,3 +343,34 @@ describe('reinicio de partida', () => {
         expect((await GymDomain.findOne({ gym: gym._id })).owner).toBeNull();
     });
 });
+
+describe('guardianes', () => {
+    test('el título de guardián lleva el gimnasio y se pierde al perderlo', async () => {
+        expect((await api().put('/api/style').set('Cookie', mistyCookie).send({ title: 'guardian' })).status).toBe(409);
+        await mistyDefends();
+        const wardrobe = await as(mistyCookie).get('/api/style');
+        expect(wardrobe.body.titles.find((t) => t.key === 'guardian')).toMatchObject({ owned: true, name: 'Guardián del Gimnasio Pradera' });
+        expect((await api().put('/api/style').set('Cookie', mistyCookie).send({ title: 'guardian' })).status).toBe(200);
+        const style = await as(ashCookie).get('/api/style/players?u=misty');
+        expect(style.body.misty.title).toBe('Guardián del Gimnasio Pradera');
+
+        // Ash le gana: Misty se queda sin título (sigue puesto, pero no se ve hasta que defienda otro)
+        await strongAsh();
+        const start = await as(ashCookie).post(`/api/battle/domain/${gym._id}`);
+        await fight(ashCookie, start.body.battle);
+        expect((await User.findById(misty._id)).guardian).toBeNull();
+        expect((await as(ashCookie).get('/api/style/players?u=misty')).body.misty.title).toBeNull();
+    });
+
+    test('clasificación: gimnasios que defiende, retos defendidos, conquistas y récord de días', async () => {
+        await mistyDefends({ level: 15, baseStat: 150 });
+        await GymDomain.updateOne({ gym: gym._id }, { $set: { since: new Date(Date.now() - 3 * 86400000 - 1000) } });
+        await weakAsh();
+        const start = await as(ashCookie).post(`/api/battle/domain/${gym._id}`);
+        await fight(ashCookie, start.body.battle);
+        const res = await as(ashCookie).get('/api/leaderboard/guardians');
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveLength(1);
+        expect(res.body[0]).toMatchObject({ position: 1, username: 'misty', held: 1, gyms: ['Gimnasio Pradera'], defenses: 1, conquests: 0, longest: 3 });
+    });
+});

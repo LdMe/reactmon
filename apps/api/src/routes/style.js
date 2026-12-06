@@ -15,7 +15,7 @@ router.get('/', async (req, res) => {
 /** Aspecto y título de unos jugadores: ?u=ana,luis -> { ana: { appearance, title }, ... } (máx. 50) */
 router.get('/players', async (req, res) => {
     const names = String(req.query.u || '').split(',').map((n) => n.trim()).filter(Boolean).slice(0, 50);
-    const users = names.length ? await User.find({ username: { $in: names } }, { username: 1, appearance: 1, title: 1 }).lean() : [];
+    const users = names.length ? await User.find({ username: { $in: names } }, { username: 1, appearance: 1, title: 1, guardian: 1 }).lean() : [];
     res.json(Object.fromEntries(users.map((u) => [u.username, publicStyle(u)])));
 });
 

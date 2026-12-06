@@ -89,6 +89,8 @@ export const TITLES = {
     torre: { name: 'As de la Torre', unlock: { type: 'tower', streak: 20, text: 'Racha de 20 en la Torre' } },
     investigador: { name: 'Investigador', unlock: { type: 'pokedex', count: 151, text: 'Registra 151 especies' } },
     heroe: { name: 'Azote del Ocaso', unlock: { type: 'villain', text: 'Derrota a Umbra' } },
+    // Mientras defiende un gimnasio: «Guardián del Gimnasio X» (el nombre sale del gimnasio, ver guardianTitle en style.js)
+    guardian: { name: 'Guardián', unlock: { type: 'guardian', text: 'Defiende un gimnasio o la Liga (lo pierdes si te echan)' } },
 };
 
 /** Sprite de cada título de entrenador de las zonas (content/gen1.js). Los que no estén: por defecto. */

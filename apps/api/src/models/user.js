@@ -123,6 +123,8 @@ const userSchema = new Schema({
      * { [gimnasio]: fecha }, noticias, cuándo las vio y estadísticas { defenses, conquests, longest }
      */
     domain: { type: Schema.Types.Mixed },
+    /** Gimnasio que defiende desde hace más tiempo { name, league } o null: para el título de guardián (ver domain.js) */
+    guardian: { type: Schema.Types.Mixed, default: null },
     /** Mejor racha en la Torre de combate */
     towerRecord: { type: Number, default: 0 },
     /** Sobres sin abrir: { clave: cantidad } (ver packs.js) */

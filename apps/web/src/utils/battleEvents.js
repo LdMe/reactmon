@@ -445,6 +445,19 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
         if (HP_EVENTS.includes(event.type) && event.side && event.hp !== undefined) setSide(event.side, { hp: event.hp, ...(event.type === "rest" ? { status: "sleep" } : {}) });
         // Baya Ziuela: se cura el estado al momento
         if (event.type === "item-used" && event.cured) setSide(event.side, { status: null });
+        // Objetos equipados que se gastan o cambian de manos: el icono cambia en ese momento
+        if (event.type === "item-used" && event.side) setSide(event.side, { heldItem: null });
+        if (event.type === "endure" && event.by === "item" && event.side) setSide(event.side, { heldItem: null });
+        if (event.type === "knocked-off" && event.side) setSide(event.side, { heldItem: null });
+        if (event.type === "item-stolen" && event.side) {
+            setSide(event.side, { heldItem: event.item });
+            setSide(event.side === "player" ? "enemy" : "player", { heldItem: null });
+        }
+        if (event.type === "trick" && event.side) {
+            setSide(event.side, { heldItem: event.got ?? null });
+            setSide(event.side === "player" ? "enemy" : "player", { heldItem: event.gave ?? null });
+        }
+        if (event.type === "recycle" && event.side) setSide(event.side, { heldItem: event.item });
         if (event.type === "pain-split") {
             setSide("player", { hp: event.playerHp });
             setSide("enemy", { hp: event.enemyHp });
