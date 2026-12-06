@@ -35,6 +35,11 @@ const battleSchema = new Schema({
     legendary: String,
     enemyTeam: [{ type: Schema.Types.ObjectId, ref: 'Pokemon' }],
     enemyActive: { type: Number, default: 0 },
+    /**
+     * Cambio pendiente sin gastar turno (acción 'switch'): 'free-switch' tras caer un pokemon del rival
+     * (opcional: cualquier otra acción lo descarta) o 'replace' tras caer el tuyo (hay que elegir cuál sale).
+     */
+    pending: { type: String, default: null },
     /** Pokemon del jugador que han salido contra el rival actual: se reparten su experiencia. */
     participants: { type: [Schema.Types.ObjectId], default: [] },
     /** `${pokemonId}:${movimiento}` -> PP restantes */

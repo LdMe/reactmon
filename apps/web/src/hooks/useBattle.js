@@ -207,6 +207,10 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         learning,
         attack: (moveIndex) => act({ type: "move", moveIndex }),
         swap: (pokemonId) => act({ type: "swap", pokemonId }),
+        // Cambio sin gastar turno (tras caer un pokemon): 'free-switch' (opcional) o 'replace' (obligatorio)
+        pending: battle?.status === "active" ? battle?.pending || null : null,
+        switchTo: (pokemonId) => act({ type: "switch", pokemonId }),
+        keep: () => act({ type: "switch" }),
         capture: (ball = "poke-ball") => act({ type: "capture", ball }),
         applyItem: (item, pokemonId) => act({ type: "item", item, pokemonId }),
         run: () => act({ type: "run" }),

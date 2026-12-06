@@ -177,6 +177,7 @@ export const describeEvent = (raw) => {
         case "learn-move": return `${e.pokemon} quiere aprender ${e.moveLabel || e.move}, pero ya sabe cuatro movimientos.`;
         case "evolve": return `¡${e.from} ha evolucionado en ${e.to}!`;
         case "enemy-switch": return `El rival saca a ${e.pokemon}.`;
+        case "choose-next": return "¿Qué pokemon vas a sacar?";
         case "trainer-intro": return `¡${e.trainer} quiere luchar!`;
         case "next-trainer": return e.streak ? `¡Racha de ${e.streak}! ${e.trainer} saca a ${e.pokemon}.` : `${e.trainer} saca a ${e.pokemon}.`;
         case "hatch": return `¡Un huevo ha eclosionado: es ${e.pokemon}${e.shiny ? " ¡y es shiny!" : "!"}${e.grade ? ` (calidad ${e.grade})` : ""}`;

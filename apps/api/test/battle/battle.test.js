@@ -216,6 +216,40 @@ describe('equipo durante el combate', () => {
         expect(r2.body.battle.status).toBe('lost');
     });
 
+    test('si cae el activo y pueden salir varios, el jugador elige cuál (sin gastar turno)', async () => {
+        const [, second, third] = await team({ hp: 1, baseStat: 10 }, { name: 'bulbasaur', id: 1 }, { name: 'squirtle', id: 7 });
+        enemySpec = [{ name: 'raticate', level: 20, baseStat: 120 }];
+        const { body } = await post('/api/battle/wild');
+        const r1 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(r1.body.events.at(-1)).toMatchObject({ type: 'choose-next' });
+        expect(r1.body.battle.pending).toBe('replace');
+        // Hasta elegir, no se puede hacer otra cosa
+        expect((await act(body.battle._id, { type: 'move', moveIndex: 0 })).status).toBe(409);
+        expect((await act(body.battle._id, { type: 'switch' })).status).toBe(400);
+        expect((await act(body.battle._id, { type: 'switch', pokemonId: String(r1.body.battle.team[0]._id) })).status).toBe(400);
+
+        const r2 = await act(body.battle._id, { type: 'switch', pokemonId: String(third._id) });
+        expect(r2.body.events.map((e) => e.type)).toEqual(['swap']); // el rival no ataca
+        expect(r2.body.battle.team[0].name).toBe('squirtle');
+        expect(r2.body.battle.pending).toBeNull();
+        expect((await Pokemon.findById(second._id)).hp).toBeGreaterThan(0);
+    });
+
+    test('al caer un pokemon del entrenador puede cambiar sin gastar turno, o seguir', async () => {
+        const [, second] = await team({}, { name: 'bulbasaur', id: 1 });
+        enemySpec = [{ name: 'pidgey', level: 5, hp: 1 }];
+        const { body } = await post('/api/battle/trainer');
+        expect(body.battle.enemyTeam.length).toBeGreaterThanOrEqual(2);
+        const r1 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(r1.body.events).toContainEqual({ type: 'switch-offer' });
+        expect(r1.body.battle.pending).toBe('free-switch');
+        const r2 = await act(body.battle._id, { type: 'switch', pokemonId: String(second._id) });
+        expect(r2.body.events.map((e) => e.type)).toEqual(['swap']);
+        expect(r2.body.battle.team[0].name).toBe('bulbasaur');
+        // Ya no hay cambio gratis pendiente
+        expect((await act(body.battle._id, { type: 'switch', pokemonId: String(second._id) })).status).toBe(409);
+    });
+
     test('Iron Man: perder reinicia la partida', async () => {
         await User.updateOne({ _id: ash._id }, { ironMan: true });
         await team({ hp: 1, baseStat: 10 });

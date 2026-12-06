@@ -107,7 +107,28 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
 
     // Mientras se anima el turno se ven las acciones (desactivadas), nunca un panel a medias
     let panelNode = null;
-    if (!waiting && panel === "moves") {
+    const pending = battle.pending;
+    if (!waiting && pending === "replace") {
+        // Ha caído tu pokemon: eliges cuál sale (no se puede cerrar)
+        panelNode = (
+            <section className="battle-panel battle-team">
+                <p className="battle-choice__title">¿Qué pokemon vas a sacar?</p>
+                <MisPokemons hint="Toca dos veces el que quieras sacar." disabled={waiting} onCombatSwap={(pokemon) => battle.switchTo(pokemon._id)} />
+            </section>
+        );
+    } else if (!waiting && pending === "free-switch" && panel !== "team") {
+        // Ha caído el del rival: puedes cambiar antes de que salga el siguiente (sin gastar turno)
+        const trainer = state.trainer?.name || "El rival";
+        panelNode = (
+            <section className="battle-panel battle-choice">
+                <p className="battle-choice__title">{trainer} va a sacar a {cap(battle.enemy?.name || "")}. ¿Quieres cambiar de pokemon?</p>
+                <div className="battle-choice__buttons">
+                    <button type="button" className="move" onClick={() => setPanel("team")}><ArrowLeftRight size={18} aria-hidden="true" /> Cambiar</button>
+                    <button type="button" className="move btn-primary" onClick={battle.keep}>Seguir con {cap(battle.player?.name || "")}</button>
+                </div>
+            </section>
+        );
+    } else if (!waiting && panel === "moves") {
         panelNode = (
             <MoveSelector
                 moves={state.moves}
@@ -133,9 +154,9 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
         panelNode = (
             <section className="battle-panel battle-team">
                 <MisPokemons
-                    hint="Toca dos veces para sacarlo (gasta el turno)."
+                    hint={pending === "free-switch" ? "Toca dos veces para sacarlo (no gasta el turno)." : "Toca dos veces para sacarlo (gasta el turno)."}
                     disabled={waiting}
-                    onCombatSwap={closeAnd((pokemon) => battle.swap(pokemon._id))}
+                    onCombatSwap={closeAnd((pokemon) => (pending === "free-switch" ? battle.switchTo(pokemon._id) : battle.swap(pokemon._id)))}
                 />
                 <button className="move back" onClick={() => setPanel(null)}>Volver</button>
             </section>

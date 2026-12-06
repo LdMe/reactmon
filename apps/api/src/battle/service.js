@@ -406,6 +406,7 @@ const serialize = async (battle, user) => {
         enemy,
         enemyTeam: enemies.map((p) => ({ _id: p._id, hp: p.hp, maxHp: p.maxHp })),
         team,
+        pending: battle.status === 'active' ? battle.pending || null : null,
         moves: active ? combatantOf(battle, active).moves.map(({ name, label, type, power, accuracy, pp, ppLeft, damageClass }) =>
             ({ name, label, type, power, accuracy, pp, ppLeft, damageClass })) : [],
         // Objeto elegido: solo se puede usar este movimiento hasta cambiar de pokemon
@@ -798,6 +799,31 @@ export const act = async (username, battleId, action = {}) => {
     const streakBefore = battle.towerStreak || 0;
     const typesOf = (p) => (p.types || []).map((t) => t?.type?.name ?? t?.name ?? t);
     let playerMove = null;
+
+    // Cambio sin gastar turno: tras caer el pokemon del rival (si quiere) o el suyo (elige cuál sale)
+    if (action.type === 'switch') {
+        if (!battle.pending) throw new HttpError(409, 'Ahora no puedes cambiar sin gastar el turno');
+        if (action.pokemonId) {
+            const index = team.findIndex((p) => sameId(p._id, action.pokemonId));
+            if (index <= 0) throw new HttpError(400, 'Ese pokemon no está en tu equipo o ya está luchando');
+            if (team[index].hp <= 0) throw new HttpError(409, 'Ese pokemon está debilitado');
+            resetStages(battle, active._id);
+            swapTeam(user, 0, index);
+            active = team[index];
+            addParticipant(battle, active);
+            events.push({ type: 'swap', side: 'player', pokemon: active.name, id: String(active._id), hp: active.hp, maxHp: active.maxHp, status: active.status || null, free: true });
+        } else if (battle.pending === 'replace') {
+            throw new HttpError(400, 'Elige qué pokemon sale');
+        }
+        battle.pending = null;
+        battle.log.push({ turn: battle.turn, action, events });
+        await Promise.all([battle.save(), user.save()]);
+        return { battle: await serialize(battle, await User.findById(user._id)), events };
+    }
+    if (battle.pending === 'replace') throw new HttpError(409, 'Elige qué pokemon sale');
+    // Cualquier otra acción: sigue con el que tiene (descarta el cambio ofrecido)
+    battle.pending = null;
+
     addParticipant(battle, active);
     // Cargando o recargando: este turno solo puede seguir atacando (o cambiar de pokemon)
     if (isLocked(combatantOf(battle, active)) && ['item', 'capture'].includes(action.type)) {
@@ -921,11 +947,21 @@ export const act = async (username, battleId, action = {}) => {
             await reward(battle, user, team, enemy, events);
             await advanceEnemy(battle, user, enemies, events);
             if (active.hp > 0) addParticipant(battle, active);
+            // Sale otro del rival: puede cambiar de pokemon sin gastar turno (como en los juegos)
+            if (battle.status === 'active' && active.hp > 0 && team.some((p) => p !== active && p.hp > 0)) {
+                battle.pending = 'free-switch';
+                events.push({ type: 'switch-offer' });
+            }
         }
         if (active.hp === 0 && battle.status === 'active') {
             resetStages(battle, active._id);
             const next = team.findIndex((p) => p.hp > 0);
-            if (next !== -1) {
+            const alive = team.filter((p) => p.hp > 0).length;
+            if (alive > 1) {
+                // Varios pueden salir: elige el jugador (acción 'switch')
+                battle.pending = 'replace';
+                events.push({ type: 'choose-next', pokemon: active.name });
+            } else if (next !== -1) {
                 swapTeam(user, 0, next);
                 addParticipant(battle, team[next]);
                 events.push({ type: 'swap', side: 'player', pokemon: team[next].name, forced: true, id: String(team[next]._id), hp: team[next].hp, maxHp: team[next].maxHp, status: team[next].status || null });
