@@ -1,8 +1,8 @@
 import { describe, test, expect } from '@jest/globals';
 import { api, createUser, login } from './helpers/factories.js';
-import { pickLines, typeKeyFor, withOwnLines } from '../src/trainerLines.js';
+import { pickLines, typeKeyFor, withOwnLines, trainerFullName, namesForTitle } from '../src/trainerLines.js';
 import { trainerSprite } from '../src/style.js';
-import { TRAINER_TYPES } from '../content/trainerLines.js';
+import { TRAINER_TYPES, defaultNames } from '../content/trainerLines.js';
 
 describe('tipos y frases', () => {
     test('el tipo sale del título más largo con el que empieza el nombre', () => {
@@ -36,6 +36,19 @@ describe('tipos y frases', () => {
     });
 });
 
+describe('nombres', () => {
+    test('uno al azar de los de la zona (separados por comas) o, si no hay, de los de su título', () => {
+        expect(trainerFullName('Pescador', 'Tomás, Jon, Iker', () => 0.5)).toBe('Pescador Jon');
+        expect(trainerFullName('Pescador', 'Tomás', () => 0.9)).toBe('Pescador Tomás');
+        const pool = namesForTitle('Pescadora');
+        expect(pool).toEqual(defaultNames('Pescadora'));
+        expect(trainerFullName('Pescadora', '', () => 0)).toBe(`Pescadora ${pool[0]}`);
+        // Títulos de chica con nombres de chica, y distintos de los de chico
+        expect(defaultNames('Pescadora').some((n) => defaultNames('Pescador').includes(n))).toBe(false);
+        expect(defaultNames('Pescador')).toHaveLength(10);
+    });
+});
+
 describe('panel', () => {
     test('crear un tipo, cambiar uno predefinido y deshacerlo', async () => {
         await createUser({ username: 'oak', role: 'admin' });
@@ -60,6 +73,11 @@ describe('panel', () => {
         expect(edited.body.find((t) => t.key === 'pescador')).toMatchObject({ modified: true, intro: ['¡Solo esta!'] });
         expect(pickLines('Pescador Tomás', { random: () => 0.9 }).intro).toBe('¡Solo esta!');
         expect(trainerSprite('Pescador Tomás')).toBe('sailor');
+
+        // Nombres por título
+        const named = await as('put', '/trainer-types/pescador', { ...TRAINER_TYPES.pescador, names: { Pescador: 'Bartolo\nPaco', Pescadora: [] } });
+        expect(named.body.find((t) => t.key === 'pescador').names).toEqual({ Pescador: ['Bartolo', 'Paco'], Pescadora: defaultNames('Pescadora') });
+        expect(trainerFullName('Pescador', '', () => 0.9)).toBe('Pescador Paco');
 
         await as('delete', '/trainer-types/pescador');
         expect(pickLines('Pescador Tomás', { random: () => 0 }).intro).toBe(TRAINER_TYPES.pescador.intro[0]);

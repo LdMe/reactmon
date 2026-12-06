@@ -383,6 +383,16 @@ describe('frases de los entrenadores', () => {
         expect(events).toContainEqual(expect.objectContaining({ type: 'leader-says', leader: 'Pescador Tomás', text: TRAINER_TYPES.pescador.lose[5], sprite: 'fisherman' }));
     });
 
+    test('sin nombre en la zona, sale uno de la lista de su título', async () => {
+        const { defaultNames } = await import('../../content/trainerLines.js');
+        await team({});
+        await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', trainers: [{ title: 'Montañera', name: '', species: ['geodude'] }] });
+        const { body } = await post('/api/battle/trainer');
+        const [, ...rest] = body.battle.trainer.name.split(' ');
+        expect(body.battle.trainer.name.startsWith('Montañera ')).toBe(true);
+        expect(defaultNames('Montañera')).toContain(rest.join(' '));
+    });
+
     test('si gana el entrenador, dice su frase de victoria', async () => {
         const { TRAINER_TYPES } = await import('../../content/trainerLines.js');
         await team({ hp: 1, baseStat: 5 });

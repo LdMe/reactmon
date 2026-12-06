@@ -795,3 +795,39 @@ export const TRAINER_TYPES = {
         ],
     },
 };
+
+// ---------------------------------------------------------------------------
+// Nombres: cada título tiene su lista (así "Pescadora" lleva nombres de chica). Si en una zona el
+// entrenador no tiene nombre, sale uno al azar de la lista de su título.
+// ---------------------------------------------------------------------------
+
+const MALE_NAMES = [
+    'Tomás', 'Leo', 'Iker', 'Unai', 'Mateo', 'Hugo', 'Pablo', 'Dani', 'Jon', 'Kai', 'Ramón', 'Íñigo', 'Mario', 'Álvaro', 'Rubén',
+    'Sergio', 'Diego', 'Marcos', 'Aitor', 'Julen', 'Carlos', 'Gonzalo', 'Nico', 'Rafa', 'Asier', 'Bruno', 'Pol', 'Martín', 'Elio', 'Teo',
+    'Óscar', 'Adrián', 'Lucas', 'Gael', 'Enzo', 'Aimar', 'Jaime', 'Víctor', 'Félix', 'Andrés',
+];
+const FEMALE_NAMES = [
+    'Lucía', 'Carla', 'Irati', 'Nerea', 'Maialen', 'Ana', 'Marta', 'Sara', 'Ane', 'Irene', 'Lola', 'Iris', 'Sol', 'Ada', 'Rosa',
+    'Mar', 'Alba', 'Luna', 'Noa', 'Paula', 'Elena', 'Julia', 'Laia', 'Olivia', 'Vega', 'Aroa', 'Leire', 'Claudia', 'Nora', 'Inés',
+    'Carmen', 'Lara', 'Uxue', 'Jimena', 'Valeria', 'Mía', 'Emma', 'Alicia', 'Berta', 'Zoe',
+];
+/** Género de cada título predefinido: f = chica, x = cualquiera; el resto, chico. */
+const TITLE_GENDER = {
+    Entrenadora: 'f', Chica: 'f', Pescadora: 'f', Nadadora: 'f', 'Científica': 'f', 'Mecánica': 'f', 'Montañera': 'f',
+    Dominguera: 'f', Exploradora: 'f', Mochilera: 'f', Granjera: 'f', Vaquera: 'f', Marinera: 'f', Buceadora: 'f',
+    Luchadora: 'f', Domadora: 'f', 'Domadora de dragones': 'f', 'Psíquica': 'f', 'Ornitóloga': 'f', Experta: 'f',
+    Veterana: 'f', Campeona: 'f', 'Entrenadora Guay': 'f',
+    Joven: 'x', Cazabichos: 'x', Excursionista: 'x', Campista: 'x', Karateka: 'x', 'Médium': 'x', As: 'x', Estratega: 'x',
+};
+const genderOf = (title) => TITLE_GENDER[title] || (/a$/i.test(title) ? 'f' : 'm');
+const slice = (list, seed, n) => Array.from({ length: n }, (_, i) => list[(seed + i * 7) % list.length]);
+const seedOf = (text) => [...text].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0);
+
+/** Nombres por defecto de un título: 10 del género que toque (variados según el título). */
+export const defaultNames = (title) => {
+    const seed = seedOf(title);
+    const gender = genderOf(title);
+    if (gender === 'f') return [...new Set(slice(FEMALE_NAMES, seed, 10))];
+    if (gender === 'm') return [...new Set(slice(MALE_NAMES, seed, 10))];
+    return [...new Set([...slice(MALE_NAMES, seed, 5), ...slice(FEMALE_NAMES, seed, 5)])];
+};

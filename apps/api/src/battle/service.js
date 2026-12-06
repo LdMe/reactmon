@@ -28,7 +28,7 @@ import {
 import { MAX_TEAM, storageFull } from '../storage.js';
 import { markSeenAt } from '../pokedex.js';
 import { gymSprite, trainerSprite } from '../style.js';
-import { pickLines, withOwnLines } from '../trainerLines.js';
+import { pickLines, withOwnLines, trainerFullName } from '../trainerLines.js';
 
 const itemNames = () => Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name]));
 
@@ -60,10 +60,8 @@ const defaultGenerators = {
 };
 
 /** Entrenadores genéricos (zonas sin entrenadores propios). */
-const GENERIC_TRAINERS = [
-    'Joven Ana', 'Campista Luis', 'Chica Marta', 'Montañero Íñigo', 'Pescador Ramón', 'Cazabichos Leo',
-    'Dominguera Sara', 'Montañera Ane', 'Karateka Jon', 'Científico Iker', 'Marinero Pablo', 'Ornitóloga Irene',
-];
+/** Entrenadores genéricos (zonas sin entrenadores propios): un título al azar y un nombre de su lista. */
+const GENERIC_TITLES = ['Joven', 'Campista', 'Chica', 'Montañero', 'Pescador', 'Cazabichos', 'Dominguera', 'Montañera', 'Karateka', 'Científico', 'Marinero', 'Ornitóloga'];
 let generators = defaultGenerators;
 export const setGenerators = (g) => { generators = g ? { ...defaultGenerators, ...g } : defaultGenerators; };
 
@@ -239,10 +237,11 @@ const generateTrainer = async (user, team) => {
         const trainer = trainers[Math.floor(rng() * trainers.length)];
         const pokemons = await Promise.all(levels.map((level) =>
             generators.trainerSpecies(trainer.species[Math.floor(rng() * trainer.species.length)], level)));
-        return { name: [trainer.title, trainer.name].filter(Boolean).join(' '), pokemons: pokemons.filter(Boolean) };
+        // Nombre: uno de los de la zona (varios separados por comas) o, si no tiene, uno de su título
+        return { name: trainerFullName(trainer.title, trainer.name, rng), pokemons: pokemons.filter(Boolean) };
     }
     const pokemons = await Promise.all(levels.map((level) => generators.random(level, true, user.zone)));
-    return { name: GENERIC_TRAINERS[Math.floor(rng() * GENERIC_TRAINERS.length)], pokemons: pokemons.filter(Boolean) };
+    return { name: trainerFullName(GENERIC_TITLES[Math.floor(rng() * GENERIC_TITLES.length)], '', rng), pokemons: pokemons.filter(Boolean) };
 };
 
 /** Equipo de un entrenador de gimnasio o Liga; en las revanchas, `boost` niveles más. */
@@ -268,7 +267,6 @@ export const leagueRequirement = async () =>
     getSettings().leagueBadges || await Zone.countDocuments({ gym: { $ne: null } });
 
 const TOWER_TITLES = ['As', 'Experta', 'Veterano', 'Domadora', 'Campeón', 'Estratega', 'Psíquica', 'Karateka'];
-const TOWER_NAMES = ['Álex', 'Noa', 'Iker', 'Lucía', 'Unai', 'Carla', 'Mateo', 'Irati', 'Hugo', 'Nerea', 'Leo', 'Maialen'];
 
 /**
  * Entrenador de la Torre de combate: 3 pokemon al azar (sin legendarios) del nivel del equipo del
@@ -278,7 +276,7 @@ const generateTowerTrainer = async (team, streak) => {
     const level = Math.min(100, teamLevel(team) + Math.floor(streak / 2));
     const names = await generators.towerSpecies(3);
     const pokemons = await Promise.all(names.map((name) => generators.trainerSpecies(name, level)));
-    const name = `${TOWER_TITLES[Math.floor(rng() * TOWER_TITLES.length)]} ${TOWER_NAMES[Math.floor(rng() * TOWER_NAMES.length)]}`;
+    const name = trainerFullName(TOWER_TITLES[Math.floor(rng() * TOWER_TITLES.length)], '', rng);
     return { name, pokemons: pokemons.filter(Boolean) };
 };
 

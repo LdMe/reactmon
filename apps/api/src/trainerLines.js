@@ -9,22 +9,45 @@
  */
 import HttpError from './utils/httpError.js';
 import { getSettings } from './settings.js';
-import { TRAINER_TYPES, DEFAULT_TYPE } from '../content/trainerLines.js';
+import { TRAINER_TYPES, DEFAULT_TYPE, defaultNames } from '../content/trainerLines.js';
 import { APPEARANCES } from '../content/appearances.js';
 
 export const LINE_KINDS = ['intro', 'win', 'lose'];
 const MAX_LINES = 50;
 const MAX_LENGTH = 200;
 
-/** Todos los tipos: { [clave]: { name, titles, sprite, intro, win, lose, custom, modified } }. */
+/** Nombres de cada título del tipo: los guardados o, si no hay, los de por defecto. */
+const withNames = (type) => ({
+    ...type,
+    names: Object.fromEntries((type.titles || []).map((title) => [title, type.names?.[title]?.length ? type.names[title] : defaultNames(title)])),
+});
+
+/** Todos los tipos: { [clave]: { name, titles, names: { [título]: [...] }, sprite, intro, win, lose, custom, modified } }. */
 export const trainerTypes = () => {
     const custom = getSettings().trainerTypes || {};
     const all = {};
-    for (const [key, type] of Object.entries(TRAINER_TYPES)) all[key] = { ...type, custom: false, modified: Boolean(custom[key]) };
+    for (const [key, type] of Object.entries(TRAINER_TYPES)) all[key] = withNames({ ...type, custom: false, modified: Boolean(custom[key]) });
     for (const [key, type] of Object.entries(custom)) {
-        all[key] = { ...(all[key] || {}), ...type, custom: !TRAINER_TYPES[key], modified: Boolean(TRAINER_TYPES[key]) };
+        all[key] = withNames({ ...(all[key] || {}), ...type, custom: !TRAINER_TYPES[key], modified: Boolean(TRAINER_TYPES[key]) });
     }
     return all;
+};
+
+/** Nombres de un título (los de su tipo), o null si ningún tipo lo tiene. */
+export const namesForTitle = (title, types = trainerTypes()) => {
+    for (const type of Object.values(types)) if (type.names?.[title]) return type.names[title];
+    return null;
+};
+
+/**
+ * Nombre completo de un entrenador: su título y uno de sus nombres al azar. `names`: los de la zona
+ * (varios separados por comas); si no hay, los de su título; si tampoco, solo el título.
+ */
+export const trainerFullName = (title, names = '', random = Math.random) => {
+    const own = String(names || '').split(',').map((n) => n.trim()).filter(Boolean);
+    const list = own.length ? own : namesForTitle(title) || defaultNames(title || 'Entrenador');
+    const name = list.length ? list[Math.floor(random() * list.length)] : '';
+    return [title, name].filter(Boolean).join(' ') || 'Entrenador';
 };
 
 /** Clave del tipo de un entrenador por su nombre, o null si ningún título encaja. */
@@ -77,8 +100,15 @@ export const normalizeTrainerType = (body = {}) => {
     if (titles.length > 10 || titles.some((t) => t.length > 40)) throw new HttpError(400, 'Como mucho 10 títulos de 40 caracteres');
     const sprite = String(body.sprite || '');
     if (!APPEARANCES[sprite]) throw new HttpError(400, 'Ese aspecto no existe');
+    // Nombres por título (los de títulos que ya no están se quitan; vacío = los de por defecto)
+    const names = {};
+    for (const title of titles) {
+        const list = cleanList(body.names?.[title], `Nombres de ${title}`);
+        if (list.some((n) => n.length > 30)) throw new HttpError(400, `Nombres de ${title}: como mucho 30 caracteres cada uno`);
+        if (list.length) names[title] = list;
+    }
     return {
-        name, titles, sprite,
+        name, titles, sprite, names,
         intro: cleanList(body.intro, 'Frases al empezar'),
         win: cleanList(body.win, 'Frases si gana'),
         lose: cleanList(body.lose, 'Frases si pierde'),

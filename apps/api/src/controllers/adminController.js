@@ -478,7 +478,11 @@ const zoneData = async (body, current = null) => {
         if (species.length === 0) throw new HttpError(400, `Entrenador ${i + 1} de la zona: elige al menos una especie`);
         const missing = species.filter((n) => !knownTrainerSpecies.some((k) => k.name === n));
         if (missing.length) throw new HttpError(400, `Especies que no existen: ${missing.join(", ")}`);
-        return { title: text(t.title, "El tipo de entrenador", { max: 30 }), name: text(t.name, "El nombre del entrenador", { required: true, max: 30 }), species };
+        // Nombre: uno o varios separados por comas (sale uno al azar); vacío: uno de la lista de su título
+        const title = text(t.title, "El tipo de entrenador", { max: 30 });
+        const name = text(t.name, "El nombre del entrenador", { max: 200 });
+        if (!title && !name) throw new HttpError(400, `Entrenador ${i + 1} de la zona: elige su tipo o ponle nombre`);
+        return { title, name, species };
     });
 
     const imageField = (value, name) => {

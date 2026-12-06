@@ -10,12 +10,14 @@ const KINDS = [
     ["win", "Si gana él (el jugador pierde)"],
     ["lose", "Si pierde él (el jugador gana)"],
 ];
-const EMPTY = { name: "", titles: "", sprite: "acetrainer", intro: "", win: "", lose: "" };
-/** Del tipo de la API al formulario (listas como texto, una frase por línea). */
+const EMPTY = { name: "", titles: "", sprite: "acetrainer", names: {}, intro: "", win: "", lose: "" };
+/** Del tipo de la API al formulario (listas como texto, una por línea; nombres por título). */
 const toForm = (t) => ({
     name: t.name, titles: (t.titles || []).join(", "), sprite: t.sprite,
+    names: Object.fromEntries(Object.entries(t.names || {}).map(([title, list]) => [title, list.join("\n")])),
     intro: (t.intro || []).join("\n"), win: (t.win || []).join("\n"), lose: (t.lose || []).join("\n"),
 });
+const titlesOf = (text) => [...new Set(text.split(",").map((t) => t.trim()).filter(Boolean))];
 const count = (text) => text.split("\n").filter((l) => l.trim()).length;
 
 /**
@@ -42,7 +44,7 @@ const AdminTrainerTypes = () => {
     const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
     const startNew = (from = null) => {
         setSelected("new");
-        setForm(from ? { ...toForm(from), name: `${from.name} (copia)`, titles: "" } : { ...EMPTY });
+        setForm(from ? { ...toForm(from), name: `${from.name} (copia)`, titles: "", names: {} } : { ...EMPTY });
     };
     const save = async () => {
         if (selected === "new") {
@@ -103,6 +105,16 @@ const AdminTrainerTypes = () => {
                             </div>
                         </Field>
                     </div>
+                    {/* Nombres: una lista por título (así «Pescadora» lleva nombres de chica). Vacía: los de por defecto */}
+                    {titlesOf(form.titles).length > 0 &&
+                        <div className="form-grid">
+                            {titlesOf(form.titles).map((title) => (
+                                <Field key={title} label={`Nombres de «${title}» · ${count(form.names[title] || "")}`} hint="Uno por línea. Sale uno al azar si el entrenador de la zona no tiene nombre. Vacío: unos por defecto">
+                                    <textarea rows={5} value={form.names[title] || ""} className="lines-editor"
+                                        onChange={(e) => setForm((f) => ({ ...f, names: { ...f.names, [title]: e.target.value } }))} />
+                                </Field>
+                            ))}
+                        </div>}
                     {KINDS.map(([kind, label]) => (
                         <Field key={kind} label={`${label} · ${count(form[kind])} frases`} hint="Una frase por línea" wide>
                             <textarea rows={8} value={form[kind]} onChange={set(kind)} className="lines-editor" />

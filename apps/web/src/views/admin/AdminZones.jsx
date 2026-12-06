@@ -368,8 +368,9 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
                                         </optgroup>
                                     ))}
                                 </select>
-                                <input type="text" value={trainer.name} placeholder="Nombre" maxLength={30}
-                                    onChange={(e) => setTrainer(i, { name: e.target.value })} aria-label="Nombre del entrenador" />
+                                <input type="text" value={trainer.name} placeholder="Nombre (o varios: Tomás, Jon). Vacío: uno de su tipo" maxLength={200}
+                                    onChange={(e) => setTrainer(i, { name: e.target.value })} aria-label="Nombre del entrenador"
+                                    title="Si pones varios separados por comas, cada vez sale uno al azar. Vacío: uno de los nombres de su título (pestaña Entrenadores)" />
                                 <button type="button" className="btn-ghost danger" onClick={() => set("trainers")(form.trainers.filter((_, j) => j !== i))} aria-label="Quitar entrenador"><Trash2 size={16} /></button>
                             </div>
                             <div className="species-chips">
