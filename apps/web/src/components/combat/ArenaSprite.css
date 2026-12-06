@@ -86,8 +86,8 @@
     transform-origin: calc(50% - var(--dx, 0px)) calc(100% - var(--dy, 0px));
     transform: scaleY(0.26) skewX(-32deg);
     /* Negro → gris uniforme, sin detalles del pokemon */
-    filter: brightness(0) invert(0.25) blur(1.5px);
-    opacity: 0.6;
+    filter: brightness(0) invert(0.12) blur(1.5px);
+    opacity: 0.72;
     mix-blend-mode: multiply;
   }
 }

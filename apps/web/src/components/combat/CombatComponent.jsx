@@ -52,6 +52,9 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
     return (
         <>
             <section className="battle-arena">
+                {/* El fondo de la zona, entero dentro de la arena (y su cielo de noche) */}
+                <span className="battle-arena__bg" aria-hidden="true" />
+                <span className="night-sky battle-arena__sky" aria-hidden="true" />
                 {fx?.kind === "hit" && fx.critical && <span key={fx.key} className="arena-flash" aria-hidden="true" />}
                 {weather && <div className={"weather-layer " + weather} aria-hidden="true" />}
                 {levelUp && <StatGains key={levelUp.key} className="in-battle" pokemon={levelUp.pokemon} level={levelUp.level} stats={levelUp.stats} />}

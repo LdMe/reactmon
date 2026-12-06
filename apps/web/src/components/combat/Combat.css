@@ -140,11 +140,55 @@
   gap: var(--space-2);
   padding: var(--space-3);
   border-radius: var(--radius-lg);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.25) 100%);
   border: 1px solid rgba(255, 255, 255, 0.35);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(2px);
+  isolation: isolate;
+}
+
+/*
+ * Fondo de la zona dentro de la arena (el mismo que el de la pantalla, --app-bg): como la arena es casi
+ * cuadrada, como las imágenes, se ve casi entera, con el suelo abajo, bajo los pokemon.
+ */
+.battle-arena__bg,
+.battle-arena__sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.battle-arena__bg {
+  background: var(--app-bg, url("/forest2.jpg")) center 75% / cover no-repeat;
+}
+
+/* Noche sin imagen propia: la de día oscurecida (ver ZoneBackdrop.css) */
+.App.night-filter-bg .battle-arena__bg {
+  filter: brightness(0.5) saturate(0.7) contrast(1.08) hue-rotate(-10deg);
+}
+
+/* Cielo de noche solo de noche (y con estrellas fuertes si no hay imagen de noche propia) */
+.battle-arena__sky {
+  display: none;
+}
+
+.App.is-night .battle-arena__sky {
+  display: block;
+}
+
+.App.is-night.night-filter-bg .battle-arena__sky {
+  opacity: 1;
+  mix-blend-mode: normal;
+}
+
+/* Detrás del combate, la misma imagen solo como ambiente: difuminada y oscura */
+.App:has(.combat-section)::before {
+  filter: blur(14px) brightness(0.55);
+  transform: scale(1.08);
+}
+
+.App.night-filter-bg:has(.combat-section)::before {
+  filter: blur(14px) brightness(0.3) saturate(0.7);
 }
 
 .battle-side {
@@ -242,7 +286,7 @@
   font-size: 0.92rem;
   padding: 10px var(--space-4);
   border-radius: var(--radius);
-  background: rgba(20, 33, 61, 0.9);
+  background: var(--navy);
   color: var(--text-inverse);
   font-weight: 600;
   box-shadow: var(--shadow);
@@ -250,11 +294,17 @@
 }
 
 /* --- Acciones ---------------------------------------------------------------- */
+/* Zona de abajo opaca, con su propio fondo: el de la zona ya se ve en la arena */
 .battle-controls {
   height: var(--controls-height);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, #1c2c4f 0%, var(--navy) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--shadow);
 }
 
 .battle-controls > * {
@@ -286,9 +336,9 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+  box-shadow: none;
 }
 
 .combat-section .battle-team .mis-pokemons {
