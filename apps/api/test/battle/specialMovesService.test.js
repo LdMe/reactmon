@@ -132,3 +132,14 @@ describe('Campana cura', () => {
         expect((await Pokemon.findById(second._id)).status).toBeNull();
     });
 });
+
+describe('personalidad del entrenador', () => {
+    test('cada entrenador tiene una y se ve en el combate', async () => {
+        await team({});
+        const { body } = await post('/api/battle/trainer');
+        const battle = await Battle.findById(body.battle._id);
+        expect(Object.keys(battle.ai)).toEqual(['personality', 'skill']);
+        expect(body.battle.trainer.personality).toEqual(expect.any(String));
+        expect(battle.ai.skill).toBeLessThan(0.9);
+    });
+});

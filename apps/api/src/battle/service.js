@@ -4,7 +4,8 @@ import { getSettings } from '../settings.js';
 import { activeEvents, eventMultiplierSync } from '../events.js';
 import { trackMissions, happeningsFromEvents } from '../missions.js';
 import { givePack, findPackType, packSources, giveNewPokemon } from '../packs.js';
-import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById } from '../rival.js';
+import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById, rivalPersonality } from '../rival.js';
+import { trainerStyle, gymStyle, rivalStyle, villainStyle, towerStyle, personalityLabel } from './personalities.js';
 import { useTrail, useLure } from '../explore.js';
 import { labelEvents } from './traits.js';
 import { chapterBoost, nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
@@ -48,7 +49,7 @@ const defaultGenerators = {
     random: (level, trainer, zone, options) => pokemonController.getNewRandomPokemon(level, trainer, zone, options),
     bySpecies: (id, level) => pokemonController.getNewPokemon(id, { level, save: true, trainer: true }),
     // Especie de un entrenador de zona: con la forma que le toca por nivel
-    trainerSpecies: (name, level) => pokemonController.getNewPokemon(name, { level, save: true, trainer: true, adjustForm: true }),
+    trainerSpecies: (name, level, { smartMoves = true } = {}) => pokemonController.getNewPokemon(name, { level, save: true, trainer: true, adjustForm: true, smartMoves }),
     // Legendario de la historia: salvaje (se puede capturar), sin shiny
     legend: (name, level) => pokemonController.getNewPokemon(name, { level, save: true, adjustForm: true }),
     // Especies al azar para la Torre (sin legendarios ni míticos)
@@ -245,15 +246,20 @@ const generateTrainer = async (user, team) => {
     const zone = await Zone.findOne({ name: user.zone }, { trainers: 1, trainerLevel: 1 }).lean();
     const { levels } = trainerLevels(team, count, { range: zone?.trainerLevel });
     const trainers = (zone?.trainers || []).filter((t) => t.species?.length);
+    // Su personalidad sale de su título; los novatos no eligen bien ni sus movimientos
     if (trainers.length > 0) {
         const trainer = trainers[Math.floor(rng() * trainers.length)];
-        const pokemons = await Promise.all(levels.map((level) =>
-            generators.trainerSpecies(trainer.species[Math.floor(rng() * trainer.species.length)], level)));
         // Nombre: uno de los de la zona (varios separados por comas) o, si no tiene, uno de su título
-        return { name: trainerFullName(trainer.title, trainer.name, rng), pokemons: pokemons.filter(Boolean) };
+        const name = trainerFullName(trainer.title, trainer.name, rng);
+        const ai = trainerStyle(name, rng);
+        const pokemons = await Promise.all(levels.map((level) =>
+            generators.trainerSpecies(trainer.species[Math.floor(rng() * trainer.species.length)], level, { smartMoves: ai.personality !== 'novato' })));
+        return { name, ai, pokemons: pokemons.filter(Boolean) };
     }
-    const pokemons = await Promise.all(levels.map((level) => generators.random(level, true, user.zone)));
-    return { name: trainerFullName(GENERIC_TITLES[Math.floor(rng() * GENERIC_TITLES.length)], '', rng), pokemons: pokemons.filter(Boolean) };
+    const name = trainerFullName(GENERIC_TITLES[Math.floor(rng() * GENERIC_TITLES.length)], '', rng);
+    const ai = trainerStyle(name, rng);
+    const pokemons = await Promise.all(levels.map((level) => generators.random(level, true, user.zone, { smartMoves: ai.personality !== 'novato' })));
+    return { name, ai, pokemons: pokemons.filter(Boolean) };
 };
 
 /** Equipo de un entrenador de gimnasio o Liga; en las revanchas, `boost` niveles más. */
@@ -302,7 +308,7 @@ const generateTowerTrainer = async (team, streak) => {
     const names = await generators.towerSpecies(3);
     const pokemons = await Promise.all(names.map((name) => generators.trainerSpecies(name, level)));
     const name = trainerFullName(TOWER_TITLES[Math.floor(rng() * TOWER_TITLES.length)], '', rng);
-    return { name, pokemons: pokemons.filter(Boolean) };
+    return { name, ai: towerStyle(streak, rng), pokemons: pokemons.filter(Boolean) };
 };
 
 const tagEnemies = async (pokemons, origin) => {
@@ -398,6 +404,8 @@ const serialize = async (battle, user) => {
         turn: battle.turn,
         trainer: battle.kind === 'wild' ? null : {
             name: battle.trainerName, index: battle.trainerIndex, sprite: battleTrainerSprite(battle, gym),
+            // Personalidad (Novato, Agresivo, Cauto...): cómo elige sus movimientos
+            personality: personalityLabel(battle.ai),
             // Quién habla en los bocadillos (el líder, con su nombre de líder)
             speaker: gym && battle.trainerIndex === gym.trainers - 1 && gym.leader ? gym.leader : battle.trainerName,
             // Lo que dice al empezar (solo antes del primer turno; los siguientes entrenadores llegan en eventos)
@@ -469,6 +477,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
         const trainer = await generateTrainer(user, team);
         enemies = trainer.pokemons;
         battle.trainerName = trainer.name;
+        battle.ai = trainer.ai;
     } else if (kind === 'gym') {
         const gym = await zoneController.getGymByZone(user.zone);
         if (!gym || gym.error || !sameId(gym._id, gymId)) {
@@ -484,6 +493,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
             battle.levelBoost = Math.max(0, user.maxLevel - (gym.maxLevel || 0));
         }
         enemies = await generateGymTrainer(gym, 0, battle.levelBoost);
+        battle.ai = gymStyle(battle.trainerName, { leader: gym.trainers.length === 1 }, rng);
     } else if (kind === 'league') {
         const region = userRegion(user);
         const gym = await leagueOf(region);
@@ -496,12 +506,14 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
         // En una región que no es la de inicio, la Liga se adapta al nivel del jugador
         if (region !== startRegion(user)) battle.levelBoost = Math.max(0, user.maxLevel - (gym.maxLevel || 0));
         enemies = await generateGymTrainer(gym, 0, battle.levelBoost || 0);
+        battle.ai = gymStyle(battle.trainerName, { league: true }, rng);
     } else if (kind === 'rival') {
         ensureRival(user);
         const encounter = pendingEncounter(user);
         if (!encounter) throw new HttpError(409, 'Tu rival no te espera en esta zona');
         battle.rivalEncounter = encounter.id;
         battle.trainerName = rivalName(user);
+        battle.ai = rivalStyle(rivalPersonality(user), { first: Boolean(encounter.first) });
         const list = rivalTeam(user.rival, encounter, user);
         enemies = (await Promise.all(list.map((p) => generators.trainerSpecies(p.name, p.level)))).filter(Boolean);
         if (encounter.level >= 30) await holdAce(enemies, encounter.level >= 50 ? 'leftovers' : 'sitrus-berry');
@@ -511,6 +523,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
         battle.villainChapter = next.chapter.id;
         battle.villainStep = next.index;
         battle.trainerName = next.step.trainer;
+        battle.ai = villainStyle({ boss: next.index === next.chapter.steps.length - 1 }, rng);
         // En una región que no es la de inicio, sus combates se adaptan al nivel del jugador
         const boost = chapterBoost(user, next.chapter);
         enemies = (await Promise.all(next.step.team.map(([name, level]) => generators.trainerSpecies(name, Math.min(100, level + boost))))).filter(Boolean);
@@ -519,6 +532,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
     } else if (kind === 'tower') {
         const trainer = await generateTowerTrainer(team, 0);
         battle.trainerName = trainer.name;
+        battle.ai = trainer.ai;
         enemies = trainer.pokemons;
     }
     if (enemies.length === 0 && kind === 'wild') {
@@ -550,6 +564,21 @@ const swapTeam = (user, i, j) => {
 
 const stagesOf = (battle, pokemonId) => battle.stages?.[String(pokemonId)];
 const volatileOf = (battle, pokemonId) => battle.volatiles?.[String(pokemonId)];
+/**
+ * Lo que la máquina tiene en cuenta al elegir movimiento (ver chooseEnemyMove): el campo, si puede pasar
+ * el Relevo y cuántos pokemon le quedan al jugador (Púas). Los salvajes eligen al azar.
+ */
+const aiContext = (battle, team, active, enemies) => ({
+    smart: battle.kind !== 'wild',
+    // Personalidad del entrenador (los combates de antes de existir, expertos)
+    personality: battle.ai?.personality || 'experto',
+    skill: battle.ai?.skill,
+    field: battle.field,
+    side: 'enemy',
+    allowFlee: battle.kind === 'wild',
+    canSwitch: battle.kind !== 'wild' && enemies.some((p, i) => i > battle.enemyActive && p.hp > 0),
+    targetTeamLeft: team.filter((p) => p !== active && p.hp > 0).length,
+});
 /** Mal de ojo, Bloqueo, Telaraña: no puede huir ni cambiarse mientras siga el rival que lo usó. */
 const cantEscape = (battle, pokemon, rival) => {
     const by = volatileOf(battle, pokemon?._id)?.cantEscape;
@@ -688,6 +717,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         if (trainer.pokemons.length > 0) {
             battle.trainerIndex += 1;
             battle.trainerName = trainer.name;
+            battle.ai = trainer.ai;
             battle.enemyTeam = await tagEnemies(trainer.pokemons, 'trainer');
             battle.enemyActive = 0;
             markSeen(user, trainer.pokemons.slice(0, 1));
@@ -747,6 +777,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             if (team.length > 0) {
                 battle.trainerIndex = nextTrainer;
                 battle.trainerName = gymTrainerName(gym.trainers[nextTrainer].name, 'Entrenador');
+                battle.ai = gymStyle(battle.trainerName, { leader: nextTrainer === gym.trainers.length - 1, league: gym.league }, rng);
                 battle.enemyTeam = await tagEnemies(team, 'trainer');
                 battle.enemyActive = 0;
                 markSeen(user, team.slice(0, 1));
@@ -939,7 +970,7 @@ export const act = async (username, battleId, action = {}) => {
             // El rival ha elegido antes de ver el cambio; Persecución golpea al que se retira (con el doble de potencia)
             const outgoing = combatantOf(battle, active);
             const foeNow = combatantOf(battle, enemy);
-            presetEnemyMove = chooseEnemyMove(foeNow, outgoing, rng, { smart: battle.kind !== 'wild' });
+            presetEnemyMove = chooseEnemyMove(foeNow, outgoing, rng, aiContext(battle, team, active, enemies));
             if (presetEnemyMove.name === 'pursuit') {
                 const hit = resolveTurn({ player: outgoing, enemy: foeNow, playerMove: null, enemyMove: { ...presetEnemyMove, power: presetEnemyMove.power * 2 },
                     rng, field: battle.field, endTurn: false });
@@ -979,7 +1010,7 @@ export const act = async (username, battleId, action = {}) => {
     if (battle.status === 'active') {
         const player = combatantOf(battle, active);
         const foe = combatantOf(battle, enemy);
-        const enemyMove = enemyDone || enemy.hp <= 0 ? null : presetEnemyMove || chooseEnemyMove(foe, player, rng, { smart: battle.kind !== 'wild' });
+        const enemyMove = enemyDone || enemy.hp <= 0 ? null : presetEnemyMove || chooseEnemyMove(foe, player, rng, aiContext(battle, team, active, enemies));
         const metronomePool = await metronomePoolFor(player, foe);
         // Relevo: solo si hay a quién sacar
         const canSwitch = {

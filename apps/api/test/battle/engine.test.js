@@ -157,9 +157,9 @@ describe('elección de movimientos', () => {
         expect(() => pickPlayerMove(p, 7)).toThrow();
     });
 
-    test('entrenador elige el más dañino (70 %)', () => {
+    test('entrenador elige el más dañino (casi siempre)', () => {
         const trainer = mon({ types: ['fire'], moves: [move(), ember] });
-        expect(chooseEnemyMove(trainer, mon({ types: ['grass'] }), seq(0.1), { smart: true }).name).toBe('ember');
+        expect(chooseEnemyMove(trainer, mon({ types: ['grass'], hp: 999, maxHp: 999 }), seq(0.5), { smart: true }).name).toBe('ember');
     });
 });
 

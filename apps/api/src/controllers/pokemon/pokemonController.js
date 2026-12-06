@@ -69,8 +69,9 @@ const getNewPokemon = async (id, options = {}) => {
     // adjustForm: pokemon que aparece al azar (salvaje o entrenador): se ajusta su forma a su nivel
     // inheritedMoves: nombres de movimientos que van primero (huevos de la guardería); el resto, los de siempre
     // exact: justo esa especie, sin evolucionar por nivel (modo prueba)
-    const defaultOptions = { level: 5, stats: null, activeMoves: [], inheritedMoves: [], canBeShiny: false, shinyChance: 0.01, save: false, trainer: false, adjustForm: false, exact: false };
-    const { level, stats, activeMoves, inheritedMoves, canBeShiny, shinyChance, save, trainer, adjustForm, exact } = { ...defaultOptions, ...options };
+    // smartMoves: los entrenadores cambian sus movimientos flojos por buenos (los novatos no)
+    const defaultOptions = { level: 5, stats: null, activeMoves: [], inheritedMoves: [], canBeShiny: false, shinyChance: 0.01, save: false, trainer: false, adjustForm: false, exact: false, smartMoves: true };
+    const { level, stats, activeMoves, inheritedMoves, canBeShiny, shinyChance, save, trainer, adjustForm, exact, smartMoves } = { ...defaultOptions, ...options };
     try {
 
         let pokemon = await fetchPokemon(id);
@@ -105,7 +106,7 @@ const getNewPokemon = async (id, options = {}) => {
         let newActiveMoves = activeMoves;
         if (newActiveMoves.length === 0) {
             newActiveMoves = await getNRandomUniqueMovesForLevel(pokemon.moves, level, 4);
-            if (trainer) {
+            if (trainer && smartMoves) {
                 newActiveMoves = await changeBadMoveForGoodMove(newActiveMoves, pokemon.moves, level);
             }
         }
@@ -186,7 +187,7 @@ const canBeFoundInWild = async (pokemonId) => {
 /** Cebo: lo que se multiplica la probabilidad de los pokemon del tipo elegido. */
 export const LURE_BOOST = 6;
 
-const getNewRandomPokemon = async (level = 5, trainer = false, zone = null, { trail = false, lure = null, time = null } = {}) => {
+const getNewRandomPokemon = async (level = 5, trainer = false, zone = null, { trail = false, lure = null, time = null, smartMoves = true } = {}) => {
 
     if(zone){
         // Especie según la zona, su rareza, la hora y los eventos (ver spawns.js)
@@ -202,7 +203,7 @@ const getNewRandomPokemon = async (level = 5, trainer = false, zone = null, { tr
         if (!pick) return null;
         // Siguiendo un rastro (explorar), también es algo más fácil que sea shiny
         const shinyChance = getSettings().shinyChance * eventMultiplierSync('shiny') * (trail ? 3 : 1);
-        return getNewPokemon(pick.name, { level, trainer, save: true, adjustForm: true, canBeShiny: !trainer, shinyChance });
+        return getNewPokemon(pick.name, { level, trainer, smartMoves, save: true, adjustForm: true, canBeShiny: !trainer, shinyChance });
     }
     let randomId = Math.floor(Math.random() * MAX_POKEMON) + 1;
 
@@ -210,7 +211,7 @@ const getNewRandomPokemon = async (level = 5, trainer = false, zone = null, { tr
         randomId = Math.floor(Math.random() * MAX_POKEMON) + 1;
 
     }
-    const newPokemon = await getNewPokemon(randomId, { level, trainer, adjustForm: true });
+    const newPokemon = await getNewPokemon(randomId, { level, trainer, smartMoves, adjustForm: true });
     const newPokemonDb = new Pokemon(newPokemon);
     await newPokemonDb.save();
     return newPokemonDb;

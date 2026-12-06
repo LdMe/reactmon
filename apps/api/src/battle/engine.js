@@ -413,38 +413,259 @@ const RESTRICTION_TEXT = {
 
 const usableMoves = (combatant) => combatant.moves.filter((m) => m.ppLeft > 0 && !moveRestriction(combatant, m));
 
-/** ¿Tendría algún efecto este movimiento de estado ahora mismo? */
-const statusMoveUseful = (move, user, target) => {
-    if (move.ailment && STATUSES.includes(move.ailment) && !target.status
-        && !STATUS_IMMUNITY[move.ailment].some((t) => target.types.includes(t))) return true;
-    if (move.ailment === 'confusion' && !target.volatile?.confusion) return true;
-    if (move.ailment === 'leech-seed' && !target.volatile?.leechSeed && !target.types.includes('grass')) return true;
-    for (const { stat, change } of move.statChanges || []) {
-        const who = move.statTarget === 'user' ? user : target;
-        const stage = who.stages?.[stat] || 0;
-        if ((change > 0 && stage < 6) || (change < 0 && stage > -6)) return true;
+// ---------------------------------------------------------------------------
+// Inteligencia del rival
+// ---------------------------------------------------------------------------
+
+/**
+ * Personalidades de los entrenadores: cómo eligen sus movimientos.
+ * - `skill`: probabilidad de elegir entre los mejores (si no, uno cualquiera de los que sirven).
+ * - `top`: cuánto se puede alejar del mejor y seguir contando como "de los mejores" (1 = solo el mejor).
+ * - `bias`: preferencia por cada papel de movimiento (ver moveRole): >1 le gusta más, <1 menos.
+ * - `risky`: no le importan los riesgos (Hiperrayo sin rematar, Explosión con vida...).
+ * El servidor decide qué personalidad y habilidad tiene cada entrenador (ver battle/personalities.js).
+ */
+export const PERSONALITIES = {
+    novato: { label: 'Novato', skill: 0.45, top: 0.6, bias: {} },
+    agresivo: { label: 'Agresivo', skill: 0.7, top: 0.85, risky: true,
+        bias: { damage: 1.3, afflict: 0.4, setup: 0.6, heal: 0.5, defense: 0.3, field: 0.3, disrupt: 0.3 } },
+    cauto: { label: 'Cauto', skill: 0.7, top: 0.85,
+        bias: { damage: 0.9, heal: 1.6, defense: 1.8, setup: 1.3, field: 1.2 } },
+    astuto: { label: 'Astuto', skill: 0.7, top: 0.85,
+        bias: { damage: 0.85, afflict: 1.6, disrupt: 1.8, field: 1.6, setup: 1.1 } },
+    estratega: { label: 'Estratega', skill: 0.82, top: 0.9, bias: {} },
+    experto: { label: 'Experto', skill: 0.92, top: 0.9, bias: {} },
+};
+
+/** Papel de un movimiento (para las preferencias de cada personalidad). */
+const DISRUPT_MOVES = ['taunt', 'encore', 'torment', 'spite', 'haze', 'psych-up', 'trick', 'disable'];
+const DEFENSE_MOVES = ['protect', 'detect', 'endure', 'substitute', ...Object.keys(SCREEN_MOVES)];
+const SETUP_MOVES = ['belly-drum', 'focus-energy', 'stockpile', 'baton-pass', 'lock-on', 'mind-reader'];
+const HEAL_MOVES = ['rest', 'wish', 'swallow', 'pain-split', 'heal-bell', 'aromatherapy', 'refresh'];
+export const moveRole = (move, user = null) => {
+    if (!isStatusMove(move)) return 'damage';
+    if (move.healing > 0 || HEAL_MOVES.includes(move.name)) return 'heal';
+    if (DEFENSE_MOVES.includes(move.name)) return 'defense';
+    if (DISRUPT_MOVES.includes(move.name) || move.ailment === 'disable') return 'disrupt';
+    if (move.name === 'spikes' || WEATHER_MOVES[move.name]) return 'field';
+    if (move.name === 'curse') return user?.types?.includes('ghost') ? 'afflict' : 'setup';
+    if (SETUP_MOVES.includes(move.name) || (move.statTarget === 'user' && move.statChanges?.some((c) => c.change > 0))) return 'setup';
+    if (move.ailment || move.statChanges?.some((c) => c.change < 0)) return 'afflict';
+    return 'other';
+};
+
+const stageSum = (c, sign = 1) => Object.values(c.stages || {}).reduce((sum, v) => sum + Math.max(0, sign * (v || 0)), 0);
+const hpRatio = (c) => c.hp / Math.max(1, c.maxHp);
+const faster = (a, b, field) => effectiveStat(a, 'speed', field) > effectiveStat(b, 'speed', field);
+const physicalAttacker = (c) => (c.stats?.attack || 0) >= (c.stats?.spAttack || 0);
+/** Estimación del daño (sin fallos ni críticos, factor aleatorio medio) para elegir movimiento. */
+const ESTIMATE_RNG = () => 0.6;
+const expectedHits = (move) => (move.name === 'triple-kick' ? 6 : !move.maxHits || move.maxHits <= 1 ? 1 : move.minHits === move.maxHits ? move.maxHits : 3);
+
+/** ¿Le puede provocar este estado ahora? (sin estado, sin inmunidad, sin Velo sagrado ni Alboroto) */
+const canAfflict = (target, status, field, targetSide) => !target.status
+    && !STATUS_IMMUNITY[status].some((t) => target.types.includes(t))
+    && !blocksStatus(target, status) && !field?.[targetSide]?.safeguard
+    && !(status === 'sleep' && (field?.uproar || target.volatile?.uproar));
+
+/** Puntos de un movimiento que hace daño: % de la vida que le quita (más si le debilita). */
+const damageScore = (user, target, move, ctx) => {
+    const { field, side } = ctx;
+    const v = user.volatile || {};
+    const targetSide = other(side);
+    // Los que fallan o no tienen sentido ahora
+    if (move.name === 'dream-eater' && target.status !== 'sleep') return 0;
+    if (move.name === 'snore' && user.status !== 'sleep') return 0;
+    if (move.name === 'fake-out' && (v.activeTurns || 0) > 0) return 0;
+    if (move.name === 'spit-up' && !v.stockpile) return 0;
+    if (FUTURE_MOVES.includes(move.name) && field?.[targetSide]?.future) return 0;
+    if (move.category === 'ohko') {
+        const immune = effectiveness(move, target.types) === 0 || ohkoImmune(target) || user.level < target.level;
+        return immune ? 0 : v.lockOn ? 90 : 25;
     }
-    return move.healing > 0 && user.hp < user.maxHp;
+    if (OWN_DAMAGE_MOVES.includes(move.name)) return 10;
+    const powered = poweredMove(user, target, move, field);
+    const { damage, missed } = calcDamage(user, target, { ...powered, accuracy: null }, ESTIMATE_RNG, field, targetSide);
+    if (missed) return 0; // vuela, está bajo tierra...
+    const total = damage * expectedHits(move);
+    const accuracy = (v.lockOn || move.accuracy == null ? 100 : move.accuracy) / 100;
+    const ko = total >= target.hp && move.name !== 'false-swipe';
+    let score = Math.min(1, total / Math.max(1, target.hp)) * 100 * accuracy;
+    if (ko) score += 40 + (move.priority > 0 ? 15 : 0);
+    if (move.drain > 0) score += (1 - hpRatio(user)) * 20;
+    if (move.drain < 0 && !ko) score *= 0.85;
+    const careful = !PERSONALITIES[ctx.personality]?.risky;
+    if (careful && RECHARGE_MOVES.includes(move.name) && !ko) score *= 0.6;
+    if (CHARGE_MOVES[move.name] && !(CHARGE_MOVES[move.name].sunSkip && field?.weather?.type === 'sun')) score *= 0.6;
+    if (careful && SELF_KO_MOVES.includes(move.name)) score *= hpRatio(user) > 0.33 ? 0.3 : 1;
+    if (FUTURE_MOVES.includes(move.name)) score = Math.min(score, 100) * 0.8;
+    if (move.name === 'focus-punch') score *= faster(target, user, field) || target.status === 'sleep' ? 0.4 : 0.8;
+    if (move.name === 'fake-out') score += 30;
+    if (['thief', 'covet', 'knock-off'].includes(move.name) && target.heldItem && !(move.name !== 'knock-off' && user.heldItem)) score += 8;
+    if (move.name === 'rapid-spin' && (v.trap || v.leechSeed || field?.[side]?.spikes)) score += 20;
+    if (move.name === 'snore' || (move.name === 'sleep-talk' && user.status === 'sleep')) score += 30;
+    // Efecto secundario seguro que le viene bien (Gruñido no, eso va aparte): quemar, paralizar...
+    if (move.ailment && STATUSES.includes(move.ailment) && move.ailmentChance >= 30 && canAfflict(target, move.ailment, field, targetSide)) score += 6;
+    return score;
+};
+
+/** Puntos de un movimiento de estado: cuánto le conviene ahora. 0 = no sirve de nada. */
+const statusScore = (user, target, move, ctx) => {
+    const { field, side, canSwitch = false, targetTeamLeft = 0 } = ctx;
+    const v = user.volatile || {};
+    const tv = target.volatile || {};
+    const targetSide = other(side);
+    const accuracy = (move.accuracy == null || v.lockOn ? 100 : move.accuracy) / 100;
+    const behindSub = tv.substitute > 0 && !SOUND_MOVES.includes(move.name);
+    const lastOf = (c) => c.moves?.find((m) => m.name === c.volatile?.lastMove);
+    const asleep = user.status === 'sleep' && user.sleepTurns > 0;
+    switch (move.name) {
+        case 'sleep-talk': return asleep ? 60 : 0;
+        case 'taunt': return !tv.taunt && target.moves?.some(isStatusMove) ? 22 * accuracy : 0;
+        case 'encore': { const last = lastOf(target); return !tv.encore && last && isStatusMove(last) && last.ppLeft > 0 ? 32 : 0; }
+        case 'torment': return tv.torment ? 0 : 8;
+        case 'spite': return lastOf(target)?.ppLeft > 0 ? 6 : 0;
+        case 'destiny-bond': return hpRatio(user) < 0.3 && faster(user, target, field) ? 45 : 0;
+        case 'grudge': return hpRatio(user) < 0.25 ? 15 : 0;
+        case 'stockpile': return (v.stockpile || 0) < 3 && hpRatio(user) > 0.5 ? 12 : 0;
+        case 'swallow': return v.stockpile && hpRatio(user) < 0.5 ? 20 + 15 * v.stockpile : 0;
+        case 'wish': return !field?.[side]?.wish && hpRatio(user) < 0.7 ? 28 : 0;
+        case 'psych-up': return stageSum(target) >= 2 && stageSum(target) > stageSum(user) ? 30 : 0;
+        case 'baton-pass': return canSwitch && stageSum(user) >= 2 ? 40 : 0;
+        case 'spikes': {
+            const layers = field?.[targetSide]?.spikes || 0;
+            return layers < 3 && targetTeamLeft > 0 ? (layers === 0 ? 25 : 12) : 0;
+        }
+        case 'trick': return isChoiceItem(user.heldItem) && !isChoiceItem(target.heldItem) ? 15 : 0;
+        case 'recycle': return !user.heldItem && v.usedItem ? 20 : 0;
+        case 'heal-bell':
+        case 'aromatherapy': return user.status ? 30 : 0;
+        case 'refresh': return ['burn', 'poison', 'paralysis'].includes(user.status) ? 30 : 0;
+        case 'curse':
+            if (user.types.includes('ghost')) return hpRatio(user) > 0.55 && !tv.curse ? 28 : 0;
+            return (user.stages?.attack || 0) < 2 ? 18 : 4;
+        case 'endure': return 0;
+        case 'protect':
+        case 'detect': return v.protectStreak ? 0 : (target.status === 'poison' || tv.leechSeed || tv.curse || field?.[side]?.future) ? 15 : 4;
+        case 'substitute': return !v.substitute && hpRatio(user) > 0.5 ? 20 : 0;
+        case 'belly-drum': return hpRatio(user) > 0.7 && (user.stages?.attack || 0) < 6 ? 35 : 0;
+        case 'focus-energy': return v.focusEnergy ? 0 : 8;
+        case 'haze': return stageSum(target) >= 2 ? 30 : stageSum(user, -1) >= 2 ? 20 : 0;
+        case 'lock-on':
+        case 'mind-reader': return !v.lockOn && user.moves.some((m) => m.category === 'ohko' && m.ppLeft > 0) ? 30 : 0;
+        case 'mean-look':
+        case 'block':
+        case 'spider-web': return tv.cantEscape ? 0 : 5;
+        case 'transform': return v.transform ? 0 : 12;
+        case 'conversion': return 5;
+        case 'splash': return 0;
+        case 'pain-split': return hpRatio(target) - hpRatio(user) > 0.25 ? 30 : 0;
+        case 'mirror-move': return target.volatile?.lastMove ? 10 : 0;
+        case 'metronome':
+        case 'mimic': return 10;
+        case 'rest': return !field?.uproar && (hpRatio(user) < 0.35 || (user.status && hpRatio(user) < 0.6)) ? 45 : 0;
+        case 'perish-song': return 3;
+        default: break;
+    }
+    if (WEATHER_MOVES[move.name]) {
+        const weather = WEATHER_MOVES[move.name];
+        if (field?.weather?.type === weather) return 0;
+        const helps = { rain: 'water', sun: 'fire' }[weather];
+        return 12 + (helps && user.moves.some((m) => m.type === helps && m.power > 0) ? 12 : 0);
+    }
+    if (SCREEN_MOVES[move.name]) {
+        const key = SCREEN_MOVES[move.name];
+        if (field?.[side]?.[key]) return 0;
+        if (key === 'reflect') return physicalAttacker(target) ? 22 : 8;
+        if (key === 'lightScreen') return physicalAttacker(target) ? 8 : 22;
+        return key === 'safeguard' ? 10 : 6;
+    }
+    if (FLEE_MOVES.includes(move.name)) return ctx.allowFlee ? 4 : 0;
+
+    let score = 0;
+    let known = false;
+    // Estado alterado o efecto temporal sobre el rival
+    if (move.ailment) {
+        known = true;
+        const ailment = move.ailment;
+        if (behindSub) return 0;
+        if (STATUSES.includes(ailment)) {
+            if (canAfflict(target, ailment, field, targetSide)) {
+                if (ailment === 'sleep') score += 45;
+                else if (ailment === 'paralysis') score += faster(target, user, field) ? 35 : 25;
+                else if (ailment === 'burn') score += physicalAttacker(target) ? 32 : 15;
+                else if (ailment === 'poison') score += BADLY_POISON_MOVES.includes(move.name) ? 35 : 20;
+                else score += 25;
+            }
+        } else if (ailment === 'confusion') score += tv.confusion || blocksConfusion(target) ? 0 : 18;
+        else if (ailment === 'leech-seed') score += tv.leechSeed || target.types.includes('grass') ? 0 : 25;
+        else if (ailment === 'yawn') score += tv.yawn || target.status || field?.uproar ? 0 : 30;
+        else if (ailment === 'infatuation') score += !tv.attract && user.gender && target.gender && user.gender !== target.gender ? 22 : 0;
+        else if (ailment === 'disable') score += target.volatile?.lastMove && !tv.disabled ? 15 : 0;
+        else if (ailment === 'nightmare') score += target.status === 'sleep' && !tv.nightmare ? 30 : 0;
+        else if (ailment === 'no-type-immunity') score += !tv.identified && target.types.includes('ghost') && user.moves.some((m) => ['normal', 'fighting'].includes(m.type) && m.power > 0) ? 20 : 0;
+        else if (ailment === 'ingrain') score += v.ingrain ? 0 : 15;
+        else if (ailment === 'trap') score += tv.trap ? 0 : 10;
+        else known = false;
+        score *= accuracy;
+    }
+    // Cambios de estadísticas: subir las suyas mientras estén bajas; bajar las del rival
+    if (move.statChanges?.length) {
+        known = true;
+        const toUser = move.statTarget === 'user';
+        let stats = 0;
+        for (const { stat, change } of move.statChanges) {
+            const stage = (toUser ? user : target).stages?.[stat] || 0;
+            if (toUser && change > 0) stats += stage < 2 ? 12 * Math.min(2, change) : stage < 4 ? 5 : 0;
+            else if (!toUser && change < 0) stats += behindSub || field?.[targetSide]?.mist || blocksStatDrop(target, stat) ? 0 : stage > -2 ? 8 * Math.min(2, -change) : 2;
+        }
+        // Con poca vida, mejor atacar que prepararse
+        if (toUser && hpRatio(user) < 0.5) stats *= 0.4;
+        score += stats * (toUser ? 1 : accuracy);
+    }
+    // Curarse: cuanta menos vida, más
+    if (move.healing > 0) {
+        known = true;
+        const missing = 1 - hpRatio(user);
+        score += missing > 0.5 ? 50 : missing > 0.3 ? 25 : 0;
+    }
+    return known ? score : 5;
+};
+
+/**
+ * Puntos de cada movimiento para el rival (más = mejor ahora). `ctx`: { field, side, canSwitch, targetTeamLeft, allowFlee }.
+ * Dormido, solo cuentan Ronquido y Sonámbulo.
+ */
+export const scoreMove = (user, target, move, ctx = {}) => {
+    const full = { side: 'enemy', ...ctx };
+    const asleep = user.status === 'sleep' && user.sleepTurns > 0;
+    if (asleep && !SLEEP_MOVES.includes(move.name)) return 1;
+    const score = isStatusMove(move) ? statusScore(user, target, move, full) : damageScore(user, target, move, full);
+    // Lo que le gusta (o no) a su personalidad
+    const bias = PERSONALITIES[full.personality]?.bias?.[moveRole(move, user)] ?? 1;
+    return score * bias;
 };
 
 /**
  * Movimiento del rival.
- * Salvajes: al azar. Entrenadores (`smart`): el 70 % de las veces el de más daño esperado,
- * o un movimiento de estado útil si no hace daño ninguno.
+ * Salvajes: al azar entre los que tienen sentido ahora (no Comesueños si no duerme, etc.).
+ * Entrenadores (`smart`): según su personalidad (por defecto, experto): con probabilidad `skill`, uno de los
+ * de más puntos (al azar entre los que se acercan al mejor); si no, otro de los que sirven.
+ * Puntos: % de vida que quita (más si debilita) o lo que aporta un movimiento de estado (ver scoreMove).
+ * `ctx`: { field, side, canSwitch, targetTeamLeft, allowFlee, personality, skill }.
  */
-export const chooseEnemyMove = (enemy, target, rng, { smart = false } = {}) => {
+export const chooseEnemyMove = (enemy, target, rng, { smart = false, ...ctx } = {}) => {
     const moves = usableMoves(enemy);
     if (moves.length === 0) return STRUGGLE;
-    if (smart && rng() < 0.7) {
-        const score = (m) => {
-            if (isStatusMove(m)) return statusMoveUseful(m, enemy, target) ? 15 : 0;
-            if (fixedDamageMove(m)) return 40;
-            // Los de potencia variable cuentan como 60 al elegir
-            return (m.power > 0 ? m.power : hasVariablePower(m) ? 60 : 0) * effectiveness(m, target.types) * (enemy.types.includes(m.type) ? STAB_MULTIPLIER : 1);
-        };
-        return moves.reduce((best, m) => (score(m) > score(best) ? m : best));
-    }
-    return moves[Math.floor(rng() * moves.length)];
+    const personality = PERSONALITIES[ctx.personality] || PERSONALITIES.experto;
+    const scored = moves.map((m) => ({ move: m, score: scoreMove(enemy, target, m, ctx) }));
+    const useful = scored.filter((s) => s.score > 0);
+    const pool = useful.length ? useful : scored;
+    if (!smart) return pool[Math.floor(rng() * pool.length)].move;
+    if (rng() >= (ctx.skill ?? personality.skill)) return pool[Math.floor(rng() * pool.length)].move;
+    const best = Math.max(...pool.map((s) => s.score));
+    const top = pool.filter((s) => s.score >= best * personality.top);
+    return top[Math.floor(rng() * top.length)].move;
 };
 
 /** ¿Tiene el movimiento elegido por adelantado (cargando o recargando)? */

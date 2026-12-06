@@ -1,5 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
-import { resolveTurn, pickPlayerMove, moveRestrictions, batonPassOf } from '../../src/battle/engine.js';
+import { resolveTurn, pickPlayerMove, moveRestrictions, batonPassOf, chooseEnemyMove, scoreMove } from '../../src/battle/engine.js';
 
 /** Movimientos con efecto propio: Premonición, Tóxico, Saña, Rodar, Maldición, Aguante, Atracción... */
 
@@ -370,5 +370,67 @@ describe('Furia, Alboroto, Puño certero, Persecución', () => {
         const r = turn(null, move({ name: 'pursuit', type: 'dark', power: 80 }), { player: fast({ status: 'poison' }), endTurn: false });
         expect(types(r.events)).not.toContain('residual');
         expect(r.player.hp).toBeLessThan(100);
+    });
+});
+
+describe('inteligencia del rival', () => {
+    const mid = () => 0.5; // sin el 12 % de elección al azar
+    const pick = (user, target, ctx = {}) => chooseEnemyMove(user, target, mid, { smart: true, ...ctx }).name;
+    const sleepPowder = status('sleep-powder', { ailment: 'sleep', accuracy: 75, type: 'grass' });
+    const toxic = status('toxic', { type: 'poison', ailment: 'poison', accuracy: 90 });
+    const recover = status('recover', { healing: 50, target: 'user' });
+    const swordsDance = status('swords-dance', { statChanges: [{ stat: 'attack', change: 2 }], statTarget: 'user', target: 'user' });
+    const strong = move({ name: 'strength', label: 'Fuerza', power: 80 });
+
+    test('remata si puede debilitar, aunque tenga movimientos de estado', () => {
+        const user = mon({ moves: [sleepPowder, toxic, strong] });
+        expect(pick(user, fast({ hp: 5 }))).toBe('strength');
+    });
+    test('si el rival está sano, prefiere dormirlo o envenenarlo antes que dar un golpe flojo', () => {
+        const user = mon({ moves: [sleepPowder, move({ power: 20 })] });
+        expect(pick(user, tank())).toBe('sleep-powder');
+        // Ya dormido: dormir no sirve
+        expect(scoreMove(user, tank({ status: 'sleep' }), sleepPowder)).toBe(0);
+        expect(scoreMove(user, tank({ types: ['poison'] }), toxic)).toBe(0);
+    });
+    test('se cura con poca vida y no con mucha', () => {
+        const user = mon({ moves: [recover, move({ power: 20 })] });
+        expect(pick({ ...user, hp: 30 }, tank())).toBe('recover');
+        expect(pick(user, tank())).toBe('tackle');
+    });
+    test('sube su ataque solo mientras esté bajo', () => {
+        const user = mon({ moves: [swordsDance, move({ power: 20 })] });
+        expect(pick(user, tank())).toBe('swords-dance');
+        expect(pick({ ...user, stages: { attack: 4 } }, tank())).toBe('tackle');
+    });
+    test('no usa lo que falla ahora: Comesueños despierto, Sorpresa tarde, Escupir sin Reservas', () => {
+        const dreamEater = move({ name: 'dream-eater', power: 100, drain: 50 });
+        const fakeOut = move({ name: 'fake-out', power: 40, priority: 3, flinchChance: 100 });
+        expect(scoreMove(mon(), tank(), dreamEater)).toBe(0);
+        expect(scoreMove(mon({ volatile: { activeTurns: 2 } }), tank(), fakeOut)).toBe(0);
+        expect(scoreMove(mon(), tank(), move({ name: 'spit-up', power: null }))).toBe(0);
+        // El primer turno, Sorpresa sí
+        expect(pick(mon({ moves: [fakeOut, move({ power: 30 })] }), tank())).toBe('fake-out');
+    });
+    test('Púas si al rival le quedan pokemon; Relevo con subidas y alguien a quien pasarlas', () => {
+        const spikes = status('spikes');
+        const weak = move({ power: 20 });
+        expect(pick(mon({ moves: [spikes, weak] }), tank(), { targetTeamLeft: 3 })).toBe('spikes');
+        expect(pick(mon({ moves: [spikes, weak] }), tank(), { targetTeamLeft: 0 })).toBe('tackle');
+        const passer = mon({ stages: { attack: 2, speed: 2 }, moves: [status('baton-pass'), weak] });
+        expect(pick(passer, tank(), { canSwitch: true })).toBe('baton-pass');
+        expect(pick(passer, tank(), { canSwitch: false })).toBe('tackle');
+    });
+    test('Mismo destino cuando está a punto de caer y es más rápido', () => {
+        const user = fast({ hp: 10, moves: [status('destiny-bond'), move({ power: 20 })] });
+        expect(pick(user, tank())).toBe('destiny-bond');
+    });
+    test('dormido, Sonámbulo', () => {
+        const user = mon({ status: 'sleep', sleepTurns: 2, moves: [status('sleep-talk'), strong] });
+        expect(pick(user, tank())).toBe('sleep-talk');
+    });
+    test('los salvajes eligen al azar, pero no lo que no sirve', () => {
+        const user = mon({ moves: [move({ name: 'dream-eater', power: 100 }), move()] });
+        for (const r of [0, 0.5, 0.99]) expect(chooseEnemyMove(user, tank(), () => r).name).toBe('tackle');
     });
 });

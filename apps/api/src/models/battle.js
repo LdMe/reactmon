@@ -24,6 +24,8 @@ const battleSchema = new Schema({
     /** Torre de combate: entrenadores vencidos seguidos */
     towerStreak: { type: Number, default: 0 },
     trainerName: String,
+    /** Cómo elige movimientos el entrenador que se ve ahora: { personality, skill } (ver battle/personalities.js) */
+    ai: { type: Schema.Types.Mixed, default: null },
     // Frases del entrenador que se ve ahora: { intro, win, lose } (ver trainerLines.js)
     lines: { type: Schema.Types.Mixed, default: undefined },
     /** Combate contra el rival: id del encuentro (ver content/rivals.js) */

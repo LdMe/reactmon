@@ -14,6 +14,16 @@ import Sprite from "../../components/pokemon/Sprite";
 import { describeEvent, cap } from "../../utils/battleEvents";
 import "../game/Game.css";
 
+/** Qué significa cada personalidad de entrenador (ver apps/api/src/battle/personalities.js). */
+const PERSONALITY_HINTS = {
+    Novato: "Elige sin mucho criterio y sus pokemon no tienen sus mejores movimientos",
+    Agresivo: "Siempre a atacar, sin miedo a los riesgos",
+    Cauto: "Se cura pronto y prefiere protegerse y prepararse",
+    Astuto: "Le encanta dormir, envenenar, poner Púas y fastidiar",
+    Estratega: "Suele elegir bien",
+    Experto: "Elige casi siempre lo mejor",
+};
+
 const END_GUARD_MS = 700;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Lo que se repasa en el resumen del final (del último turno)
@@ -202,6 +212,8 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
                 <section className="pokeballs-section">
                     {state.trainer?.sprite && <TrainerSprite sprite={state.trainer.sprite} size={44} alt={state.trainer.name} className="pokeballs-section__trainer" />}
                     {state.trainer?.name && <strong>{state.trainer.name}</strong>}
+                    {state.trainer?.personality &&
+                        <span className="chip personality-chip" title={PERSONALITY_HINTS[state.trainer.personality] || undefined}>{state.trainer.personality}</span>}
                     {state.gym?.rematch && <span className="chip">Revancha</span>}
                     {state.tower && <span className="chip">Racha {state.tower.streak} · récord {state.tower.record}</span>}
                     {state.villain && <span className="chip">Ocaso {state.villain.step}/{state.villain.steps}</span>}

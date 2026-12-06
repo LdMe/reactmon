@@ -71,9 +71,38 @@ const getGoodMovesForLevel = async (moves,level,numMoves=4) => {
     return newMoves;
 }
 
-const changeBadMoveForGoodMove = async (oldActiveMoves,moves,level) => {
+/**
+ * Movimientos de estado que merecen la pena en un entrenador (dormir, envenenar, subir estadísticas,
+ * curarse, Púas...). Los entrenadores conservan uno si lo tienen o, a veces, aprenden uno de su lista.
+ */
+export const GOOD_STATUS_MOVES = new Set([
+    'spore', 'sleep-powder', 'hypnosis', 'sing', 'lovely-kiss', 'grass-whistle', 'yawn',
+    'toxic', 'thunder-wave', 'stun-spore', 'glare', 'will-o-wisp', 'confuse-ray', 'leech-seed', 'attract',
+    'swords-dance', 'dragon-dance', 'calm-mind', 'bulk-up', 'agility', 'amnesia', 'iron-defense', 'cosmic-power', 'growth', 'curse', 'belly-drum',
+    'recover', 'soft-boiled', 'milk-drink', 'slack-off', 'synthesis', 'moonlight', 'morning-sun', 'rest', 'wish',
+    'spikes', 'reflect', 'light-screen', 'baton-pass', 'taunt', 'encore', 'substitute', 'destiny-bond', 'protect',
+]);
+const isGoodStatus = (move) => GOOD_STATUS_MOVES.has(move?.name);
+
+const changeBadMoveForGoodMove = async (oldActiveMoves,moves,level, random = Math.random) => {
     const activeMoves = [...oldActiveMoves];
-    
+    // Un buen movimiento de estado que ya tenga no se cambia por otro de daño
+    const keep = activeMoves.find(isGoodStatus);
+    const result = await replaceWeakMoves(activeMoves, moves, level, keep);
+    if (keep || random() >= 0.5) return result;
+    // Si no tenía ninguno: la mitad de las veces aprende uno de los suyos (en lugar del más flojo)
+    const known = new Set(result.map((m) => m.name));
+    const candidates = filterMovesByLevel(moves, level).map((m) => ({ name: m.name ?? m.move?.name })).filter((m) => isGoodStatus(m) && !known.has(m.name));
+    if (candidates.length === 0 || result.length < 3) return result;
+    const chosen = await getMoveData(candidates[Math.floor(random() * candidates.length)]);
+    if (!chosen) return result;
+    const weakest = sortMovesByPower(result, false)[0];
+    return result.map((m) => (m === weakest ? getReducedMoveData(chosen) : m));
+};
+
+/** Cambia los movimientos más flojos por los mejores que aprende a su nivel (menos `keep`). */
+const replaceWeakMoves = async (activeMoves, moves, level, keep) => {
+
     const goodMoves = await getGoodMovesForLevel(moves, level,4);
     if (goodMoves.length === 0) {
         return activeMoves;
@@ -83,7 +112,8 @@ const changeBadMoveForGoodMove = async (oldActiveMoves,moves,level) => {
         return activeMoves;
     }
     for(const move of newGoodMoves){
-        const sortedMoves = sortMovesByPower(activeMoves,false);
+        const sortedMoves = sortMovesByPower(activeMoves.filter((m) => m !== keep),false);
+        if (sortedMoves.length === 0) break;
         const badMove = sortedMoves[0];
         const index = activeMoves.findIndex((activeMove)=>{return activeMove.name === badMove.name});
         if(index !== -1){

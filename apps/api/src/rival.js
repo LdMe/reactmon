@@ -103,3 +103,4 @@ export const rivalView = (user) => {
 };
 
 export const rivalName = (user) => RIVALS[user.rival?.key]?.name || 'Rival';
+export const rivalPersonality = (user) => RIVALS[user.rival?.key]?.personality || null;
