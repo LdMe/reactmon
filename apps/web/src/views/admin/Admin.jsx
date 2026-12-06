@@ -14,6 +14,7 @@ import AdminShop from "./AdminShop";
 import AdminMissions from "./AdminMissions";
 import AdminPacks from "./AdminPacks";
 import AdminMarket from "./AdminMarket";
+import AdminEconomy from "./AdminEconomy";
 import AdminStyle from "./AdminStyle";
 import AdminTrainerTypes from "./AdminTrainerTypes";
 import "./Admin.scss";
@@ -26,7 +27,7 @@ const SECTIONS = [
     { key: "home", label: "Inicio", icon: LayoutDashboard, hint: "Resumen y avisos", tabs: [["dashboard", "Resumen"]] },
     { key: "players", label: "Jugadores", icon: Users, hint: "Cuentas, equipos y progreso", tabs: [["users", "Jugadores"]] },
     { key: "world", label: "Mundo", icon: MapIcon, hint: "Zonas, gimnasios y entrenadores", tabs: [["zones", "Zonas"], ["gyms", "Gimnasios y Liga"], ["lines", "Entrenadores"]] },
-    { key: "economy", label: "Economía", icon: Coins, hint: "Tienda, mercado, estilo y precios", tabs: [["shop", "Tienda"], ["market", "Mercado"], ["style", "Estilo"], ["prices", "Precios"]] },
+    { key: "economy", label: "Economía", icon: Coins, hint: "Resumen, tienda, mercado, estilo y precios", tabs: [["economy", "Resumen económico"], ["shop", "Tienda"], ["market", "Mercado"], ["style", "Estilo"], ["prices", "Precios"]] },
     { key: "activities", label: "Actividades", icon: Target, hint: "Misiones, sobres y eventos", tabs: [["missions", "Misiones"], ["packs", "Sobres"], ["events", "Eventos"]] },
     { key: "settings", label: "Ajustes", icon: Settings, hint: "Jugadores nuevos y progresión", tabs: [["settings", "Jugadores nuevos"], ["progression", "Progresión"]] },
 ];
@@ -187,6 +188,7 @@ const AdminView = ({ onFinish }) => {
                                 {tab === "lines" && <AdminTrainerTypes />}
                                 {tab === "shop" && <AdminShop />}
                                 {tab === "market" && <AdminMarket />}
+                                {tab === "economy" && <AdminEconomy />}
                                 {tab === "style" && <AdminStyle />}
                                 {tab === "prices" && <AdminSettings part="prices" />}
                                 {tab === "missions" && <AdminMissions />}

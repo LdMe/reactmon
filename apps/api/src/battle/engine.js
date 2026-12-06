@@ -55,8 +55,11 @@
 
 import {
     statModifier, accuracyModifier, ignoresBurn, damageModifier, abilityBlocks, enduresHit, ohkoImmune, noRecoil,
-    blocksFlinch, blocksConfusion, effectChanceMultiplier, blocksStatus, blocksStatDrop, contactStatus, berryHeal,
+    blocksFlinch, blocksConfusion, effectChanceMultiplier, blocksStatus, blocksStatDrop, berryHeal,
     curesStatusAtOnce, entryEffect, leftoversHeal, speedBoostAtEnd, lifeOrbRecoil, quickClaw, isChoiceItem,
+    critImmune, blocksAttract, shieldDust, stickyHold, suctionCups, soundproof, damp, liquidOoze, stenchFlinch, sleepStep,
+    extraPpCost, synchronizes, wonderGuard, colorChange, truant, shedSkin, rainDishHeal, weatherImmuneByAbility,
+    forecastType, roughSkinDamage, naturalCure, contactEffect, WEATHERLESS,
 } from './traits.js';
 
 export const CRIT_CHANCE = 1 / 24;
@@ -309,7 +312,7 @@ const hits = (attacker, defender, move, rng, field) => {
     if (move.name === 'thunder' && field?.weather?.type === 'sun') accuracy = 50;
     const evasion = defender.volatile?.identified ? Math.min(0, defender.stages?.evasion || 0) : (defender.stages?.evasion || 0);
     const stage = Math.max(-6, Math.min(6, (attacker.stages?.accuracy || 0) - evasion));
-    return rng() * 100 < accuracy * accuracyMultiplier(stage) * accuracyModifier(attacker);
+    return rng() * 100 < accuracy * accuracyMultiplier(stage) * accuracyModifier(attacker, move, defender, field);
 };
 
 const weatherMultiplier = (move, field) => {
@@ -351,7 +354,8 @@ export const calcDamage = (attacker, defender, move, rng, field = null, defender
 
     result.stab = attacker.types.includes(move.type);
     const critStage = Math.min(3, (move.critRate || 0) + (attacker.volatile?.focusEnergy ? 2 : 0));
-    result.critical = rng() < CRIT_BY_STAGE[critStage];
+    // Caparazón, Armadura Batalla: sin críticos
+    result.critical = rng() < CRIT_BY_STAGE[critStage] && !critImmune(defender);
     const random = 0.85 + rng() * 0.15;
     const screens = defenderSide && field?.[defenderSide];
     const screen = !result.critical && screens && (special ? screens.lightScreen : screens.reflect) ? 0.5 : 1;
@@ -485,6 +489,10 @@ const damageScore = (user, target, move, ctx) => {
     }
     if (OWN_DAMAGE_MOVES.includes(move.name)) return 10;
     const powered = poweredMove(user, target, move, field);
+    // Su habilidad lo anula (Levitación, Absorbe Agua, Superguarda, Insonorizar...)
+    if (abilityBlocks(target, powered) || (soundproof(target) && SOUND_MOVES.includes(move.name))
+        || (wonderGuard(target) && powered.type !== 'typeless' && effectiveness(powered, target.types) <= 1)) return 0;
+    if (SELF_KO_MOVES.includes(move.name) && (damp(target) || damp(user))) return 0;
     const { damage, missed } = calcDamage(user, target, { ...powered, accuracy: null }, ESTIMATE_RNG, field, targetSide);
     if (missed) return 0; // vuela, está bajo tierra...
     const total = damage * expectedHits(move);
@@ -767,8 +775,17 @@ const enterBattle = (c, side, opponent, events, field) => {
         hurt(c, c.maxHp * SPIKES_DAMAGE[Math.min(3, layers)], side, events, 'spikes-damage');
         if (c.hp === 0) return;
     }
-    const effect = entryEffect(c);
+    let effect = entryEffect(c);
     if (!effect) return;
+    // Calco: copia la habilidad del rival (y la usa al momento si es de las que actúan al salir)
+    if (effect.trace) {
+        if (!opponent.ability || opponent.ability === 'trace' || opponent.hp === 0) return;
+        events.push({ type: 'ability', side, pokemon: c.name, ability: c.ability, traced: opponent.ability });
+        c.ability = opponent.ability;
+        c.volatile.traced = opponent.ability;
+        effect = entryEffect(c);
+        if (!effect) return;
+    }
     events.push({ type: 'ability', side, pokemon: c.name, ability: c.ability });
     if (effect.intimidate && opponent.hp > 0) {
         if (blocksStatDrop(opponent, 'attack')) events.push({ type: 'blocked', side: other(side), pokemon: opponent.name, reason: 'ability', ability: opponent.ability });
@@ -786,6 +803,11 @@ const enterBattle = (c, side, opponent, events, field) => {
  */
 export const leaveBattle = (c) => {
     const v = c.volatile || {};
+    // Cura Natural: se cura al retirarse
+    if (naturalCure(c) && c.hp > 0) {
+        c.status = null;
+        c.sleepTurns = 0;
+    }
     if (v.transform?.original) Object.assign(c, v.transform.original);
     if (v.baseTypes) c.types = [...v.baseTypes];
     c.volatile = {};
@@ -885,9 +907,16 @@ const canAct = (attacker, side, rng, events, move, defender = null, field = null
         events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'flinch' });
         return false;
     }
+    // Ausente: un turno sí y otro no
+    if (v.truantLoaf) {
+        v.truantLoaf = false;
+        events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'truant' });
+        return false;
+    }
     if (attacker.status === 'sleep') {
         if (attacker.sleepTurns > 0 && !field?.uproar) {
-            attacker.sleepTurns -= 1;
+            // Madrugar: se despierta el doble de rápido
+            attacker.sleepTurns = Math.max(0, attacker.sleepTurns - sleepStep(attacker));
             // Ronquido y Sonámbulo se usan dormido
             if (!SLEEP_MOVES.includes(move?.name)) {
                 events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'sleep' });
@@ -960,6 +989,10 @@ const cureStatus = (who) => {
 const infatuate = (attacker, defender, side, events) => {
     const v = defender.volatile;
     if (!attacker.gender || !defender.gender || attacker.gender === defender.gender || v.attract) return false;
+    if (blocksAttract(defender)) {
+        events.push({ type: 'blocked', side, pokemon: defender.name, reason: 'ability', ability: defender.ability });
+        return false;
+    }
     v.attract = attacker.id;
     events.push({ type: 'volatile', side, pokemon: defender.name, effect: 'attract' });
     return true;
@@ -1331,8 +1364,8 @@ const specialMove = (attacker, defender, move, side, rng, events, field, ctx) =>
         }
         case 'thief':
         case 'covet':
-            // Ladrón / Antojo: tras golpear, se queda el objeto del rival si no lleva ninguno
-            if (!attacker.heldItem && defender.heldItem && ctx.moveEvent?.damage > 0) {
+            // Ladrón / Antojo: tras golpear, se queda el objeto del rival si no lleva ninguno (Viscosidad lo impide)
+            if (!attacker.heldItem && defender.heldItem && ctx.moveEvent?.damage > 0 && !stickyHold(defender)) {
                 attacker.heldItem = defender.heldItem;
                 defender.heldItem = null;
                 events.push({ type: 'item-stolen', side, pokemon: attacker.name, from: defender.name, item: attacker.heldItem });
@@ -1340,14 +1373,14 @@ const specialMove = (attacker, defender, move, side, rng, events, field, ctx) =>
             return null;
         case 'knock-off':
             // Desarme: el rival pierde su objeto durante el combate
-            if (defender.heldItem && ctx.moveEvent?.damage > 0) {
+            if (defender.heldItem && ctx.moveEvent?.damage > 0 && !stickyHold(defender)) {
                 events.push({ type: 'knocked-off', side: other(side), pokemon: defender.name, item: defender.heldItem });
                 defender.heldItem = null;
             }
             return null;
         case 'trick': {
             // Truco: intercambia los objetos
-            if (!attacker.heldItem && !defender.heldItem) return false;
+            if ((!attacker.heldItem && !defender.heldItem) || stickyHold(defender)) return false;
             const mine = attacker.heldItem;
             attacker.heldItem = defender.heldItem;
             defender.heldItem = mine;
@@ -1407,8 +1440,8 @@ const specialMove = (attacker, defender, move, side, rng, events, field, ctx) =>
         return true;
     }
     if (FLEE_MOVES.includes(move.name)) {
-        // Solo contra salvajes (contra entrenadores y en PvP no hace nada)
-        if (!ctx.allowFlee) return false;
+        // Solo contra salvajes (contra entrenadores y en PvP no hace nada); Ventosas aguanta Rugido y Remolino
+        if (!ctx.allowFlee || (move.name !== 'teleport' && suctionCups(defender))) return false;
         events.push({ type: 'flee', side, pokemon: attacker.name, move: move.label || move.name, target: move.name === 'teleport' ? side : other(side) });
         ctx.fled = true;
         return true;
@@ -1481,7 +1514,9 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     // PP: al cargar se gastan en el primer turno (los movimientos llamados por otro no gastan)
     if (!continuing && !repeating && !ctx.called) {
         const own = attacker.moves.find((m) => m.name === move.name);
-        if (own) own.ppLeft -= 1;
+        // Presión: contra él se gasta un PP más
+        const againstFoe = !['user', 'users-field', 'entire-field', 'user-and-allies'].includes(move.target);
+        if (own) own.ppLeft = Math.max(0, own.ppLeft - 1 - (againstFoe ? extraPpCost(defender) : 0));
     }
     // Movimientos que usan otro: Mov. espejo (el último del rival), Metrónomo (uno al azar)
     // y Mimético cuando ya ha copiado uno. El movimiento llamado no gasta PP.
@@ -1529,12 +1564,19 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     }
 
     // Habilidades que anulan el movimiento (Levitación, Absorbe Agua...)
-    const blockedBy = targetsOther ? abilityBlocks(defender, move) : null;
+    // Insonorizar (sonido) y Superguarda (lo que no sea muy eficaz) también anulan
+    const blockedBy = !targetsOther ? null
+        : abilityBlocks(defender, move)
+        || (soundproof(defender) && SOUND_MOVES.includes(move.name) ? 'immune' : null)
+        || (wonderGuard(defender) && !isStatusMove(move) && move.type !== 'typeless' && move.name !== 'struggle'
+            && effectiveness(poweredMove(attacker, defender, move, field), defender.types, { identified: defender.volatile?.identified }) <= 1 ? 'immune' : null);
     if (blockedBy) {
         events.push({ type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
             moveType: move.type, damageClass: move.damageClass, damage: 0, targetHp: defender.hp, noEffect: true });
         events.push({ type: 'ability', side: other(side), pokemon: defender.name, ability: defender.ability });
         if (blockedBy === 'absorb') heal(defender, defender.maxHp / 4, other(side), events, 'ability');
+        if (blockedBy === 'flash-fire') defender.volatile.flashFire = true;
+        if (blockedBy === 'lightning-rod') applyStat(defender, 'spAttack', 1, other(side), events);
         return;
     }
     // Objetos "elegidos": el primer movimiento que usa queda fijado hasta que cambie de pokemon
@@ -1554,6 +1596,13 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
         || (move.name === 'fake-out' && (v.activeTurns || 0) > 0)
         || (move.name === 'spit-up' && !v.stockpile)) {
         return failMove(attacker, defender, move, side, events);
+    }
+    // Humedad: nadie explota
+    if (SELF_KO_MOVES.includes(move.name) && (damp(defender) || damp(attacker))) {
+        const holder = damp(defender) ? [defender, other(side)] : [attacker, side];
+        failMove(attacker, defender, move, side, events);
+        events.push({ type: 'ability', side: holder[1], pokemon: holder[0].name, ability: holder[0].ability });
+        return;
     }
     // Puño certero: si le han golpeado antes de moverse, pierde la concentración
     if (move.name === 'focus-punch' && v.lastDamage) {
@@ -1632,6 +1681,16 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     }
     if (total > 0) defender.volatile.lastDamage = { amount: total, damageClass: move.damageClass };
     if (total > 0 && defender.volatile.bide) defender.volatile.bide.damage += total;
+    // Cambio Color: pasa a ser del tipo del ataque
+    const hitType = powered.type;
+    if (total > 0 && defender.hp > 0 && !behindSub && colorChange(defender) && hitType && hitType !== 'typeless'
+        && !(defender.types.length === 1 && defender.types[0] === hitType)) {
+        if (!defender.volatile.baseTypes) defender.volatile.baseTypes = [...defender.types];
+        defender.types = [hitType];
+        defender.volatile.typeOverride = [hitType];
+        events.push({ type: 'ability', side: other(side), pokemon: defender.name, ability: defender.ability });
+        events.push({ type: 'conversion', side: other(side), pokemon: defender.name, newType: hitType });
+    }
     // Furia: cada golpe que recibe le sube el ataque
     if (total > 0 && defender.volatile.rage && defender.hp > 0 && !behindSub) {
         events.push({ type: 'rage', side: other(side), pokemon: defender.name });
@@ -1678,7 +1737,11 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
 
     // Drenaje (positivo) o daño de retroceso (negativo), en % del daño hecho
     if (!status && move.drain) {
-        if (move.drain > 0) {
+        if (move.drain > 0 && liquidOoze(defender) && total > 0) {
+            // Lodo Líquido: en lugar de curarse, se hace daño
+            events.push({ type: 'ability', side: other(side), pokemon: defender.name, ability: defender.ability });
+            hurt(attacker, total * move.drain / 100, side, events, 'ooze-damage');
+        } else if (move.drain > 0) {
             effect = heal(attacker, total * move.drain / 100, side, events) || effect;
         } else if (attacker.hp > 0 && !noRecoil(attacker)) {
             const recoil = Math.max(1, Math.floor(total * -move.drain / 100));
@@ -1692,11 +1755,24 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
         attacker.hp -= recoil;
         events.push({ type: 'recoil', side, pokemon: attacker.name, damage: recoil, hp: attacker.hp, item: 'life-orb' });
     }
-    // Electricidad Estática, Punto Tóxico, Cuerpo Llama: al golpear con un ataque físico (30 %)
-    const contact = !behindSub && move.damageClass === 'physical' && total > 0 && contactStatus(defender);
-    if (contact && attacker.hp > 0 && !attacker.status && rng() < 0.3) {
-        events.push({ type: 'ability', side: other(side), pokemon: defender.name, ability: defender.ability });
-        applyStatus(attacker, contact, side, rng, events, field);
+    // Al golpearle con un ataque físico: Electricidad Estática, Punto Tóxico, Cuerpo Llama, Efecto Espora,
+    // Gran Encanto y Piel Tosca
+    const contact = !behindSub && move.damageClass === 'physical' && total > 0;
+    if (contact && attacker.hp > 0) {
+        const fx = contactEffect(defender, rng);
+        if (fx?.status && !attacker.status) {
+            events.push({ type: 'ability', side: other(side), pokemon: defender.name, ability: defender.ability });
+            applyStatus(attacker, fx.status, side, rng, events, field);
+        } else if (fx?.infatuate && attacker.gender && defender.gender && attacker.gender !== defender.gender && !attacker.volatile.attract) {
+            events.push({ type: 'ability', side: other(side), pokemon: defender.name, ability: defender.ability });
+            infatuate(defender, attacker, side, events);
+        }
+        const rough = roughSkinDamage(defender, attacker);
+        if (rough && attacker.hp > 0) {
+            events.push({ type: 'ability', side: other(side), pokemon: defender.name, ability: defender.ability });
+            attacker.hp = Math.max(0, attacker.hp - rough);
+            events.push({ type: 'rough-skin', side, pokemon: attacker.name, damage: rough, hp: attacker.hp });
+        }
     }
     if (defender.hp === 0 && total > 0 && !behindSub) {
         events.push({ type: 'faint', side: other(side), pokemon: defender.name });
@@ -1713,14 +1789,17 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     if (behindSub) return;
 
     const chanceBoost = effectChanceMultiplier(attacker);
-    // Retroceso (el rival no se mueve este turno si aún no lo ha hecho)
-    if (!status && move.flinchChance && defender.hp > 0 && !ctx.defenderActed && !blocksFlinch(defender) && rng() * 100 < move.flinchChance * chanceBoost) {
+    // Polvo Escudo: sin efectos secundarios de los ataques
+    const shielded = !status && shieldDust(defender);
+    // Retroceso (el rival no se mueve este turno si aún no lo ha hecho); Hedor: 10 % con cualquier ataque
+    const flinchChance = move.flinchChance || (!status ? stenchFlinch(attacker) : 0);
+    if (!status && !shielded && flinchChance && defender.hp > 0 && !ctx.defenderActed && !blocksFlinch(defender) && rng() * 100 < flinchChance * chanceBoost) {
         defender.volatile.flinch = true;
     }
 
     // Estado alterado o efecto temporal: en los de estado siempre (chance 0 = siempre); en los de daño,
     // con su probabilidad (atrapar siempre)
-    if (move.ailment && defender.hp > 0) {
+    if (move.ailment && defender.hp > 0 && !(shielded && move.ailment !== 'trap')) {
         const always = status || move.ailment === 'trap';
         const chance = (move.ailmentChance || (always ? 100 : 0)) * (status ? 1 : chanceBoost);
         // Triataque: quema, congela o paraliza (uno al azar)
@@ -1733,6 +1812,11 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
                     defender.volatile.toxic = 1;
                     const last = events.findLast((ev) => ev.type === 'status' && ev.side === other(side));
                     if (last) last.badly = true;
+                }
+                // Sincronía: el rival sufre lo mismo
+                if (applied && synchronizes(defender, ailment) && attacker.hp > 0 && !attacker.status) {
+                    events.push({ type: 'ability', side: other(side), pokemon: defender.name, ability: defender.ability });
+                    applyStatus(attacker, ailment, side, rng, events, field);
                 }
                 effect = applied || effect;
             } else if (ailment === 'infatuation') {
@@ -1748,7 +1832,7 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
         const toUser = move.statTarget === 'user';
         const who = toUser ? attacker : defender;
         const whoSide = toUser ? side : other(side);
-        if ((toUser || defender.hp > 0) && chance > 0 && rng() * 100 < chance) {
+        if ((toUser || (defender.hp > 0 && !shielded)) && chance > 0 && rng() * 100 < chance) {
             const lowering = !toUser && move.statChanges.some((c) => c.change < 0);
             if (lowering && field[whoSide]?.mist) {
                 events.push({ type: 'blocked', side: whoSide, pokemon: who.name, reason: 'mist' });
@@ -1795,14 +1879,16 @@ const endOfTurn = (combatant, side, opponent, events, field, rng) => {
     // Clima
     const weather = field.weather?.type;
     if ((weather === 'sandstorm' || weather === 'hail') && !WEATHER_IMMUNE[weather].some((t) => combatant.types.includes(t))
-        && !combatant.volatile.invulnerable) {
+        && !combatant.volatile.invulnerable && !weatherImmuneByAbility(combatant, weather)) {
         hurt(combatant, combatant.maxHp / 16, side, events, 'weather-damage', { weather });
         if (combatant.hp === 0) return;
     }
     // Drenadoras: el rival se cura lo que pierde
     if (v.leechSeed && opponent.hp > 0) {
         const lost = hurt(combatant, combatant.maxHp / 8, side, events, 'leech');
-        heal(opponent, lost, other(side), events, 'leech-seed');
+        // Lodo Líquido: quien sembró se hace daño en lugar de curarse
+        if (liquidOoze(combatant)) hurt(opponent, lost, other(side), events, 'ooze-damage');
+        else heal(opponent, lost, other(side), events, 'leech-seed');
         if (combatant.hp === 0) return;
     }
     // Atrapado (Atadura, Constricción, Giro fuego...)
@@ -1832,6 +1918,15 @@ const endOfTurn = (combatant, side, opponent, events, field, rng) => {
     }
     // Arraigo
     if (v.ingrain) heal(combatant, combatant.maxHp / 16, side, events, 'ingrain');
+    // Cura Lluvia
+    const rainDish = rainDishHeal(combatant, field);
+    if (rainDish) heal(combatant, rainDish, side, events, 'ability');
+    // Mudar: 1/3 de curarse del estado
+    if (combatant.status && shedSkin(combatant) && rng() < 1 / 3) {
+        events.push({ type: 'ability', side, pokemon: combatant.name, ability: combatant.ability });
+        cureStatus(combatant);
+        events.push({ type: 'status-cured', side, pokemon: combatant.name });
+    }
     // Restos
     const leftovers = leftoversHeal(combatant);
     if (leftovers) heal(combatant, leftovers, side, events, 'leftovers');
@@ -1930,10 +2025,39 @@ export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: 
     const events = [];
     // Alboroto en marcha (no se guarda: se deduce de los combatientes)
     field.uproar = Boolean(p.volatile.uproar || e.volatile.uproar);
-    for (const c of [p, e]) if (c.volatile.typeOverride) c.types = [...c.volatile.typeOverride];
+    // Aclimatación, Bucle Aire: mientras luchan, el clima no hace nada (pero sigue contando sus turnos)
+    const weatherless = () => [p, e].some((c) => c.hp > 0 && WEATHERLESS.includes(c.ability));
+    let heldWeather = null;
+    const suppressWeather = () => {
+        if (field.weather && weatherless()) {
+            heldWeather = field.weather;
+            field.weather = null;
+        }
+    };
+    const restoreWeather = () => {
+        if (heldWeather && !field.weather) field.weather = heldWeather;
+        heldWeather = null;
+    };
+    // Predicción (Castform): su tipo sigue al clima
+    const forecast = () => {
+        for (const [c, s] of [[p, 'player'], [e, 'enemy']]) {
+            const type = forecastType(c, weatherless() ? null : field);
+            if (type && !(c.types.length === 1 && c.types[0] === type)) {
+                c.types = [type];
+                c.volatile.typeOverride = [type];
+                events.push({ type: 'conversion', side: s, pokemon: c.name, newType: type, ability: c.ability });
+            }
+        }
+    };
+    for (const c of [p, e]) {
+        if (c.volatile.typeOverride) c.types = [...c.volatile.typeOverride];
+        if (c.volatile.traced) c.ability = c.volatile.traced;
+    }
     // Al salir a luchar: Intimidación, clima...
     enterBattle(p, 'player', e, events, field);
     enterBattle(e, 'enemy', p, events, field);
+    forecast();
+    suppressWeather();
     const lockedMove = (c, chosen) => {
         // Objeto elegido: solo el movimiento fijado (mientras le queden PP)
         const lock = c.volatile.choiceLock && c.moves.find((m) => m.name === c.volatile.choiceLock && m.ppLeft > 0);
@@ -1995,11 +2119,18 @@ export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: 
         if (ctx.fled) fled = side;
         if (ctx.batonPass) batonPass = side;
         if (move.name === 'uproar' && attacker.hp > 0) uproarStep(attacker, defender, side, rng, events, field);
+        // Ausente: el turno siguiente no hace nada
+        if (truant(attacker)) attacker.volatile.truantLoaf = true;
+        // Un movimiento de clima nuevo (Danza Lluvia...) cuenta, y Castform cambia
+        if (field.weather && heldWeather) heldWeather = null;
+        forecast();
+        suppressWeather();
         // Fijar blanco se gasta con el siguiente movimiento
         if (!LOCK_ON_MOVES.includes(move.name)) delete attacker.volatile.lockOn;
         if (RAMPAGE_MOVES.includes(move.name) && attacker.hp > 0) rampageStep(attacker, move, side, rng, events);
     }
     if (!endTurn) {
+        restoreWeather();
         delete field.uproar;
         return { player: p, enemy: e, events, field, fled, batonPass };
     }
@@ -2031,9 +2162,11 @@ export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: 
     if (!fled) {
         endOfTurn(p, 'player', e, events, field, rng);
         endOfTurn(e, 'enemy', p, events, field, rng);
+        restoreWeather();
         tickField(field, events);
     }
     for (const c of [p, e]) delete c.volatile.flinch;
+    restoreWeather();
     delete field.uproar;
     return { player: p, enemy: e, events, field, fled, batonPass };
 };

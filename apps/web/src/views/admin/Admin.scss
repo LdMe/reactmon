@@ -2172,3 +2172,48 @@ span.admin-row__main {
     grid-template-columns: minmax(320px, 420px) 1fr;
   }
 }
+
+/* Resumen económico */
+.eco {
+  --eco-earned: #2a75bb;
+  --eco-spent: #e08a00;
+}
+.eco-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.eco-range { display: flex; gap: var(--space-1); }
+.eco-range button {
+  padding: 4px 12px; border: 1px solid var(--border); border-radius: var(--radius-pill);
+  background: var(--surface-solid); color: var(--text); cursor: pointer;
+  &.active { background: var(--navy); color: var(--text-inverse); }
+}
+.eco-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-2); margin: var(--space-3) 0 var(--space-2); }
+.eco-stat {
+  display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-muted);
+}
+.eco-stat__label { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.85rem; }
+.eco-stat__value { font-size: 1.6rem; font-variant-numeric: tabular-nums; color: var(--text); }
+.eco-chart { margin: var(--space-3) 0 0; }
+.eco-chart__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); align-items: center; }
+.eco-chart__readout { margin: 0; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.eco-legend { display: flex; gap: var(--space-3); font-size: 0.85rem; color: var(--text); }
+.eco-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.eco-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.eco-dot--earned, .eco-bar--earned { background: var(--eco-earned); }
+.eco-dot--spent, .eco-bar--spent { background: var(--eco-spent); }
+.eco-bars {
+  display: flex; align-items: stretch; height: 180px; margin-top: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.eco-bars__day {
+  flex: 1; display: flex; flex-direction: column; min-width: 0; border-radius: 4px 4px 0 0; outline: none;
+  &.active, &:focus-visible { background: var(--surface-muted); }
+}
+.eco-bars__pair { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 0 1px; }
+.eco-bar { width: min(10px, 45%); border-radius: 4px 4px 0 0; min-height: 0; }
+.eco-bars__label { height: 0; overflow: visible; font-size: 0.7rem; color: var(--text-muted); text-align: center; white-space: nowrap; transform: translateY(4px); }
+.eco-chart figcaption { margin-top: 20px; }
+.eco-sources__bars { width: 40%; min-width: 120px; }
+.eco-hbar { display: block; height: 6px; border-radius: 0 4px 4px 0; margin: 2px 0; }
+.eco-richest { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; }
+.eco-richest li span { margin-right: var(--space-2); }
+.eco-richest li strong { font-variant-numeric: tabular-nums; }

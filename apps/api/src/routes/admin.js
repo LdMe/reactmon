@@ -9,6 +9,7 @@ import { PackType, listPackTypes, normalizePack, packKey, packSources, normalize
 import User from "../models/user.js";
 import { getSettings, updateSettings } from "../settings.js";
 import { marketHistory } from "../market.js";
+import { economySummary } from "../economy.js";
 import { trainerTypes, normalizeTrainerType, trainerTypeKey, typeKeyFor } from "../trainerLines.js";
 
 /**
@@ -131,6 +132,9 @@ router.get("/gyms", async (req, res) => res.json(await admin.listGyms()));
 router.post("/gyms", async (req, res) => res.status(201).json(await admin.createGym(req.body)));
 router.put("/gyms/:id", async (req, res) => res.json(await admin.updateGym(req.params.id, req.body)));
 router.delete("/gyms/:id", async (req, res) => res.json(await admin.deleteGym(req.params.id)));
+
+// Economía: dinero generado y gastado, por origen y por jugador
+router.get("/economy", async (req, res) => res.json(await economySummary({ days: req.query.days })));
 
 // Eventos
 router.get("/events", async (req, res) => res.json(await admin.listEvents()));

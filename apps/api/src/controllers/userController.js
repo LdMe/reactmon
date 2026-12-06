@@ -15,6 +15,7 @@ import { REGIONS, DEFAULT_REGION } from "../regions.js";
 import { Listing } from "../market.js";
 import { APPEARANCES } from "../../content/appearances.js";
 import { MAX_TEAM, pcCapacity, pcHasRoom, teamHasRoom, pcInfo } from "../storage.js";
+import { setMoney } from '../economy.js';
 /** Región de un inicial (cada región tiene los suyos), o null si no lo es. */
 const starterRegion = (speciesId) => Object.entries(REGIONS).find(([, r]) => r.starters.includes(Number(speciesId)))?.[0] || null;
 
@@ -422,7 +423,7 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.savedPokemons = [];
     user.enemies = [];
     user.maxLevel = getSettings().startingMaxLevel;
-    user.money = startingMoney();
+    setMoney(user, startingMoney(), 'reset');
     user.items = startingItems();
     user.badges = [];
     user.seenPokemons = [];

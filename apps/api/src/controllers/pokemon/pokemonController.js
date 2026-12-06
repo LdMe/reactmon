@@ -191,9 +191,14 @@ const getNewRandomPokemon = async (level = 5, trainer = false, zone = null, { tr
 
     if(zone){
         // Especie según la zona, su rareza, la hora y los eventos (ver spawns.js)
-        const { extraNames, boosts: eventBoosts } = await eventSpawnOptions(zone);
+        const { extraNames, boosts: eventBoosts, typeBoosts = {} } = await eventSpawnOptions(zone);
         const table = await spawnTable(zone, { extraNames });
         const boosts = { ...eventBoosts };
+        // Días de tipo (eventos): los de ese tipo salen más
+        for (const entry of table) {
+            const boost = (entry.types || []).reduce((m, t) => m * (typeBoosts[t] ?? 1), 1);
+            if (boost !== 1) boosts[entry.name] = (boosts[entry.name] ?? 1) * boost;
+        }
         if (lure) {
             for (const entry of table) {
                 if (entry.types.includes(lure)) boosts[entry.name] = (boosts[entry.name] ?? 1) * LURE_BOOST;

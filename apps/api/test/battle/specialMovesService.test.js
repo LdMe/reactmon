@@ -143,3 +143,37 @@ describe('personalidad del entrenador', () => {
         expect(battle.ai.skill).toBeLessThan(0.9);
     });
 });
+
+describe('habilidades fuera del motor', () => {
+    test('Sombra Trampa del salvaje impide huir y cambiar; con Fuga sí se huye', async () => {
+        const [first, second] = await team({}, { name: 'bulbasaur', id: 1 });
+        const { body } = await post('/api/battle/wild');
+        await Pokemon.updateOne({ _id: body.battle.enemy._id }, { $set: { ability: 'shadow-tag' } });
+        expect((await act(body.battle._id, { type: 'run' })).status).toBe(409);
+        expect((await act(body.battle._id, { type: 'swap', pokemonId: String(second._id) })).status).toBe(409);
+        await Pokemon.updateOne({ _id: first._id }, { $set: { ability: 'run-away' } });
+        setRandom(() => 0);
+        const run = await act(body.battle._id, { type: 'run' });
+        expect(run.status).toBe(200);
+        expect(run.body.battle.status).toBe('fled');
+    });
+
+    test('Cura Natural: se cura al retirarse', async () => {
+        const [first, second] = await team({}, { name: 'bulbasaur', id: 1 });
+        await Pokemon.updateOne({ _id: first._id }, { $set: { ability: 'natural-cure', status: 'poison' } });
+        const { body } = await post('/api/battle/wild');
+        const r = await act(body.battle._id, { type: 'swap', pokemonId: String(second._id) });
+        expect(r.status).toBe(200);
+        expect((await Pokemon.findById(first._id)).status).toBeNull();
+    });
+
+    test('Recogida: a veces encuentra un objeto al ganar', async () => {
+        const [mine] = await team({ moves: [await makeMove('mega-kick', { power: 250, damageClass: 'physical' })] });
+        await Pokemon.updateOne({ _id: mine._id }, { $set: { ability: 'pickup' } });
+        const { body } = await post('/api/battle/wild');
+        setRandom(() => 0.05);
+        const r = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(r.body.battle.status).toBe('won');
+        expect(r.body.events).toContainEqual(expect.objectContaining({ type: 'pickup', item: expect.any(String), itemName: expect.any(String) }));
+    });
+});

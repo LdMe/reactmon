@@ -10,6 +10,7 @@ import { allItems, addItems, countOf, getItem, shopEntry } from './items.js';
 import { sellPrices } from './valuation.js';
 import { getSettings } from './settings.js';
 import { pcInfo } from './storage.js';
+import { addMoney } from './economy.js';
 
 /**
  * Vende pokemon del usuario. `from`: 'pc' (solo del PC, para vender varios) o 'any' (equipo o PC).
@@ -57,7 +58,7 @@ export const sellPokemons = async (user, ids, { from = 'pc', strict = false } = 
     await Pokemon.deleteMany({ _id: { $in: [...sold] } });
     user.pokemons = user.pokemons.filter((p) => !sold.has(String(p)));
     user.savedPokemons = user.savedPokemons.filter((p) => !sold.has(String(p)));
-    user.money = (user.money || 0) + earned;
+    addMoney(user, earned, 'sell');
     await user.save();
     return { sold: sold.size, skipped: wanted.length - sold.size, earned, money: user.money, items: returned, pc: pcInfo(user) };
 };
@@ -81,6 +82,6 @@ export const sellItem = (user, key, quantity = 1) => {
     const have = countOf(user, key);
     if (have < n) throw new HttpError(409, `Solo tienes ${have}`);
     user.items.set(key, have - n);
-    user.money = (user.money || 0) + price * n;
+    addMoney(user, price * n, 'sell');
     return { item: key, quantity: n, earned: price * n, money: user.money };
 };

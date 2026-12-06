@@ -11,6 +11,7 @@ import { timeFor } from './testMode.js';
 import { spawnTable, rarityAt, TIMES } from './spawns.js';
 import { getMaxHp } from './controllers/pokemon/statsController.js';
 import { registerCaught } from './pokedex.js';
+import { addMoney } from './economy.js';
 
 
 /**
@@ -404,7 +405,7 @@ export const buy = async (user, key, quantity, offerId = null) => {
     const cost = price * n;
     if ((user.money || 0) < cost) throw new HttpError(409, 'No tienes dinero suficiente');
     addItems(user, key, n);
-    user.money -= cost;
+    addMoney(user, -cost, 'shop');
     if (offer) {
         // Solo se guardan las compras de las ofertas que siguen en curso
         const current = new Set((await featuredOffers(user)).map((o) => o.offer.id));

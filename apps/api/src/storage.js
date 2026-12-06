@@ -12,6 +12,7 @@
  */
 import HttpError from './utils/httpError.js';
 import { getSettings } from './settings.js';
+import { addMoney } from './economy.js';
 
 export const MAX_TEAM = 6;
 
@@ -65,7 +66,7 @@ export const buyPcBox = (user) => {
     const price = nextBoxPrice(user);
     if (price === null) throw new HttpError(409, 'Ya tienes todas las cajas que se pueden comprar');
     if ((user.money || 0) < price) throw new HttpError(409, `Necesitas ${price} monedas`);
-    user.money -= price;
+    addMoney(user, -price, 'storage');
     user.pcBoxes = boxesBought(user) + 1;
     return pcInfo(user);
 };

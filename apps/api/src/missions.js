@@ -14,6 +14,7 @@ import HttpError from './utils/httpError.js';
 import { addItems, allItems, MAX_ITEM_STACK, countOf } from './items.js';
 import { getSettings } from './settings.js';
 import { givePack, packForMission, getPackCache, packSummary } from './packs.js';
+import { addMoney } from './economy.js';
 
 export const TIME_ZONE = process.env.GAME_TZ || 'Europe/Madrid';
 export const todayKey = (now = new Date()) =>
@@ -326,7 +327,7 @@ export const claimMission = async (user, id, random) => {
     const mission = user.missions.list[index];
     if (mission.progress < mission.goal) throw new HttpError(409, 'Todavía no has completado la misión');
     if (mission.reward.pack) givePack(user, mission.reward.pack);
-    user.money = (user.money || 0) + (mission.reward.money || 0);
+    addMoney(user, (mission.reward.money || 0), 'missions');
     for (const [key, qty] of Object.entries(mission.reward.items || {})) {
         // Si no cabe, se queda en el máximo
         addItems(user, key, Math.min(qty, MAX_ITEM_STACK - countOf(user, key)) || 0);

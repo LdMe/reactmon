@@ -7,7 +7,8 @@ import { givePack, findPackType, packSources, giveNewPokemon } from '../packs.js
 import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById, rivalPersonality } from '../rival.js';
 import { trainerStyle, gymStyle, rivalStyle, villainStyle, towerStyle, personalityLabel } from './personalities.js';
 import { useTrail, useLure } from '../explore.js';
-import { labelEvents } from './traits.js';
+import { addMoney } from '../economy.js';
+import { labelEvents, abilityOf, trapsByAbility, runAway, naturalCure, hasPickup } from './traits.js';
 import { chapterBoost, nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
 import { legendHere, legendById } from '../legends.js';
 import { advanceEggs } from '../daycare.js';
@@ -582,7 +583,32 @@ const aiContext = (battle, team, active, enemies) => ({
 /** Mal de ojo, Bloqueo, Telaraña: no puede huir ni cambiarse mientras siga el rival que lo usó. */
 const cantEscape = (battle, pokemon, rival) => {
     const by = volatileOf(battle, pokemon?._id)?.cantEscape;
-    return Boolean(by && rival && by === String(rival._id));
+    if (by && rival && by === String(rival._id)) return true;
+    // Sombra Trampa, Trampa Arena, Imán
+    return Boolean(pokemon && rival) && trapsByAbility(combatantOf(battle, rival), combatantOf(battle, pokemon));
+};
+/** Cura Natural: al retirarse (cambio o Relevo) se cura el estado. */
+const cureOnLeave = async (battle, pokemon) => {
+    if (pokemon.hp > 0 && pokemon.status && naturalCure(combatantOf(battle, pokemon))) {
+        pokemon.status = null;
+        pokemon.sleepTurns = 0;
+        await pokemon.save();
+    }
+};
+/** Objetos que puede encontrar un pokemon con Recogida (más raros cuanto más nivel). */
+const PICKUP_ITEMS = [[1, 'potion'], [1, 'poke-ball'], [10, 'super-potion'], [10, 'full-heal'], [20, 'great-ball'], [30, 'revive'], [30, 'hyper-potion'], [40, 'ultra-ball'], [40, 'elixir']];
+/** Recogida: al ganar, cada uno que la tenga encuentra un objeto (10 %), que va a la mochila. */
+const pickupItems = (user, team, events) => {
+    for (const pokemon of team) {
+        if (!hasPickup({ ability: abilityOf(pokemon) }) || rng() >= 0.1) continue;
+        const options = PICKUP_ITEMS.filter(([level]) => pokemon.level >= level).map(([, item]) => item);
+        const item = options[Math.floor(rng() * options.length)];
+        let catalog;
+        try { catalog = getItem(item); } catch { continue; }
+        if (countOf(user, item) >= MAX_ITEM_STACK) continue;
+        addItems(user, item, 1);
+        events.push({ type: 'pickup', pokemon: pokemon.name, item, itemName: catalog.name });
+    }
 };
 /** Objeto cambiado durante el combate (Ladrón, Desarme, Truco...): manda sobre el del pokemon. */
 const hasBattleItem = (battle, pokemonId) => Boolean(battle.items) && Object.hasOwn(battle.items, String(pokemonId));
@@ -684,7 +710,7 @@ const reward = async (battle, user, team, enemy, events) => {
         await gainXp(pokemon._id, Math.max(1, Math.floor((total - fightersPart) / sharers.length)), events, { share: true });
     }
     const money = moneyForKo(enemy.level, battle.kind);
-    user.money = (user.money || 0) + money;
+    addMoney(user, money, 'battle');
     events.push({ type: 'money', amount: money, total: user.money });
 };
 
@@ -707,7 +733,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         trainerSays(events, battle, 'lose');
         battle.towerStreak += 1;
         const prize = moneyForGym(Math.min(100, 10 + battle.towerStreak * 2)) / 4;
-        user.money = (user.money || 0) + Math.round(prize);
+        addMoney(user, Math.round(prize), 'tower');
         events.push({ type: 'money', amount: Math.round(prize), total: user.money });
         const tower = packSources().tower;
         if (tower?.pack && battle.towerStreak % tower.every === 0) await awardPack(user, tower.pack, events);
@@ -735,7 +761,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         if (chapter && done === battle.villainStep) {
             const finished = advanceChapter(user, chapter);
             if (finished) {
-                user.money = (user.money || 0) + chapter.rewards.money;
+                addMoney(user, chapter.rewards.money, 'villain');
                 events.push({ type: 'money', amount: chapter.rewards.money, total: user.money, villain: true });
                 for (const { item, quantity } of chapter.rewards.items || []) {
                     let catalog;
@@ -755,7 +781,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         if (encounter && user.rival && !(user.rival.beaten || []).includes(encounter.id)) {
             user.rival = { ...user.rival, beaten: [...(user.rival.beaten || []), encounter.id], ...(encounter.first ? { firstPending: false } : {}) };
             user.markModified('rival');
-            user.money = (user.money || 0) + encounter.money;
+            addMoney(user, encounter.money, 'rival');
             events.push({ type: 'money', amount: encounter.money, total: user.money, rival: true });
             for (const { item, quantity } of encounter.items || []) {
                 let catalog;
@@ -789,7 +815,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         }
         if (gym && battle.kind === 'league') {
             const bonus = moneyForGym(gym.maxLevel) * 2;
-            user.money = (user.money || 0) + bonus;
+            addMoney(user, bonus, 'gym');
             // Campeón de esta región por primera vez: premios y nivel máximo (y se abren las demás regiones)
             const region = gym.region || DEFAULT_REGION;
             const firstTitle = !isChampionOf(user, region);
@@ -816,7 +842,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             const base = (gym.maxLevel || 0) + (firstWin && outside ? battle.levelBoost || 0 : 0);
             if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, base + levelBonus));
             const bonus = moneyForGym(gym.maxLevel + (battle.levelBoost || 0));
-            user.money = (user.money || 0) + bonus;
+            addMoney(user, bonus, 'gym');
             events.push({ type: 'money', amount: bonus, total: user.money, gym: true });
             if (firstWin) {
                 user.badges.push({ gym: gym._id, name: gym.name, zone: user.zone, region: userRegion(user) });
@@ -872,6 +898,7 @@ export const act = async (username, battleId, action = {}) => {
             const index = team.findIndex((p) => sameId(p._id, action.pokemonId));
             if (index <= 0) throw new HttpError(400, 'Ese pokemon no está en tu equipo o ya está luchando');
             if (team[index].hp <= 0) throw new HttpError(409, 'Ese pokemon está debilitado');
+            await cureOnLeave(battle, active);
             resetStages(battle, active._id);
             swapTeam(user, 0, index);
             active = team[index];
@@ -906,7 +933,9 @@ export const act = async (username, battleId, action = {}) => {
     switch (action.type) {
         case 'run': {
             if (battle.kind !== 'wild') throw new HttpError(403, 'No puedes huir de este combate');
-            if (volatileOf(battle, active._id)?.trap || cantEscape(battle, active, enemy)) throw new HttpError(409, `${active.name} está atrapado y no puede huir`);
+            // Fuga: siempre puede huir
+            const trapped = volatileOf(battle, active._id)?.trap || cantEscape(battle, active, enemy);
+            if (trapped && !runAway({ ability: abilityOf(active) })) throw new HttpError(409, `${active.name} está atrapado y no puede huir`);
             await finish(battle, 'fled');
             events.push({ type: 'fled' });
             break;
@@ -985,6 +1014,7 @@ export const act = async (username, battleId, action = {}) => {
                 presetEnemyMove = null;
                 enemyDone = true;
             }
+            await cureOnLeave(battle, active);
             resetStages(battle, active._id);
             swapTeam(user, 0, index);
             [team[0], team[index]] = [team[index], team[0]];
@@ -1128,10 +1158,11 @@ export const act = async (username, battleId, action = {}) => {
     if (battle.status === 'won') {
         happenings.push({ what: 'win', kind: battle.kind });
         await advanceEggs(user, events);
+        pickupItems(user, team, events);
     }
     // Día de pago: se recogen las monedas al ganar o capturar
     if (['won', 'captured'].includes(battle.status) && battle.payDay > 0) {
-        user.money = (user.money || 0) + battle.payDay;
+        addMoney(user, battle.payDay, 'payDay');
         events.push({ type: 'money', amount: battle.payDay, total: user.money, payDay: true });
         battle.payDay = 0;
     }

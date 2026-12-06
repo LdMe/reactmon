@@ -28,6 +28,7 @@ import pokemonController from './controllers/pokemon/pokemonController.js';
 import { getMoveData } from './controllers/pokemon/moveController.js';
 import { getMaxHp } from './controllers/pokemon/statsController.js';
 import { MAX_TEAM, storageFull } from './storage.js';
+import { setMoney } from './economy.js';
 
 const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
 
@@ -187,7 +188,7 @@ export const unlockStyles = async (username) => {
 /** Dinero y 10 de cada objeto (sin pasar del máximo). */
 export const giveResources = async (username, { money = 100000, items = 10 } = {}) => {
     const user = await tester(username);
-    user.money = Math.min(9999999, (user.money || 0) + Math.max(0, Number(money) || 0));
+    setMoney(user, Math.min(9999999, (user.money || 0) + Math.max(0, Number(money) || 0)), 'admin');
     if (items > 0) {
         const bag = { ...(user.items instanceof Map ? Object.fromEntries(user.items) : user.items || {}) };
         for (const key of Object.keys(allItems())) bag[key] = Math.min(MAX_ITEM_STACK, Math.max(bag[key] || 0, items));

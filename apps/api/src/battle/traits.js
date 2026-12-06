@@ -59,6 +59,44 @@ export const ABILITIES = {
     drizzle: ['Llovizna', 'Al empezar a luchar, hace llover.'],
     drought: ['Sequía', 'Al empezar a luchar, hace sol.'],
     'sand-stream': ['Chorro Arena', 'Al empezar a luchar, levanta una tormenta de arena.'],
+    oblivious: ['Despiste', 'No se puede enamorar.'],
+    pressure: ['Presión', 'Los movimientos que usan contra él gastan un PP más.'],
+    'run-away': ['Fuga', 'Siempre puede huir de los salvajes.'],
+    'early-bird': ['Madrugar', 'Se despierta antes.'],
+    synchronize: ['Sincronía', 'Si lo envenenan, paralizan o queman, le pasa lo mismo a quien lo hizo.'],
+    'shed-skin': ['Mudar', 'A veces se cura del estado al final del turno.'],
+    'shell-armor': ['Caparazón', 'No recibe golpes críticos.'],
+    'battle-armor': ['Armadura Batalla', 'No recibe golpes críticos.'],
+    'natural-cure': ['Cura Natural', 'Se cura del estado al retirarse.'],
+    damp: ['Humedad', 'Nadie puede usar Autodestrucción ni Explosión.'],
+    'cute-charm': ['Gran Encanto', 'Puede enamorar a quien lo toca.'],
+    'sand-veil': ['Velo Arena', 'Más evasión con tormenta de arena, que no le daña.'],
+    'lightning-rod': ['Pararrayos', 'Los movimientos eléctricos no le afectan y le suben el Ataque Especial.'],
+    soundproof: ['Insonorizar', 'Los movimientos de sonido no le afectan.'],
+    pickup: ['Recogida', 'A veces encuentra un objeto al ganar un combate.'],
+    'shield-dust': ['Polvo Escudo', 'Los efectos secundarios de los ataques no le afectan.'],
+    trace: ['Calco', 'Al entrar, copia la habilidad del rival.'],
+    hustle: ['Entusiasmo', 'Más Ataque, pero menos precisión en los ataques físicos.'],
+    'effect-spore': ['Efecto Espora', 'Puede envenenar, paralizar o dormir a quien lo toca.'],
+    'sticky-hold': ['Viscosidad', 'No le pueden quitar el objeto.'],
+    'liquid-ooze': ['Lodo Líquido', 'Quien le absorbe vida se hace daño.'],
+    'suction-cups': ['Ventosas', 'No le pueden obligar a cambiarse.'],
+    'magnet-pull': ['Imán', 'Los de tipo acero no pueden huir ni cambiarse.'],
+    'rain-dish': ['Cura Lluvia', 'Recupera vida con lluvia.'],
+    'arena-trap': ['Trampa Arena', 'El rival no puede huir ni cambiarse (salvo voladores).'],
+    stench: ['Hedor', 'Sus ataques pueden hacer retroceder.'],
+    'cloud-nine': ['Aclimatación', 'Anula los efectos del clima.'],
+    'air-lock': ['Bucle Aire', 'Anula los efectos del clima.'],
+    'shadow-tag': ['Sombra Trampa', 'El rival no puede huir ni cambiarse.'],
+    'rough-skin': ['Piel Tosca', 'Daña a quien lo toca.'],
+    truant: ['Ausente', 'Solo actúa un turno de cada dos.'],
+    'color-change': ['Cambio Color', 'Cambia al tipo del ataque que recibe.'],
+    'wonder-guard': ['Superguarda', 'Solo le dañan los ataques supereficaces.'],
+    forecast: ['Predicción', 'Cambia de tipo con el clima.'],
+    'marvel-scale': ['Escama Especial', 'Con un problema de estado, sube su Defensa.'],
+    plus: ['Más', 'Sin efecto en combates individuales.'],
+    minus: ['Menos', 'Sin efecto en combates individuales.'],
+    illuminate: ['Iluminación', 'Sin efecto en combate.'],
 };
 export const abilityLabel = (name) => ABILITIES[name]?.[0] || null;
 
@@ -72,6 +110,7 @@ export const labelEvents = (events, itemNames) => {
         // Truco: los dos objetos que cambian de manos
         for (const key of ['got', 'gave']) if (e[key] && itemNames[e[key]]) e[key + 'Name'] = itemNames[e[key]];
         if (e.ability && !e.abilityLabel) e.abilityLabel = abilityLabel(e.ability) || e.ability;
+        if (e.traced && !e.tracedLabel) e.tracedLabel = abilityLabel(e.traced) || e.traced;
     }
     return events;
 };
@@ -81,6 +120,11 @@ const STATUS_BLOCK = {
 };
 const PINCH = { overgrow: 'grass', blaze: 'fire', torrent: 'water', swarm: 'bug' };
 const CONTACT_STATUS = { static: 'paralysis', 'poison-point': 'poison', 'flame-body': 'burn' };
+const EFFECT_SPORE = ['poison', 'paralysis', 'sleep'];
+/** Anulan el clima mientras están luchando (Aclimatación, Bucle Aire). */
+export const WEATHERLESS = ['cloud-nine', 'air-lock'];
+/** Tipo de Castform (Predicción) con cada clima. */
+const FORECAST = { rain: 'water', sun: 'fire', hail: 'ice' };
 const ENTRY_WEATHER = { drizzle: 'rain', drought: 'sun', 'sand-stream': 'sandstorm' };
 
 /** Habilidad de un pokemon (la suya o, si no tiene, la primera no oculta de su especie). */
@@ -100,6 +144,8 @@ export const statModifier = (c, stat, field = null) => {
     if (CHOICE_ITEMS[c.heldItem] === stat) m *= 1.5;
     if (stat === 'attack' && (c.ability === 'huge-power' || c.ability === 'pure-power')) m *= 2;
     if (stat === 'attack' && c.ability === 'guts' && c.status) m *= 1.5;
+    if (stat === 'attack' && c.ability === 'hustle') m *= 1.5;
+    if (stat === 'defense' && c.ability === 'marvel-scale' && c.status) m *= 1.5;
     if (stat === 'speed') {
         const weather = field?.weather?.type;
         if (c.ability === 'swift-swim' && weather === 'rain') m *= 2;
@@ -108,7 +154,13 @@ export const statModifier = (c, stat, field = null) => {
     return m;
 };
 
-export const accuracyModifier = (attacker) => (attacker.ability === 'compound-eyes' ? 1.3 : 1);
+/** Precisión por habilidades: Ojo Compuesto, Entusiasmo (físicos, peor) y Velo Arena del defensor (con tormenta de arena). */
+export const accuracyModifier = (attacker, move = null, defender = null, field = null) => {
+    let m = attacker.ability === 'compound-eyes' ? 1.3 : 1;
+    if (attacker.ability === 'hustle' && move?.damageClass === 'physical') m *= 0.8;
+    if (defender?.ability === 'sand-veil' && field?.weather?.type === 'sandstorm') m *= 0.8;
+    return m;
+};
 
 /** ¿Ignora la quemadura para el daño físico? */
 export const ignoresBurn = (attacker) => attacker.ability === 'guts';
@@ -125,6 +177,8 @@ export const damageModifier = (attacker, defender, move, effectivenessValue) => 
     if (attacker.heldItem === 'expert-belt' && effectivenessValue > 1) m *= 1.2;
     if (PINCH[attacker.ability] === move.type && attacker.hp <= attacker.maxHp / 3) m *= 1.5;
     if (defender.ability === 'thick-fat' && (move.type === 'fire' || move.type === 'ice')) m *= 0.5;
+    // Absorbe Fuego: tras absorber un ataque de fuego, los suyos pegan más
+    if (attacker.volatile?.flashFire && move.type === 'fire') m *= 1.5;
     return m;
 };
 
@@ -134,7 +188,9 @@ export const damageModifier = (attacker, defender, move, effectivenessValue) => 
  */
 export const abilityBlocks = (defender, move) => {
     if (defender.ability === 'levitate' && move.type === 'ground' && move.damageClass !== 'status') return 'immune';
-    if (defender.ability === 'flash-fire' && move.type === 'fire') return 'immune';
+    if (defender.ability === 'flash-fire' && move.type === 'fire') return 'flash-fire';
+    // Pararrayos (como en los juegos modernos): inmune a los eléctricos y sube su ataque especial
+    if (defender.ability === 'lightning-rod' && move.type === 'electric' && move.damageClass !== 'status') return 'lightning-rod';
     if (defender.ability === 'water-absorb' && move.type === 'water') return 'absorb';
     if (defender.ability === 'volt-absorb' && move.type === 'electric') return 'absorb';
     return null;
@@ -149,6 +205,65 @@ export const enduresHit = (defender, wasFull) => {
 };
 
 export const ohkoImmune = (defender) => defender.ability === 'sturdy';
+/** Caparazón, Armadura Batalla: no recibe golpes críticos. */
+export const critImmune = (defender) => defender.ability === 'shell-armor' || defender.ability === 'battle-armor';
+/** Despiste: no se enamora. */
+export const blocksAttract = (c) => c.ability === 'oblivious';
+/** Polvo Escudo: no le llegan los efectos secundarios de los ataques. */
+export const shieldDust = (c) => c.ability === 'shield-dust';
+/** Viscosidad: no le pueden quitar el objeto. */
+export const stickyHold = (c) => c.ability === 'sticky-hold';
+/** Ventosas: Rugido y Remolino no le echan. */
+export const suctionCups = (c) => c.ability === 'suction-cups';
+/** Insonorizar: inmune a los movimientos de sonido. */
+export const soundproof = (c) => c.ability === 'soundproof';
+/** Humedad: nadie puede usar Explosión ni Autodestrucción. */
+export const damp = (c) => c.ability === 'damp';
+/** Lodo Líquido: quien le absorbe vida (Absorber, Drenadoras...) se hace daño en lugar de curarse. */
+export const liquidOoze = (c) => c.ability === 'liquid-ooze';
+/** Hedor: 10 % de hacer retroceder con sus ataques (como en los juegos modernos). */
+export const stenchFlinch = (c) => (c.ability === 'stench' ? 10 : 0);
+/** Madrugar: el sueño se le pasa el doble de rápido. */
+export const sleepStep = (c) => (c.ability === 'early-bird' ? 2 : 1);
+/** Presión: los movimientos contra él gastan un PP más. */
+export const extraPpCost = (target) => (target?.ability === 'pressure' ? 1 : 0);
+/** Sincronía: le devuelve al rival la quemadura, la parálisis o el veneno. */
+export const synchronizes = (c, status) => c.ability === 'synchronize' && ['burn', 'paralysis', 'poison'].includes(status);
+/** Superguarda: solo le afectan los ataques muy eficaces. */
+export const wonderGuard = (c) => c.ability === 'wonder-guard';
+/** Cambio Color: pasa a ser del tipo del ataque que le golpea. */
+export const colorChange = (c) => c.ability === 'color-change';
+/** Ausente: se mueve un turno sí y otro no. */
+export const truant = (c) => c.ability === 'truant';
+/** Mudar: 1/3 de curarse del estado al final de cada turno. */
+export const shedSkin = (c) => c.ability === 'shed-skin';
+/** Cura Lluvia: recupera 1/16 con lluvia. */
+export const rainDishHeal = (c, field) => (c.ability === 'rain-dish' && field?.weather?.type === 'rain' && c.hp > 0 && c.hp < c.maxHp ? Math.max(1, Math.floor(c.maxHp / 16)) : 0);
+/** Velo Arena: no le daña la tormenta de arena. */
+export const weatherImmuneByAbility = (c, weather) => weather === 'sandstorm' && c.ability === 'sand-veil';
+/** Predicción (Castform): su tipo según el clima. */
+export const forecastType = (c, field) => (c.ability === 'forecast' ? FORECAST[field?.weather?.type] || 'normal' : null);
+/** Piel Tosca: daño a quien le golpea con un ataque físico (1/8 de su vida, como en los juegos modernos). */
+export const roughSkinDamage = (defender, attacker) => (defender.ability === 'rough-skin' ? Math.max(1, Math.floor(attacker.maxHp / 8)) : 0);
+/** Cura Natural: se cura el estado al retirarse. */
+export const naturalCure = (c) => c.ability === 'natural-cure';
+/** Fuga: siempre puede huir de los salvajes. */
+export const runAway = (c) => c.ability === 'run-away';
+/** Recogida: a veces encuentra un objeto al ganar. */
+export const hasPickup = (c) => c.ability === 'pickup';
+
+/**
+ * ¿La habilidad de `holder` impide huir o cambiarse a `target`? Sombra Trampa (salvo otro con Sombra Trampa),
+ * Trampa Arena (salvo voladores y Levitación) e Imán (a los de acero).
+ */
+export const trapsByAbility = (holder, target) => {
+    if (!holder || !target || holder.hp <= 0) return false;
+    const types = target.types || [];
+    if (holder.ability === 'shadow-tag') return target.ability !== 'shadow-tag';
+    if (holder.ability === 'arena-trap') return !types.includes('flying') && target.ability !== 'levitate';
+    if (holder.ability === 'magnet-pull') return types.includes('steel');
+    return false;
+};
 export const noRecoil = (attacker) => attacker.ability === 'rock-head';
 export const blocksFlinch = (c) => c.ability === 'inner-focus';
 export const blocksConfusion = (c) => c.ability === 'own-tempo';
@@ -165,6 +280,16 @@ export const blocksStatDrop = (c, stat) =>
 
 /** Estado que provoca su habilidad al recibir un golpe físico (30 %), o null. */
 export const contactStatus = (defender) => CONTACT_STATUS[defender.ability] || null;
+/**
+ * Lo que provoca su habilidad al recibir un golpe físico: { status } (Electricidad Estática, Punto Tóxico,
+ * Cuerpo Llama: 30 %; Efecto Espora: 10 %, uno al azar) o { infatuate } (Gran Encanto: 30 %), o null.
+ */
+export const contactEffect = (defender, rng) => {
+    if (CONTACT_STATUS[defender.ability]) return rng() < 0.3 ? { status: CONTACT_STATUS[defender.ability] } : null;
+    if (defender.ability === 'effect-spore') return rng() < 0.1 ? { status: EFFECT_SPORE[Math.floor(rng() * 3)] } : null;
+    if (defender.ability === 'cute-charm') return rng() < 0.3 ? { infatuate: true } : null;
+    return null;
+};
 
 // ---------------------------------------------------------------------------
 // Bayas y objetos que se gastan
@@ -187,6 +312,7 @@ export const curesStatusAtOnce = (c) => c.heldItem === 'lum-berry';
 /** Lo que hace su habilidad al salir a luchar: { intimidate } o { weather } o null. */
 export const entryEffect = (c) => {
     if (c.ability === 'intimidate') return { intimidate: true };
+    if (c.ability === 'trace') return { trace: true };
     if (ENTRY_WEATHER[c.ability]) return { weather: ENTRY_WEATHER[c.ability] };
     return null;
 };

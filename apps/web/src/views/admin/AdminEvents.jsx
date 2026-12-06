@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, PartyPopper, Plus, Save, Store, Trash2, X } from "lucide-react";
+import { CalendarClock, CalendarDays, PartyPopper, Plus, Repeat, Save, Store, Trash2, X } from "lucide-react";
+import { typeLabel } from "../../components/types/Type";
 import adminApi from "../../utils/api/admin";
 import { useAction, useAdmin, speciesLabel } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
@@ -11,6 +12,28 @@ const MULTIPLIERS = [
     { key: "capture", label: "Captura" },
     { key: "shiny", label: "Shiny" },
 ];
+
+const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+// Lunes primero en el formulario
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const TYPES = ["normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel"];
+const KINDS = [["once", "Una vez (fechas)"], ["weekly", "Cada semana"], ["yearly", "Cada año (temporada)"]];
+// Los recurrentes sin límite de fechas se guardan con estas (no se enseñan)
+const isOpenDate = (date) => { const y = new Date(date).getUTCFullYear(); return y <= 2020 || y >= 2100; };
+const mmdd = (value) => { if (!value) return ""; const [m, d] = value.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
+
+/** Cuándo toca un evento, en pocas palabras (para la lista). */
+const whenOf = (e) => {
+    const r = e.recurrence || {};
+    if (r.kind === "weekly") {
+        const days = WEEK_ORDER.filter((d) => r.days?.includes(d)).map((d) => WEEKDAYS[d].toLowerCase());
+        return `Cada ${days.join(", ")}`;
+    }
+    if (r.kind === "yearly") return `Cada año, ${mmdd(r.from)} → ${mmdd(r.to)}`;
+    const f = (d) => new Date(d).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" });
+    return `${f(e.start)} → ${f(e.end)}`;
+};
 
 /** Date -> valor de <input type="datetime-local"> en hora local. */
 const toLocal = (date) => {
@@ -24,15 +47,33 @@ const newEvent = () => {
     start.setMinutes(0, 0, 0);
     start.setHours(start.getHours() + 1);
     const end = new Date(start.getTime() + 48 * 3600e3);
-    return { name: "", description: "", start: toLocal(start), end: toLocal(end), multipliers: { xp: 1, money: 1, capture: 1, shiny: 1 }, zones: [], species: [], speciesBoost: 3, shopItems: [] };
+    return {
+        name: "", description: "", start: toLocal(start), end: toLocal(end), enabled: true,
+        recurrence: { kind: "once", days: [], from: "", to: "" },
+        multipliers: { xp: 1, money: 1, capture: 1, shiny: 1 }, zones: [], species: [], speciesBoost: 3, types: [], typeBoost: 2, shopItems: [],
+    };
+};
+const fromEvent = (event) => {
+    const recurrence = { kind: "once", days: [], from: "", to: "", ...(event.recurrence || {}) };
+    const open = recurrence.kind !== "once";
+    return {
+        shopItems: [], types: [], typeBoost: 2, enabled: true, ...event, recurrence: { ...recurrence, from: recurrence.from || "", to: recurrence.to || "" },
+        start: open && isOpenDate(event.start) ? "" : toLocal(event.start),
+        end: open && isOpenDate(event.end) ? "" : toLocal(event.end),
+    };
 };
 
-const statusOf = (event, now = Date.now()) => (new Date(event.end) < now ? "past" : new Date(event.start) <= now ? "active" : "future");
-const STATUS_LABEL = { past: "Terminado", active: "En curso", future: "Programado" };
+const statusOf = (event, now = Date.now()) => {
+    if (event.enabled === false) return "off";
+    if (new Date(event.end) < now) return "past";
+    if ((event.recurrence?.kind || "once") !== "once") return "recurring";
+    return new Date(event.start) <= now ? "active" : "future";
+};
+const STATUS_LABEL = { past: "Terminado", active: "En curso", future: "Programado", recurring: "Se repite", off: "Apagado" };
 
 const EventForm = ({ event, onSaved }) => {
     const { data } = useAdmin();
-    const [form, setForm] = useState(event ? { shopItems: [], ...event, start: toLocal(event.start), end: toLocal(event.end) } : newEvent());
+    const [form, setForm] = useState(event ? fromEvent(event) : newEvent());
     const [newItem, setNewItem] = useState("");
     const items = data.items || [];
     const itemByKey = Object.fromEntries(items.map((i) => [i.key, i]));
@@ -48,10 +89,15 @@ const EventForm = ({ event, onSaved }) => {
     const [run, busy] = useAction();
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
     const toggleZone = (name) => set("zones")(form.zones.includes(name) ? form.zones.filter((z) => z !== name) : [...form.zones, name]);
+    const toggleType = (t) => set("types")(form.types.includes(t) ? form.types.filter((x) => x !== t) : [...form.types, t]);
+    const setRecurrence = (patch) => set("recurrence")({ ...form.recurrence, ...patch });
+    const toggleDay = (d) => setRecurrence({ days: form.recurrence.days.includes(d) ? form.recurrence.days.filter((x) => x !== d) : [...form.recurrence.days, d] });
+    const once = form.recurrence.kind === "once";
     const toggleSpecies = (s) => set("species")(form.species.includes(s.name) ? form.species.filter((n) => n !== s.name) : [...form.species, s.name]);
 
     const save = async () => {
-        const body = { ...form, start: new Date(form.start).toISOString(), end: new Date(form.end).toISOString() };
+        const iso = (value) => (value ? new Date(value).toISOString() : null);
+        const body = { ...form, start: iso(form.start), end: iso(form.end) };
         const list = await run(event ? adminApi.updateEvent(event._id, body) : adminApi.createEvent(body), event ? "Evento guardado" : "Evento creado");
         if (list) onSaved(list, form.name);
     };
@@ -67,12 +113,46 @@ const EventForm = ({ event, onSaved }) => {
                 <legend>Datos</legend>
                 <div className="form-grid">
                     <Field label="Nombre"><input type="text" value={form.name} onChange={(e) => set("name")(e.target.value)} required maxLength={60} /></Field>
-                    <Field label="Empieza"><input type="datetime-local" value={form.start} onChange={(e) => set("start")(e.target.value)} required /></Field>
-                    <Field label="Termina"><input type="datetime-local" value={form.end} onChange={(e) => set("end")(e.target.value)} required /></Field>
+                    <Field label="Activo" hint="Apagado no hace nada ni se anuncia">
+                        <label className="check-row"><input type="checkbox" checked={form.enabled !== false} onChange={(e) => set("enabled")(e.target.checked)} /> Encendido</label>
+                    </Field>
                     <Field label="Descripción" wide hint="Se muestra a los jugadores en el mapa">
                         <textarea rows={2} value={form.description} onChange={(e) => set("description")(e.target.value)} maxLength={300} />
                     </Field>
                 </div>
+            </fieldset>
+            <fieldset>
+                <legend>Cuándo</legend>
+                <div className="form-grid">
+                    <Field label="Se repite">
+                        <select value={form.recurrence.kind} onChange={(e) => setRecurrence({ kind: e.target.value })}>
+                            {KINDS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                        </select>
+                    </Field>
+                    {form.recurrence.kind === "yearly" && <>
+                        <Field label="Desde (MM-DD)" hint="Ej.: 10-25 (25 de octubre)">
+                            <input type="text" value={form.recurrence.from} onChange={(e) => setRecurrence({ from: e.target.value })} placeholder="10-25" pattern="\d{2}-\d{2}" required />
+                        </Field>
+                        <Field label="Hasta (MM-DD)" hint="Incluido. Puede ser del año siguiente (12-20 → 01-06)">
+                            <input type="text" value={form.recurrence.to} onChange={(e) => setRecurrence({ to: e.target.value })} placeholder="11-02" pattern="\d{2}-\d{2}" required />
+                        </Field>
+                    </>}
+                    <Field label={once ? "Empieza" : "Válido desde"} hint={once ? undefined : "Opcional: vacío = desde ya"}>
+                        <input type="datetime-local" value={form.start} onChange={(e) => set("start")(e.target.value)} required={once} />
+                    </Field>
+                    <Field label={once ? "Termina" : "Válido hasta"} hint={once ? undefined : "Opcional: vacío = para siempre"}>
+                        <input type="datetime-local" value={form.end} onChange={(e) => set("end")(e.target.value)} required={once} />
+                    </Field>
+                </div>
+                {form.recurrence.kind === "weekly" &&
+                    <div className="generation-toggles" role="group" aria-label="Días de la semana">
+                        <span className="admin-field__label">Días (el día entero, hora de Madrid)</span>
+                        {WEEK_ORDER.map((d) => (
+                            <label key={d} className="check-row">
+                                <input type="checkbox" checked={form.recurrence.days.includes(d)} onChange={() => toggleDay(d)} /> {WEEKDAYS[d]}
+                            </label>
+                        ))}
+                    </div>}
             </fieldset>
             <fieldset>
                 <legend>Multiplicadores</legend>
@@ -92,6 +172,19 @@ const EventForm = ({ event, onSaved }) => {
                     <Field label="Cuánto más salen ×" hint="Sobre su rareza">
                         <NumberInput value={form.speciesBoost} min={0.1} max={20} step={0.5} onChange={set("speciesBoost")} />
                     </Field>
+                </div>
+                <div className="form-grid">
+                    <Field label="Tipos: cuánto más salen ×" hint="Los de los tipos marcados, en las zonas del evento">
+                        <NumberInput value={form.typeBoost} min={0.1} max={20} step={0.5} onChange={set("typeBoost")} />
+                    </Field>
+                </div>
+                <div className="generation-toggles" role="group" aria-label="Tipos del evento">
+                    <span className="admin-field__label">Tipos que salen más {form.types.length === 0 && <small className="muted">(ninguno)</small>}</span>
+                    {TYPES.map((t) => (
+                        <label key={t} className="check-row">
+                            <input type="checkbox" checked={form.types.includes(t)} onChange={() => toggleType(t)} /> {typeLabel(t)}
+                        </label>
+                    ))}
                 </div>
                 <div className="generation-toggles" role="group" aria-label="Zonas del evento">
                     <span className="admin-field__label">Zonas {form.zones.length === 0 && <small className="muted">(todas)</small>}</span>
@@ -168,10 +261,15 @@ const AdminEvents = () => {
                     return (
                         <li key={e._id} className={"admin-row" + (e._id === selectedId ? " active" : "")}>
                             <button type="button" className="admin-row__main" onClick={() => { setSelectedId(e._id); setCreating(false); }}>
-                                <span className="admin-row__thumb icon">{status === "active" ? <PartyPopper size={20} aria-hidden="true" /> : <CalendarClock size={20} aria-hidden="true" />}</span>
+                                <span className="admin-row__thumb icon">
+                                    {status === "active" ? <PartyPopper size={20} aria-hidden="true" />
+                                        : e.recurrence?.kind === "weekly" ? <Repeat size={20} aria-hidden="true" />
+                                            : e.recurrence?.kind === "yearly" ? <CalendarDays size={20} aria-hidden="true" />
+                                                : <CalendarClock size={20} aria-hidden="true" />}
+                                </span>
                                 <span className="admin-row__text">
                                     <strong>{e.name}</strong>
-                                    <small>{STATUS_LABEL[status]} · {new Date(e.start).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })} → {new Date(e.end).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</small>
+                                    <small>{STATUS_LABEL[status]} · {whenOf(e)}</small>
                                 </span>
                             </button>
                         </li>
@@ -189,7 +287,7 @@ const AdminEvents = () => {
                 setCreating(false);
                 setSelectedId(name ? next.find((e) => e.name === name)?._id || null : null);
             }} />
-        : <EmptyDetail icon={PartyPopper} title="Elige un evento" text="O crea uno: experiencia o dinero extra, más shiny, o pokemon especiales en algunas zonas durante unos días." />;
+        : <EmptyDetail icon={PartyPopper} title="Elige un evento" text="O crea uno: experiencia o dinero extra, más shiny, o pokemon especiales en algunas zonas. Pueden ser de unos días, de ciertos días de la semana (el lunes, el fin de semana...) o de una temporada que vuelve cada año (Halloween, Navidad...)." />;
 
     return <MasterDetail list={list} detail={detail} selected={Boolean(creating || selected)} onBack={() => { setSelectedId(null); setCreating(false); }} backLabel="Todos los eventos" />;
 };

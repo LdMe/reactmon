@@ -29,6 +29,7 @@ import { spawnTable, rarityAt, TIMES } from './spawns.js';
 import pokemonController from './controllers/pokemon/pokemonController.js';
 import { marketValue, withListInfo } from './valuation.js';
 import { allItems, addItems } from './items.js';
+import { recordMoney } from './economy.js';
 import { MAX_TEAM, storageFull } from './storage.js';
 import SpeciesTemplate from './models/templates/species.js';
 import { userRegion, regionOfZone, DEFAULT_REGION } from './regions.js';
@@ -284,10 +285,12 @@ export const buyListing = async (username, listingId, now = new Date()) => {
         await User.updateOne({ _id: user._id }, { $inc: { money: listing.price } });
         throw new HttpError(409, 'Alguien lo ha comprado antes que tú');
     }
+    await recordMoney(user._id, -listing.price, 'market');
 
     // El pokemon pasa al comprador (al equipo si cabe, si no al PC)
     if (listing.seller) {
         await User.updateOne({ _id: listing.seller }, { $pull: { savedPokemons: pokemon._id, pokemons: pokemon._id }, $inc: { money: earned } });
+        await recordMoney(listing.seller, earned, 'market');
     }
     await Pokemon.updateOne({ _id: pokemon._id }, { $set: { owner: user._id, listed: false, favorite: false, xp: pokemon.xp || 0 }, $unset: { origin: 1 } });
     const fresh = await User.findById(user._id);

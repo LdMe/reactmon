@@ -31,6 +31,7 @@ const regionField = (value) => {
     return region;
 };
 import { APPEARANCES } from "../../content/appearances.js";
+import { setMoney } from '../economy.js';
 
 
 const isId = (id) => mongoose.isValidObjectId(id);
@@ -268,7 +269,7 @@ export const updateUser = async (id, patch, me) => {
         if (user.username === me && patch.role !== "admin") throw new HttpError(409, "No puedes quitarte el rol de administrador");
         user.role = patch.role;
     }
-    if (patch.money !== undefined) user.money = int(patch.money, "Dinero", 0, 9999999);
+    if (patch.money !== undefined) setMoney(user, int(patch.money, "Dinero", 0, 9999999), "admin");
     if (patch.maxLevel !== undefined) user.maxLevel = int(patch.maxLevel, "Nivel máximo", 1, 100);
     if (patch.ironMan !== undefined) user.ironMan = Boolean(patch.ironMan);
     if (patch.zone !== undefined) {
@@ -756,11 +757,36 @@ export const deleteGym = async (id) => {
 // Eventos programados
 // ---------------------------------------------------------------------------
 
-export const listEvents = async () => GameEvent.find().sort({ start: -1 }).lean();
+// Primero los de una vez (los más nuevos arriba); luego los semanales y las temporadas
+const KIND_ORDER = { once: 0, weekly: 1, yearly: 2 };
+export const listEvents = async () => (await GameEvent.find().sort({ start: -1 }).lean())
+    .sort((a, b) => (KIND_ORDER[a.recurrence?.kind || "once"] - KIND_ORDER[b.recurrence?.kind || "once"])
+        || ((a.recurrence?.days?.[0] ?? 9) - (b.recurrence?.days?.[0] ?? 9)) || String(a.recurrence?.from || "").localeCompare(String(b.recurrence?.from || "")));
+
+const EVENT_TYPES = ["normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel"];
+const MMDD = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+const recurrenceData = (body) => {
+    const kind = body.recurrence?.kind || "once";
+    if (kind === "once") return { kind, days: [], from: null, to: null };
+    if (kind === "weekly") {
+        const days = [...new Set((body.recurrence.days || []).map(Number))].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort();
+        if (!days.length) throw new HttpError(400, "Elige al menos un día de la semana");
+        return { kind, days, from: null, to: null };
+    }
+    if (kind === "yearly") {
+        const { from, to } = body.recurrence;
+        if (!MMDD.test(from || "") || !MMDD.test(to || "")) throw new HttpError(400, "Fechas de la temporada no válidas (MM-DD)");
+        return { kind, days: [], from, to };
+    }
+    throw new HttpError(400, "Repetición no válida");
+};
 
 const eventData = async (body) => {
-    const start = new Date(body.start);
-    const end = new Date(body.end);
+    const recurrence = recurrenceData(body);
+    // Los recurrentes valen siempre salvo que se limiten con fechas
+    const start = new Date(body.start || (recurrence.kind === "once" ? NaN : "2020-01-01T00:00:00Z"));
+    const end = new Date(body.end || (recurrence.kind === "once" ? NaN : "2100-01-01T00:00:00Z"));
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw new HttpError(400, "Fechas no válidas");
     if (end <= start) throw new HttpError(400, "El evento tiene que terminar después de empezar");
     const multiplier = (value, name) => {
@@ -788,7 +814,13 @@ const eventData = async (body) => {
         return { item: entry.item, price, limit };
     });
     if (new Set(shopItems.map((e) => e.item)).size !== shopItems.length) throw new HttpError(400, "Hay un objeto repetido en la tienda del evento");
+    const types = [...new Set((body.types || []).map(String))];
+    const unknown = types.filter((t) => !EVENT_TYPES.includes(t));
+    if (unknown.length) throw new HttpError(400, `Tipos que no existen: ${unknown.join(", ")}`);
     return {
+        recurrence, types,
+        enabled: body.enabled !== false,
+        typeBoost: multiplier(body.typeBoost ?? 2, "aparición por tipo"),
         name: text(body.name, "El nombre", { required: true }),
         description: text(body.description, "La descripción", { max: 300 }),
         start, end, species, zones, shopItems,

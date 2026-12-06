@@ -84,7 +84,7 @@ describe('tabla de aparición', () => {
         });
         await GameEvent.create({ name: 'Pasado', start: new Date(0), end: new Date(1000), multipliers: { xp: 10 } });
         const options = await eventSpawnOptions('Z');
-        expect(options).toEqual({ extraNames: ['murkrow'], boosts: { murkrow: 4 } });
+        expect(options).toEqual({ extraNames: ['murkrow'], boosts: { murkrow: 4 }, typeBoosts: {} });
         expect((await spawnTable('Z', options)).some((e) => e.name === 'murkrow' && e.event)).toBe(true);
         expect((await eventSpawnOptions('Otra')).extraNames).toEqual([]);
         expect(await eventMultiplier('xp')).toBe(2);

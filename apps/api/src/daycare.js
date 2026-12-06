@@ -25,6 +25,7 @@ import { ensureGenders, parentInfo, pairInfo, pairSummary, compatibilityWith } f
 import { registerCaught } from './pokedex.js';
 import { trackMissions, happeningsFromEvents } from './missions.js';
 import { MAX_TEAM, storageFull } from './storage.js';
+import { addMoney } from './economy.js';
 
 export const XP_PER_MINUTE = 2;
 export const EGG_HOURS = 4;
@@ -159,7 +160,7 @@ export const withdraw = async (username, pokemonId = null, now = new Date()) => 
     const id = slots[index].pokemon;
     const events = [];
     if (xp > 0) await gainXp(id, xp, events);
-    user.money -= cost;
+    addMoney(user, -cost, 'daycare');
     if (user.pokemons.length < MAX_TEAM) user.pokemons.push(id);
     else user.savedPokemons.push(id);
     // Sin pareja, el reloj del huevo se para

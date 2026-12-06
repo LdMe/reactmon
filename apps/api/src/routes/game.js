@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { getUserOr404 } from '../controllers/guards.js';
 import { pokedexRewardsView, claimPokedexReward } from '../pokedexRewards.js';
-import { GameEvent } from '../events.js';
+import { GameEvent, occurrences } from '../events.js';
 import { MAX_POKEMON, availableGenerations, TIME_ZONE, NIGHT_START, NIGHT_END, timeOfDay } from '../config/pokemon.js';
 import { moveInfo } from '../battle/moveInfo.js';
 import { allItems } from '../items.js';
@@ -50,11 +50,14 @@ router.post('/pokedex-rewards/:count/claim', async (req, res) => {
 router.get('/events', async (req, res) => {
     const now = new Date();
     const soon = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-    const events = await GameEvent.find({ end: { $gt: now }, start: { $lt: soon } }).sort({ start: 1 }).lean();
+    const events = await GameEvent.find({ enabled: { $ne: false }, end: { $gt: now }, start: { $lt: soon } }).lean();
     const items = allItems();
+    // Los recurrentes salen una vez por cada vez que tocan en la semana, con sus fechas de esa vez
+    const list = events.flatMap((e) => occurrences(e, now, 7).map((o) => ({ ...e, start: o.start, end: o.end, active: o.start <= now })));
+    list.sort((a, b) => a.start - b.start);
     // De los productos estrella solo hace falta el nombre: el precio y el límite se ven en la tienda
-    res.json(events.map((e) => ({
-        ...e, active: e.start <= now,
+    res.json(list.map((e) => ({
+        ...e,
         shopItems: (e.shopItems || []).filter((s) => items[s.item]).map((s) => ({ item: s.item, name: items[s.item].name })),
     })));
 });

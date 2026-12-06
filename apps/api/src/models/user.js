@@ -1,5 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 import { getSettings } from "../settings.js";
+import { trackMoney } from "../economy.js";
 
 const userSchema = new Schema({
     username: {
@@ -142,6 +143,8 @@ userSchema.pre("save", function () {
         this.zone = getSettings().startZone;
     }
 })
+// Libro de cuentas de la economía (panel de administración)
+trackMoney(userSchema);
 const User = mongoose.model('User', userSchema);
 
 export default User;

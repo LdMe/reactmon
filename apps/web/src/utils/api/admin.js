@@ -94,6 +94,7 @@ const adminApi = {
     saveMissions: (data) => put("/missions", data),
     settings: () => get("/settings"),
     market: () => get("/market"),
+    economy: (days = 30) => get(`/economy?days=${days}`),
     appearances: () => get("/appearances"),
     trainerTypes: () => get("/trainer-types"),
     createTrainerType: (data) => post("/trainer-types", data),

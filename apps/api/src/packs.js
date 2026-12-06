@@ -27,6 +27,7 @@ import { MAX_TEAM, storageFull } from './storage.js';
 import { APPEARANCES } from '../content/appearances.js';
 import { appearancePrice } from './style.js';
 import { userRegion, regionOfZone } from './regions.js';
+import { addMoney } from './economy.js';
 
 export const PACK_TIERS = ['common', 'rare', 'epic'];
 /** Rarezas de los aspectos que pueden salir en cada tipo de sobre. */
@@ -309,7 +310,7 @@ export const rollPack = async (pack, user, { random = Math.random, apply = true 
 
     if (!apply) return contents;
 
-    user.money = (user.money || 0) + money;
+    addMoney(user, money, 'packs');
     for (const c of contents.filter((x) => x.kind === 'item')) {
         // Lo que no cabe en la mochila (máximo 99) se pierde: se avisa en la carta
         const room = Math.max(0, MAX_ITEM_STACK - countOf(user, c.key));
@@ -320,7 +321,7 @@ export const rollPack = async (pack, user, { random = Math.random, apply = true 
         if ((user.wardrobe || []).includes(c.key)) {
             // Ya lo tiene: la mitad de lo que cuesta en la tienda
             c.converted = Math.round((appearancePrice(c.key) ?? getSettings().style.prices[APPEARANCES[c.key].rarity] ?? 0) / 2);
-            user.money += c.converted;
+            addMoney(user, c.converted, 'packs');
         } else {
             user.wardrobe = [...(user.wardrobe || []), c.key];
         }
@@ -331,7 +332,7 @@ export const rollPack = async (pack, user, { random = Math.random, apply = true 
         if (full) {
             // Sin sitio: se cambia por dinero
             c.converted = 800;
-            user.money += c.converted;
+            addMoney(user, c.converted, 'packs');
             continue;
         }
         const level = await packLevel(user, pack.pokemon.levelOffset, random);
@@ -339,7 +340,7 @@ export const rollPack = async (pack, user, { random = Math.random, apply = true 
         const pokemon = await pokemonController.getNewPokemon(c.name, { level, save: true, canBeShiny: true, shinyChance, adjustForm: true });
         if (!pokemon?._id) {
             c.converted = 800;
-            user.money += c.converted;
+            addMoney(user, c.converted, 'packs');
             continue;
         }
         await Pokemon.updateOne({ _id: pokemon._id }, { $set: { owner: user._id, xp: 0 }, $unset: { origin: 1 } });

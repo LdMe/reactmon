@@ -34,6 +34,7 @@ const CANT_MOVE = {
     flinch: "retrocede y no se mueve",
     recharge: "necesita recuperarse",
     attract: "está enamorado y no ataca",
+    truant: "está holgazaneando",
 };
 /** No puede usar el movimiento elegido (Anulación, Mofa, Tormento...). */
 const RESTRICTED = {
@@ -199,7 +200,12 @@ export const describeEvent = (raw) => {
             return `¡${e.pokemon} se come su ${e.itemName || "baya"} y recupera ${e.amount} PS!`;
         case "item-activated": return `¡La ${e.itemName || "Garra Rápida"} de ${e.pokemon} le deja moverse primero!`;
         case "endure": return e.by === "move" ? `¡${e.pokemon} aguanta el golpe!` : e.by === "item" ? `¡${e.pokemon} aguanta el golpe gracias a su ${e.itemName || "Banda Focus"}!` : `¡${e.pokemon} aguanta el golpe gracias a ${e.abilityLabel || "su habilidad"}!`;
-        case "ability": return `[${e.abilityLabel || e.ability} de ${e.pokemon}]`;
+        case "ability":
+            if (e.traced) return `[${e.abilityLabel || e.ability} de ${e.pokemon}] ¡Copia ${e.tracedLabel || e.traced}!`;
+            return `[${e.abilityLabel || e.ability} de ${e.pokemon}]`;
+        case "rough-skin": return `${e.pokemon} se hiere con la Piel Tosca.`;
+        case "ooze-damage": return `¡${e.pokemon} ha absorbido lodo líquido!`;
+        case "pickup": return `¡${cap(e.pokemon)} ha encontrado ${e.itemName || e.item}! Va a la mochila.`;
         case "substitute":
             if (e.phase === "make") return `¡${e.pokemon} ha creado un sustituto!`;
             if (e.phase === "broken") return `¡El sustituto de ${e.pokemon} se ha roto!`;
@@ -276,8 +282,8 @@ export const describeEvent = (raw) => {
 
 /** Eventos en los que cambia la vida del pokemon de `side` (llevan `hp`). */
 const HP_EVENTS = ["residual", "heal", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage", "rest", "belly-drum", "item-used", "substitute",
-    "crash-damage", "future-hit", "curse-cost", "curse-damage", "spikes-damage"];
-const DAMAGE_EVENTS = ["residual", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage", "crash-damage", "future-hit", "curse-cost", "curse-damage", "spikes-damage"];
+    "crash-damage", "future-hit", "curse-cost", "curse-damage", "spikes-damage", "rough-skin", "ooze-damage"];
+const DAMAGE_EVENTS = ["residual", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage", "crash-damage", "future-hit", "curse-cost", "curse-damage", "spikes-damage", "rough-skin", "ooze-damage"];
 
 /**
  * Animación de un evento (ver BattleFx.jsx): { kind, side, type?, ... } o null.

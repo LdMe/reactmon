@@ -6,6 +6,7 @@ import HttpError from './utils/httpError.js';
 import { addItems, allItems, MAX_ITEM_STACK, countOf } from './items.js';
 import { MAX_POKEMON } from './config/pokemon.js';
 import { givePack, packSources } from './packs.js';
+import { addMoney } from './economy.js';
 
 export const MILESTONES = [
     { count: 10, money: 1000, items: { 'great-ball': 5 } },
@@ -42,7 +43,7 @@ export const claimPokedexReward = async (user, count) => {
     if (!milestone) throw new HttpError(404, 'Ese premio no existe');
     if ((user.pokedexRewards || []).includes(milestone.count)) throw new HttpError(409, 'Ya has cobrado este premio');
     if (capturedCount(user) < milestone.count) throw new HttpError(409, `Te faltan especies: necesitas ${milestone.count}`);
-    user.money = (user.money || 0) + milestone.money;
+    addMoney(user, milestone.money, 'pokedex');
     for (const [key, qty] of Object.entries(milestone.items)) {
         addItems(user, key, Math.min(qty, MAX_ITEM_STACK - countOf(user, key)) || 0);
     }

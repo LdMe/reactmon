@@ -5,7 +5,7 @@ import { givePack, packSources } from '../packs.js';
 import HttpError from '../utils/httpError.js';
 import { getMaxHp } from '../controllers/pokemon/statsController.js';
 import { resolveTurn, pickPlayerMove, isLocked, leaveBattle, moveRestrictions, batonPassOf } from './engine.js';
-import { labelEvents } from './traits.js';
+import { labelEvents, trapsByAbility } from './traits.js';
 import { allItems } from '../items.js';
 import { ensureGenders } from '../breeding.js';
 import { toCombatant, loadPokemons, metronomePoolFor } from './snapshot.js';
@@ -380,7 +380,10 @@ export const submitPvpAction = async (username, battleId, action = {}) => {
         case 'swap': {
             // Mal de ojo, Bloqueo, Telaraña: no puede cambiarse mientras siga el rival que lo usó
             const by = activeOf(player).combatant.volatile?.cantEscape;
-            if (by && by === activeOf(battle.players[other(me)]).combatant.id) throw new HttpError(409, 'No puedes cambiarte: no puede escapar');
+            const rivalActive = activeOf(battle.players[other(me)]).combatant;
+            if (by && by === rivalActive.id) throw new HttpError(409, 'No puedes cambiarte: no puede escapar');
+            // Sombra Trampa, Trampa Arena, Imán
+            if (trapsByAbility(rivalActive, activeOf(player).combatant)) throw new HttpError(409, 'No puedes cambiarte: la habilidad del rival te lo impide');
             const index = Number(action.index);
             const target = player.team[index];
             if (!target || index === player.active) throw new HttpError(400, 'Cambio no válido');

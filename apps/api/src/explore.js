@@ -12,6 +12,7 @@ import Pokemon from './models/pokemon.js';
 import HttpError from './utils/httpError.js';
 import { getSettings } from './settings.js';
 import { getItem, addItems, countOf, MAX_ITEM_STACK } from './items.js';
+import { addMoney } from './economy.js';
 
 export const TRAIL_ENCOUNTERS = 3;
 
@@ -99,7 +100,7 @@ export const exploreStep = async (user, team, random = Math.random) => {
         countFind(user);
     } else if (type === 'find-money') {
         const amount = Math.round((user.maxLevel || 10) * 15 * (1 + random()));
-        user.money = (user.money || 0) + amount;
+        addMoney(user, amount, 'explore');
         event = { type: 'find-money', amount, total: user.money };
         countFind(user);
     } else if (type === 'gift') {

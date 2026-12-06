@@ -137,3 +137,128 @@ describe('Sustituto y Transformación', () => {
         expect(back.moves[0].name).toBe('transform');
     });
 });
+
+describe('habilidades (auditoría 3.ª generación)', () => {
+    const rain = () => ({ weather: { type: 'rain', turns: 3 }, player: {}, enemy: {} });
+    const sand = () => ({ weather: { type: 'sandstorm', turns: 3 }, player: {}, enemy: {} });
+    const ember = move({ name: 'ember', label: 'Ascuas', type: 'fire', damageClass: 'special' });
+    const shock = move({ name: 'thunder-shock', label: 'Impactrueno', type: 'electric', damageClass: 'special' });
+    const water = move({ name: 'water-gun', type: 'water', damageClass: 'special' });
+
+    test('Caparazón y Armadura Batalla: nunca reciben críticos', () => {
+        const crit = turn(move(), null, { rng: always, enemy: mon({ ability: 'shell-armor' }) });
+        expect(crit.events.find((e) => e.type === 'move').critical).toBe(false);
+        expect(turn(move(), null, { rng: always }).events.find((e) => e.type === 'move').critical).toBe(true);
+    });
+
+    test('Insonorizar: los movimientos de sonido no le afectan', () => {
+        const growl = status('growl', { statChanges: [{ stat: 'attack', change: -1 }], target: 'all-opponents' });
+        const r = turn(growl, null, { enemy: mon({ ability: 'soundproof' }) });
+        expect(r.enemy.stages?.attack || 0).toBe(0);
+    });
+
+    test('Superguarda: solo le dañan los supereficaces', () => {
+        const shedinja = () => mon({ name: 'shedinja', ability: 'wonder-guard', types: ['bug', 'ghost'], hp: 1, maxHp: 1 });
+        expect(turn(move({ relations: { double: [], half: [], none: [] } }), null, { enemy: shedinja() }).enemy.hp).toBe(1);
+        expect(turn(move({ ...ember, relations: { double: ['bug'], half: [], none: [] } }), null, { enemy: shedinja() }).enemy.hp).toBe(0);
+    });
+
+    test('Absorbe Fuego potencia sus ataques de fuego; Pararrayos absorbe la electricidad y sube el At. Esp.', () => {
+        const fire = turn(ember, null, { enemy: mon({ ability: 'flash-fire' }) });
+        expect(fire.enemy.hp).toBe(100);
+        expect(fire.enemy.volatile.flashFire).toBe(true);
+        const rod = turn(shock, null, { enemy: mon({ ability: 'lightning-rod' }) });
+        expect(rod.enemy.hp).toBe(100);
+        expect(rod.enemy.stages.spAttack).toBe(1);
+    });
+
+    test('Entusiasmo: más daño físico', () => {
+        const mid = () => 0.5;
+        expect(dmg(move(), { rng: mid, player: fast({ ability: 'hustle' }) })).toBeGreaterThan(dmg(move(), { rng: mid }));
+    });
+
+    test('Escama Especial: más defensa con un problema de estado', () => {
+        const hit = (enemy) => turn(move(), null, { enemy }).events.find((e) => e.type === 'move').damage;
+        expect(hit(mon({ ability: 'marvel-scale', status: 'burn' }))).toBeLessThan(hit(mon({ ability: 'marvel-scale' })));
+    });
+
+    test('Piel Tosca: daña a quien lo toca (1/8)', () => {
+        const r = turn(move(), null, { enemy: mon({ ability: 'rough-skin' }) });
+        expect(r.player.hp).toBe(100 - Math.floor(100 / 8));
+        expect(types(r.events)).toContain('rough-skin');
+        // Sin contacto, nada
+        expect(turn(ember, null, { enemy: mon({ ability: 'rough-skin' }) }).player.hp).toBe(100);
+    });
+
+    test('Lodo Líquido: quien absorbe se hace daño', () => {
+        const absorb = move({ name: 'absorb', type: 'grass', damageClass: 'special', drain: 50 });
+        const r = turn(absorb, null, { player: fast({ hp: 80 }), enemy: mon({ ability: 'liquid-ooze' }) });
+        expect(r.player.hp).toBeLessThan(80);
+        expect(types(r.events)).toContain('ooze-damage');
+    });
+
+    test('Polvo Escudo: sin efectos secundarios', () => {
+        const r = turn(move({ ...ember, ailment: 'burn', ailmentChance: 100 }), null, { rng: always, enemy: mon({ ability: 'shield-dust' }) });
+        expect(r.enemy.status).toBeFalsy();
+    });
+
+    test('Despiste: no se enamora', () => {
+        const attract = status('attract', { label: 'Atracción' });
+        const r = turn(attract, null, { player: fast({ gender: 'male' }), enemy: mon({ gender: 'female', ability: 'oblivious' }) });
+        expect(r.enemy.volatile.attract).toBeFalsy();
+    });
+
+    test('Sincronía: devuelve el estado a quien se lo causó', () => {
+        const toxic = status('poison-powder', { ailment: 'poison', type: 'poison' });
+        const r = turn(toxic, null, { enemy: mon({ ability: 'synchronize' }) });
+        expect(r.enemy.status).toBe('poison');
+        expect(r.player.status).toBe('poison');
+    });
+
+    test('Humedad: impide Autodestrucción', () => {
+        const boom = move({ name: 'self-destruct', power: 200, selfKo: true });
+        const r = turn(boom, null, { enemy: mon({ ability: 'damp' }) });
+        expect(r.player.hp).toBe(100);
+        expect(r.enemy.hp).toBe(100);
+    });
+
+    test('Ausente: actúa un turno sí y otro no', () => {
+        const first = turn(move(), null, { player: fast({ ability: 'truant' }) });
+        expect(first.enemy.hp).toBeLessThan(100);
+        const second = turn(move(), null, { player: first.player, enemy: first.enemy });
+        expect(second.events).toContainEqual(expect.objectContaining({ type: 'cant-move', reason: 'truant' }));
+        expect(second.enemy.hp).toBe(first.enemy.hp);
+    });
+
+    test('Cura Lluvia y Velo Arena', () => {
+        expect(turn(null, null, { player: fast({ ability: 'rain-dish', hp: 50 }), field: rain() }).player.hp).toBeGreaterThan(50);
+        expect(turn(null, null, { player: fast({ ability: 'sand-veil' }), field: sand() }).player.hp).toBe(100);
+        expect(turn(null, null, { player: fast(), field: sand() }).player.hp).toBeLessThan(100);
+    });
+
+    test('Aclimatación anula el clima: la lluvia no potencia el agua', () => {
+        const wet = dmg(water, { field: rain() });
+        const nine = dmg(water, { field: rain(), enemy: mon({ ability: 'cloud-nine' }) });
+        expect(nine).toBeLessThan(wet);
+    });
+
+    test('Predicción: Castform cambia de tipo con el clima', () => {
+        const r = turn(null, null, { player: fast({ name: 'castform', ability: 'forecast' }), field: rain() });
+        expect(r.player.types).toEqual(['water']);
+    });
+
+    test('Cambio Color: toma el tipo del ataque recibido', () => {
+        const r = turn(ember, null, { enemy: mon({ ability: 'color-change' }) });
+        expect(r.enemy.types).toEqual(['fire']);
+    });
+
+    test('Calco: copia la habilidad del rival al salir', () => {
+        const r = turn(null, null, { player: fast({ ability: 'trace' }), enemy: mon({ ability: 'intimidate' }) });
+        expect(r.events).toContainEqual(expect.objectContaining({ type: 'ability', traced: 'intimidate' }));
+        expect(r.enemy.stages.attack).toBe(-1);
+    });
+
+    test('Cura Natural: se cura al retirarse', () => {
+        expect(leaveBattle(mon({ ability: 'natural-cure', status: 'poison' })).status).toBeNull();
+    });
+});

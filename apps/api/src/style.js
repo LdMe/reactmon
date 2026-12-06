@@ -23,6 +23,7 @@ import { VILLAIN_CHAPTERS } from '../content/villains.js';
 import { chapterDone } from './villains.js';
 import { trainerTypes, typeKeyFor } from './trainerLines.js';
 import { isChampionOf } from './regions.js';
+import { addMoney } from './economy.js';
 
 export const SHOP_RARITIES = ['common', 'rare', 'epic'];
 const config = () => getSettings().style;
@@ -158,7 +159,7 @@ export const buyStyle = (user, kind, key, gyms = []) => {
         if (!title || !(title.price > 0)) throw new HttpError(400, 'Ese título no se vende');
         if (ownedTitles(user).has(key)) throw new HttpError(409, 'Ya tienes ese título');
         if ((user.money || 0) < title.price) throw new HttpError(409, 'No tienes dinero suficiente');
-        user.money -= title.price;
+        addMoney(user, -title.price, 'style');
         user.titles = [...(user.titles || []), key];
         return { kind, key, price: title.price };
     }
@@ -169,7 +170,7 @@ export const buyStyle = (user, kind, key, gyms = []) => {
     const price = featured?.key === key ? featured.price : appearancePrice(key);
     if (price === null) throw new HttpError(409, item.rarity === 'reward' ? 'Ese aspecto no se vende: es un premio' : 'Ese aspecto no está a la venta');
     if ((user.money || 0) < price) throw new HttpError(409, 'No tienes dinero suficiente');
-    user.money -= price;
+    addMoney(user, -price, 'style');
     user.wardrobe = [...(user.wardrobe || []), key];
     return { kind, key, price };
 };
