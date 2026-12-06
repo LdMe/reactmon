@@ -116,7 +116,7 @@
 }
 
 /* Soltar varios: las acciones van debajo del texto (no caben al lado en el móvil) */
-.team-mode.release {
+.team-mode.sell {
   flex-direction: column;
   align-items: stretch;
   background: #fee2e2;

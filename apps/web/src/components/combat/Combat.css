@@ -50,6 +50,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  /* Nunca más ancha que la pantalla: lo que sobra lo cede el nombre, no las balls */
+  max-width: 100%;
+  min-width: 0;
   padding: 6px 14px;
   border-radius: var(--radius-pill);
   background: rgba(20, 33, 61, 0.75);
@@ -69,6 +72,63 @@
 
   small {
     opacity: 0.8;
+  }
+}
+
+.pokeballs-section__trainer {
+  flex: none;
+}
+
+.pokeballs-section__info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.pokeballs-section__name {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pokeballs-section__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+
+  &:empty {
+    display: none;
+  }
+
+  .chip {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.pokeballs-section__balls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 639px) {
+  .pokeballs-section {
+    border-radius: var(--radius-lg);
+    padding: 6px 10px;
+  }
+
+  .pokeballs-section .chip {
+    font-size: 0.7rem;
   }
 }
 

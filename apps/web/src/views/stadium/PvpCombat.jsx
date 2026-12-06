@@ -84,13 +84,17 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
     return (
         <section className="combat-section">
             <section className="pokeballs-section">
-                <TrainerSprite sprite={battle.rival.appearance} size={40} alt={battle.rival.username} />
-                <strong>{battle.rival.username}</strong>
-                <small>{battle.mode === "real" ? "niveles y stats reales" : "nivel 50, stats igualadas"}</small>
-                {battle.rival.team.map((pokemon) => (
-                    <img key={pokemon._id} className={"pokeball-button " + (pokemon.hp === 0 ? "disabled" : "")} src="/pokeball.svg" alt="pokemon" />
-                ))}
-                {pvp.rivalChoosing ? <small> elige su siguiente pokemon...</small> : pvp.rivalReady && <small> ya ha elegido</small>}
+                <TrainerSprite sprite={battle.rival.appearance} size={40} alt={battle.rival.username} className="pokeballs-section__trainer" />
+                <div className="pokeballs-section__info">
+                    <strong className="pokeballs-section__name" title={battle.rival.username}>{battle.rival.username}</strong>
+                    <small>{battle.mode === "real" ? "niveles y stats reales" : "nivel 50, stats igualadas"}</small>
+                    {pvp.rivalChoosing ? <small>elige su siguiente pokemon...</small> : pvp.rivalReady && <small>ya ha elegido</small>}
+                </div>
+                <div className="pokeballs-section__balls">
+                    {battle.rival.team.map((pokemon) => (
+                        <img key={pokemon._id} className={"pokeball-button " + (pokemon.hp === 0 ? "disabled" : "")} src="/pokeball.svg" alt="pokemon" />
+                    ))}
+                </div>
             </section>
             <Combat
                 playerPokemon={pvp.player}

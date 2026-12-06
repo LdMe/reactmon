@@ -974,7 +974,7 @@ export const act = async (username, battleId, action = {}) => {
             if (battle.kind !== 'wild') throw new HttpError(403, 'Solo se pueden capturar pokemon salvajes');
             // Con el equipo lleno va al PC; solo se impide si los dos están llenos
             if (storageFull(user)) {
-                throw new HttpError(409, 'Tienes el equipo y el PC llenos: libera o suelta algún pokemon para capturar más');
+                throw new HttpError(409, 'Tienes el equipo y el PC llenos: vende algún pokemon o compra otra caja del PC para capturar más');
             }
             const ballKey = action.ball || 'poke-ball';
             const ball = getItem(ballKey);

@@ -210,18 +210,25 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
             {!wildLike &&
                 <section className="pokeballs-section">
                     {state.trainer?.sprite && <TrainerSprite sprite={state.trainer.sprite} size={44} alt={state.trainer.name} className="pokeballs-section__trainer" />}
-                    {state.trainer?.name && <strong>{state.trainer.name}</strong>}
-                    {state.trainer?.personality &&
-                        <span className="chip personality-chip" title={PERSONALITY_HINTS[state.trainer.personality] || undefined}>{state.trainer.personality}</span>}
-                    {state.gym?.rematch && <span className="chip">Revancha</span>}
-                    {state.tower && <span className="chip">Racha {state.tower.streak} · récord {state.tower.record}</span>}
-                    {state.villain && <span className="chip">Ocaso {state.villain.step}/{state.villain.steps}</span>}
-                    {state.domain && <span className="chip gold" title={`Reto por el dominio del ${state.domain.gym}`}>Dominio</span>}
-                    {state.domain?.stake && <span className="chip" title="Quien gane se lleva el pokemon del otro">Apuesta: {cap(state.domain.stake.mine)} por {cap(state.domain.stake.theirs)}</span>}
-                    {state.enemyTeam.map((pokemon) => (
-                        <img key={pokemon._id} className={"pokeball-button " + (enemyDown(pokemon) ? "disabled" : "")} src="/pokeball.svg"
-                            alt={enemyDown(pokemon) ? "pokemon debilitado" : "pokemon"} />
-                    ))}
+                    {/* Nombre y chips: el nombre se recorta y los chips bajan de línea; las balls nunca se salen */}
+                    <div className="pokeballs-section__info">
+                        {state.trainer?.name && <strong className="pokeballs-section__name" title={state.trainer.name}>{state.trainer.name}</strong>}
+                        <div className="pokeballs-section__chips">
+                            {state.trainer?.personality &&
+                                <span className="chip personality-chip" title={PERSONALITY_HINTS[state.trainer.personality] || undefined}>{state.trainer.personality}</span>}
+                            {state.gym?.rematch && <span className="chip">Revancha</span>}
+                            {state.tower && <span className="chip">Racha {state.tower.streak} · récord {state.tower.record}</span>}
+                            {state.villain && <span className="chip">Ocaso {state.villain.step}/{state.villain.steps}</span>}
+                            {state.domain && <span className="chip gold" title={`Reto por el dominio del ${state.domain.gym}`}>Dominio</span>}
+                            {state.domain?.stake && <span className="chip" title="Quien gane se lleva el pokemon del otro">Apuesta: {cap(state.domain.stake.mine)} por {cap(state.domain.stake.theirs)}</span>}
+                        </div>
+                    </div>
+                    <div className="pokeballs-section__balls">
+                        {state.enemyTeam.map((pokemon) => (
+                            <img key={pokemon._id} className={"pokeball-button " + (enemyDown(pokemon) ? "disabled" : "")} src="/pokeball.svg"
+                                alt={enemyDown(pokemon) ? "pokemon debilitado" : "pokemon"} />
+                        ))}
+                    </div>
                 </section>
             }
             <Combat
