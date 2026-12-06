@@ -68,12 +68,12 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
                     {fxFor("enemy")}
                     {/* El entrenador en la arena (al entrar y al hablar): su pokemon espera detrás */}
                     {trainerShow && <div className="trainer-appear" key={trainerShow}><TrainerSprite sprite={trainerShow} size={120} /></div>}
-                    <Pokemon data={enemyPokemon} isEnemy={true} isCombat={true} showPokeball={true} markMaxLevel={markMaxLevel} />
+                    <Pokemon data={enemyPokemon} isEnemy={true} isCombat={true} arena={true} showPokeball={true} markMaxLevel={markMaxLevel} />
                     {effectChips(effects?.enemy)}
                 </div>
                 <div className={"battle-side player " + sideClass("player", playerPokemon)}>
                     {fxFor("player")}
-                    <Pokemon data={playerPokemon} isFront={false} isCombat={true} markMaxLevel={markMaxLevel} />
+                    <Pokemon data={playerPokemon} isFront={false} isCombat={true} arena={true} markMaxLevel={markMaxLevel} />
                     {effectChips(effects?.player)}
                 </div>
             </section>
