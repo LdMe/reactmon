@@ -65,6 +65,12 @@ export const APPEARANCES = Object.fromEntries([
     npc('janine', 'Ortiga'), npc('blaine', 'Ascua'), npc('erika', 'Savia'), npc('brock', 'Roca'),
     npc('will', 'Visión'), npc('koga', 'Cicuta'), npc('bruno', 'Puño'), npc('karen', 'Noctis'),
     npc('sidney', 'Umbría'), npc('shauntal', 'Espectra'), npc('glacia', 'Glaciar'), npc('zinnia', 'Escamar'),
+    // Gente que te encuentras al explorar (ver PEOPLE en src/explore.js)
+    npc('nurse', 'Enfermera'), npc('doctor', 'Médico'), npc('nurseryaide', 'Cuidadora'), npc('aromalady', 'Aromaterapeuta'),
+    npc('parasollady', 'Dama del parasol'), npc('ruinmaniac', 'Buscarruinas'), npc('tuberf', 'Niña del flotador'),
+    npc('preschoolerf', 'Niña'), npc('pokekid', 'Niño'), npc('baker', 'Pastelera'), npc('rancher', 'Ganadero'),
+    npc('maid', 'Doncella'), npc('waitress', 'Camarera'), npc('gardener', 'Jardinero'), npc('backpacker', 'Mochilero'),
+    npc('sage', 'Sabio'), npc('policeman', 'Policía'),
 ]);
 
 /**
