@@ -4,9 +4,10 @@ import { trackMissions, todayKey } from '../missions.js';
 import { givePack, packSources } from '../packs.js';
 import HttpError from '../utils/httpError.js';
 import { getMaxHp } from '../controllers/pokemon/statsController.js';
-import { resolveTurn, pickPlayerMove, isLocked, leaveBattle } from './engine.js';
+import { resolveTurn, pickPlayerMove, isLocked, leaveBattle, moveRestrictions, batonPassOf } from './engine.js';
 import { labelEvents } from './traits.js';
 import { allItems } from '../items.js';
+import { ensureGenders } from '../breeding.js';
 import { toCombatant, loadPokemons, metronomePoolFor } from './snapshot.js';
 import { abilityOf } from './traits.js';
 
@@ -65,6 +66,8 @@ const toPvpCopy = (pokemon, mode) => {
 const buildTeam = async (user, mode) => {
     const team = await loadPokemons(user.pokemons);
     if (team.length === 0) throw new HttpError(409, `${user.username} no tiene pokemons`);
+    await ensureGenders(team); // Atracción
+
     return team.map((pokemon) => toPvpCopy(pokemon, mode));
 };
 
@@ -147,6 +150,8 @@ export const viewFor = (battle, username) => {
         choice: battle.status === 'active' ? mine.choice || null : null,
         rivalChoosing: battle.status === 'active' && battle.players[other(me)].choice === 'replace',
         locked: isLocked(activeOf(mine).combatant),
+        // Movimientos que no puede elegir ahora (Anulación, Mofa, Tormento, Otra vez): { nombre: motivo }
+        restrictions: moveRestrictions(activeOf(mine).combatant),
         field: battle.field ? { ...battle.field, player: battle.field[me === 0 ? 'player' : 'enemy'], enemy: battle.field[me === 0 ? 'enemy' : 'player'] } : null,
     };
 };
@@ -202,9 +207,35 @@ const resolve = async (battle) => {
             return events;
         }
     }
-    // 2. Cambios (antes de los ataques)
+    const moveOf = (player) => (player.pending.type === 'move'
+        ? pickPlayerMove(activeOf(player).combatant, player.pending.moveIndex)
+        : null);
+    const itemNames = Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name]));
+    // 2. Cambios (antes de los ataques). Persecución del rival golpea antes al que se retira, con el doble de potencia
+    const pursued = [false, false];
     for (const i of [0, 1]) {
         const player = battle.players[i];
+        const rival = battle.players[other(i)];
+        const chase = player.pending.type === 'swap' && moveOf(rival);
+        if (chase?.name === 'pursuit' && activeOf(rival).combatant.hp > 0) {
+            const doubled = { ...chase, power: chase.power * 2 };
+            const hit = resolveTurn({
+                player: activeOf(battle.players[0]).combatant,
+                enemy: activeOf(battle.players[1]).combatant,
+                playerMove: i === 1 ? doubled : null,
+                enemyMove: i === 0 ? doubled : null,
+                rng,
+                field: battle.field,
+                endTurn: false,
+            });
+            activeOf(battle.players[0]).combatant = hit.player;
+            activeOf(battle.players[1]).combatant = hit.enemy;
+            battle.field = hit.field;
+            events.push({ type: 'pursuit', player: other(i), pokemon: activeOf(rival).display.name, target: activeOf(player).display.name });
+            labelEvents(hit.events, itemNames);
+            for (const { side, ...e } of hit.events) events.push({ ...e, player: side === 'player' ? 0 : 1 });
+            pursued[other(i)] = true;
+        }
         if (player.pending.type === 'swap') {
             activeOf(player).combatant.stages = {};
             leaveBattle(activeOf(player).combatant);
@@ -213,30 +244,45 @@ const resolve = async (battle) => {
         }
     }
     // 3. Ataques, con el motor: "player" = jugador 0, "enemy" = jugador 1
-    const moveOf = (player) => (player.pending.type === 'move'
-        ? pickPlayerMove(activeOf(player).combatant, player.pending.moveIndex)
-        : null);
+    const canSwitch = Object.fromEntries([['player', a], ['enemy', b]].map(([side, p]) =>
+        [side, p.team.some((copy, index) => index !== p.active && copy.combatant.hp > 0)]));
     const result = resolveTurn({
         player: activeOf(a).combatant,
         enemy: activeOf(b).combatant,
-        playerMove: moveOf(a),
-        enemyMove: moveOf(b),
+        playerMove: pursued[0] ? null : moveOf(a),
+        enemyMove: pursued[1] ? null : moveOf(b),
         rng,
         field: battle.field,
         metronomePool: await metronomePoolFor(activeOf(a).combatant, activeOf(b).combatant),
+        canSwitch,
     });
     battle.field = result.field;
     battle.markModified('field');
     activeOf(a).combatant = result.player;
     activeOf(b).combatant = result.enemy;
     // En 'move' side es quien ataca; en 'faint', quien cae. En los dos casos 'player' = jugador 0.
-    labelEvents(result.events, Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name])));
+    labelEvents(result.events, itemNames);
     for (const { side, ...e } of result.events) {
         events.push({ ...e, player: side === 'player' ? 0 : 1 });
+        // Campana cura / Aromaterapia: cura a todo su equipo
+        if (e.type === 'heal-bell') {
+            for (const copy of battle.players[side === 'player' ? 0 : 1].team) {
+                copy.combatant.status = null;
+                copy.combatant.sleepTurns = 0;
+            }
+        }
     }
     // 4. Pokemon debilitados: si pueden salir varios, el jugador elige cuál (acción 'switch'); si solo
     //    queda uno, sale solo; si no queda ninguno, pierde. Al otro se le ofrecerá cambiar sin gastar turno.
     const fainted = [0, 1].filter((i) => activeOf(battle.players[i]).combatant.hp <= 0);
+    // Relevo: quien lo ha usado elige quién sale (hereda etapas y efectos)
+    const passer = result.batonPass === 'player' ? 0 : result.batonPass === 'enemy' ? 1 : null;
+    if (passer !== null && !fainted.includes(passer)) {
+        const player = battle.players[passer];
+        player.baton = batonPassOf(activeOf(player).combatant);
+        player.choice = 'replace';
+        events.push({ type: 'choose-next', player: passer, pokemon: activeOf(player).display.name, username: player.username, baton: true });
+    }
     for (const i of fainted) {
         const player = battle.players[i];
         const next = firstAlive(player);
@@ -285,6 +331,11 @@ const freeSwitch = (battle, me, action) => {
         activeOf(player).combatant.stages = {};
         leaveBattle(activeOf(player).combatant);
         player.active = index;
+        // Relevo: el que entra hereda las etapas y algunos efectos
+        if (player.baton) {
+            Object.assign(activeOf(player).combatant, { stages: player.baton.stages, volatile: { ...player.baton.volatile } });
+            player.baton = null;
+        }
         events.push({ type: 'swap', player: me, pokemon: activeOf(player).display.name, username: player.username, free: true, ...entering(player) });
     } else if (player.choice === 'replace') {
         throw new HttpError(400, 'Elige qué pokemon sale');
@@ -327,6 +378,9 @@ export const submitPvpAction = async (username, battleId, action = {}) => {
             player.pending = { type: 'move', moveIndex: Number(action.moveIndex) };
             break;
         case 'swap': {
+            // Mal de ojo, Bloqueo, Telaraña: no puede cambiarse mientras siga el rival que lo usó
+            const by = activeOf(player).combatant.volatile?.cantEscape;
+            if (by && by === activeOf(battle.players[other(me)]).combatant.id) throw new HttpError(409, 'No puedes cambiarte: no puede escapar');
             const index = Number(action.index);
             const target = player.team[index];
             if (!target || index === player.active) throw new HttpError(400, 'Cambio no válido');

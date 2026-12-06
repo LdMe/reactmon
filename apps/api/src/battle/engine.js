@@ -23,10 +23,13 @@
  *   charging: movimiento que se está cargando (Rayo solar, Vuelo...) · invulnerable: 'fly' | 'dig' | ...
  *   recharge (Hiperrayo) · protect: este turno · protectStreak · flinch: este turno
  *   lastDamage: { amount, damageClass } recibido este turno (Contraataque)
+ *   taunt / encore: { move, turns } / torment (Mofa, Otra vez, Tormento) · destinyBond · grudge · rage
+ *   stockpile: 1-3 (Reserva) · uproar: { move, turns } (Alboroto) · usedItem (Reciclaje)
  *
  * field (clima y efectos de cada lado):
  *   { weather: { type: 'rain' | 'sun' | 'sandstorm' | 'hail', turns } | null,
  *     player: { reflect, lightScreen, safeguard, mist }, enemy: { ... } }   // turnos que quedan
+ *   cada lado, además: spikes (capas de Púas, 1-3), future (Premonición), wish (Deseo)
  *
  * `rng` es una función que devuelve [0, 1). Se inyecta para que los tests sean deterministas.
  *
@@ -100,6 +103,41 @@ export const WEATHER_MOVES = { 'rain-dance': 'rain', 'sunny-day': 'sun', sandsto
 export const SCREEN_MOVES = { reflect: 'reflect', 'light-screen': 'lightScreen', safeguard: 'safeguard', mist: 'mist' };
 /** Tipos a los que no daña el clima. */
 const WEATHER_IMMUNE = { sandstorm: ['rock', 'ground', 'steel'], hail: ['ice'] };
+/** Golpean 2-3 turnos seguidos sin poder elegir otro y después confunden (Saña, Enfado, Danza pétalo). */
+const RAMPAGE_MOVES = ['thrash', 'outrage', 'petal-dance'];
+/** Ruedan hasta 5 turnos seguidos doblando la potencia en cada golpe (Rodar, Bola hielo). */
+const ROLLING_MOVES = ['rollout', 'ice-ball'];
+/** Si fallan, el atacante se hace daño (la mitad de su vida máxima). */
+const CRASH_MOVES = ['jump-kick', 'high-jump-kick'];
+/** Golpean dos turnos después (Premonición, Deseo oculto), a quien esté luchando entonces. */
+const FUTURE_MOVES = ['future-sight', 'doom-desire'];
+/** Envenenan gravemente: el daño crece cada turno (1/16, 2/16...) hasta que cambia de pokemon. */
+const BADLY_POISON_MOVES = ['toxic', 'poison-fang'];
+/** Descongelan al atacante para poder usarlos. */
+const THAW_MOVES = ['flame-wheel', 'sacred-fire'];
+/** Se pueden usar dormido (y solo dormido). */
+const SLEEP_MOVES = ['snore', 'sleep-talk'];
+/** Impiden huir y cambiar mientras siga el que los usó (Mal de ojo, Bloqueo, Telaraña). */
+const NO_ESCAPE_MOVES = ['mean-look', 'block', 'spider-web'];
+/** El siguiente movimiento acierta seguro (Fijar blanco, Telépata). */
+const LOCK_ON_MOVES = ['lock-on', 'mind-reader'];
+/** Curan la mitad; con sol, dos tercios; con otro clima, un cuarto. */
+const WEATHER_HEAL_MOVES = ['morning-sun', 'synthesis', 'moonlight'];
+/** Tipo de Meteorobola con cada clima y sus relaciones de tipos (no vienen en el movimiento). */
+const WEATHER_BALL_TYPES = { rain: 'water', sun: 'fire', sandstorm: 'rock', hail: 'ice' };
+const TYPE_RELATIONS = {
+    water: { double: ['fire', 'ground', 'rock'], half: ['water', 'grass', 'dragon'], none: [] },
+    fire: { double: ['grass', 'ice', 'bug', 'steel'], half: ['fire', 'water', 'rock', 'dragon'], none: [] },
+    rock: { double: ['fire', 'ice', 'flying', 'bug'], half: ['fighting', 'ground', 'steel'], none: [] },
+    ice: { double: ['grass', 'ground', 'flying', 'dragon'], half: ['fire', 'water', 'ice', 'steel'], none: [] },
+};
+const NO_RELATIONS = { double: [], half: [], none: [] };
+/** Otra vez no puede repetir estos. */
+const NO_ENCORE = ['encore', 'mirror-move', 'transform', 'mimic', 'struggle', 'sleep-talk', 'metronome'];
+/** Púas: daño al salir según las capas (1/8, 1/6, 1/4). */
+const SPIKES_DAMAGE = [0, 1 / 8, 1 / 6, 1 / 4];
+/** Relevo pasa las etapas y estos efectos al que entra. */
+const BATON_VOLATILES = ['confusion', 'focusEnergy', 'leechSeed', 'curse', 'cantEscape', 'ingrain', 'perish', 'substitute', 'lockOn'];
 const VOLATILE_AILMENTS = ['confusion', 'trap', 'leech-seed', 'yawn', 'ingrain', 'nightmare', 'perish-song', 'disable', 'no-type-immunity'];
 
 /** Movimiento de emergencia cuando no quedan PP en ningún movimiento. */
@@ -194,6 +232,9 @@ export const variablePower = (attacker, defender, move, rng) => {
             return { power: 20 + 20 * positiveStages(attacker) };
         case 'punishment':
             return { power: Math.min(200, 60 + 20 * positiveStages(defender)) };
+        case 'spit-up':
+            // Escupir: 100 por cada Reserva
+            return { power: 100 * Math.max(1, attacker.volatile?.stockpile || 0) };
         case 'trump-card': {
             // PP que quedan después de usarlo (los PP ya se han gastado al llegar aquí)
             const left = attacker.moves?.find((m) => m.name === move.name)?.ppLeft ?? 4;
@@ -206,6 +247,13 @@ export const variablePower = (attacker, defender, move, rng) => {
 
 export const emptyStages = () => Object.fromEntries(STAGE_STATS.map((s) => [s, 0]));
 export const emptyField = () => ({ weather: null, player: {}, enemy: {} });
+
+/** Relevo: lo que hereda el que entra (etapas y algunos efectos). */
+export const batonPassOf = (combatant) => ({
+    stages: { ...combatant.stages },
+    volatile: Object.fromEntries(BATON_VOLATILES.filter((k) => combatant.volatile?.[k] != null && combatant.volatile[k] !== false)
+        .map((k) => [k, combatant.volatile[k]])),
+});
 
 /** Multiplicador de una etapa de estadística (-6..+6). */
 export const stageMultiplier = (stage = 0) => (stage >= 0 ? (2 + stage) / 2 : 2 / (2 - stage));
@@ -251,6 +299,8 @@ const fixedDamage = (attacker, defender, move, rng) => {
 
 /** ¿Acierta? Precisión del movimiento con las etapas de precisión del atacante y evasión del defensor. */
 const hits = (attacker, defender, move, rng, field) => {
+    // Fijar blanco / Telépata: acierta seguro (aunque vuele o esté bajo tierra)
+    if (attacker.volatile?.lockOn) return true;
     const hiding = defender.volatile?.invulnerable;
     if (hiding && !HITS_INVULNERABLE[hiding]?.includes(move.name)) return false;
     if (move.accuracy == null) return true;
@@ -338,7 +388,30 @@ export const goesFirst = (a, moveA, b, moveB, rng, field = null) => {
     return rng() < 0.5;
 };
 
-const usableMoves = (combatant) => combatant.moves.filter((m) => m.ppLeft > 0 && combatant.volatile?.disabled?.move !== m.name);
+/**
+ * Por qué no puede elegir este movimiento ahora (o null): Anulación, Otra vez (solo el repetido),
+ * Mofa (ninguno de estado) o Tormento (no el mismo dos veces seguidas).
+ */
+export const moveRestriction = (combatant, move) => {
+    const v = combatant.volatile || {};
+    if (!move || move.name === 'struggle') return null;
+    if (v.disabled?.move === move.name) return 'disabled';
+    if (v.encore && move.name !== v.encore.move) return 'encore';
+    if (v.taunt && isStatusMove(move)) return 'taunt';
+    if (v.torment && v.lastMove === move.name) return 'torment';
+    return null;
+};
+/** { movimiento: motivo } de los que no puede elegir (para la interfaz). */
+export const moveRestrictions = (combatant) => Object.fromEntries((combatant?.moves || [])
+    .map((m) => [m.name, moveRestriction(combatant, m)]).filter(([, reason]) => reason));
+const RESTRICTION_TEXT = {
+    disabled: 'Ese movimiento está anulado',
+    encore: 'Solo puede repetir el último movimiento (Otra vez)',
+    taunt: 'Con la Mofa no puede usar movimientos de estado',
+    torment: 'Con el Tormento no puede usar el mismo movimiento dos veces seguidas',
+};
+
+const usableMoves = (combatant) => combatant.moves.filter((m) => m.ppLeft > 0 && !moveRestriction(combatant, m));
 
 /** ¿Tendría algún efecto este movimiento de estado ahora mismo? */
 const statusMoveUseful = (move, user, target) => {
@@ -375,17 +448,22 @@ export const chooseEnemyMove = (enemy, target, rng, { smart = false } = {}) => {
 };
 
 /** ¿Tiene el movimiento elegido por adelantado (cargando o recargando)? */
-export const isLocked = (combatant) => Boolean(combatant.volatile?.charging || combatant.volatile?.recharge);
+export const isLocked = (combatant) => Boolean(combatant.volatile?.charging || combatant.volatile?.recharge
+    || combatant.volatile?.rampage || combatant.volatile?.rolling || combatant.volatile?.uproar);
+/** Movimiento al que está atado (cargando, Saña, Rodar, Alboroto...) o null. */
+const lockedMoveName = (combatant) => combatant.volatile?.charging || combatant.volatile?.rampage?.move
+    || combatant.volatile?.rolling?.move || combatant.volatile?.uproar?.move || null;
 
 /** Movimiento del jugador por índice; si no quedan PP en ninguno, Forcejeo. */
 export const pickPlayerMove = (player, moveIndex) => {
     // Cargando o recargando: el motor decide (ver resolveTurn)
-    if (isLocked(player)) return player.moves.find((m) => m.name === player.volatile.charging) || STRUGGLE;
+    if (isLocked(player)) return player.moves.find((m) => m.name === lockedMoveName(player)) || STRUGGLE;
     if (usableMoves(player).length === 0) return STRUGGLE;
     const move = player.moves[moveIndex];
     if (!move) throw new Error('Movimiento no válido');
     if (move.ppLeft <= 0) throw new Error('No quedan PP para ese movimiento');
-    if (player.volatile?.disabled?.move === move.name) throw new Error('Ese movimiento está anulado');
+    const restriction = moveRestriction(player, move);
+    if (restriction) throw new Error(RESTRICTION_TEXT[restriction]);
     return move;
 };
 
@@ -399,10 +477,11 @@ const clone = (c) => ({
     moves: c.moves.map((m) => ({ ...m })),
 });
 
+const cloneSide = (side = {}) => ({ ...side, ...(side.future ? { future: { ...side.future } } : {}), ...(side.wish ? { wish: { ...side.wish } } : {}) });
 const cloneField = (f) => ({
     weather: f?.weather ? { ...f.weather } : null,
-    player: { ...(f?.player || {}) },
-    enemy: { ...(f?.enemy || {}) },
+    player: cloneSide(f?.player),
+    enemy: cloneSide(f?.enemy),
 });
 
 const other = (side) => (side === 'player' ? 'enemy' : 'player');
@@ -419,6 +498,11 @@ export const applyStatus = (target, status, side, rng, events, field = null) => 
         events.push({ type: 'blocked', side, pokemon: target.name, reason: 'safeguard' });
         return false;
     }
+    // Alboroto: nadie se duerme mientras dura
+    if (status === 'sleep' && field?.uproar) {
+        events.push({ type: 'blocked', side, pokemon: target.name, reason: 'uproar' });
+        return false;
+    }
     target.status = status;
     if (status === 'sleep') target.sleepTurns = 1 + Math.floor(rng() * 3);
     events.push({ type: 'status', side, pokemon: target.name, status });
@@ -433,6 +517,7 @@ export const applyStatus = (target, status, side, rng, events, field = null) => 
 /** Gasta el objeto equipado (bayas, Banda focus...) y lo cuenta. */
 const useUpItem = (who, side, events, extra = {}) => {
     events.push({ type: 'item-used', side, pokemon: who.name, item: who.heldItem, ...extra });
+    if (who.volatile) who.volatile.usedItem = who.heldItem; // Reciclaje
     who.heldItem = null;
 };
 
@@ -442,6 +527,7 @@ const checkBerry = (who, side, events) => {
     if (!amount) return;
     const item = who.heldItem;
     who.heldItem = null;
+    if (who.volatile) who.volatile.usedItem = item; // Reciclaje
     const healed = Math.min(who.maxHp - who.hp, amount);
     who.hp += healed;
     events.push({ type: 'item-used', side, pokemon: who.name, item, amount: healed, hp: who.hp });
@@ -454,6 +540,12 @@ const checkBerry = (who, side, events) => {
 const enterBattle = (c, side, opponent, events, field) => {
     if (c.volatile.entered || c.hp === 0) return;
     c.volatile.entered = true;
+    // Púas: daño al salir (no a los voladores ni con Levitación)
+    const layers = field[side]?.spikes || 0;
+    if (layers > 0 && !c.types.includes('flying') && c.ability !== 'levitate') {
+        hurt(c, c.maxHp * SPIKES_DAMAGE[Math.min(3, layers)], side, events, 'spikes-damage');
+        if (c.hp === 0) return;
+    }
     const effect = entryEffect(c);
     if (!effect) return;
     events.push({ type: 'ability', side, pokemon: c.name, ability: c.ability });
@@ -561,7 +653,7 @@ const applyVolatile = (target, ailment, side, move, rng, events) => {
 };
 
 /** ¿Puede moverse este turno? (recarga, retroceso, sueño, congelación, parálisis, confusión) */
-const canAct = (attacker, side, rng, events, move) => {
+const canAct = (attacker, side, rng, events, move, defender = null, field = null) => {
     const v = attacker.volatile;
     if (v.recharge) {
         v.recharge = false;
@@ -573,17 +665,23 @@ const canAct = (attacker, side, rng, events, move) => {
         return false;
     }
     if (attacker.status === 'sleep') {
-        if (attacker.sleepTurns > 0) {
+        if (attacker.sleepTurns > 0 && !field?.uproar) {
             attacker.sleepTurns -= 1;
-            events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'sleep' });
-            return false;
+            // Ronquido y Sonámbulo se usan dormido
+            if (!SLEEP_MOVES.includes(move?.name)) {
+                events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'sleep' });
+                return false;
+            }
+            events.push({ type: 'asleep', side, pokemon: attacker.name });
+        } else {
+            attacker.status = null;
+            v.nightmare = false;
+            events.push({ type: 'wake', side, pokemon: attacker.name });
         }
-        attacker.status = null;
-        v.nightmare = false;
-        events.push({ type: 'wake', side, pokemon: attacker.name });
     }
     if (attacker.status === 'freeze') {
-        if (rng() < 0.2) {
+        // Rueda fuego y Fuego sagrado descongelan al que los usa
+        if (rng() < 0.2 || THAW_MOVES.includes(move?.name)) {
             attacker.status = null;
             events.push({ type: 'thaw', side, pokemon: attacker.name });
         } else {
@@ -595,8 +693,22 @@ const canAct = (attacker, side, rng, events, move) => {
         events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'paralysis' });
         return false;
     }
-    if (v.disabled && v.disabled.move === move?.name) {
-        events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'disabled', move: move.label || move.name });
+    // Enamorado (Atracción): solo de quien le enamoró; la mitad de las veces no ataca
+    if (v.attract) {
+        if (!defender || v.attract !== defender.id) {
+            delete v.attract;
+        } else {
+            events.push({ type: 'volatile', side, pokemon: attacker.name, effect: 'attract', active: true });
+            if (rng() < 0.5) {
+                events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: 'attract' });
+                return false;
+            }
+        }
+    }
+    // Anulación, Mofa, Tormento (no si el movimiento le tiene atado: Saña, carga...)
+    const restriction = lockedMoveName(attacker) === move?.name ? null : moveRestriction(attacker, move);
+    if (restriction) {
+        events.push({ type: 'cant-move', side, pokemon: attacker.name, reason: restriction, move: move.label || move.name });
         return false;
     }
     if (v.confusion) {
@@ -615,12 +727,143 @@ const canAct = (attacker, side, rng, events, move) => {
     return true;
 };
 
+/** Quita el estado alterado (y lo que depende de él). */
+const cureStatus = (who) => {
+    who.status = null;
+    who.sleepTurns = 0;
+    delete who.volatile.toxic;
+    delete who.volatile.nightmare;
+};
+
+/** Atracción: solo entre pokemon de distinto sexo (los que no tienen sexo, nunca). */
+const infatuate = (attacker, defender, side, events) => {
+    const v = defender.volatile;
+    if (!attacker.gender || !defender.gender || attacker.gender === defender.gender || v.attract) return false;
+    v.attract = attacker.id;
+    events.push({ type: 'volatile', side, pokemon: defender.name, effect: 'attract' });
+    return true;
+};
+
+/** El movimiento falla sin hacer nada (Comesueños sin dormir, Sorpresa tarde, Ronquido despierto...). */
+const failMove = (attacker, defender, move, side, events) => {
+    events.push({ type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
+        moveType: move.type, damageClass: move.damageClass, damage: 0, targetHp: defender.hp, noEffect: true, failed: true });
+};
+
+/**
+ * Potencia según la situación: Imagen (con estado), Estímulo (rival paralizado), Desquite (si le han
+ * golpeado antes este turno), Meteorobola (con clima, y cambia de tipo), Rodar / Bola hielo y Corte furia
+ * (crecen con cada golpe seguido; Rodar dobla tras Rizo defensa).
+ */
+const poweredMove = (attacker, defender, move, field) => {
+    const v = attacker.volatile;
+    let power = move.power;
+    let extra = null;
+    switch (move.name) {
+        case 'facade':
+            if (['burn', 'poison', 'paralysis'].includes(attacker.status)) power *= 2;
+            break;
+        case 'smelling-salts':
+            if (defender.status === 'paralysis') power *= 2;
+            break;
+        case 'revenge':
+            if (v.lastDamage) power *= 2;
+            break;
+        case 'weather-ball': {
+            const type = WEATHER_BALL_TYPES[field?.weather?.type];
+            if (type) {
+                power *= 2;
+                extra = { type, relations: TYPE_RELATIONS[type] };
+            }
+            break;
+        }
+        case 'rollout':
+        case 'ice-ball':
+            power *= 2 ** Math.min(4, v.rolling?.count || 0) * (v.defenseCurl ? 2 : 1);
+            break;
+        case 'fury-cutter':
+            power = Math.min(160, power * 2 ** Math.min(4, v.furyCutter || 0));
+            break;
+        default:
+            break;
+    }
+    return power === move.power && !extra ? move : { ...move, power, ...(extra || {}) };
+};
+
+/** Premonición / Deseo oculto: el daño se calcula ahora (sin tipo) y llega dos turnos después. */
+const foresee = (attacker, defender, move, side, rng, events, field) => {
+    const targetSide = other(side);
+    if (field[targetSide].future) return failMove(attacker, defender, move, side, events);
+    const { damage } = calcDamage(attacker, { ...defender, volatile: {} },
+        { ...move, type: 'typeless', relations: NO_RELATIONS, accuracy: null }, rng, field, targetSide);
+    field[targetSide].future = { turns: 3, damage, move: move.label || move.name, pokemon: attacker.name };
+    events.push({ type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
+        moveType: move.type, damageClass: move.damageClass, damage: 0, targetHp: defender.hp, future: true });
+    events.push({ type: 'foresee', side, pokemon: attacker.name, move: move.label || move.name });
+};
+
+/** Saña, Enfado, Danza pétalo: 2-3 turnos seguidos; al acabar, se confunde. */
+const rampageStep = (attacker, move, side, rng, events) => {
+    const v = attacker.volatile;
+    if (!v.rampage) {
+        v.rampage = { move: move.name, turns: 1 + Math.floor(rng() * 2) };
+        return;
+    }
+    v.rampage.turns -= 1;
+    if (v.rampage.turns > 0) return;
+    delete v.rampage;
+    events.push({ type: 'fatigue', side, pokemon: attacker.name });
+    applyVolatile(attacker, 'confusion', side, move, rng, events);
+};
+
+/** Alboroto: 2-5 turnos seguidos; mientras dura, nadie duerme (los dormidos se despiertan). */
+const uproarStep = (attacker, defender, side, rng, events, field) => {
+    const v = attacker.volatile;
+    if (!v.uproar) {
+        v.uproar = { move: 'uproar', turns: 1 + Math.floor(rng() * 4) };
+        field.uproar = true;
+        events.push({ type: 'uproar', side, pokemon: attacker.name });
+        for (const [who, whoSide] of [[attacker, side], [defender, other(side)]]) {
+            if (who.status === 'sleep' && who.hp > 0) {
+                who.status = null;
+                who.sleepTurns = 0;
+                events.push({ type: 'wake', side: whoSide, pokemon: who.name });
+            }
+        }
+        return;
+    }
+    v.uproar = { ...v.uproar, turns: v.uproar.turns - 1 };
+    if (v.uproar.turns > 0) return;
+    delete v.uproar;
+    field.uproar = Boolean(defender.volatile?.uproar);
+    events.push({ type: 'uproar', side, pokemon: attacker.name, end: true });
+};
+
+/**
+ * Ha debilitado al rival: Mismo destino (cae también el atacante) y Legado
+ * (el movimiento que lo ha debilitado se queda sin PP).
+ */
+const afterKo = (attacker, defender, move, side, events) => {
+    const dv = defender.volatile;
+    if (dv.grudge && !move.name.startsWith('struggle')) {
+        const own = attacker.moves.find((m) => m.name === move.name);
+        if (own && Number.isFinite(own.ppLeft)) {
+            own.ppLeft = 0;
+            events.push({ type: 'grudge', side, pokemon: attacker.name, move: move.label || move.name });
+        }
+    }
+    if (dv.destinyBond && attacker.hp > 0) {
+        attacker.hp = 0;
+        events.push({ type: 'destiny-bond', side, pokemon: attacker.name, by: defender.name });
+    }
+};
+
 /** Movimientos con un efecto propio que no describe la categoría de PokeAPI. */
 const specialMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     const v = attacker.volatile;
     switch (move.name) {
         case 'rest':
-            if (attacker.hp === attacker.maxHp) return false;
+            if (attacker.hp === attacker.maxHp || field.uproar) return false;
             attacker.hp = attacker.maxHp;
             attacker.status = 'sleep';
             attacker.sleepTurns = 2;
@@ -732,8 +975,189 @@ const specialMove = (attacker, defender, move, side, rng, events, field, ctx) =>
             if (defender.hp === 0) events.push({ type: 'faint', side: other(side), pokemon: defender.name });
             return true;
         }
+        case 'curse': {
+            // Maldición: los fantasma pagan la mitad de su vida y el rival pierde 1/4 cada turno;
+            // los demás bajan su velocidad y suben ataque y defensa
+            ctx.skipGeneric = true;
+            if (attacker.types.includes('ghost')) {
+                if (defender.volatile.curse) return false;
+                hurt(attacker, attacker.maxHp / 2, side, events, 'curse-cost');
+                defender.volatile.curse = true;
+                events.push({ type: 'volatile', side: other(side), pokemon: defender.name, effect: 'curse', by: attacker.name });
+                return true;
+            }
+            let changed = applyStat(attacker, 'speed', -1, side, events);
+            changed = applyStat(attacker, 'attack', 1, side, events) || changed;
+            return applyStat(attacker, 'defense', 1, side, events) || changed;
+        }
+        case 'heal-bell':
+        case 'aromatherapy':
+            // Cura a todo el equipo (el resto del equipo, en el servidor: evento 'heal-bell')
+            cureStatus(attacker);
+            events.push({ type: 'heal-bell', side, pokemon: attacker.name, move: move.label || move.name });
+            return true;
+        case 'refresh':
+            if (!['burn', 'poison', 'paralysis'].includes(attacker.status)) return false;
+            cureStatus(attacker);
+            events.push({ type: 'status-cured', side, pokemon: attacker.name });
+            return true;
+        case 'mean-look':
+        case 'block':
+        case 'spider-web':
+            if (defender.volatile.cantEscape === attacker.id) return false;
+            defender.volatile.cantEscape = attacker.id;
+            events.push({ type: 'volatile', side: other(side), pokemon: defender.name, effect: 'cant-escape' });
+            return true;
+        case 'lock-on':
+        case 'mind-reader':
+            // Dura hasta el siguiente movimiento (este turno y el siguiente)
+            v.lockOn = 2;
+            events.push({ type: 'volatile', side, pokemon: attacker.name, effect: 'lock-on', target: defender.name });
+            return true;
+        case 'rapid-spin': {
+            // Tras golpear: se libera de atrapar y de las Drenadoras, y quita las Púas de su lado
+            const freed = [v.trap && 'trap', v.leechSeed && 'leech-seed', field[side]?.spikes && 'spikes'].filter(Boolean);
+            delete v.trap;
+            delete v.leechSeed;
+            delete field[side].spikes;
+            if (freed.length) events.push({ type: 'rapid-spin', side, pokemon: attacker.name, freed });
+            return null;
+        }
+        case 'smelling-salts':
+            // Estímulo: cura la parálisis del rival (después del golpe doble)
+            if (defender.status === 'paralysis' && defender.hp > 0) {
+                defender.status = null;
+                events.push({ type: 'status-cured', side: other(side), pokemon: defender.name });
+            }
+            return null;
+        case 'taunt':
+            // Mofa: el rival no puede usar movimientos de estado (este turno y los dos siguientes)
+            if (defender.volatile.taunt) return false;
+            defender.volatile.taunt = 3;
+            events.push({ type: 'volatile', side: other(side), pokemon: defender.name, effect: 'taunt' });
+            return true;
+        case 'encore': {
+            // Otra vez: el rival repite su último movimiento 2-5 turnos
+            const dv = defender.volatile;
+            const last = defender.moves.find((m) => m.name === dv.lastMove);
+            if (dv.encore || !last || last.ppLeft <= 0 || NO_ENCORE.includes(last.name)) return false;
+            dv.encore = { move: last.name, label: last.label || last.name, turns: 3 + Math.floor(rng() * 4) };
+            events.push({ type: 'volatile', side: other(side), pokemon: defender.name, effect: 'encore', move: last.label || last.name });
+            return true;
+        }
+        case 'torment':
+            if (defender.volatile.torment) return false;
+            defender.volatile.torment = true;
+            events.push({ type: 'volatile', side: other(side), pokemon: defender.name, effect: 'torment' });
+            return true;
+        case 'spite': {
+            // Rencor: quita 2-5 PP al último movimiento del rival
+            const last = defender.moves.find((m) => m.name === defender.volatile.lastMove);
+            if (!last || !(last.ppLeft > 0) || !Number.isFinite(last.ppLeft)) return false;
+            const amount = Math.min(last.ppLeft, 2 + Math.floor(rng() * 4));
+            last.ppLeft -= amount;
+            events.push({ type: 'spite', side: other(side), pokemon: defender.name, move: last.label || last.name, amount });
+            return true;
+        }
+        case 'destiny-bond':
+            v.destinyBond = true;
+            events.push({ type: 'volatile', side, pokemon: attacker.name, effect: 'destiny-bond' });
+            return true;
+        case 'grudge':
+            v.grudge = true;
+            events.push({ type: 'volatile', side, pokemon: attacker.name, effect: 'grudge' });
+            return true;
+        case 'stockpile':
+            if ((v.stockpile || 0) >= 3) return false;
+            v.stockpile = (v.stockpile || 0) + 1;
+            events.push({ type: 'stockpile', side, pokemon: attacker.name, count: v.stockpile });
+            return true;
+        case 'spit-up':
+            // La potencia ya contaba las Reservas: se gastan
+            delete v.stockpile;
+            return null;
+        case 'swallow': {
+            // Tragar: cura 1/4, 1/2 o toda la vida según las Reservas
+            ctx.skipGeneric = true;
+            if (!v.stockpile) return false;
+            const fraction = [0, 1 / 4, 1 / 2, 1][v.stockpile];
+            delete v.stockpile;
+            return heal(attacker, attacker.maxHp * fraction, side, events);
+        }
+        case 'wish':
+            // Deseo: al final del turno siguiente, quien esté luchando en ese lado recupera la mitad de la vida de quien lo pidió
+            if (field[side].wish) return false;
+            field[side].wish = { turns: 2, amount: Math.floor(attacker.maxHp / 2), pokemon: attacker.name };
+            events.push({ type: 'wish', side, pokemon: attacker.name });
+            return true;
+        case 'psych-up':
+            // Más psique: copia las etapas del rival
+            attacker.stages = { ...emptyStages(), ...defender.stages };
+            events.push({ type: 'psych-up', side, pokemon: attacker.name, target: defender.name });
+            return true;
+        case 'baton-pass':
+            // Relevo: sale otro del equipo con sus etapas y algunos efectos (el cambio lo hace el servidor)
+            if (!ctx.canSwitch?.[side]) return false;
+            ctx.batonPass = true;
+            events.push({ type: 'baton-pass', side, pokemon: attacker.name });
+            return true;
+        case 'spikes': {
+            const target = other(side);
+            if ((field[target].spikes || 0) >= 3) return false;
+            field[target].spikes = (field[target].spikes || 0) + 1;
+            events.push({ type: 'spikes', side: target, layers: field[target].spikes });
+            return true;
+        }
+        case 'thief':
+        case 'covet':
+            // Ladrón / Antojo: tras golpear, se queda el objeto del rival si no lleva ninguno
+            if (!attacker.heldItem && defender.heldItem && ctx.moveEvent?.damage > 0) {
+                attacker.heldItem = defender.heldItem;
+                defender.heldItem = null;
+                events.push({ type: 'item-stolen', side, pokemon: attacker.name, from: defender.name, item: attacker.heldItem });
+            }
+            return null;
+        case 'knock-off':
+            // Desarme: el rival pierde su objeto durante el combate
+            if (defender.heldItem && ctx.moveEvent?.damage > 0) {
+                events.push({ type: 'knocked-off', side: other(side), pokemon: defender.name, item: defender.heldItem });
+                defender.heldItem = null;
+            }
+            return null;
+        case 'trick': {
+            // Truco: intercambia los objetos
+            if (!attacker.heldItem && !defender.heldItem) return false;
+            const mine = attacker.heldItem;
+            attacker.heldItem = defender.heldItem;
+            defender.heldItem = mine;
+            events.push({ type: 'trick', side, pokemon: attacker.name, target: defender.name, got: attacker.heldItem, gave: defender.heldItem });
+            return true;
+        }
+        case 'recycle':
+            // Reciclaje: recupera el último objeto que gastó
+            if (attacker.heldItem || !v.usedItem) return false;
+            attacker.heldItem = v.usedItem;
+            delete v.usedItem;
+            events.push({ type: 'recycle', side, pokemon: attacker.name, item: attacker.heldItem });
+            return true;
+        case 'pay-day':
+            // Día de pago: monedas al terminar el combate (el servidor las suma si gana el jugador)
+            events.push({ type: 'pay-day', side, pokemon: attacker.name, amount: attacker.level * 5 });
+            return null;
         default:
             break;
+    }
+    if (move.name === 'endure') {
+        // Aguante: este turno no puede caer (le deja con 1 PS). Seguido, cada vez más difícil (como Protección)
+        const chance = 1 / 2 ** (v.protectStreak || 0);
+        if (!ctx.first || rng() >= chance) {
+            v.protectStreak = 0;
+            return false;
+        }
+        v.enduring = true;
+        v.protectStreak = (v.protectStreak || 0) + 1;
+        events.push({ type: 'braced', side, pokemon: attacker.name });
+        return true;
     }
     if (PROTECT_MOVES.includes(move.name)) {
         // Cada uso seguido tiene la mitad de probabilidad
@@ -772,6 +1196,7 @@ const specialMove = (attacker, defender, move, side, rng, events, field, ctx) =>
 };
 
 const hitCount = (move, rng) => {
+    if (move.name === 'triple-kick') return 3;
     if (!move.maxHits || move.maxHits <= 1) return 1;
     if (move.minHits === move.maxHits) return move.maxHits;
     // 2-5 golpes: 2 y 3 más probables
@@ -781,9 +1206,10 @@ const hitCount = (move, rng) => {
 };
 
 /** Movimientos que usan otro movimiento (ver useMove). */
-const CALLING_MOVES = ['mirror-move', 'metronome', 'mimic'];
+const CALLING_MOVES = ['mirror-move', 'metronome', 'mimic', 'sleep-talk'];
 // Metrónomo no puede sacar estos (se llamarían a sí mismos o no tienen sentido aquí)
-const METRONOME_BANNED = ['metronome', 'mirror-move', 'mimic', 'struggle', 'sketch', 'transform', 'substitute', 'bide', 'counter', 'mirror-coat', 'metal-burst', 'protect', 'detect', 'endure'];
+const METRONOME_BANNED = ['metronome', 'mirror-move', 'mimic', 'sleep-talk', 'struggle', 'sketch', 'transform', 'substitute', 'bide', 'counter', 'mirror-coat', 'metal-burst', 'protect', 'detect', 'endure',
+    'focus-punch', 'thief', 'covet', 'trick', 'destiny-bond'];
 
 /** El movimiento que usa un movimiento "llamador", o null si falla. */
 const calledMove = (attacker, defender, move, rng, ctx) => {
@@ -791,6 +1217,13 @@ const calledMove = (attacker, defender, move, rng, ctx) => {
         const last = defender.volatile.lastMove;
         if (!last || CALLING_MOVES.includes(last)) return null;
         return defender.moves?.find((m) => m.name === last) || null;
+    }
+    if (move.name === 'sleep-talk') {
+        // Sonámbulo: uno de sus otros movimientos al azar, solo dormido
+        if (attacker.status !== 'sleep') return null;
+        const banned = ['sleep-talk', 'bide', 'focus-punch', 'uproar', ...CALLING_MOVES, ...Object.keys(CHARGE_MOVES)];
+        const pool = attacker.moves.filter((m) => !banned.includes(m.name));
+        return pool.length ? pool[Math.floor(rng() * pool.length)] : null;
     }
     if (move.name === 'metronome') {
         const pool = (ctx.metronomePool || []).filter((m) => !METRONOME_BANNED.includes(m.name));
@@ -815,9 +1248,17 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     const v = attacker.volatile;
     const charge = CHARGE_MOVES[move.name];
     const continuing = v.charging === move.name;
+    // Saña, Rodar...: los PP se gastan solo en el primer turno
+    const repeating = v.rampage?.move === move.name || v.rolling?.move === move.name || v.uproar?.move === move.name;
+    // Mismo destino y Legado duran hasta que vuelve a moverse; Furia, mientras siga usándola
+    if (!ctx.called) {
+        delete v.destinyBond;
+        delete v.grudge;
+    }
+    if (move.name !== 'rage') delete v.rage;
 
     // PP: al cargar se gastan en el primer turno (los movimientos llamados por otro no gastan)
-    if (!continuing && !ctx.called) {
+    if (!continuing && !repeating && !ctx.called) {
         const own = attacker.moves.find((m) => m.name === move.name);
         if (own) own.ppLeft -= 1;
     }
@@ -838,7 +1279,11 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
         v.lastMove = move.name;
         v.lastMoveLabel = move.label || move.name;
     }
-    if (!PROTECT_MOVES.includes(move.name)) v.protectStreak = 0;
+    if (!PROTECT_MOVES.includes(move.name) && move.name !== 'endure') v.protectStreak = 0;
+    // Corte furia: la racha se rompe al usar otro movimiento
+    if (move.name !== 'fury-cutter') delete v.furyCutter;
+    if (move.name === 'defense-curl') v.defenseCurl = true;
+    if (move.name === 'rage') v.rage = true;
 
     // Primer turno de un movimiento de carga (Rayo solar con sol no carga)
     if (charge && !continuing && !(charge.sunSkip && field.weather?.type === 'sun')) {
@@ -852,6 +1297,8 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
         delete v.charging;
         delete v.invulnerable;
     }
+    // Premonición / Deseo oculto: se prepara ahora y golpea dos turnos después
+    if (FUTURE_MOVES.includes(move.name)) return foresee(attacker, defender, move, side, rng, events, field);
 
     // Protección del rival (no para los movimientos que se usan sobre uno mismo)
     const targetsOther = !['user', 'users-field', 'entire-field', 'user-and-allies'].includes(move.target);
@@ -880,17 +1327,37 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
         return;
     }
 
-    // Golpe directo (Fisura, Guillotina...): falla contra rivales de más nivel
+    // Fallan según la situación
+    if ((move.name === 'dream-eater' && defender.status !== 'sleep')
+        || (move.name === 'snore' && attacker.status !== 'sleep')
+        || (move.name === 'fake-out' && (v.activeTurns || 0) > 0)
+        || (move.name === 'spit-up' && !v.stockpile)) {
+        return failMove(attacker, defender, move, side, events);
+    }
+    // Puño certero: si le han golpeado antes de moverse, pierde la concentración
+    if (move.name === 'focus-punch' && v.lastDamage) {
+        events.push({ type: 'focus-lost', side, pokemon: attacker.name });
+        return;
+    }
+
+    // Golpe directo (Fisura, Guillotina...): falla contra rivales de más nivel (con Fijar blanco, acierta)
     if (move.category === 'ohko') {
         const immune = effectiveness(move, defender.types) === 0 || ohkoImmune(defender);
         const chance = 30 + attacker.level - defender.level;
-        const success = !immune && attacker.level >= defender.level && rng() * 100 < chance
-            && (!defender.volatile.invulnerable || HITS_INVULNERABLE[defender.volatile.invulnerable]?.includes(move.name));
-        const damage = success ? defender.hp : 0;
+        const success = !immune && attacker.level >= defender.level && (v.lockOn || rng() * 100 < chance)
+            && (v.lockOn || !defender.volatile.invulnerable || HITS_INVULNERABLE[defender.volatile.invulnerable]?.includes(move.name));
+        // Aguante le deja con 1 PS
+        const endured = success && defender.volatile.enduring;
+        const damage = success ? defender.hp - (endured ? 1 : 0) : 0;
         defender.hp -= damage;
         events.push({ type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
-            moveType: move.type, damageClass: move.damageClass, damage, effectiveness: immune ? 0 : 1, critical: false, missed: !success && !immune, noEffect: immune, ohko: success, targetHp: defender.hp });
-        if (defender.hp === 0) events.push({ type: 'faint', side: other(side), pokemon: defender.name });
+            moveType: move.type, damageClass: move.damageClass, damage, effectiveness: immune ? 0 : 1, critical: false, missed: !success && !immune, noEffect: immune, ohko: success && !endured, targetHp: defender.hp });
+        if (endured) events.push({ type: 'endure', side: other(side), pokemon: defender.name, by: 'move' });
+        if (defender.hp === 0) {
+            events.push({ type: 'faint', side: other(side), pokemon: defender.name });
+            afterKo(attacker, defender, move, side, events);
+            if (attacker.hp === 0) events.push({ type: 'faint', side, pokemon: attacker.name });
+        }
         return;
     }
 
@@ -909,28 +1376,32 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
             }
             return;
         }
-        defender.hp = Math.max(0, defender.hp - damage);
+        // Falsotortazo nunca debilita (le deja con 1 PS)
+        defender.hp = Math.max(move.name === 'false-swipe' ? Math.min(1, defender.hp) : 0, defender.hp - damage);
         if (defender.hp === 0 && damage > 0 && !endured) {
-            const by = enduresHit(defender, wasFull);
+            const by = defender.volatile.enduring ? 'move' : enduresHit(defender, wasFull);
             if (by) {
                 defender.hp = 1;
                 endured = by;
             }
         }
     };
-    let hit = calcDamage(attacker, defender, move, rng, field, other(side));
+    const powered = poweredMove(attacker, defender, move, field);
+    let hit = calcDamage(attacker, defender, powered, rng, field, other(side));
     let total = hit.damage;
     applyHit(hit.damage);
     let landed = hit.missed ? 0 : 1;
     for (let i = 1; i < count && !hit.missed && defender.hp > 0; i++) {
-        const next = calcDamage(attacker, defender, { ...move, accuracy: null }, rng, field, other(side));
+        // Triple patada: cada golpe, más fuerte (10, 20, 30)
+        const nextMove = move.name === 'triple-kick' ? { ...powered, power: powered.power * (i + 1), accuracy: null } : { ...powered, accuracy: null };
+        const next = calcDamage(attacker, defender, nextMove, rng, field, other(side));
         applyHit(next.damage);
         total += next.damage;
         landed += 1;
         hit = { ...next, critical: hit.critical || next.critical };
     }
     const moveEvent = { type: 'move', side, pokemon: attacker.name, move: move.name, moveLabel: move.label || move.name,
-        moveType: move.type, damageClass: move.damageClass, ...hit, damage: total, targetHp: defender.hp,
+        moveType: powered.type, damageClass: move.damageClass, ...hit, damage: total, targetHp: defender.hp,
         ...(count > 1 && !hit.missed ? { hits: landed } : {}), ...(behindSub && total > 0 ? { substitute: true } : {}) };
     events.push(moveEvent);
     if (behindSub && total > 0) events.push({ type: 'substitute', side: other(side), pokemon: defender.name, phase: subBroken ? 'broken' : 'hit' });
@@ -940,6 +1411,28 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     }
     if (total > 0) defender.volatile.lastDamage = { amount: total, damageClass: move.damageClass };
     if (total > 0 && defender.volatile.bide) defender.volatile.bide.damage += total;
+    // Furia: cada golpe que recibe le sube el ataque
+    if (total > 0 && defender.volatile.rage && defender.hp > 0 && !behindSub) {
+        events.push({ type: 'rage', side: other(side), pokemon: defender.name });
+        applyStat(defender, 'attack', 1, other(side), events);
+    }
+
+    // Rodar / Bola hielo y Corte furia: la racha sigue si acierta y se rompe si falla
+    if (ROLLING_MOVES.includes(move.name)) {
+        const count = (v.rolling?.count || 0) + 1;
+        if (hit.missed || count >= 5) delete v.rolling;
+        else v.rolling = { move: move.name, count };
+    }
+    if (move.name === 'fury-cutter') {
+        if (hit.missed) delete v.furyCutter;
+        else v.furyCutter = (v.furyCutter || 0) + 1;
+    }
+    // Patada salto: si falla (o no le afecta), se estrella
+    if (CRASH_MOVES.includes(move.name) && (hit.missed || hit.effectiveness === 0)) {
+        events.push({ type: 'crash', side, pokemon: attacker.name });
+        hurt(attacker, attacker.maxHp / 2, side, events, 'crash-damage');
+        return;
+    }
 
     if (hit.missed) {
         // Saltar o volar y fallar no pasa nada; los de carga se pierden
@@ -956,6 +1449,11 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     ctx.moveEvent = moveEvent;
     const special = specialMove(attacker, defender, move, side, rng, events, field, ctx);
     if (special !== null) effect = special;
+    // Movimientos resueltos del todo en specialMove (Maldición): sin efectos genéricos
+    if (ctx.skipGeneric) {
+        if (status && !effect) moveEvent.noEffect = true;
+        return;
+    }
 
     // Drenaje (positivo) o daño de retroceso (negativo), en % del daño hecho
     if (!status && move.drain) {
@@ -981,6 +1479,7 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     }
     if (defender.hp === 0 && total > 0 && !behindSub) {
         events.push({ type: 'faint', side: other(side), pokemon: defender.name });
+        afterKo(attacker, defender, move, side, events);
     }
     if (attacker.hp === 0) {
         events.push({ type: 'faint', side, pokemon: attacker.name });
@@ -1003,11 +1502,22 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     if (move.ailment && defender.hp > 0) {
         const always = status || move.ailment === 'trap';
         const chance = (move.ailmentChance || (always ? 100 : 0)) * (status ? 1 : chanceBoost);
+        // Triataque: quema, congela o paraliza (uno al azar)
+        const ailment = move.name === 'tri-attack' ? ['burn', 'freeze', 'paralysis'][Math.floor(rng() * 3)] : move.ailment;
         if (chance > 0 && rng() * 100 < chance) {
-            if (STATUSES.includes(move.ailment)) {
-                effect = applyStatus(defender, move.ailment, other(side), rng, events, field) || effect;
-            } else if (VOLATILE_AILMENTS.includes(move.ailment) && move.ailment !== 'perish-song' && move.ailment !== 'ingrain') {
-                effect = applyVolatile(defender, move.ailment, other(side), move, rng, events) || effect;
+            if (STATUSES.includes(ailment)) {
+                const applied = applyStatus(defender, ailment, other(side), rng, events, field);
+                // Tóxico / Colmillo veneno: envenenamiento grave
+                if (applied && ailment === 'poison' && BADLY_POISON_MOVES.includes(move.name) && defender.status === 'poison') {
+                    defender.volatile.toxic = 1;
+                    const last = events.findLast((ev) => ev.type === 'status' && ev.side === other(side));
+                    if (last) last.badly = true;
+                }
+                effect = applied || effect;
+            } else if (ailment === 'infatuation') {
+                effect = infatuate(attacker, defender, other(side), events) || effect;
+            } else if (VOLATILE_AILMENTS.includes(ailment) && ailment !== 'perish-song' && ailment !== 'ingrain') {
+                effect = applyVolatile(defender, ailment, other(side), move, rng, events) || effect;
             }
         }
     }
@@ -1035,7 +1545,10 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
     }
     // Curación propia (Recuperación, etc.)
     if (move.healing > 0) {
-        effect = heal(attacker, attacker.maxHp * move.healing / 100, side, events) || effect;
+        // Sol matinal, Síntesis, Luz lunar: más con sol, menos con otro clima
+        const weather = WEATHER_HEAL_MOVES.includes(move.name) ? field.weather?.type : null;
+        const percent = weather ? (weather === 'sun' ? 200 / 3 : 25) : move.healing;
+        effect = heal(attacker, attacker.maxHp * percent / 100, side, events) || effect;
     }
     if (status && !effect) moveEvent.noEffect = true;
 };
@@ -1046,9 +1559,13 @@ const endOfTurn = (combatant, side, opponent, events, field, rng) => {
     if (combatant.hp === 0) return;
     // Veneno y quemadura
     if (['burn', 'poison'].includes(combatant.status)) {
-        const damage = Math.max(1, Math.floor(combatant.maxHp / (combatant.status === 'poison' ? 8 : 16)));
+        // Envenenamiento grave: 1/16, 2/16, 3/16... de la vida
+        const badly = combatant.status === 'poison' && v.toxic;
+        const fraction = badly ? v.toxic / 16 : combatant.status === 'poison' ? 1 / 8 : 1 / 16;
+        if (badly) v.toxic = Math.min(15, v.toxic + 1);
+        const damage = Math.max(1, Math.floor(combatant.maxHp * fraction));
         combatant.hp = Math.max(0, combatant.hp - damage);
-        events.push({ type: 'residual', side, pokemon: combatant.name, status: combatant.status, damage, hp: combatant.hp });
+        events.push({ type: 'residual', side, pokemon: combatant.name, status: combatant.status, damage, hp: combatant.hp, ...(badly ? { badly: true } : {}) });
         if (combatant.hp === 0) {
             events.push({ type: 'faint', side, pokemon: combatant.name });
             return;
@@ -1077,6 +1594,16 @@ const endOfTurn = (combatant, side, opponent, events, field, rng) => {
         }
         if (combatant.hp === 0) return;
     }
+    // Maldición
+    if (v.curse) {
+        hurt(combatant, combatant.maxHp / 4, side, events, 'curse-damage');
+        if (combatant.hp === 0) return;
+    }
+    // Fijar blanco: si no lo ha aprovechado, se pasa
+    if (v.lockOn) {
+        v.lockOn -= 1;
+        if (v.lockOn <= 0) delete v.lockOn;
+    }
     // Pesadilla
     if (v.nightmare && combatant.status === 'sleep') {
         hurt(combatant, combatant.maxHp / 4, side, events, 'nightmare-damage');
@@ -1099,7 +1626,7 @@ const endOfTurn = (combatant, side, opponent, events, field, rng) => {
         v.yawn -= 1;
         if (v.yawn <= 0) {
             delete v.yawn;
-            if (!combatant.status) {
+            if (!combatant.status && !field.uproar) {
                 combatant.status = 'sleep';
                 combatant.sleepTurns = 1 + Math.floor(rng() * 3);
                 events.push({ type: 'status', side, pokemon: combatant.name, status: 'sleep' });
@@ -1112,6 +1639,23 @@ const endOfTurn = (combatant, side, opponent, events, field, rng) => {
         if (v.disabled.turns <= 0) {
             events.push({ type: 'volatile', side, pokemon: combatant.name, effect: 'disable', end: true, move: v.disabled.move });
             delete v.disabled;
+        }
+    }
+    // Mofa
+    if (v.taunt) {
+        v.taunt -= 1;
+        if (v.taunt <= 0) {
+            delete v.taunt;
+            events.push({ type: 'volatile', side, pokemon: combatant.name, effect: 'taunt', end: true });
+        }
+    }
+    // Otra vez: se acaba con los turnos o si se queda sin PP
+    if (v.encore) {
+        const encored = combatant.moves.find((m) => m.name === v.encore.move);
+        v.encore = { ...v.encore, turns: v.encore.turns - 1 };
+        if (v.encore.turns <= 0 || !encored || encored.ppLeft <= 0) {
+            events.push({ type: 'volatile', side, pokemon: combatant.name, effect: 'encore', end: true });
+            delete v.encore;
         }
     }
     // Canto mortal
@@ -1136,6 +1680,8 @@ const tickField = (field, events) => {
     }
     for (const side of ['player', 'enemy']) {
         for (const key of Object.keys(field[side])) {
+            // Premonición, Deseo y Púas no caducan así
+            if (typeof field[side][key] !== 'number' || key === 'spikes') continue;
             field[side][key] -= 1;
             if (field[side][key] <= 0) {
                 delete field[side][key];
@@ -1152,12 +1698,17 @@ const tickField = (field, events) => {
  * recargando, el motor usa su movimiento pendiente aunque se haya elegido otro.
  * Devuelve copias actualizadas (hp, ppLeft, estado, etapas, efectos temporales), el campo
  * (clima, pantallas), si alguien ha hecho huir al otro (`fled`) y los eventos para animar en el cliente.
+ * `canSwitch` ({ player, enemy }): si ese lado tiene a quién sacar (Relevo); `batonPass` dice quién lo ha usado.
+ * `endTurn: false` resuelve solo los ataques, sin el final del turno (Persecución contra quien se retira).
  */
-export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: fieldIn = null, allowFlee = false, metronomePool = null }) => {
+export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: fieldIn = null, allowFlee = false, metronomePool = null,
+    canSwitch = null, endTurn = true }) => {
     const p = clone(player);
     const e = clone(enemy);
     const field = cloneField(fieldIn);
     const events = [];
+    // Alboroto en marcha (no se guarda: se deduce de los combatientes)
+    field.uproar = Boolean(p.volatile.uproar || e.volatile.uproar);
     for (const c of [p, e]) if (c.volatile.typeOverride) c.types = [...c.volatile.typeOverride];
     // Al salir a luchar: Intimidación, clima...
     enterBattle(p, 'player', e, events, field);
@@ -1166,15 +1717,24 @@ export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: 
         // Objeto elegido: solo el movimiento fijado (mientras le queden PP)
         const lock = c.volatile.choiceLock && c.moves.find((m) => m.name === c.volatile.choiceLock && m.ppLeft > 0);
         if (lock && chosen && chosen.name !== lock.name && !c.volatile.charging && !c.volatile.bide) return lock;
+        // Otra vez: repite el movimiento (si no está atado a otro)
+        const encored = c.volatile.encore && c.moves.find((m) => m.name === c.volatile.encore.move && m.ppLeft > 0);
+        if (encored && chosen && !lockedMoveName(c) && !c.volatile.bide && !c.volatile.recharge) return encored;
         if (c.volatile.bide) return c.moves.find((m) => m.name === 'bide') || chosen;
-        if (c.volatile.charging) return c.moves.find((m) => m.name === c.volatile.charging) || chosen;
+        // Cargando, Saña, Rodar...: sigue con el mismo
+        if (lockedMoveName(c)) return c.moves.find((m) => m.name === lockedMoveName(c)) || chosen;
         if (c.volatile.recharge) return chosen || STRUGGLE; // no se mueve; canAct lo cuenta
         return chosen;
     };
     const pMove = lockedMove(p, playerMove);
     const eMove = lockedMove(e, enemyMove);
+    // Puño certero: se concentra antes de que nadie se mueva
+    for (const [side, c, m] of [['player', p, pMove], ['enemy', e, eMove]]) {
+        if (m?.name === 'focus-punch' && c.hp > 0 && !c.volatile.recharge) events.push({ type: 'focus', side, pokemon: c.name });
+    }
     for (const c of [p, e]) {
         delete c.volatile.protect;
+        delete c.volatile.enduring;
         delete c.volatile.flinch;
         delete c.volatile.lastDamage;
     }
@@ -1191,20 +1751,61 @@ export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: 
         : [['enemy', e, p, eMove], ['player', p, e, pMove]];
 
     let fled = null;
+    let batonPass = null;
     let acted = 0;
     for (const [side, attacker, defender, move] of order) {
         const first = acted === 0;
         acted += 1;
         if (!move || attacker.hp === 0 || defender.hp === 0 || fled) continue;
-        if (!canAct(attacker, side, rng, events, move)) {
-            // Si no puede moverse, se pierde la carga
+        if (!canAct(attacker, side, rng, events, move, defender, field)) {
+            // Si no puede moverse, se pierde la carga (y Saña, Rodar o Alboroto se cortan)
             delete attacker.volatile.charging;
             delete attacker.volatile.invulnerable;
+            delete attacker.volatile.rampage;
+            delete attacker.volatile.rolling;
+            if (attacker.volatile.uproar) {
+                delete attacker.volatile.uproar;
+                field.uproar = Boolean(defender.volatile.uproar);
+            }
             continue;
         }
-        const ctx = { first, defenderActed: !first, fled: false, allowFlee, metronomePool };
+        const ctx = { first, defenderActed: !first, fled: false, allowFlee, metronomePool, canSwitch };
         useMove(attacker, defender, move, side, rng, events, field, ctx);
         if (ctx.fled) fled = side;
+        if (ctx.batonPass) batonPass = side;
+        if (move.name === 'uproar' && attacker.hp > 0) uproarStep(attacker, defender, side, rng, events, field);
+        // Fijar blanco se gasta con el siguiente movimiento
+        if (!LOCK_ON_MOVES.includes(move.name)) delete attacker.volatile.lockOn;
+        if (RAMPAGE_MOVES.includes(move.name) && attacker.hp > 0) rampageStep(attacker, move, side, rng, events);
+    }
+    if (!endTurn) {
+        delete field.uproar;
+        return { player: p, enemy: e, events, field, fled, batonPass };
+    }
+    // Turnos que lleva luchando cada uno (Sorpresa solo funciona en el primero)
+    for (const [c, m] of [[p, pMove], [e, eMove]]) if (m) c.volatile.activeTurns = (c.volatile.activeTurns || 0) + 1;
+    // Premonición / Deseo oculto: llega el golpe a quien esté luchando en ese lado
+    if (!fled) {
+        for (const [s, c] of [['player', p], ['enemy', e]]) {
+            const future = field[s].future;
+            if (!future) continue;
+            future.turns -= 1;
+            if (future.turns > 0) continue;
+            delete field[s].future;
+            if (c.hp > 0 && future.damage > 0) hurt(c, future.damage, s, events, 'future-hit', { move: future.move });
+        }
+        // Deseo: se cumple al final del turno siguiente
+        for (const [s, c] of [['player', p], ['enemy', e]]) {
+            const wish = field[s].wish;
+            if (!wish) continue;
+            wish.turns -= 1;
+            if (wish.turns > 0) continue;
+            delete field[s].wish;
+            if (c.hp > 0) {
+                events.push({ type: 'wish-granted', side: s, pokemon: wish.pokemon });
+                heal(c, wish.amount, s, events, 'wish');
+            }
+        }
     }
     if (!fled) {
         endOfTurn(p, 'player', e, events, field, rng);
@@ -1212,5 +1813,6 @@ export const resolveTurn = ({ player, enemy, playerMove, enemyMove, rng, field: 
         tickField(field, events);
     }
     for (const c of [p, e]) delete c.volatile.flinch;
-    return { player: p, enemy: e, events, field, fled };
+    delete field.uproar;
+    return { player: p, enemy: e, events, field, fled, batonPass };
 };

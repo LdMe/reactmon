@@ -117,6 +117,8 @@ export const toCombatant = (pokemon, pp, stages, volatile) => {
         moves: (pokemon.activeMoves || []).filter(Boolean).map((m) => toEngineMove(m, pp?.get(ppKey(id, m.name)) ?? savedPp(pokemon, m.name))),
         heldItem: pokemon.heldItem || null,
         ability: abilityOf(pokemon),
+        // Sexo (Atracción): 'male', 'female' o null
+        gender: pokemon.gender || null,
     };
     // Transformado (Transformación): estadísticas, tipos, habilidad y movimientos copiados del rival
     const t = volatile?.transform;

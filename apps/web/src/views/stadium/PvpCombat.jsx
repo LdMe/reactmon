@@ -72,6 +72,7 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
             <MoveSelector
                 moves={battle.moves}
                 disabled={pvp.busy}
+                restrictions={battle.restrictions}
                 onSelect={(index) => { setPanel(null); pvp.attack(index); }}
                 onClose={() => setPanel(null)}
             />

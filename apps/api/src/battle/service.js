@@ -20,7 +20,7 @@ import HttpError from '../utils/httpError.js';
 import pokemonController from '../controllers/pokemon/pokemonController.js';
 import zoneController from '../controllers/pokemon/zoneController.js';
 import userController from '../controllers/userController.js';
-import { resolveTurn, chooseEnemyMove, pickPlayerMove, isLocked } from './engine.js';
+import { resolveTurn, chooseEnemyMove, pickPlayerMove, isLocked, moveRestrictions, batonPassOf } from './engine.js';
 import { toCombatant, loadPokemons, ppKey, metronomePoolFor } from './snapshot.js';
 import { gainXp, xpReward } from './experience.js';
 import {
@@ -30,6 +30,7 @@ import { MAX_TEAM, storageFull } from '../storage.js';
 import { markSeenAt, registerCaught } from '../pokedex.js';
 import { gymSprite, trainerSprite } from '../style.js';
 import { pickLines, withOwnLines, trainerFullName, namesForTitle } from '../trainerLines.js';
+import { ensureGenders } from '../breeding.js';
 import { DEFAULT_REGION, regionOfZone, userRegion, startRegion, regionBadges, isChampionOf, championRegions } from '../regions.js';
 
 const itemNames = () => Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name]));
@@ -411,6 +412,8 @@ const serialize = async (battle, user) => {
             ({ name, label, type, power, accuracy, pp, ppLeft, damageClass })) : [],
         // Objeto elegido: solo se puede usar este movimiento hasta cambiar de pokemon
         choiceLock: active ? volatileOf(battle, active._id)?.choiceLock || null : null,
+        // Movimientos que no puede elegir ahora (Anulación, Mofa, Tormento, Otra vez): { nombre: motivo }
+        restrictions: active ? moveRestrictions(combatantOf(battle, active)) : {},
         // Cargando (Rayo solar, Vuelo...) o recargando (Hiperrayo): el siguiente turno no se elige movimiento
         locked: active ? isLocked(combatantOf(battle, active)) : false,
         effects: { player: effectsOf(battle, active), enemy: effectsOf(battle, enemy) },
@@ -544,8 +547,21 @@ const swapTeam = (user, i, j) => {
 
 const stagesOf = (battle, pokemonId) => battle.stages?.[String(pokemonId)];
 const volatileOf = (battle, pokemonId) => battle.volatiles?.[String(pokemonId)];
-/** Combatiente con sus etapas y su estado temporal del combate. */
-const combatantOf = (battle, pokemon) => toCombatant(pokemon, battle.pp, stagesOf(battle, pokemon._id), volatileOf(battle, pokemon._id));
+/** Mal de ojo, Bloqueo, Telaraña: no puede huir ni cambiarse mientras siga el rival que lo usó. */
+const cantEscape = (battle, pokemon, rival) => {
+    const by = volatileOf(battle, pokemon?._id)?.cantEscape;
+    return Boolean(by && rival && by === String(rival._id));
+};
+/** Objeto cambiado durante el combate (Ladrón, Desarme, Truco...): manda sobre el del pokemon. */
+const hasBattleItem = (battle, pokemonId) => Boolean(battle.items) && Object.hasOwn(battle.items, String(pokemonId));
+/** Combatiente con sus etapas, su estado temporal y su objeto del combate. */
+const combatantOf = (battle, pokemon) => {
+    const c = toCombatant(pokemon, battle.pp, stagesOf(battle, pokemon._id), volatileOf(battle, pokemon._id));
+    if (hasBattleItem(battle, pokemon._id)) c.heldItem = battle.items[String(pokemon._id)];
+    return c;
+};
+/** Movimientos que cambian objetos de manos (sus eventos). */
+const ITEM_EVENTS = ['item-stolen', 'knocked-off', 'trick', 'recycle'];
 const saveVolatile = (battle, combatant) => {
     battle.volatiles = { ...battle.volatiles, [combatant.id]: combatant.volatile };
     battle.markModified('volatiles');
@@ -558,6 +574,10 @@ const effectsOf = (battle, pokemon) => {
         confusion: Boolean(v.confusion), trap: Boolean(v.trap), leechSeed: Boolean(v.leechSeed), yawn: Boolean(v.yawn),
         ingrain: Boolean(v.ingrain), perish: v.perish ?? null, charging: v.charging || null, recharge: Boolean(v.recharge),
         invulnerable: v.invulnerable || null, disabled: v.disabled?.move || null,
+        toxic: Boolean(v.toxic), curse: Boolean(v.curse), cantEscape: Boolean(v.cantEscape), attract: Boolean(v.attract),
+        lockOn: Boolean(v.lockOn), rampage: Boolean(v.rampage),
+        taunt: Boolean(v.taunt), encore: v.encore?.label || null, torment: Boolean(v.torment), destinyBond: Boolean(v.destinyBond),
+        grudge: Boolean(v.grudge), stockpile: v.stockpile || 0, uproar: Boolean(v.uproar), rage: Boolean(v.rage),
     };
 };
 /** Las etapas de estadísticas se pierden al salir del combate (cambio o debilitado). */
@@ -577,12 +597,18 @@ const saveStages = (battle, combatant) => {
     battle.markModified('stages');
 };
 /** Vida, estado y turnos de sueño del combatiente al documento. */
-const applyCombatant = (doc, combatant) => {
+const applyCombatant = (doc, combatant, battle = null) => {
     doc.hp = combatant.hp;
     doc.status = combatant.status;
     doc.sleepTurns = combatant.sleepTurns;
-    // Bayas y Banda focus se gastan
-    if (combatant.heldItem !== undefined) doc.heldItem = combatant.heldItem || null;
+    if (battle && hasBattleItem(battle, doc._id)) {
+        // Objeto cambiado en el combate: se queda en el combate (el del pokemon vuelve al acabar)
+        battle.items = { ...battle.items, [String(doc._id)]: combatant.heldItem || null };
+        battle.markModified('items');
+    } else if (combatant.heldItem !== undefined) {
+        // Bayas y Banda focus se gastan
+        doc.heldItem = combatant.heldItem || null;
+    }
     // Transformado: los PP son de los movimientos copiados, no de los suyos
     if (combatant.volatile?.transform) return;
     // Los PP gastados se quedan en el pokemon hasta el Centro Pokémon (o un Elixir)
@@ -789,6 +815,8 @@ export const act = async (username, battleId, action = {}) => {
     }
 
     const [team, enemies] = await Promise.all([loadPokemons(user.pokemons), loadPokemons(battle.enemyTeam)]);
+    // Sexo (Atracción): los pokemon de antes de la cría lo reciben ahora
+    await ensureGenders([...team, ...enemies]);
     let active = team[0];
     const enemy = enemies[battle.enemyActive];
     if (!active || !enemy) throw new HttpError(409, 'Combate en un estado no válido');
@@ -799,6 +827,9 @@ export const act = async (username, battleId, action = {}) => {
     const streakBefore = battle.towerStreak || 0;
     const typesOf = (p) => (p.types || []).map((t) => t?.type?.name ?? t?.name ?? t);
     let playerMove = null;
+    // Cambio voluntario: el movimiento que el rival eligió antes del cambio (o ninguno si ya ha usado Persecución)
+    let presetEnemyMove = null;
+    let enemyDone = false;
 
     // Cambio sin gastar turno: tras caer el pokemon del rival (si quiere) o el suyo (elige cuál sale)
     if (action.type === 'switch') {
@@ -812,6 +843,14 @@ export const act = async (username, battleId, action = {}) => {
             active = team[index];
             addParticipant(battle, active);
             events.push({ type: 'swap', side: 'player', pokemon: active.name, id: String(active._id), hp: active.hp, maxHp: active.maxHp, status: active.status || null, free: true });
+            // Relevo: hereda las etapas y algunos efectos
+            if (battle.baton) {
+                battle.stages = { ...battle.stages, [String(active._id)]: battle.baton.stages };
+                battle.volatiles = { ...battle.volatiles, [String(active._id)]: battle.baton.volatile };
+                battle.markModified('stages');
+                battle.markModified('volatiles');
+                battle.baton = null;
+            }
         } else if (battle.pending === 'replace') {
             throw new HttpError(400, 'Elige qué pokemon sale');
         }
@@ -833,7 +872,7 @@ export const act = async (username, battleId, action = {}) => {
     switch (action.type) {
         case 'run': {
             if (battle.kind !== 'wild') throw new HttpError(403, 'No puedes huir de este combate');
-            if (volatileOf(battle, active._id)?.trap) throw new HttpError(409, `${active.name} está atrapado y no puede huir`);
+            if (volatileOf(battle, active._id)?.trap || cantEscape(battle, active, enemy)) throw new HttpError(409, `${active.name} está atrapado y no puede huir`);
             await finish(battle, 'fled');
             events.push({ type: 'fled' });
             break;
@@ -890,9 +929,28 @@ export const act = async (username, battleId, action = {}) => {
             break;
         }
         case 'swap': {
+            if (cantEscape(battle, active, enemy)) throw new HttpError(409, `${active.name} no puede escapar: no puede cambiarse`);
             const index = team.findIndex((p) => sameId(p._id, action.pokemonId));
             if (index <= 0) throw new HttpError(400, 'Ese pokemon no está en tu equipo o ya está luchando');
             if (team[index].hp <= 0) throw new HttpError(409, 'Ese pokemon está debilitado');
+            // El rival ha elegido antes de ver el cambio; Persecución golpea al que se retira (con el doble de potencia)
+            const outgoing = combatantOf(battle, active);
+            const foeNow = combatantOf(battle, enemy);
+            presetEnemyMove = chooseEnemyMove(foeNow, outgoing, rng, { smart: battle.kind !== 'wild' });
+            if (presetEnemyMove.name === 'pursuit') {
+                const hit = resolveTurn({ player: outgoing, enemy: foeNow, playerMove: null, enemyMove: { ...presetEnemyMove, power: presetEnemyMove.power * 2 },
+                    rng, field: battle.field, endTurn: false });
+                events.push({ type: 'pursuit', side: 'enemy', pokemon: enemy.name, target: active.name });
+                events.push(...labelEvents(hit.events, itemNames()));
+                savePp(battle, hit.enemy);
+                saveStages(battle, hit.enemy);
+                saveVolatile(battle, hit.enemy);
+                applyCombatant(active, hit.player, battle);
+                applyCombatant(enemy, hit.enemy, battle);
+                await Promise.all([active.save(), enemy.save()]);
+                presetEnemyMove = null;
+                enemyDone = true;
+            }
             resetStages(battle, active._id);
             swapTeam(user, 0, index);
             [team[0], team[index]] = [team[index], team[0]];
@@ -918,9 +976,14 @@ export const act = async (username, battleId, action = {}) => {
     if (battle.status === 'active') {
         const player = combatantOf(battle, active);
         const foe = combatantOf(battle, enemy);
-        const enemyMove = chooseEnemyMove(foe, player, rng, { smart: battle.kind !== 'wild' });
+        const enemyMove = enemyDone || enemy.hp <= 0 ? null : presetEnemyMove || chooseEnemyMove(foe, player, rng, { smart: battle.kind !== 'wild' });
         const metronomePool = await metronomePoolFor(player, foe);
-        const result = resolveTurn({ player, enemy: foe, playerMove, enemyMove, rng, field: battle.field, allowFlee: battle.kind === 'wild', metronomePool });
+        // Relevo: solo si hay a quién sacar
+        const canSwitch = {
+            player: team.some((p) => p !== active && p.hp > 0),
+            enemy: battle.kind !== 'wild' && enemies.some((p, i) => i > battle.enemyActive && p.hp > 0),
+        };
+        const result = resolveTurn({ player, enemy: foe, playerMove, enemyMove, rng, field: battle.field, allowFlee: battle.kind === 'wild', metronomePool, canSwitch });
         events.push(...labelEvents(result.events, itemNames()));
         savePp(battle, result.player);
         savePp(battle, result.enemy);
@@ -931,9 +994,26 @@ export const act = async (username, battleId, action = {}) => {
         battle.field = result.field;
         battle.markModified('field');
 
-        applyCombatant(active, result.player);
-        applyCombatant(enemy, result.enemy);
+        // Ladrón, Desarme, Truco, Reciclaje: el objeto cambia solo durante el combate,
+        // salvo lo que el jugador le quita a un salvaje (se lo queda)
+        for (const ev of result.events.filter((x) => ITEM_EVENTS.includes(x.type))) {
+            const keep = ev.type === 'item-stolen' && ev.side === 'player' && battle.kind === 'wild';
+            for (const [doc, c] of [[active, result.player], [enemy, result.enemy]]) {
+                if (keep && doc === active) continue;
+                battle.items = { ...battle.items, [String(doc._id)]: c.heldItem || null };
+            }
+            battle.markModified('items');
+        }
+        // Día de pago: monedas para el final (solo las del jugador)
+        battle.payDay = (battle.payDay || 0) + result.events.filter((x) => x.type === 'pay-day' && x.side === 'player').reduce((sum, x) => sum + x.amount, 0);
+        applyCombatant(active, result.player, battle);
+        applyCombatant(enemy, result.enemy, battle);
         await Promise.all([active.save(), enemy.save()]);
+        // Campana cura / Aromaterapia: cura también al resto del equipo de quien la usa
+        for (const ev of result.events.filter((x) => x.type === 'heal-bell')) {
+            const bench = ev.side === 'player' ? team : enemies;
+            await Promise.all(bench.filter((p) => p.status).map((p) => { p.status = null; p.sleepTurns = 0; return p.save(); }));
+        }
 
         // Teletransporte, Rugido, Remolino: el combate contra el salvaje termina
         if (result.fled && active.hp > 0 && enemy.hp > 0) {
@@ -941,6 +1021,31 @@ export const act = async (username, battleId, action = {}) => {
             events.push(result.fled === 'player' ? { type: 'fled' } : { type: 'escaped', pokemon: enemy.name });
         }
 
+        // Relevo del jugador: elige quién sale (hereda etapas y efectos)
+        if (result.batonPass === 'player' && active.hp > 0 && enemy.hp > 0 && battle.status === 'active') {
+            battle.baton = batonPassOf(result.player);
+            battle.pending = 'replace';
+            events.push({ type: 'choose-next', pokemon: active.name, baton: true });
+        }
+        // Relevo del rival: sale su siguiente pokemon (el que se retira vuelve más tarde)
+        if (result.batonPass === 'enemy' && enemy.hp > 0 && active.hp > 0 && battle.status === 'active') {
+            const next = enemies.findIndex((p, i) => i > battle.enemyActive && p.hp > 0);
+            if (next !== -1) {
+                const baton = batonPassOf(result.enemy);
+                resetStages(battle, enemy._id);
+                const order = [...battle.enemyTeam];
+                [order[battle.enemyActive], order[next]] = [order[next], order[battle.enemyActive]];
+                battle.enemyTeam = order;
+                const incoming = enemies[next];
+                battle.stages = { ...battle.stages, [String(incoming._id)]: baton.stages };
+                battle.volatiles = { ...battle.volatiles, [String(incoming._id)]: baton.volatile };
+                battle.markModified('stages');
+                battle.markModified('volatiles');
+                battle.participants = [active._id];
+                markSeen(user, [incoming]);
+                events.push({ type: 'enemy-switch', pokemon: incoming.name });
+            }
+        }
         if (enemy.hp === 0 && battle.status === 'active') {
             resetStages(battle, enemy._id);
             happenings.push({ what: 'defeat', types: typesOf(enemy), kind: battle.kind });
@@ -989,6 +1094,12 @@ export const act = async (username, battleId, action = {}) => {
     if (battle.status === 'won') {
         happenings.push({ what: 'win', kind: battle.kind });
         await advanceEggs(user, events);
+    }
+    // Día de pago: se recogen las monedas al ganar o capturar
+    if (['won', 'captured'].includes(battle.status) && battle.payDay > 0) {
+        user.money = (user.money || 0) + battle.payDay;
+        events.push({ type: 'money', amount: battle.payDay, total: user.money, payDay: true });
+        battle.payDay = 0;
     }
     // Torre: cada entrenador vencido cuenta como victoria y sube la racha
     if (battle.kind === 'tower' && (battle.towerStreak || 0) > streakBefore) {

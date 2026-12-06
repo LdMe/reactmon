@@ -69,6 +69,8 @@ export const abilityLabel = (name) => ABILITIES[name]?.[0] || null;
 export const labelEvents = (events, itemNames) => {
     for (const e of events) {
         if (e.item && !e.itemName && itemNames[e.item]) e.itemName = itemNames[e.item];
+        // Truco: los dos objetos que cambian de manos
+        for (const key of ['got', 'gave']) if (e[key] && itemNames[e[key]]) e[key + 'Name'] = itemNames[e[key]];
         if (e.ability && !e.abilityLabel) e.abilityLabel = abilityLabel(e.ability) || e.ability;
     }
     return events;

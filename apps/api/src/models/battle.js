@@ -48,6 +48,12 @@ const battleSchema = new Schema({
     volatiles: { type: Schema.Types.Mixed, default: {} },
     /** Clima y pantallas (Reflejo, Velo sagrado...) de cada lado (ver engine.js) */
     field: { type: Schema.Types.Mixed, default: null },
+    /** pokemonId -> objeto que lleva en este combate (Ladrón, Desarme, Truco...; no se guarda en el pokemon) */
+    items: { type: Schema.Types.Mixed, default: {} },
+    /** Relevo: { stages, volatile } que hereda el siguiente del jugador (pending 'replace') */
+    baton: { type: Schema.Types.Mixed, default: null },
+    /** Día de pago: monedas que se llevan al ganar */
+    payDay: { type: Number, default: 0 },
     /** pokemonId -> etapas de estadísticas (se pierden al cambiar de pokemon) */
     stages: { type: Schema.Types.Mixed, default: {} },
     /** PvP: [{ user, username, team: [...], active, pending }] */

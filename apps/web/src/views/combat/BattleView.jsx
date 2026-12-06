@@ -133,6 +133,7 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
             <MoveSelector
                 moves={state.moves}
                 choiceLock={state.choiceLock}
+                restrictions={state.restrictions}
                 disabled={waiting}
                 onSelect={closeAnd(battle.attack)}
                 onClose={() => setPanel(null)}

@@ -42,7 +42,10 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
         const list = [
             e.confusion && "Confuso", e.trap && "Atrapado", e.leechSeed && "Drenadoras", e.yawn && "Somnoliento",
             e.ingrain && "Raíces", e.perish != null && `Canto mortal ${e.perish}`, e.charging && "Cargando",
-            e.recharge && "Recargando", e.disabled && "Anulado",
+            e.recharge && "Recargando", e.disabled && "Anulado", e.toxic && "Grave", e.curse && "Maldito",
+            e.cantEscape && "Sin escape", e.attract && "Enamorado", e.lockOn && "En el punto de mira", e.rampage && "Desbocado",
+            e.taunt && "Mofa", e.encore && `Otra vez: ${e.encore}`, e.torment && "Atormentado", e.destinyBond && "Mismo destino",
+            e.grudge && "Legado", e.stockpile > 0 && `Reserva ${e.stockpile}`, e.uproar && "Alboroto", e.rage && "Furia",
         ].filter(Boolean);
         return list.length ? <div className="effect-chips">{list.map((t) => <span key={t} className="chip">{t}</span>)}</div> : null;
     };

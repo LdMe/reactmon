@@ -33,6 +33,14 @@ const CANT_MOVE = {
     paralysis: "está paralizado y no se puede mover",
     flinch: "retrocede y no se mueve",
     recharge: "necesita recuperarse",
+    attract: "está enamorado y no ataca",
+};
+/** No puede usar el movimiento elegido (Anulación, Mofa, Tormento...). */
+const RESTRICTED = {
+    disabled: (e) => `${e.pokemon} no puede usar ${e.move}: está anulado.`,
+    taunt: (e) => `${e.pokemon} no puede usar ${e.move} por la Mofa.`,
+    torment: (e) => `${e.pokemon} no puede usar ${e.move} dos veces seguidas por el Tormento.`,
+    encore: (e) => `${e.pokemon} solo puede repetir su último movimiento.`,
 };
 const WEATHER = {
     rain: { start: "¡Empieza a llover!", end: "Ha dejado de llover." },
@@ -41,7 +49,7 @@ const WEATHER = {
     hail: { start: "¡Empieza a granizar!", end: "Ha dejado de granizar." },
 };
 export const WEATHER_LABELS = { rain: "Lluvia", sun: "Sol intenso", sandstorm: "Tormenta de arena", hail: "Granizo" };
-const SCREENS = { reflect: "Reflejo", lightScreen: "Pantalla de luz", safeguard: "Velo sagrado", mist: "Neblina" };
+const SCREENS = { reflect: "Reflejo", lightScreen: "Pantalla de luz", safeguard: "Velo sagrado", mist: "Neblina", uproar: "El alboroto" };
 const whose = (side) => (side === "player" ? "tu equipo" : "el equipo rival");
 
 const MASCULINE_STATS = ["attack", "spAttack"];
@@ -65,6 +73,15 @@ const describeVolatile = (e) => {
         case "disable": return e.end ? `${e.move} de ${p} ya no está anulado.` : `¡${e.move} de ${p} ha sido anulado!`;
         case "identified": return `¡${p} ha sido identificado!`;
         case "focus-energy": return `¡${p} se está concentrando!`;
+        case "curse": return `¡${cap(e.by) || "El rival"} ha lanzado una maldición sobre ${p}!`;
+        case "cant-escape": return `¡${p} ya no puede escapar!`;
+        case "lock-on": return `¡${p} tiene a ${cap(e.target)} en el punto de mira!`;
+        case "attract": return e.active ? `${p} está enamorado.` : `¡${p} se ha enamorado!`;
+        case "taunt": return e.end ? `${p} ya no está pendiente de la Mofa.` : `¡${p} ha caído en la Mofa!`;
+        case "encore": return e.end ? `${p} ya no tiene que repetir su movimiento.` : `¡${p} tiene que repetir ${e.move}!`;
+        case "torment": return `¡${p} está atormentado!`;
+        case "destiny-bond": return `¡${p} quiere llevarse a su rival consigo!`;
+        case "grudge": return `¡${p} guarda rencor a su rival!`;
         default: return "";
     }
 };
@@ -111,6 +128,8 @@ export const describeEvent = (raw) => {
         case "move": {
             let text = `${e.pokemon} usa ${e.moveLabel || e.move}.`;
             if (e.missed) return `${text} ¡Pero falla!`;
+            if (e.failed) return `${text} ¡Pero ha fallado!`;
+            if (e.future) return text;
             if (e.noEffect) return `${text} No tiene ningún efecto.`;
             if (e.ohko) return `${text} ¡Fulminado!`;
             if (e.magnitude) text += ` ¡Magnitud ${e.magnitude}!`;
@@ -127,26 +146,59 @@ export const describeEvent = (raw) => {
         case "mimic": return `¡${e.pokemon} ha copiado ${e.copied}!`;
         case "conversion": return `¡${e.pokemon} ahora es de tipo ${typeLabel(e.newType)}!`;
         case "bide": return e.phase === "start" ? `¡${e.pokemon} está aguantando!` : e.phase === "store" ? `${e.pokemon} sigue aguantando...` : `¡${e.pokemon} devuelve el daño!`;
-        case "status": return `¡${e.pokemon} está ${STATUS_NAMES[e.status]?.label || e.status}!`;
+        case "status": return e.badly ? `¡${e.pokemon} está gravemente envenenado!` : `¡${e.pokemon} está ${STATUS_NAMES[e.status]?.label || e.status}!`;
+        case "asleep": return `${e.pokemon} está dormido...`;
+        case "braced": return `¡${e.pokemon} se prepara para aguantar!`;
+        case "heal-bell": return `¡${e.move} cura los problemas de estado de ${whose(e.side)}!`;
+        case "status-cured": return `${e.pokemon} ya no tiene problemas de estado.`;
+        case "crash": return `¡${e.pokemon} ha fallado y se ha estrellado!`;
+        case "crash-damage": return "";
+        case "foresee": return `¡${e.pokemon} ha previsto un ataque!`;
+        case "future-hit": return `¡${e.pokemon} recibe el ataque de ${e.move}!`;
+        case "fatigue": return `${e.pokemon} está agotado.`;
+        case "curse-cost": return `${e.pokemon} sacrifica parte de su vida.`;
+        case "curse-damage": return `${e.pokemon} sufre por la maldición.`;
+        case "rapid-spin": return `¡${e.pokemon} se ha liberado con su Giro rápido!`;
+        case "spite": return `¡${e.move} de ${e.pokemon} pierde ${e.amount} PP!`;
+        case "destiny-bond": return `¡${e.pokemon} se ha debilitado por el Mismo destino de ${cap(e.by)}!`;
+        case "grudge": return `¡${e.move} de ${e.pokemon} se queda sin PP por el Legado!`;
+        case "stockpile": return `¡${e.pokemon} ha reservado energía! (${e.count})`;
+        case "wish": return `¡${e.pokemon} ha pedido un deseo!`;
+        case "wish-granted": return `¡Se cumple el deseo de ${e.pokemon}!`;
+        case "psych-up": return `¡${e.pokemon} ha copiado los cambios de estadísticas de ${e.target}!`;
+        case "baton-pass": return `¡${e.pokemon} pasa el relevo!`;
+        case "spikes": return `¡Hay púas esparcidas alrededor de ${whose(e.side)}!`;
+        case "spikes-damage": return `¡Las púas hieren a ${e.pokemon}!`;
+        case "item-stolen": return `¡${e.pokemon} le ha robado ${e.itemName || "su objeto"} a ${e.from}!`;
+        case "knocked-off": return `¡${e.pokemon} ha perdido ${e.itemName || "su objeto"}!`;
+        case "trick": return `¡${e.pokemon} intercambia objetos con ${e.target}!${e.gotName ? ` Ahora lleva ${e.gotName}.` : ""}`;
+        case "recycle": return `¡${e.pokemon} ha recuperado ${e.itemName || "su objeto"}!`;
+        case "pay-day": return "¡Hay monedas por el suelo!";
+        case "rage": return `¡La furia de ${e.pokemon} aumenta!`;
+        case "uproar": return e.end ? `${e.pokemon} se ha calmado.` : `¡${e.pokemon} ha montado un alboroto!`;
+        case "focus": return `¡${e.pokemon} se está concentrando!`;
+        case "focus-lost": return `¡${e.pokemon} ha perdido la concentración y no se mueve!`;
+        case "pursuit": return `¡${e.pokemon} persigue a ${e.target}, que se retira!`;
         case "stat": return describeStat(e);
         case "cant-move":
-            if (e.reason === "disabled") return `${e.pokemon} no puede usar ${e.move}: está anulado.`;
+            if (RESTRICTED[e.reason]) return RESTRICTED[e.reason](e);
             return `${e.pokemon} ${CANT_MOVE[e.reason] || "no se puede mover"}.`;
         case "wake": return `${e.pokemon} se ha despertado.`;
         case "thaw": return `${e.pokemon} se ha descongelado.`;
-        case "residual": return `${e.pokemon} sufre por estar ${STATUS_NAMES[e.status]?.label || e.status}.`;
+        case "residual": return `${e.pokemon} sufre por estar ${e.badly ? "gravemente envenenado" : STATUS_NAMES[e.status]?.label || e.status}.`;
         case "heal":
             if (e.reason === "leech-seed") return "";
             if (e.reason === "ingrain") return `${e.pokemon} absorbe nutrientes con sus raíces.`;
             if (e.reason === "leftovers") return `${e.pokemon} recupera un poco de vida con sus Restos.`;
             if (e.reason === "ability") return `${e.pokemon} recupera ${e.amount} PS.`;
+            if (e.reason === "wish") return "";
             return `${e.pokemon} recupera ${e.amount} PS.`;
         case "recoil": return e.item ? `${e.pokemon} pierde algo de vida por la ${e.itemName || "Vidasfera"}.` : `${e.pokemon} se hace daño con el retroceso.`;
         case "item-used":
             if (e.cured) return `¡${e.pokemon} se come su ${e.itemName || "baya"} y se cura!`;
             return `¡${e.pokemon} se come su ${e.itemName || "baya"} y recupera ${e.amount} PS!`;
         case "item-activated": return `¡La ${e.itemName || "Garra Rápida"} de ${e.pokemon} le deja moverse primero!`;
-        case "endure": return e.by === "item" ? `¡${e.pokemon} aguanta el golpe gracias a su ${e.itemName || "Banda Focus"}!` : `¡${e.pokemon} aguanta el golpe gracias a ${e.abilityLabel || "su habilidad"}!`;
+        case "endure": return e.by === "move" ? `¡${e.pokemon} aguanta el golpe!` : e.by === "item" ? `¡${e.pokemon} aguanta el golpe gracias a su ${e.itemName || "Banda Focus"}!` : `¡${e.pokemon} aguanta el golpe gracias a ${e.abilityLabel || "su habilidad"}!`;
         case "ability": return `[${e.abilityLabel || e.ability} de ${e.pokemon}]`;
         case "substitute":
             if (e.phase === "make") return `¡${e.pokemon} ha creado un sustituto!`;
@@ -177,7 +229,9 @@ export const describeEvent = (raw) => {
         case "learn-move": return `${e.pokemon} quiere aprender ${e.moveLabel || e.move}, pero ya sabe cuatro movimientos.`;
         case "evolve": return `¡${e.from} ha evolucionado en ${e.to}!`;
         case "enemy-switch": return `El rival saca a ${e.pokemon}.`;
-        case "choose-next": return e.side === "enemy" ? `${e.username || "El rival"} está eligiendo su siguiente pokemon...` : "¿Qué pokemon vas a sacar?";
+        case "choose-next":
+            if (e.side === "enemy") return `${e.username || "El rival"} está eligiendo su siguiente pokemon...`;
+            return e.baton ? "¿A quién le pasas el relevo?" : "¿Qué pokemon vas a sacar?";
         case "trainer-intro": return `¡${e.trainer} quiere luchar!`;
         case "next-trainer": return e.streak ? `¡Racha de ${e.streak}! ${e.trainer} saca a ${e.pokemon}.` : `${e.trainer} saca a ${e.pokemon}.`;
         case "hatch": return `¡Un huevo ha eclosionado: es ${e.pokemon}${e.shiny ? " ¡y es shiny!" : "!"}${e.grade ? ` (calidad ${e.grade})` : ""}`;
@@ -197,7 +251,7 @@ export const describeEvent = (raw) => {
             if (e.cured && e.amount) return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS y ya no tiene ningún estado alterado.`;
             if (e.cured) return `Usas ${e.itemName}: ${e.pokemon} ya no tiene ningún estado alterado.`;
             return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS.`;
-        case "money": return e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : e.rival ? `¡Premio por ganar a tu rival: ${e.amount} monedas!` : e.villain ? `¡Recompensa por echar al Equipo Ocaso: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
+        case "money": return e.payDay ? `¡Recoges ${e.amount} monedas de Día de pago!` : e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : e.rival ? `¡Premio por ganar a tu rival: ${e.amount} monedas!` : e.villain ? `¡Recompensa por echar al Equipo Ocaso: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
         case "villain-progress": return e.done < e.total ? `Quedan ${e.total - e.done} miembro${e.total - e.done === 1 ? "" : "s"} del Equipo Ocaso en la zona.` : "";
         case "story": return e.text;
         case "badge": return `¡Has conseguido la medalla del gimnasio ${e.gym}!`;
@@ -221,8 +275,9 @@ export const describeEvent = (raw) => {
 };
 
 /** Eventos en los que cambia la vida del pokemon de `side` (llevan `hp`). */
-const HP_EVENTS = ["residual", "heal", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage", "rest", "belly-drum", "item-used", "substitute"];
-const DAMAGE_EVENTS = ["residual", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage"];
+const HP_EVENTS = ["residual", "heal", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage", "rest", "belly-drum", "item-used", "substitute",
+    "crash-damage", "future-hit", "curse-cost", "curse-damage", "spikes-damage"];
+const DAMAGE_EVENTS = ["residual", "recoil", "confusion-hurt", "trap-damage", "leech", "nightmare-damage", "weather-damage", "crash-damage", "future-hit", "curse-cost", "curse-damage", "spikes-damage"];
 
 /**
  * Animación de un evento (ver BattleFx.jsx): { kind, side, type?, ... } o null.
@@ -394,6 +449,7 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
         // Explosión, Canto mortal...). Sin esto, se cambiaba por el siguiente sin verse caer.
         if (event.type === "faint" && event.side && current[event.side]) setSide(event.side, { hp: 0 });
         if (event.type === "status") setSide(event.side, { status: event.status });
+        if (event.type === "heal-bell" || event.type === "status-cured") setSide(event.side, { status: null });
         if (event.type === "wake" || event.type === "thaw") setSide(event.side, { status: null });
         if (event.type === "weather") update({ weather: event.end ? null : event.weather });
         if (event.type === "swap") {

@@ -1,5 +1,7 @@
 import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
-import { createPokemon, createUser } from '../helpers/factories.js';
+import { createPokemon, createUser, createType } from '../helpers/factories.js';
+import Move from '../../src/models/templates/move.js';
+import Type from '../../src/models/templates/type.js';
 import {
     createPvpBattle, submitPvpAction, viewFor, eventsFor, forfeitPvp, setPvpRandom, PVP_LEVEL,
 } from '../../src/battle/pvp.js';
@@ -17,6 +19,10 @@ beforeEach(async () => {
 });
 afterEach(() => setPvpRandom(null));
 
+const makeMove = async (name, { power = 0, damageClass = 'status' } = {}) => {
+    const type = await Type.findOne({ name: 'normal' }) || await createType('normal');
+    return await Move.findOne({ name }) || Move.create({ name, power, accuracy: 100, pp: 10, priority: 0, damage_class: { name: damageClass }, type: type._id, names: [] });
+};
 const move = (battle, username, moveIndex = 0) => submitPvpAction(username, battle._id, { type: 'move', moveIndex });
 
 describe('PvP en el servidor', () => {
@@ -210,5 +216,39 @@ describe('clasificación', () => {
         expect(res.body[1]).toMatchObject({ position: 2, badges: 0, captured: 3, pvpWins: 1 });
         expect(res.body[0].password).toBeUndefined();
         expect(Object.keys(res.body[0]).sort()).toEqual(['appearance', 'badges', 'captured', 'championships', 'ironMan', 'maxLevel', 'position', 'pvpWins', 'title', 'towerRecord', 'username']);
+    });
+});
+
+describe('PvP: Relevo y Persecución', () => {
+    test('Relevo: quien lo usa elige quién sale y le pasa las etapas', async () => {
+        await createPokemon({ owner: ash, name: 'ninjask', id: 291, moves: [await makeMove('baton-pass')] });
+        await createPokemon({ owner: ash, name: 'pikachu', id: 25 });
+        await createPokemon({ owner: gary, name: 'onix', id: 95 });
+        let battle = await createPvpBattle('ash', 'gary');
+        battle.players[0].team[0].combatant.stages = { attack: 2 };
+        battle.markModified('players');
+        await battle.save();
+        await move(battle, 'ash');
+        const { events, battle: after } = await move(battle, 'gary');
+        expect(events.map((e) => e.type)).toContain('baton-pass');
+        expect(viewFor(after, 'ash').choice).toBe('replace');
+        const swapped = await submitPvpAction('ash', battle._id, { type: 'switch', index: 1 });
+        battle = swapped.battle;
+        expect(battle.players[0].active).toBe(1);
+        expect(battle.players[0].team[1].combatant.stages.attack).toBe(2);
+    });
+
+    test('Persecución golpea al que se retira antes del cambio', async () => {
+        await createPokemon({ owner: ash, name: 'pikachu', id: 25 });
+        await createPokemon({ owner: ash, name: 'bulbasaur', id: 1 });
+        await createPokemon({ owner: gary, name: 'houndour', id: 228, moves: [await makeMove('pursuit', { power: 40, damageClass: 'physical' })] });
+        const battle = await createPvpBattle('ash', 'gary');
+        await submitPvpAction('ash', battle._id, { type: 'swap', index: 1 });
+        const { events, battle: after } = await move(battle, 'gary');
+        const kinds = events.map((e) => e.type);
+        expect(kinds.indexOf('pursuit')).toBeLessThan(kinds.indexOf('swap'));
+        const [outgoing, incoming] = after.players[0].team.map((copy) => copy.combatant);
+        expect(outgoing.hp).toBeLessThan(outgoing.maxHp);
+        expect(incoming.hp).toBe(incoming.maxHp);
     });
 });
