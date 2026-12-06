@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import Pokemon from "../../models/pokemon.js";
+import User from "../../models/user.js";
 import PokemonTemplate from "../../models/templates/pokemon.js";
 import { getReducedTypeData, getTypesData } from "./typeController.js";
 import { filterMovesByLevel, getMoveIdFromName, getNRandomUniqueMovesForLevel, getReducedMoveDataFromDb, getMoveData, changeBadMoveForGoodMove, addMove } from "./moveController.js";
@@ -260,7 +261,13 @@ const evolveTo = async (pokemonId, evolvedName) => {
     evolvedPokemon._id = dbPokemon._id;
     evolvedPokemon.hp = dbPokemon.hp;
     evolvedPokemon.shiny = dbPokemon.shiny;
-    return updatePokemon(evolvedPokemon);
+    const updated = await updatePokemon(evolvedPokemon);
+    // La nueva especie va a la Pokédex de su dueño (vista y capturada)
+    if (dbPokemon.owner && updated?.id) {
+        const id = Number(updated.id);
+        await User.updateOne({ _id: dbPokemon.owner }, { $addToSet: { capturedPokemons: id, seenPokemons: id } });
+    }
+    return updated;
 }
 
 const addLevel = async (pokemonId) => {

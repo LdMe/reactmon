@@ -26,7 +26,7 @@ import {
     getItem, consume, applyHealingItem, moneyForKo, moneyForGym, statusCaptureBonus, addItems, countOf, MAX_ITEM_STACK, allItems,
 } from '../items.js';
 import { MAX_TEAM, storageFull } from '../storage.js';
-import { markSeenAt } from '../pokedex.js';
+import { markSeenAt, registerCaught } from '../pokedex.js';
 import { gymSprite, trainerSprite } from '../style.js';
 import { pickLines, withOwnLines, trainerFullName } from '../trainerLines.js';
 
@@ -925,6 +925,8 @@ export const act = async (username, battleId, action = {}) => {
     battle.turn += 1;
     battle.expiresAt = new Date(Date.now() + BATTLE_TTL_MS);
     battle.log.push({ turn: battle.turn, action, events });
+    // Evoluciones del turno: la nueva especie, a la Pokédex (el usuario se guarda entero justo aquí)
+    registerCaught(user, events.filter((e) => e.type === 'evolve').map((e) => e.speciesId));
     await Promise.all([battle.save(), user.save()]);
 
     if (battle.status === 'lost' && user.ironMan && battle.kind !== 'tower') {

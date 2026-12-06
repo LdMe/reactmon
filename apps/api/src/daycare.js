@@ -22,6 +22,7 @@ import { getSettings } from './settings.js';
 import { defaultRarity } from './config/pokemon.js';
 import { inheritStats, inheritedMoves, KNOT_ITEM, SMOOTH_ITEM, BREEDING_ITEMS } from './config/breeding.js';
 import { ensureGenders, parentInfo, pairInfo, pairSummary, compatibilityWith } from './breeding.js';
+import { registerCaught } from './pokedex.js';
 import { trackMissions, happeningsFromEvents } from './missions.js';
 import { MAX_TEAM, storageFull } from './storage.js';
 
@@ -164,6 +165,7 @@ export const withdraw = async (username, pokemonId = null, now = new Date()) => 
     // Sin pareja, el reloj del huevo se para
     saveSlots(user, slots.filter((_, i) => i !== index), null);
     trackMissions(user, happeningsFromEvents(events));
+    registerCaught(user, events.filter((e) => e.type === 'evolve').map((e) => e.speciesId));
     await user.save();
     return { events, cost, pokemon: await Pokemon.findById(id) };
 };

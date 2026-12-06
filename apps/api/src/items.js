@@ -9,6 +9,7 @@ import { trackMissions, happeningsFromEvents, todayKey, TIME_ZONE } from './miss
 import { getMoveData } from './controllers/pokemon/moveController.js';
 import { spawnTable, rarityAt, TIMES } from './spawns.js';
 import { getMaxHp } from './controllers/pokemon/statsController.js';
+import { registerCaught } from './pokedex.js';
 
 
 /**
@@ -649,13 +650,14 @@ export const useItemOutsideBattle = async (user, key, pokemonId, { move = null, 
         const evolved = await pokemonController.evolveTo(pokemon._id, evolvesTo);
         // Si algo falla, el objeto no se gasta
         if (!evolved || evolved.name !== evolvesTo) throw new HttpError(503, 'No se ha podido completar la evolución');
-        event = { type: 'evolve', from: pokemon.name, to: evolved.name, item: key, itemName: item.name };
+        event = { type: 'evolve', from: pokemon.name, to: evolved.name, item: key, itemName: item.name, speciesId: Number(evolved.id) };
     } else {
         event = applyHealingItem(pokemon, key);
         await pokemon.save();
     }
     consume(user, key);
     trackMissions(user, [{ what: 'item' }, ...happeningsFromEvents(event.events || [event])]);
+    registerCaught(user, (event.events || [event]).filter((e) => e.type === 'evolve').map((e) => e.speciesId));
     await user.save();
     return { event, pokemon: await Pokemon.findById(pokemon._id) };
 };

@@ -9,6 +9,7 @@ import { getMoveData } from "./pokemon/moveController.js";
 import { withListInfo } from "../valuation.js";
 import { daycareSlots } from "../daycare.js";
 import { ensureGenders } from "../breeding.js";
+import { syncOwnedSpecies } from "../pokedex.js";
 import { Listing } from "../market.js";
 import { APPEARANCES } from "../../content/appearances.js";
 import { MAX_TEAM, pcCapacity, pcHasRoom, teamHasRoom, pcInfo } from "../storage.js";
@@ -124,6 +125,7 @@ const getSavedPokemons = async (username, { full = false } = {}) => {
     const user = await User.findOne({ username }).populate("savedPokemons");
     const updatedPokemons = await updatePokemonsVersion(user.savedPokemons);
     await ensureGenders(updatedPokemons);
+    await syncOwnedSpecies(user, updatedPokemons);
     return withListInfo(updatedPokemons, { light: !full });
 }
 const fixStatMultiplier = (stats) => {
@@ -149,6 +151,7 @@ const getUserPokemons = async (username) => {
     const user = await User.findOne({ username }).populate("pokemons");
     const updatedPokemons = await updatePokemonsVersion(user.pokemons);
     await ensureGenders(updatedPokemons);
+    await syncOwnedSpecies(user, updatedPokemons);
     return withListInfo(updatedPokemons);
 }
 /**

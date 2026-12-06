@@ -6,8 +6,33 @@
  * huevos, que no dicen nada de dónde vive). Solo se enseñan las zonas donde lo ha visto.
  */
 import Zone from './models/templates/zone.js';
+import User from './models/user.js';
 import { spawnTable, rarityAt, TIMES } from './spawns.js';
 import { timeOfDay } from './config/pokemon.js';
+
+/**
+ * Apunta especies como vistas y capturadas en el documento del usuario (no guarda). Para las evoluciones:
+ * la nueva especie también es tuya.
+ */
+export const registerCaught = (user, ids) => {
+    const fresh = (ids || []).map(Number).filter((id) => id > 0);
+    if (fresh.length === 0) return;
+    const add = (list) => [...new Set([...(list || []).map(Number), ...fresh])];
+    if (fresh.some((id) => !(user.capturedPokemons || []).map(Number).includes(id))) user.capturedPokemons = add(user.capturedPokemons);
+    if (fresh.some((id) => !(user.seenPokemons || []).map(Number).includes(id))) user.seenPokemons = add(user.seenPokemons);
+};
+
+/**
+ * Las especies de los pokemon que tiene alguien están en su Pokédex como vistas y capturadas.
+ * Arregla las que faltaran (p. ej. evoluciones de antes de que se apuntaran). Guarda directamente.
+ */
+export const syncOwnedSpecies = async (user, pokemons) => {
+    const ids = [...new Set(pokemons.map((p) => Number(p.id)).filter((id) => id > 0))];
+    const captured = new Set((user.capturedPokemons || []).map(Number));
+    const seen = new Set((user.seenPokemons || []).map(Number));
+    if (ids.every((id) => captured.has(id) && seen.has(id))) return;
+    await User.updateOne({ _id: user._id }, { $addToSet: { capturedPokemons: { $each: ids }, seenPokemons: { $each: ids } } });
+};
 
 /** Apunta que `pokemon` se ha visto en `zone` ahora (no guarda: lo hace quien llama). */
 export const markSeenAt = (user, pokemon, zone, now = new Date()) => {
