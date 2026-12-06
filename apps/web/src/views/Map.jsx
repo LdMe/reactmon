@@ -11,6 +11,7 @@ import { getZones } from "../utils/fetchPokemons";
 import { zoneArt } from "../utils/zoneArt";
 import TrainerSprite from "../components/trainer/TrainerSprite";
 import { getUnseenSales, markSalesSeen } from "../utils/api/market";
+import { getDomains, markDomainNewsSeen } from "../utils/api/domain";
 import { getShop } from "../utils/api/game";
 import { availableOffers, unseenOffers } from "../utils/shopSeen";
 import Logout from "../components/Logout";
@@ -225,6 +226,19 @@ const Map = ({ onFinish }) => {
         onFinish("market");
     };
 
+    // Dominio de gimnasios: quién defiende cada uno y lo que ha pasado en los míos (ver GymDomain.jsx)
+    const [domains, setDomains] = useState(null);
+    useEffect(() => {
+        if (!isLogged) return;
+        getDomains().then((res) => !res?.error && setDomains(res)).catch(() => { });
+    }, [isLogged, user?.zone]);
+    const seeDomainNews = (to = null) => {
+        setDomains((d) => (d ? { ...d, unread: 0 } : d));
+        markDomainNewsSeen();
+        refreshUserData();
+        if (to) onFinish(to);
+    };
+
     // Misiones de hoy (resumen: hechas y por cobrar)
     const [missions, setMissions] = useState(null);
     useEffect(() => {
@@ -265,7 +279,16 @@ const Map = ({ onFinish }) => {
     const gym = zone?.gym || null;
     const hasBadge = gym && (user?.badges || []).some((b) => String(b.gym) === String(gym._id));
     const gymClosed = Boolean(story?.villain?.active?.blocksGym);
-    const gymStatus = !gym ? "Sin gimnasio" : gymClosed ? "Cerrado" : hasBadge ? "Revancha" : `Nivel ${gym.maxLevel}`;
+    // Dominio del gimnasio de la zona (solo interesa con la medalla)
+    const gymDomain = gym && hasBadge ? domains?.gyms?.find((g) => String(g.gym) === String(gym._id)) : null;
+    const domainStatus = !gymDomain ? null : gymDomain.status === "mine" ? "Lo defiendes" : gymDomain.status === "free" ? "Libre" : gymDomain.status === "held" ? `De ${gymDomain.holder}` : null;
+    const gymStatus = !gym ? "Sin gimnasio" : gymClosed ? "Cerrado" : domainStatus || (hasBadge ? "Revancha" : `Nivel ${gym.maxLevel}`);
+    // Noticias del dominio sin leer: a quién han echado y cuántos retos han defendido
+    const domainNews = (domains?.news || []).slice(0, domains?.unread || 0);
+    const kicked = domainNews.filter((n) => n.type === "lost").slice(0, 2);
+    const defended = domainNews.filter((n) => n.type === "defended");
+    const defendedMoney = defended.reduce((sum, n) => sum + (n.money || 0), 0);
+    const wonStakes = defended.filter((n) => n.pokemon);
     const art = zone ? zoneArt(zone, night) : null;
 
     // Novedades: lo pequeño que antes eran avisos sueltos
@@ -274,6 +297,9 @@ const Map = ({ onFinish }) => {
         pendingMoves > 0 && { key: "moves", icon: Sparkles, text: pendingMoves === 1 ? "Un pokemon quiere aprender un movimiento" : `${pendingMoves} pokemon quieren aprender movimientos`, to: () => onFinish("list") },
         unopened > 0 && { key: "packs", icon: PackageOpen, text: unopened === 1 ? "Tienes un sobre sin abrir" : `Tienes ${unopened} sobres sin abrir`, to: () => onFinish("bag") },
         sales.length > 0 && { key: "sales", icon: Coins, text: sales.length === 1 ? `Has vendido a ${cap(sales[0].name)} por ${sales[0].earned} monedas` : `Has vendido ${sales.length} pokemon en el mercado`, to: seeSales },
+        ...kicked.map((n, i) => ({ key: `domain-lost-${i}`, icon: Crown, text: `${n.by} te ha echado del ${n.gymName}${n.pokemon ? ` y se ha llevado a ${cap(n.pokemon)}` : ""}`, to: () => seeDomainNews() })),
+        defended.length > 0 && { key: "domain-defended", icon: Shield, text: `Tus defensores han ganado ${defended.length === 1 ? "un reto" : `${defended.length} retos`}${defendedMoney ? ` (+${defendedMoney} monedas)` : ""}${wonStakes.length ? `; has ganado a ${wonStakes.map((n) => cap(n.pokemon)).join(", ")}` : ""}`, to: () => seeDomainNews() },
+        gymDomain?.status === "free" && { key: "domain-free", icon: Crown, text: `Nadie defiende el ${gym.name}: déjalo defendido`, to: () => onFinish("gym") },
         freshOffers > 0 && { key: "offers", icon: Store, text: freshOffers === 1 ? "Hay un producto estrella nuevo en la tienda" : `Hay ${freshOffers} productos estrella nuevos en la tienda`, to: () => onFinish("shop") },
     ].filter(Boolean);
 

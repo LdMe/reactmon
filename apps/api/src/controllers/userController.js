@@ -1,4 +1,5 @@
 import User from "../models/user.js";
+import { releaseDomainsOf } from '../domain.js';
 import { ensureRival } from '../rival.js';
 import Pokemon from "../models/pokemon.js";
 import pokemonController, { getNewPokemon } from "./pokemon/pokemonController.js";
@@ -416,6 +417,8 @@ const resetUser = async (username, { ironMan } = {}) => {
     const user = await User.findOne({ username });
     if (!user) throw new HttpError(404, "Usuario no encontrado");
     const daycarePokemon = daycareSlots(user).map((s) => s.pokemon);
+    // Los que defienden gimnasios también (y los gimnasios quedan libres)
+    await releaseDomainsOf(user._id);
     await Pokemon.deleteMany({ _id: { $in: [...user.pokemons, ...user.savedPokemons, ...user.enemies, ...daycarePokemon] } });
     // Lo que tuviera a la venta en el mercado ya no existe
     await Listing.updateMany({ seller: user._id, status: 'open' }, { $set: { status: 'cancelled' } });
@@ -448,6 +451,7 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.title = null;
     user.packs = {};
     user.missions = null;
+    user.domain = undefined;
     if (ironMan !== undefined) user.ironMan = Boolean(ironMan);
     // Al empezar de nuevo se vuelve a elegir región (con el inicial)
     user.region = null;

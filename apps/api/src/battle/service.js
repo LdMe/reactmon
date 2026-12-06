@@ -12,6 +12,7 @@ import { labelEvents, abilityOf, trapsByAbility, runAway, naturalCure, hasPickup
 import { chapterBoost, nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
 import { legendHere, legendById } from '../legends.js';
 import { advanceEggs } from '../daycare.js';
+import { prepareChallenge, resolveChallenge, forfeitChallenge, DOMAIN_LINES } from '../domain.js';
 import Zone from '../models/templates/zone.js';
 import SpeciesTemplate from '../models/templates/species.js';
 import { MAX_POKEMON } from '../config/pokemon.js';
@@ -137,12 +138,14 @@ const finish = async (battle, status) => {
 };
 
 /** Combate activo del usuario contra la máquina. Los caducados se cierran como abandonados. */
-export const getActiveBattle = async (userId) => {
+export const getActiveBattle = async (userId, user = null) => {
     const battle = await Battle.findOne({ user: userId, status: 'active', kind: { $ne: 'pvp' } });
     if (!battle) return null;
     if (battle.expiresAt < new Date()) {
         await finish(battle, 'abandoned');
         await battle.save();
+        // Reto a un gimnasio dejado a medias: cuenta como perdido (ver domain.js)
+        if (battle.kind === 'domain') await forfeitChallenge(battle, user);
         return null;
     }
     return battle;
@@ -154,7 +157,7 @@ export const getActiveBattle = async (userId) => {
  */
 export const leaveWildBattle = async (username) => {
     const user = await getUser(username);
-    const battle = await getActiveBattle(user._id);
+    const battle = await getActiveBattle(user._id, user);
     if (!battle) return;
     if (battle.kind !== 'wild' || battle.legendary) throw new HttpError(409, 'Tienes un combate sin terminar');
     await finish(battle, 'abandoned');
@@ -164,7 +167,7 @@ export const leaveWildBattle = async (username) => {
 /** Para las rutas que cambian el equipo (curar, PC, cambiar orden, liberar). */
 export const assertNoActiveBattle = async (username) => {
     const user = await getUser(username);
-    if (await getActiveBattle(user._id)) {
+    if (await getActiveBattle(user._id, user)) {
         throw new HttpError(409, 'No puedes hacer eso en mitad de un combate');
     }
 };
@@ -370,6 +373,8 @@ const trainerSays = (events, battle, kind, gymDoc = null) => {
  * nombre), o el del nombre del entrenador (ver trainerSprite en style.js).
  */
 const battleTrainerSprite = (battle, gym) => {
+    // Quien defiende un gimnasio: su aspecto
+    if (battle.kind === 'domain') return battle.domain?.sprite || trainerSprite('Entrenador');
     if (gym) {
         const isLeader = gym.league || battle.trainerIndex === gym.trainers - 1;
         if (isLeader && (battle.kind === 'gym' || battle.trainerName === gym.leader)) return gym.sprite || trainerSprite(gym.leader);
@@ -393,6 +398,10 @@ const serialize = async (battle, user) => {
     const chapter = battle.kind === 'villain' ? chapterById(battle.villainChapter) : null;
     const villainStep = chapter?.steps[battle.villainStep];
     const legend = battle.legendary ? legendById(battle.legendary) : null;
+    const domain = battle.kind === 'domain' && battle.domain ? {
+        gymId: battle.gym, gym: battle.domain.gymName, league: Boolean(battle.domain.league), defender: battle.domain.defenderName,
+        stake: battle.domain.stake ? { mine: battle.domain.stake.mineName, theirs: battle.domain.stake.theirsName } : null,
+    } : null;
     const legendary = legend ? { intro: battle.turn === 0 ? legend.intro : '' } : null;
     const villain = villainStep ? { name: battle.trainerName, intro: battle.turn === 0 ? villainStep.before : '', chapter: chapter.title, step: battle.villainStep + 1, steps: chapter.steps.length } : null;
     return {
@@ -414,6 +423,7 @@ const serialize = async (battle, user) => {
         },
         // Aspecto del jugador (para verlo frente al rival)
         playerSprite: user.appearance || null,
+        domain,
         tower: battle.kind === 'tower' ? { streak: battle.towerStreak, record: user.towerRecord || 0 } : null,
         gym,
         enemy,
@@ -444,12 +454,12 @@ const serialize = async (battle, user) => {
  * Un salvaje en curso se abandona si se pide otra cosa (equivale a huir);
  * un combate de entrenador o gimnasio no: hay que terminarlo.
  */
-export const startBattle = async (username, kind, { gymId, legendary = false } = {}) => {
+export const startBattle = async (username, kind, { gymId, legendary = false, stake = null } = {}) => {
     await activeEvents();
     const user = await getUser(username);
-    const existing = await getActiveBattle(user._id);
+    const existing = await getActiveBattle(user._id, user);
     if (existing) {
-        const sameGym = (kind !== 'gym' && kind !== 'league') || !gymId || sameId(existing.gym, gymId);
+        const sameGym = !['gym', 'league', 'domain'].includes(kind) || !gymId || sameId(existing.gym, gymId);
         if (existing.kind === kind && sameGym) {
             return { battle: await serialize(existing, user), events: [], resumed: true };
         }
@@ -530,6 +540,15 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
         enemies = (await Promise.all(next.step.team.map(([name, level]) => generators.trainerSpecies(name, Math.min(100, level + boost))))).filter(Boolean);
         // Los administradores y el jefe llevan un objeto en su estrella
         if (next.index === next.chapter.steps.length - 1) await holdAce(enemies, next.step.team.at(-1)[1] >= 50 ? 'leftovers' : 'sitrus-berry');
+    } else if (kind === 'domain') {
+        // Reto a quien defiende un gimnasio: copias de sus pokemon (ver domain.js)
+        const challenge = await prepareChallenge(user, gymId, stake, battle, team);
+        battle.gym = challenge.gym._id;
+        battle.trainerName = challenge.trainerName;
+        battle.ai = challenge.ai;
+        battle.domain = challenge.info;
+        battle.lines = { ...DOMAIN_LINES };
+        enemies = challenge.enemies;
     } else if (kind === 'tower') {
         const trainer = await generateTowerTrainer(team, 0);
         battle.trainerName = trainer.name;
@@ -542,7 +561,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
     if (enemies.length === 0) throw new HttpError(503, 'No se ha podido generar el rival');
 
     battle.enemyTeam = await tagEnemies(enemies, kind === 'wild' ? 'wild' : 'trainer');
-    if (kind !== 'wild') battle.lines = linesFor(battle, user, battle.gym ? await Gym.findById(battle.gym) : null);
+    if (kind !== 'wild' && kind !== 'domain') battle.lines = linesFor(battle, user, battle.gym ? await Gym.findById(battle.gym) : null);
     // Si el primero del equipo está debilitado, sale el primero que pueda luchar
     const firstAlive = team.findIndex((p) => p.hp > 0);
     if (firstAlive > 0) swapTeam(user, 0, firstAlive);
@@ -709,6 +728,8 @@ const reward = async (battle, user, team, enemy, events) => {
     for (const pokemon of sharers) {
         await gainXp(pokemon._id, Math.max(1, Math.floor((total - fightersPart) / sharers.length)), events, { share: true });
     }
+    // Retos a gimnasios: el dinero es solo el del final (ver domain.js)
+    if (battle.kind === 'domain') return;
     const money = moneyForKo(enemy.level, battle.kind);
     addMoney(user, money, 'battle');
     events.push({ type: 'money', amount: money, total: user.money });
@@ -847,6 +868,10 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             if (firstWin) {
                 user.badges.push({ gym: gym._id, name: gym.name, zone: user.zone, region: userRegion(user) });
                 events.push({ type: 'badge', gym: gym.name });
+                // La primera medalla abre el dominio de gimnasios: se cuenta una vez
+                if (user.badges.length === 1) {
+                    events.push({ type: 'story', title: 'Dominio de gimnasios', text: `Con la medalla puedes dejar hasta 3 pokemon defendiendo el ${gym.name} (de nivel ${gym.maxLevel || 100} como mucho) y retar a quien lo defienda. Búscalo en la pantalla del gimnasio, en «Dominio».` });
+                }
                 if (user.maxLevel > before) events.push({ type: 'max-level', from: before, to: user.maxLevel });
                 await giveGymRewards(user, gym, events);
             }
@@ -854,6 +879,10 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         }
     }
     if (battle.kind === 'trainer') trainerSays(events, battle, 'lose');
+    if (battle.kind === 'domain') {
+        trainerSays(events, battle, 'lose');
+        await resolveChallenge(battle, user, 'won', events);
+    }
     await finish(battle, 'won');
     events.push({ type: 'won', maxLevel: user.maxLevel });
 };
@@ -871,6 +900,7 @@ export const act = async (username, battleId, action = {}) => {
     if (battle.expiresAt < new Date()) {
         await finish(battle, 'abandoned');
         await battle.save();
+        if (battle.kind === 'domain') await forfeitChallenge(battle, user);
         throw new HttpError(409, 'El combate ha caducado');
     }
 
@@ -1141,7 +1171,8 @@ export const act = async (username, battleId, action = {}) => {
                     events.push({ type: 'tower-end', streak: battle.towerStreak, record: user.towerRecord });
                 }
                 // El entrenador que te ha ganado dice su frase
-                trainerSays(events, battle, 'win', battle.gym ? await Gym.findById(battle.gym) : null);
+                trainerSays(events, battle, 'win', battle.gym && battle.kind !== 'domain' ? await Gym.findById(battle.gym) : null);
+                if (battle.kind === 'domain') await resolveChallenge(battle, user, 'lost', events);
                 // Primer combate con el rival (recién elegido el inicial): perder no tiene consecuencias
                 const first = battle.kind === 'rival' && encounterById(battle.rivalEncounter)?.first;
                 if (first) {
@@ -1191,6 +1222,6 @@ export const act = async (username, battleId, action = {}) => {
 
 export const getCurrent = async (username) => {
     const user = await getUser(username);
-    const battle = await getActiveBattle(user._id);
+    const battle = await getActiveBattle(user._id, user);
     return battle ? serialize(battle, user) : null;
 };

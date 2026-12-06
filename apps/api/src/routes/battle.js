@@ -33,6 +33,11 @@ router.post('/gym/:gymId', async (req, res) => {
     res.json(await startBattle(req.user.username, 'gym', { gymId: req.params.gymId }));
 });
 
+/** Reto a quien defiende un gimnasio (ver domain.js). body: { stake: { mine, theirs } } (opcional) */
+router.post('/domain/:gymId', async (req, res) => {
+    res.json(await startBattle(req.user.username, 'domain', { gymId: req.params.gymId, stake: req.body?.stake || null }));
+});
+
 router.post('/league', async (req, res) => {
     res.json(await startBattle(req.user.username, 'league'));
 });
@@ -92,6 +97,7 @@ router.get('/league', async (req, res) => {
     const required = await leagueRequirement(region);
     const badges = regionBadges(user, region);
     res.json({
+        gymId: gym?._id || null,
         exists: Boolean(gym?.trainers?.length),
         name: gym?.name || 'Liga Pokémon',
         trainers: (gym?.trainers || []).map((t) => t.name),

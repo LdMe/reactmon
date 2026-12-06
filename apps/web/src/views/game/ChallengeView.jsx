@@ -3,6 +3,7 @@ import { Crown, Castle, ChevronRight, Lock } from "lucide-react";
 import BattleView from "../combat/BattleView";
 import { getCurrentBattle } from "../../utils/api/battle";
 import { getLeague } from "../../utils/api/game";
+import GymDomain from "../../components/gym/GymDomain";
 import "./Game.css";
 
 /**
@@ -12,13 +13,22 @@ import "./Game.css";
 const ChallengeView = ({ kind, onFinish }) => {
     const [started, setStarted] = useState(false);
     const [info, setInfo] = useState(null);
+    // Reto a quien defiende la Liga: { gymId, stake }
+    const [challenge, setChallenge] = useState(null);
 
     useEffect(() => {
-        getCurrentBattle().then((data) => data?.battle?.kind === kind && setStarted(true));
+        getCurrentBattle().then((data) => {
+            if (data?.battle?.kind === kind) setStarted(true);
+            else if (kind === "league" && data?.battle?.kind === "domain" && data.battle.domain?.league) setChallenge({ gymId: data.battle.domain.gymId, stake: null });
+        });
         getLeague().then((data) => !data.error && setInfo(data));
     }, [kind]);
 
     if (started) return <BattleView kind={kind} onFinish={onFinish} />;
+    if (challenge) {
+        return <BattleView kind="domain" gymId={challenge.gymId} stake={challenge.stake}
+            onFinish={(next) => (next === "map" ? setChallenge(null) : onFinish(next))} />;
+    }
 
     const league = kind === "league";
     const locked = league && info && !info.unlocked;
@@ -52,6 +62,7 @@ const ChallengeView = ({ kind, onFinish }) => {
                     {locked ? <><Lock size={18} aria-hidden="true" /> Te faltan medallas</> : <>Entrar <ChevronRight size={20} aria-hidden="true" /></>}
                 </button>
             </article>
+            {league && info?.gymId && <GymDomain gymId={info.gymId} onChallenge={(stake) => setChallenge({ gymId: info.gymId, stake })} />}
             <section className="pokemon-buttons button-footer">
                 <button onClick={() => onFinish("map")}>Volver</button>
             </section>

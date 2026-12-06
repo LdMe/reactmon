@@ -49,6 +49,8 @@ const pokemonSchema = new Schema({
     gender: { type: String, enum: ['male', 'female', null] },
     // A la venta en el mercado (ver market.js): no se puede mover del PC, soltar, vender, intercambiar ni usar
     listed: { type: Boolean, default: false },
+    // Tras perder un gimnasio que defendía: no puede volver a defender uno hasta esta fecha (ver domain.js)
+    gymRestUntil: { type: Date, default: null },
     // Favorito: no se puede soltar ni intercambiar hasta quitarle la marca
     favorite: { type: Boolean, default: false },
     // Objeto equipado (clave de items.js) o null

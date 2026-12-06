@@ -257,9 +257,13 @@ export const describeEvent = (raw) => {
             if (e.cured && e.amount) return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS y ya no tiene ningún estado alterado.`;
             if (e.cured) return `Usas ${e.itemName}: ${e.pokemon} ya no tiene ningún estado alterado.`;
             return `Usas ${e.itemName}: ${e.pokemon} recupera ${e.amount} PS.`;
-        case "money": return e.payDay ? `¡Recoges ${e.amount} monedas de Día de pago!` : e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : e.rival ? `¡Premio por ganar a tu rival: ${e.amount} monedas!` : e.villain ? `¡Recompensa por echar al Equipo Ocaso: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
+        case "money": return e.payDay ? `¡Recoges ${e.amount} monedas de Día de pago!` : e.domain ? `¡Premio por ganar el reto: ${e.amount} monedas!` : e.gym ? `¡Premio del gimnasio: ${e.amount} monedas!` : e.rival ? `¡Premio por ganar a tu rival: ${e.amount} monedas!` : e.villain ? `¡Recompensa por echar al Equipo Ocaso: ${e.amount} monedas!` : `Ganas ${e.amount} monedas.`;
         case "villain-progress": return e.done < e.total ? `Quedan ${e.total - e.done} miembro${e.total - e.done === 1 ? "" : "s"} del Equipo Ocaso en la zona.` : "";
         case "story": return e.text;
+        case "domain-won": return `¡Has echado a ${e.defender} del ${e.gym}!${e.reserved ? ` Tienes ${e.minutes} min para dejar a tus defensores.` : ""}${e.money ? "" : " Hoy ya habías cobrado contra este jugador."}`;
+        case "domain-defended": return `${e.defender} sigue defendiendo el ${e.gym}. Podrás volver a retarle dentro de ${e.minutes} min.`;
+        case "domain-stake-won": return `¡${cap(e.pokemon)} es tuyo: has ganado la apuesta!${e.where === "pc" ? " Lo tienes en el PC." : ""}`;
+        case "domain-stake-lost": return `Has perdido la apuesta: ${cap(e.pokemon)} se va con ${e.defender}.`;
         case "badge": return `¡Has conseguido la medalla del gimnasio ${e.gym}!`;
         case "max-level": return `¡Tu nivel máximo sube de ${e.from} a ${e.to}!`;
         case "reward-item": return `¡Premio: ${e.quantity > 1 ? `${e.quantity} × ` : ""}${e.name}!`;

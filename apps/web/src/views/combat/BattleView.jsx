@@ -27,7 +27,7 @@ const PERSONALITY_HINTS = {
 const END_GUARD_MS = 700;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Lo que se repasa en el resumen del final (del último turno)
-const SUMMARY_EVENTS = ["xp", "level-up", "evolve", "learn", "money", "mission", "pack", "reward-item", "reward-pokemon", "max-level", "hatch"];
+const SUMMARY_EVENTS = ["xp", "level-up", "evolve", "learn", "money", "mission", "pack", "reward-item", "reward-pokemon", "max-level", "hatch", "domain-won", "domain-stake-won"];
 const endTitle = (status, enemy) => {
     const name = cap(enemy?.name) || "El pokemon";
     switch (status) {
@@ -44,7 +44,7 @@ const endTitle = (status, enemy) => {
  * onContinue: al acabar sin perder no se vuelve solo al mapa; se queda el resultado en pantalla con
  * "Mapa" y "Seguir explorando" (llama a onContinue) en el sitio de las acciones.
  */
-const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
+const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = null }) => {
     const { getMisPokemons } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
     // Panel abierto en la zona de acciones: "moves" | "items" | "balls" | "team" | null
@@ -80,7 +80,7 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
         onFinish("map");
     };
 
-    const battle = useBattle(kind, { gymId, onEnd: handleEnd });
+    const battle = useBattle(kind, { gymId, stake, onEnd: handleEnd });
 
     if (battle.error) {
         return (
@@ -217,6 +217,8 @@ const BattleView = ({ kind, gymId = null, onFinish, onContinue = null }) => {
                     {state.gym?.rematch && <span className="chip">Revancha</span>}
                     {state.tower && <span className="chip">Racha {state.tower.streak} · récord {state.tower.record}</span>}
                     {state.villain && <span className="chip">Ocaso {state.villain.step}/{state.villain.steps}</span>}
+                    {state.domain && <span className="chip gold" title={`Reto por el dominio del ${state.domain.gym}`}>Dominio</span>}
+                    {state.domain?.stake && <span className="chip" title="Quien gane se lleva el pokemon del otro">Apuesta: {cap(state.domain.stake.mine)} por {cap(state.domain.stake.theirs)}</span>}
                     {state.enemyTeam.map((pokemon) => (
                         <img key={pokemon._id} className={"pokeball-button " + (enemyDown(pokemon) ? "disabled" : "")} src="/pokeball.svg"
                             alt={enemyDown(pokemon) ? "pokemon debilitado" : "pokemon"} />

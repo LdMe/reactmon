@@ -118,6 +118,11 @@ const userSchema = new Schema({
     titles: { type: [String], default: [] },
     /** Cajas del PC compradas (ver storage.js) */
     pcBoxes: { type: Number, default: 0 },
+    /**
+     * Dominio de gimnasios (ver domain.js): cobros del día { day, defenses, pairs }, esperas tras perder un reto
+     * { [gimnasio]: fecha }, noticias, cuándo las vio y estadísticas { defenses, conquests, longest }
+     */
+    domain: { type: Schema.Types.Mixed },
     /** Mejor racha en la Torre de combate */
     towerRecord: { type: Number, default: 0 },
     /** Sobres sin abrir: { clave: cantidad } (ver packs.js) */

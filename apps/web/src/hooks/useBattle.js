@@ -18,7 +18,7 @@ const preloadSprites = (team = []) => {
  * Combate contra la máquina. El servidor resuelve cada turno y devuelve una lista de eventos;
  * aquí se reproducen uno a uno (vida y mensajes) antes de mostrar el estado final.
  */
-const useBattle = (kind, { gymId = null, onEnd } = {}) => {
+const useBattle = (kind, { gymId = null, stake = null, onEnd } = {}) => {
     const { setPokemons, getMisPokemons } = useContext(PokemonContext);
     const [battle, setBattle] = useState(null);
     const [view, setView] = useState(null); // { player, enemy } que se muestran durante la animación
@@ -36,6 +36,8 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
     // El contexto crea funciones nuevas en cada render: se guardan en refs para no relanzar el efecto.
     const onEndRef = useRef(onEnd);
     onEndRef.current = onEnd;
+    // Apuesta del reto a un gimnasio (solo cuenta al empezar)
+    const stakeRef = useRef(stake);
     const setPokemonsRef = useRef(setPokemons);
     setPokemonsRef.current = setPokemons;
 
@@ -61,7 +63,7 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
 
     useEffect(() => {
         let cancelled = false;
-        startBattle(kind, gymId).then((data) => {
+        startBattle(kind, gymId, kind === "domain" && stakeRef.current ? { stake: stakeRef.current } : undefined).then((data) => {
             if (cancelled) return;
             if (data.error) {
                 setError(data.error);

@@ -1,8 +1,11 @@
 import fetchData from "./fetch";
 
-/** Empieza (o retoma) un combate. kind: "wild" | "trainer" | "gym" | "league" | "tower" | "rival" | "villain" | "legendary" */
-export const startBattle = (kind, gymId = null) =>
-    fetchData(kind === "gym" ? `/api/battle/gym/${gymId}` : `/api/battle/${kind}`, "post");
+/**
+ * Empieza (o retoma) un combate. kind: "wild" | "trainer" | "gym" | "league" | "tower" | "rival" | "villain" | "legendary" | "domain"
+ * "domain": reto a quien defiende el gimnasio `gymId`; body: { stake: { mine, theirs } } en los apostados.
+ */
+export const startBattle = (kind, gymId = null, body = undefined) =>
+    fetchData(kind === "gym" || kind === "domain" ? `/api/battle/${kind}/${gymId}` : `/api/battle/${kind}`, "post", body);
 
 /** action: { type: "move", moveIndex } | { type: "swap", pokemonId } | { type: "capture" } | { type: "run" } */
 export const sendAction = (battleId, action) =>

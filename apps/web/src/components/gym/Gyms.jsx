@@ -6,11 +6,12 @@ import { getItems } from "../../utils/api/game";
 import ItemIcon from "../../views/game/ItemIcon";
 import { cap } from "../../utils/battleEvents";
 import Type from "../types/Type";
+import GymDomain from "./GymDomain";
 
 import './Gym.css';
 
 /** Gimnasio de la zona actual. */
-const Gyms = ({ onSelect }) => {
+const Gyms = ({ onSelect, onChallenge }) => {
     const [gym, setGym] = useState(undefined);
     const { user } = useContext(loggedInContext);
     const [catalog, setCatalog] = useState({});
@@ -40,6 +41,7 @@ const Gyms = ({ onSelect }) => {
         ...(rewards.pokemon?.species ? [{ key: "pokemon", label: `Un ${cap(rewards.pokemon.species)}` }] : []),
     ];
     return (
+        <>
         <article className="panel gym-card">
             <span className="gym-card__icon"><Shield size={30} aria-hidden="true" /></span>
             <p className="muted gym-card__label">Gimnasio de la zona</p>
@@ -68,6 +70,8 @@ const Gyms = ({ onSelect }) => {
                 Entrar al gimnasio <ChevronRight size={20} aria-hidden="true" />
             </button>
         </article>
+        {onChallenge && <GymDomain gymId={gym._id} onChallenge={(stake) => onChallenge(gym._id, stake)} />}
+        </>
     )
 }
 

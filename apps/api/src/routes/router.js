@@ -14,6 +14,7 @@ import { tradesRouter, daycareRouter } from './social.js';
 import PacksRouter from './packs.js';
 import MarketRouter from './market.js';
 import StyleRouter from './style.js';
+import DomainRouter from './domain.js';
 
 import {isAuth,isAdmin} from '../middleware/authMiddleware.js';
 
@@ -37,6 +38,7 @@ router.use('/daycare', isAuth, daycareRouter);
 router.use('/packs', isAuth, PacksRouter);
 router.use('/market', isAuth, MarketRouter);
 router.use('/style', isAuth, StyleRouter);
+router.use('/domain', isAuth, DomainRouter);
 
 export default router;
 

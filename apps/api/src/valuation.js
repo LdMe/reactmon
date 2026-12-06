@@ -33,7 +33,7 @@ export const marketValue = (pokemon, species) => Math.round(pokemonValue(pokemon
 export const sellPriceOf = (value) => Math.max(1, Math.floor(value * getSettings().economy.pokemonSellRate));
 
 /** Especies de una lista de pokemon, por número (una sola consulta). */
-const speciesFor = async (pokemons) => {
+export const speciesFor = async (pokemons) => {
     const ids = [...new Set(pokemons.map((p) => Number(p.id)).filter(Boolean))];
     const docs = await SpeciesTemplate.find({ id: { $in: ids } }, { id: 1, capture_rate: 1, is_legendary: 1, is_mythical: 1 }).lean();
     return new Map(docs.map((s) => [Number(s.id), s]));

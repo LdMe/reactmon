@@ -17,6 +17,7 @@ export const SOURCES = {
     rival: 'Rival',
     villain: 'Equipo Ocaso',
     tower: 'Torre de combate',
+    domain: 'Dominio de gimnasios',
     payDay: 'Día de pago',
     missions: 'Misiones',
     explore: 'Exploración',
