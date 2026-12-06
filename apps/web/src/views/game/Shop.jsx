@@ -155,7 +155,7 @@ const Shop = ({ onFinish }) => {
                     <h2 id="shop-regular"><Store size={20} aria-hidden="true" /> Siempre a la venta</h2>
                     <p className="muted">Lo puedes comprar cualquier día.</p>
                 </div>
-                <div className="segmented full scroll shop-tabs" role="tablist" aria-label="Categorías de la tienda">
+                <div className="segmented full scroll shop-tabs sticky-bar" role="tablist" aria-label="Categorías de la tienda">
                     {CATEGORIES.map((c) => ({ ...c, count: regular.filter((item) => categoryOf(item) === c.key).length }))
                         .filter((c) => c.count > 0 || c.key === category)
                         .map((c) => (

@@ -56,6 +56,16 @@ const AdminView = ({ onFinish }) => {
             return saved && sectionOf(saved) ? saved : null;
         } catch { return null; }
     });
+    // Alto de la barra fija (migas + pestañas): las listas de debajo se fijan justo bajo ella
+    const barRef = useRef(null);
+    useEffect(() => {
+        const bar = barRef.current;
+        if (!bar || typeof ResizeObserver === "undefined") return undefined;
+        const root = document.documentElement;
+        const observer = new ResizeObserver(() => root.style.setProperty("--admin-bar-h", `${bar.offsetHeight}px`));
+        observer.observe(bar);
+        return () => { observer.disconnect(); root.style.removeProperty("--admin-bar-h"); };
+    }, [tab]);
     const setTab = useCallback((next) => {
         setTabState(next);
         try { if (next) sessionStorage.setItem(TAB_KEY, next); else sessionStorage.removeItem(TAB_KEY); } catch { /* sin almacenamiento */ }
@@ -153,7 +163,8 @@ const AdminView = ({ onFinish }) => {
                                 </ul>
                             </>
                             : <>
-                                {/* Dónde estás y las pestañas de la sección (caben sin deslizar) */}
+                                {/* Dónde estás y las pestañas de la sección (caben sin deslizar), fijos arriba */}
+                                <div className="admin-bar" ref={barRef}>
                                 <div className="admin-crumbs">
                                     <button type="button" className="btn-ghost admin-crumbs__back" onClick={() => setTab(null)} aria-label="Volver a las secciones">
                                         <ChevronLeft size={18} aria-hidden="true" /> Panel
@@ -167,6 +178,7 @@ const AdminView = ({ onFinish }) => {
                                                 onClick={() => goTo(key)} aria-current={tab === key ? "page" : undefined}>{label}</button>
                                         ))}
                                     </nav>}
+                                </div>
 
                                 {tab === "dashboard" && <AdminDashboard />}
                                 {tab === "users" && <AdminUsers focusId={focusId} />}

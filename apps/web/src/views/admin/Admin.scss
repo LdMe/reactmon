@@ -61,10 +61,17 @@
   color: var(--red);
 }
 
-.admin-tabs {
+/* Migas + pestañas de la sección, fijas arriba al bajar (en móvil; en PC está la barra lateral) */
+.admin-bar {
   position: sticky;
-  top: calc(var(--header-height) + var(--space-2));
+  top: calc(var(--header-height) + var(--safe-top) + var(--space-2));
   z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.admin-tabs {
   display: flex;
   gap: var(--space-1);
   padding: var(--space-1);
@@ -225,6 +232,29 @@
 
   .master-detail:not(.has-selection) .master-detail__detail {
     display: none;
+  }
+
+  /*
+   * La lista se queda fija bajo la barra de la sección y ocupa la pantalla: su cabecera, buscador y
+   * filtros no se van, y solo se desplazan las filas.
+   */
+  .master-detail:not(.has-selection) .master-detail__list {
+    position: sticky;
+    top: calc(var(--header-height) + var(--safe-top) + var(--admin-bar-h, 96px) + var(--space-3));
+  }
+
+  .master-detail__list .admin-list {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--header-height) - var(--safe-top) - var(--admin-bar-h, 96px) - var(--footer-height) - var(--space-6));
+    min-height: 320px;
+  }
+
+  .master-detail__list .admin-list > ul {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .master-detail__back {
@@ -2078,8 +2108,7 @@ span.admin-row__main {
     overflow-y: auto;
   }
 
-  .admin-crumbs,
-  .admin-tabs {
+  .admin-bar {
     display: none;
   }
 }

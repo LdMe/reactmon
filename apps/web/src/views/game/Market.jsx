@@ -118,6 +118,8 @@ const Market = ({ onFinish }) => {
             </header>
             {message && <p className={"toast " + message.type} role="status" onClick={() => setMessage(null)}>{message.text}</p>}
 
+            {/* Pestañas y filtros fijos arriba; solo baja la lista */}
+            <div className="sticky-bar stack">
             <nav className="segmented full" aria-label="Mercado">
                 {TABS.map((t) => (
                     <button key={t.key} className={tab === t.key ? "active" : ""} aria-pressed={tab === t.key} onClick={() => setTab(t.key)}>
@@ -126,8 +128,8 @@ const Market = ({ onFinish }) => {
                 ))}
             </nav>
 
-            {tab === "buy" && <>
-                <div className="panel market-tools">
+            {tab === "buy" &&
+                <div className="market-tools">
                     <select value={origin} onChange={(e) => { setOrigin(e.target.value); setSheet(null); }} aria-label="De quién">
                         <option value="all">Todas las ofertas</option>
                         <option value="system">Del mercado</option>
@@ -136,7 +138,10 @@ const Market = ({ onFinish }) => {
                     <select value={sort} onChange={(e) => { setSort(e.target.value); setSheet(null); }} aria-label="Ordenar">
                         {Object.entries(SORTS).map(([key, s]) => <option key={key} value={key}>{s.label}</option>)}
                     </select>
-                </div>
+                </div>}
+            </div>
+
+            {tab === "buy" && <>
                 {offers.length === 0
                     ? <p className="panel empty-state">No hay ofertas ahora mismo. Vuelve en {timeLeft(rules.nextSystemOffers)}.</p>
                     : <ul className="team-list">

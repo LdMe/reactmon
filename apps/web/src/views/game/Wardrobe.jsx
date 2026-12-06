@@ -88,7 +88,7 @@ const Wardrobe = ({ onFinish }) => {
             </header>
             {message && <p className={"toast " + message.type} role="status" onClick={() => setMessage(null)}>{message.text}</p>}
 
-            <nav className="segmented full" aria-label="Armario">
+            <nav className="segmented full sticky-bar" aria-label="Armario">
                 <button className={tab === "appearances" ? "active" : ""} aria-pressed={tab === "appearances"} onClick={() => setTab("appearances")}><Shirt size={16} aria-hidden="true" /> Aspectos</button>
                 <button className={tab === "titles" ? "active" : ""} aria-pressed={tab === "titles"} onClick={() => setTab("titles")}><Award size={16} aria-hidden="true" /> Títulos</button>
             </nav>
