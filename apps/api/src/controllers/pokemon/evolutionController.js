@@ -141,13 +141,13 @@ const formForLevel = (pokemon, maxId = Infinity) => {
  * sin objeto), objetos de intercambio (Roca del rey, Revestimiento metálico...) o Campana alivio
  * (amistad; Eevee da Espeon de día y Umbreon de noche). Devuelve el nombre o null.
  */
-const evolutionWithItem = (pokemon, key, item, { now = new Date() } = {}) => {
+const evolutionWithItem = (pokemon, key, item, { now = new Date(), time = null } = {}) => {
     const options = childrenOf(normalize(pokemon.evolutions), pokemon.name);
     const match = options.find((stage) => {
         if (item.trigger === "trade") return stage.trigger === "trade" && !stage.heldItem;
         if (item.trigger === "trade-item") return stage.trigger === "trade" && stage.heldItem === key;
         if (item.trigger === "friendship") {
-            return stage.trigger === "friendship" && (!stage.timeOfDay || stage.timeOfDay === timeOfDay(now));
+            return stage.trigger === "friendship" && (!stage.timeOfDay || stage.timeOfDay === (time || timeOfDay(now)));
         }
         return stage.trigger === "use-item" && stage.item?.name === key;
     });

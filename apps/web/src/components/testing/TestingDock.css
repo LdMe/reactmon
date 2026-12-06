@@ -1,0 +1,86 @@
+/* Modo prueba (solo admins): botón flotante y ventana de atajos */
+.testing-fab {
+  position: fixed;
+  right: var(--space-3);
+  bottom: calc(var(--footer-height) + env(safe-area-inset-bottom, 0px) + var(--space-3));
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #7c3aed;
+  color: #fff;
+  box-shadow: var(--shadow-lg);
+  opacity: 0.85;
+}
+
+.testing-fab:hover {
+  opacity: 1;
+}
+
+/* Con hora forzada, un punto avisa de que no es la real */
+.testing-fab__dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--amber, #f59e0b);
+}
+
+.testing-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #7c3aed;
+}
+
+.testing-modal .testing-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+
+  h3 {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+}
+
+.testing-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+
+  input:not([type="checkbox"]) {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+
+  .check-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+  }
+}
+
+.testing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: var(--space-2);
+
+  > button {
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 44px;
+    text-align: left;
+  }
+}

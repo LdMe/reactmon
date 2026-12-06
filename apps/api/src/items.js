@@ -7,6 +7,7 @@ import evolutionController from './controllers/pokemon/evolutionController.js';
 import { gainXp, xpToNext } from './battle/experience.js';
 import { trackMissions, happeningsFromEvents, todayKey, TIME_ZONE } from './missions.js';
 import { getMoveData } from './controllers/pokemon/moveController.js';
+import { timeFor } from './testMode.js';
 import { spawnTable, rarityAt, TIMES } from './spawns.js';
 import { getMaxHp } from './controllers/pokemon/statsController.js';
 import { registerCaught } from './pokedex.js';
@@ -414,7 +415,7 @@ export const buy = async (user, key, quantity, offerId = null) => {
 };
 
 /** Siguiente evolución que se consigue con este objeto, o null (ver evolutionController). */
-export const evolutionWithItem = (pokemon, key) => evolutionController.evolutionWithItem(pokemon, key, getItem(key));
+export const evolutionWithItem = (pokemon, key, user = null) => evolutionController.evolutionWithItem(pokemon, key, getItem(key), { time: timeFor(user) });
 
 /**
  * Qué pokemon del equipo evolucionarían con un objeto evolutivo: { [pokemonId]: especie | null }.
@@ -428,7 +429,7 @@ export const evolutionTargets = async (user, key) => {
         // La cadena se lee de nuevo, como al usarlo: las guardadas en pokemon antiguos no tienen las ramas
         const fresh = await evolutionController.getEvolutions(pokemon).catch(() => null);
         if (fresh?.length) pokemon.evolutions = fresh;
-        return [String(pokemon._id), evolutionWithItem(pokemon, key)];
+        return [String(pokemon._id), evolutionWithItem(pokemon, key, user)];
     }));
     return Object.fromEntries(entries);
 };
@@ -645,7 +646,7 @@ export const useItemOutsideBattle = async (user, key, pokemonId, { move = null, 
         // La cadena se lee de nuevo: las guardadas en pokemon antiguos no tienen las ramas
         const fresh = await evolutionController.getEvolutions(pokemon).catch(() => null);
         if (fresh?.length) pokemon.evolutions = fresh;
-        const evolvesTo = evolutionWithItem(pokemon, key);
+        const evolvesTo = evolutionWithItem(pokemon, key, user);
         if (!evolvesTo) throw new HttpError(409, `${item.name} no tiene efecto en ${pokemon.name}`);
         const evolved = await pokemonController.evolveTo(pokemon._id, evolvesTo);
         // Si algo falla, el objeto no se gasta

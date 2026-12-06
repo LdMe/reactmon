@@ -26,12 +26,25 @@ export const isNightAt = (date = new Date()) => {
     return hour >= NIGHT.start || hour < NIGHT.end;
 };
 
-/** true de noche; se actualiza cada minuto. */
+/** Hora forzada por el modo prueba del admin ('day' | 'night' | null = la real). */
+let forcedTime = null;
+const TIME_EVENT = "reactmon-time";
+export const setForcedTime = (time) => {
+    const next = time === "day" || time === "night" ? time : null;
+    if (next === forcedTime) return;
+    forcedTime = next;
+    window.dispatchEvent(new Event(TIME_EVENT));
+};
+const nightNow = () => (forcedTime ? forcedTime === "night" : isNightAt());
+
+/** true de noche; se actualiza cada minuto (y al cambiar la hora del modo prueba). */
 export const useNight = () => {
-    const [night, setNight] = useState(() => isNightAt());
+    const [night, setNight] = useState(nightNow);
     useEffect(() => {
-        const timer = setInterval(() => setNight(isNightAt()), 60 * 1000);
-        return () => clearInterval(timer);
+        const update = () => setNight(nightNow());
+        const timer = setInterval(update, 60 * 1000);
+        window.addEventListener(TIME_EVENT, update);
+        return () => { clearInterval(timer); window.removeEventListener(TIME_EVENT, update); };
     }, []);
     return night;
 };

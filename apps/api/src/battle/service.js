@@ -1,3 +1,4 @@
+import { timeFor, takeNextWild } from '../testMode.js';
 import Battle, { BATTLE_TTL_MS } from '../models/battle.js';
 import { getSettings } from '../settings.js';
 import { activeEvents, eventMultiplierSync } from '../events.js';
@@ -221,7 +222,13 @@ const generateWild = async (user, team) => {
     user.$locals.trailUsed = trail;
     // Cebo: salen muchos más del tipo elegido
     const lure = useLure(user);
-    const pokemon = await generators.random(level, false, user.zone, { trail, lure });
+    // Modo prueba: el salvaje elegido por el admin
+    const next = takeNextWild(user);
+    if (next) {
+        const chosen = await pokemonController.getNewPokemon(next.species, { level, save: true, adjustForm: true, canBeShiny: true, shinyChance: next.shiny ? 1 : 0 });
+        if (chosen?._id) return [chosen];
+    }
+    const pokemon = await generators.random(level, false, user.zone, { trail, lure, time: timeFor(user) });
     return pokemon ? [pokemon] : [];
 };
 
@@ -519,7 +526,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false } =
     if (firstAlive > 0) swapTeam(user, 0, firstAlive);
     markSeen(user, enemies.slice(0, 1));
     // Pokédex: dónde se ha visto (solo los salvajes de la zona; los legendarios de la historia no viven ahí)
-    if (kind === 'wild' && !battle.legendary) markSeenAt(user, enemies[0], user.zone);
+    if (kind === 'wild' && !battle.legendary) markSeenAt(user, enemies[0], user.zone, new Date(), timeFor(user));
     await Promise.all([battle.save(), user.save()]);
     return { battle: await serialize(battle, user), events: [], resumed: false, trail: Boolean(user.$locals.trailUsed) };
 };

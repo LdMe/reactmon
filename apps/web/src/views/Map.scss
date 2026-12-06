@@ -996,3 +996,56 @@
   background: #fff4c2;
   font-weight: 700;
 }
+
+
+/* --- Pantallas anchas (PC): se aprovecha el ancho en vez de apilar todo en una columna ------- */
+@media (min-width: 960px) {
+  /* Aventura: la zona a todo lo ancho; debajo, el equipo a la izquierda y la historia y novedades a la derecha */
+  .map-tab.adventure-tab:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    align-items: start;
+
+    > * {
+      grid-column: 2;
+    }
+
+    > .zone-hero {
+      grid-column: 1 / -1;
+    }
+
+    > .team-panel {
+      grid-column: 1;
+    }
+  }
+
+  /* Pokémon y Objetos: con ratón no hace falta bajar los botones al pulgar; resumen y botones lado a lado */
+  .map-tab.thumb-tab:not([hidden]) {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+
+    .tile-grid.thumb {
+      margin-top: 0;
+    }
+  }
+
+  /* Entrenador: ficha y cuenta a la izquierda, retos a la derecha */
+  .map-tab.trainer-tab:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-auto-flow: row dense;
+    align-items: start;
+
+    > * {
+      grid-column: 1;
+    }
+
+    > .tile-grid {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+  }
+}

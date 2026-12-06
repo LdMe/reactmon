@@ -2160,3 +2160,15 @@ span.admin-row__main {
 .admin-sidebar__tab {
   padding-left: 32px;
 }
+
+
+/* Pantallas muy anchas: con barra lateral y lista, el editor necesita más sitio */
+@media (min-width: 1400px) {
+  .admin {
+    max-width: 1480px;
+  }
+
+  .master-detail {
+    grid-template-columns: minmax(320px, 420px) 1fr;
+  }
+}

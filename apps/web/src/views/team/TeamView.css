@@ -242,3 +242,11 @@
     color: #e11d48;
   }
 }
+
+
+/* PC y pantallas anchas: las filas en dos columnas (una sola fila de 1000px se lee mal) */
+@media (min-width: 960px) {
+  .team-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

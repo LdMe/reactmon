@@ -106,6 +106,8 @@ const userSchema = new Schema({
     /** Guardería: { slots: [{ pokemon, since }], eggAt } y huevos [{ species, id, progress, needed, since, stats, parents }] (ver daycare.js) */
     daycare: { type: Schema.Types.Mixed, default: null },
     eggs: { type: [Schema.Types.Mixed], default: [] },
+    /** Modo prueba (solo admins, ver testing.js): { time: 'day' | 'night' | null, nextWild: { species, shiny } | null } */
+    debug: { type: Schema.Types.Mixed, default: null },
     /** Premios de la Pokédex cobrados (número de especies) */
     pokedexRewards: { type: [Number], default: [] },
     /** Estética (ver style.js): aspecto y título puestos, aspectos comprados y títulos comprados */

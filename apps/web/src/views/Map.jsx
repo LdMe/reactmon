@@ -286,7 +286,7 @@ const Map = ({ onFinish }) => {
     const panel = (key) => ({ id: `map-tab-${key}`, role: "tabpanel", "aria-labelledby": `map-tab-btn-${key}`, hidden: tab !== key, className: "map-tab" });
     return (
         <section className="page map-page">
-            <div {...panel("adventure")}>
+            <div {...panel("adventure")} className="map-tab adventure-tab">
                 {/* La zona en la que estás: su imagen, viajar y lo que se puede hacer en ella */}
                 <article className={"zone-hero" + (art?.filter ? " dim" : "")} style={art?.src ? { backgroundImage: `url("${art.src}")` } : undefined}>
                     <header className="zone-hero__head">
@@ -361,7 +361,7 @@ const Map = ({ onFinish }) => {
                 <TileGrid thumb actions={ITEM_ACTIONS} onFinish={onFinish} label="Objetos" badges={{ bag: unopened, shop: freshOffers, market: sales.length, wardrobe: user?.appearance ? 0 : 1 }} />
             </div>
 
-            <div {...panel("trainer")}>
+            <div {...panel("trainer")} className="map-tab trainer-tab">
                 <article className="panel trainer-card">
                     <div className="trainer-card__head">
                         {/* Tu aspecto: tocarlo abre el Armario */}

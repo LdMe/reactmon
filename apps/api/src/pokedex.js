@@ -35,10 +35,10 @@ export const syncOwnedSpecies = async (user, pokemons) => {
 };
 
 /** Apunta que `pokemon` se ha visto en `zone` ahora (no guarda: lo hace quien llama). */
-export const markSeenAt = (user, pokemon, zone, now = new Date()) => {
+export const markSeenAt = (user, pokemon, zone, now = new Date(), forcedTime = null) => {
     if (!pokemon?.id || !zone) return;
     const id = String(Number(pokemon.id));
-    const time = timeOfDay(now);
+    const time = forcedTime || timeOfDay(now);
     const seenAt = { ...(user.seenAt || {}) };
     const zones = { ...(seenAt[id] || {}) };
     const times = zones[zone] || [];

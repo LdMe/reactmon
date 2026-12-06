@@ -1,3 +1,4 @@
+import * as testing from '../testing.js';
 import express, { Router } from "express";
 import { saveImage, UPLOAD_TYPES, MAX_UPLOAD_BYTES } from "../uploads.js";
 import * as admin from "../controllers/adminController.js";
@@ -83,6 +84,17 @@ router.delete("/items/:key", async (req, res) => {
 });
 
 // Usuarios
+// Modo prueba: atajos sobre la propia cuenta del admin (ver testing.js)
+router.get("/testing", async (req, res) => res.json(await testing.getTesting(req.user.username)));
+router.put("/testing/time", async (req, res) => res.json(await testing.setTestTime(req.user.username, req.body.time ?? null)));
+router.put("/testing/next-wild", async (req, res) => res.json(await testing.setNextWild(req.user.username, req.body)));
+router.post("/testing/weaken", async (req, res) => res.json(await testing.weakenEnemies(req.user.username)));
+router.post("/testing/hatch", async (req, res) => res.json(await testing.hatchEggs(req.user.username)));
+router.post("/testing/region", async (req, res) => res.json(await testing.grantRegion(req.user.username, req.body)));
+router.post("/testing/missions", async (req, res) => res.json(await testing.resetMissions(req.user.username)));
+router.post("/testing/styles", async (req, res) => res.json(await testing.unlockStyles(req.user.username)));
+router.post("/testing/resources", async (req, res) => res.json(await testing.giveResources(req.user.username, req.body)));
+
 router.get("/users", async (req, res) => res.json(await admin.listUsers()));
 router.get("/users/:id", async (req, res) => res.json(await admin.getUserDetail(req.params.id)));
 router.patch("/users/:id", async (req, res) => res.json(await admin.updateUser(req.params.id, req.body, req.user.username)));

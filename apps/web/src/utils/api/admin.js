@@ -24,6 +24,18 @@ const uploadImage = async (blob) => {
 
 const adminApi = {
     uploadImage,
+    // Modo prueba (sobre la propia cuenta)
+    testing: {
+        get: () => get("/testing"),
+        time: (time) => put("/testing/time", { time }),
+        nextWild: (species, shiny) => put("/testing/next-wild", { species, shiny }),
+        weaken: () => post("/testing/weaken"),
+        hatch: () => post("/testing/hatch"),
+        region: (champion) => post("/testing/region", { champion }),
+        missions: () => post("/testing/missions"),
+        styles: () => post("/testing/styles"),
+        resources: (money, items) => post("/testing/resources", { money, items }),
+    },
     stats: () => get("/stats"),
     maintenance: () => get("/maintenance"),
     cleanup: () => post("/maintenance/cleanup"),

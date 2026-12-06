@@ -1,11 +1,13 @@
-import { Suspense, useState, useEffect, useReducer, useRef } from 'react'
+import { Suspense, lazy, useState, useEffect, useReducer, useRef } from 'react'
 import './App.scss'
 import gameStates from './utils/gameStates';
 import PokemonContext from './context/pokemonContext';
 import loggedInContext from './context/loggedInContext';
 import misPokemonsReducer from './reducers/MispokemonsReducer';
 import { healPokemons, swapPokemons, removePokemon, getPokemons, getUserData, getZones } from './utils/fetchPokemons';
-import { useNight, zoneArt } from './utils/zoneArt';
+import { useNight, zoneArt, setForcedTime } from './utils/zoneArt';
+// Modo prueba: solo lo cargan los admins
+const TestingDock = lazy(() => import('./components/testing/TestingDock'));
 
 import socket from './utils/socket';
 import { getCurrentBattle } from './utils/api/battle';
@@ -43,6 +45,9 @@ function App() {
   // Zonas por nombre (para el fondo: imagen de día y de noche) y si es de noche en el juego
   const [zoneDocs, setZoneDocs] = useState({});
   const night = useNight();
+  const isAdmin = user?.role === "admin";
+  // Hora forzada del modo prueba (solo admins): cambia el fondo como el resto del juego
+  useEffect(() => { setForcedTime(isAdmin ? user?.debug?.time : null); }, [isAdmin, user?.debug?.time]);
   const [misPokemons, dispatch] = useReducer(misPokemonsReducer, []);
   const scrollRef = useRef(null);
   // Justo después de cambiar de pantalla no se aceptan toques: si se toca varias veces al acabar un
@@ -250,6 +255,7 @@ function App() {
                 <GameStateComponent onFinish={handleStateChange} />
               </Suspense>
             </main>
+            {isLogged && isAdmin && <Suspense fallback={null}><TestingDock /></Suspense>}
           </ PokemonContext.Provider>
         </SocketContext.Provider>
       </loggedInContext.Provider>

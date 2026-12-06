@@ -185,7 +185,7 @@ const canBeFoundInWild = async (pokemonId) => {
 /** Cebo: lo que se multiplica la probabilidad de los pokemon del tipo elegido. */
 export const LURE_BOOST = 6;
 
-const getNewRandomPokemon = async (level = 5, trainer = false, zone = null, { trail = false, lure = null } = {}) => {
+const getNewRandomPokemon = async (level = 5, trainer = false, zone = null, { trail = false, lure = null, time = null } = {}) => {
 
     if(zone){
         // Especie según la zona, su rareza, la hora y los eventos (ver spawns.js)
@@ -197,7 +197,7 @@ const getNewRandomPokemon = async (level = 5, trainer = false, zone = null, { tr
                 if (entry.types.includes(lure)) boosts[entry.name] = (boosts[entry.name] ?? 1) * LURE_BOOST;
             }
         }
-        const pick = pickSpawn(table, { boosts, trail });
+        const pick = pickSpawn(table, { boosts, trail, time });
         if (!pick) return null;
         // Siguiendo un rastro (explorar), también es algo más fácil que sea shiny
         const shinyChance = getSettings().shinyChance * eventMultiplierSync('shiny') * (trail ? 3 : 1);
