@@ -312,10 +312,12 @@ describe('entrenadores y gimnasio', () => {
 
     test('la experiencia se reparte entre los que han luchado contra el rival', async () => {
         const [first, second, bench] = await team({}, { name: 'eevee', id: 133 }, { name: 'ditto', id: 132 });
-        enemySpec = [{ name: 'pidgey', level: 5, hp: 1, baseStat: 10 }];
+        enemySpec = [{ name: 'pidgey', level: 5, hp: 500, baseStat: 10 }];
         const { body } = await post('/api/battle/wild');
-        // sale el segundo (el rival ataca, pero no le hace caer) y luego debilita al rival
+        // el primero ataca un turno, sale el segundo y luego debilita al rival
+        await act(body.battle._id, { type: 'move', moveIndex: 0 });
         await act(body.battle._id, { type: 'swap', pokemonId: String(second._id) });
+        await Pokemon.updateOne({ _id: body.battle.enemy._id }, { $set: { hp: 1 } });
         const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
         const xp = res.body.events.filter((e) => e.type === 'xp');
         // 5·12·1 = 60 para cada uno a su nivel, dividido entre los dos
@@ -964,5 +966,32 @@ describe('empezar de cero', () => {
         // Sin indicar el modo, se queda como estaba
         await api().put('/api/user/reset').set('Cookie', cookie).send({});
         expect((await User.findById(ash._id)).ironMan).toBe(false);
+    });
+});
+
+describe('experiencia de quien se retira', () => {
+    const xpFor = (events, pokemon) => events.filter((e) => e.type === 'xp' && e.id === String(pokemon._id));
+
+    test('cambiar de pokemon nada más empezar: el que se retira no cuenta', async () => {
+        const [first, second] = await team({}, { name: 'bulbasaur', id: 1 });
+        enemySpec = [{ name: 'rattata', level: 3, hp: 1 }];
+        const { body } = await post('/api/battle/trainer');
+        await act(body.battle._id, { type: 'swap', pokemonId: String(second._id) });
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.events.some((e) => e.type === 'faint' && e.side === 'enemy')).toBe(true);
+        expect(xpFor(res.body.events, second).length).toBe(1);
+        expect(xpFor(res.body.events, first)).toEqual([]);
+    });
+
+    test('cambio gratis tras debilitar a uno: el que se retira no se lleva la experiencia del siguiente', async () => {
+        const [first, second] = await team({}, { name: 'bulbasaur', id: 1 });
+        enemySpec = [{ name: 'rattata', level: 3, hp: 1 }];
+        const { body } = await post('/api/battle/trainer');
+        const r1 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(r1.body.battle.pending).toBe('free-switch');
+        await act(body.battle._id, { type: 'switch', pokemonId: String(second._id) });
+        const r2 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(xpFor(r2.body.events, second).length).toBe(1);
+        expect(xpFor(r2.body.events, first)).toEqual([]);
     });
 });

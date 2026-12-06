@@ -966,7 +966,8 @@ export const act = async (username, battleId, action = {}) => {
     // Cualquier otra acción: sigue con el que tiene (descarta el cambio ofrecido)
     battle.pending = null;
 
-    addParticipant(battle, active);
+    // Lucha este turno contra el rival (si se retira sin hacer nada, no cuenta: ver el caso 'swap')
+    if (action.type !== 'swap') addParticipant(battle, active);
     // Cargando o recargando: este turno solo puede seguir atacando (o cambiar de pokemon)
     if (isLocked(combatantOf(battle, active)) && ['item', 'capture'].includes(action.type)) {
         throw new HttpError(409, `${active.name} no puede hacer otra cosa este turno`);
@@ -1157,7 +1158,7 @@ export const act = async (username, battleId, action = {}) => {
             happenings.push({ what: 'defeat', types: typesOf(enemy), kind: battle.kind });
             await reward(battle, user, team, enemy, events);
             await advanceEnemy(battle, user, enemies, events);
-            if (active.hp > 0) addParticipant(battle, active);
+            // Contra el siguiente rival cuenta cuando luche (si lo cambia antes, no se lleva su experiencia)
             // Sale otro del rival: puede cambiar de pokemon sin gastar turno (como en los juegos)
             if (battle.status === 'active' && active.hp > 0 && team.some((p) => p !== active && p.hp > 0)) {
                 battle.pending = 'free-switch';
