@@ -65,7 +65,7 @@ const AdminTrainerTypes = () => {
             <section className="panel admin-form">
                 <h2><MessageSquareQuote size={20} aria-hidden="true" /> Frases de los entrenadores</h2>
                 <p className="muted small">
-                    El tipo de un entrenador sale del principio de su nombre (su título: «Pescador Tomás» es del tipo Pescador). Al empezar cada combate se elige una frase al azar de cada lista.
+                    El tipo de un entrenador sale de su título: en <strong>Mundo › Zonas</strong>, a cada entrenador se le elige un título de esta lista («Pescador» + «Tomás» es del tipo Pescador). Al empezar cada combate se elige una frase al azar de cada lista.
                     Escribe <code>{"{jugador}"}</code> para poner el nombre del jugador. Los líderes, el rival y el Equipo Ocaso usan sus frases propias; las que no tengan, las de su tipo.
                 </p>
                 <div className="type-list">
@@ -81,6 +81,12 @@ const AdminTrainerTypes = () => {
             {form &&
                 <form className="panel admin-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
                     <h3>{selected === "new" ? "Nuevo tipo" : current?.name}</h3>
+                    {selected !== "new" && current &&
+                        <p className="muted small type-used">
+                            {current.usedBy?.length
+                                ? <>Lo usan: {current.usedBy.map((u) => `${u.name} (${u.where})`).join(", ")}.</>
+                                : "Ningún entrenador de las zonas ni de los gimnasios es de este tipo (los de la Torre y los genéricos también lo usan si su título encaja)."}
+                        </p>}
                     <div className="form-grid">
                         <Field label="Nombre">
                             <input type="text" value={form.name} onChange={set("name")} maxLength={40} required />

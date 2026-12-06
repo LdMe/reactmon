@@ -23,7 +23,19 @@ const MULTIPLIERS = [
 ];
 
 /** Ajustes del juego: jugadores nuevos, progresión y multiplicadores (la tienda tiene su pestaña). */
-const AdminSettings = () => {
+/**
+ * `part`: qué parte se enseña (el panel las reparte en secciones):
+ *   players      jugadores nuevos (zona, dinero, nivel y objetos iniciales)
+ *   progression  medallas, niveles por gimnasio, multiplicadores y shiny
+ *   prices       capacidad del PC y venta al sistema
+ * Solo se guardan los ajustes de la parte que se ve (así no se pisa lo que se haya cambiado en otra pestaña).
+ */
+const PART_KEYS = {
+    players: ["startZone", "startingMoney", "startingMaxLevel", "startingItems"],
+    progression: ["leagueBadges", "gymLevelBonus", "multipliers", "shinyChance"],
+    prices: ["pc", "economy"],
+};
+const AdminSettings = ({ part = "players" }) => {
     const { data, reload } = useAdmin();
     const [form, setForm] = useState(null);
     const [run, busy] = useAction();
@@ -42,17 +54,14 @@ const AdminSettings = () => {
     const setStarting = (key, value) => setForm((f) => ({ ...f, startingItems: { ...f.startingItems, [key]: value } }));
 
     const save = async () => {
-        // La tienda y los objetos propios se guardan en su pestaña
-        const rest = { ...form };
-        delete rest.shop;
-        delete rest.customItems;
-        const saved = await run(adminApi.saveSettings(rest), "Ajustes guardados");
+        const changes = Object.fromEntries(PART_KEYS[part].filter((key) => form[key] !== undefined).map((key) => [key, form[key]]));
+        const saved = await run(adminApi.saveSettings(changes), "Ajustes guardados");
         if (saved) reload("settings");
     };
 
     return (
         <form className="admin-settings" onSubmit={(e) => { e.preventDefault(); save(); }}>
-            <section className="panel admin-form">
+            {part === "players" && <section className="panel admin-form">
                 <h2><UserPlus size={20} aria-hidden="true" /> Jugadores nuevos</h2>
                 <p className="muted small">Se aplica al crear una cuenta y al reiniciar el progreso (Iron Man o desde el panel).</p>
                 <div className="form-grid">
@@ -77,9 +86,9 @@ const AdminSettings = () => {
                         </label>
                     ))}
                 </div>
-            </section>
+            </section>}
 
-            <section className="panel admin-form">
+            {part === "progression" && <section className="panel admin-form">
                 <h2><Gauge size={20} aria-hidden="true" /> Progresión</h2>
                 <div className="form-grid">
                     <Field label="Medallas para la Liga" hint="0 = una por cada zona con gimnasio">
@@ -107,9 +116,9 @@ const AdminSettings = () => {
                 <button type="button" className="btn-ghost" onClick={() => set("multipliers")({ xp: 1, money: 1, capture: 1 })}>
                     <RotateCcw size={16} aria-hidden="true" /> Multiplicadores a ×1
                 </button>
-            </section>
+            </section>}
 
-            {form.pc &&
+            {part === "prices" && form.pc &&
                 <section className="panel admin-form">
                     <h2><Archive size={20} aria-hidden="true" /> PC</h2>
                     <p className="muted small">
@@ -125,7 +134,7 @@ const AdminSettings = () => {
                     </div>
                 </section>}
 
-            {form.economy &&
+            {part === "prices" && form.economy &&
                 <section className="panel admin-form">
                     <h2><Coins size={20} aria-hidden="true" /> Venta al sistema</h2>
                     <p className="muted small">Lo que paga el juego al vender, en % del valor del pokemon (rareza × nivel × calidad × shiny) o del precio del objeto en la tienda.</p>

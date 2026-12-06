@@ -82,9 +82,12 @@
 }
 
 .admin-tab {
-  flex: 1 0 auto;
+  /* Pocas pestañas por sección: se reparten el ancho, sin deslizar */
+  flex: 1 1 0;
+  min-width: 0;
   min-height: 40px;
-  padding: 8px 14px;
+  padding: 8px 10px;
+  line-height: 1.15;
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -1431,9 +1434,11 @@ span.admin-row__main {
 
 .zone-trainer__fields {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
 
-  input {
+  input,
+  select {
     flex: 1;
     min-width: 0;
   }
@@ -1957,4 +1962,172 @@ span.admin-row__main {
   font-family: inherit;
   line-height: 1.5;
   resize: vertical;
+}
+
+
+/* --- Secciones del panel (ver SECTIONS en Admin.jsx) ------------------------------ */
+.admin-layout {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.admin-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Portada: una tarjeta por sección, con sus pestañas a un toque */
+.admin-sections {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-2);
+}
+
+.admin-section-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.admin-section-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  color: inherit;
+
+  > svg {
+    flex-shrink: 0;
+    color: var(--red);
+  }
+
+  span {
+    display: flex;
+    flex-direction: column;
+  }
+
+  strong {
+    font-size: 1.05rem;
+  }
+}
+
+.admin-section-card__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+
+  > button {
+    flex: 1 1 auto;
+    min-height: 36px;
+    font-size: 0.85rem;
+  }
+}
+
+/* Dónde estás: volver a la portada y nombre de la sección */
+.admin-crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  .admin-crumbs__back {
+    min-height: 40px;
+    background: var(--surface-solid);
+  }
+}
+
+.admin-crumbs__section {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-solid);
+  font-weight: 800;
+}
+
+/* Ordenador: barra lateral con todo; la portada y las pestañas de arriba sobran */
+.admin-sidebar {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .admin-layout {
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .admin-sidebar {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-2));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    max-height: calc(100vh - var(--header-height) - var(--space-4));
+    overflow-y: auto;
+  }
+
+  .admin-crumbs,
+  .admin-tabs {
+    display: none;
+  }
+}
+
+.admin-sidebar__home,
+.admin-sidebar__tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  font-size: 0.9rem;
+
+  &.active {
+    background: var(--yellow);
+    color: var(--navy);
+    font-weight: 800;
+  }
+}
+
+.admin-sidebar__home {
+  font-weight: 800;
+}
+
+.admin-sidebar__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-sidebar__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.admin-sidebar__tab {
+  padding-left: 32px;
 }

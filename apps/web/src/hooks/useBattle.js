@@ -51,7 +51,11 @@ const useBattle = (kind, { gymId = null, onEnd } = {}) => {
         setBattle(state);
         // Al acabar (ganado, huido...) el servidor ya ha borrado al rival y el estado llega sin él:
         // se sigue viendo el que había (sin él, la vista se quedaba en "cargando")
-        setView((v) => ({ player: state.team[0], enemy: state.enemy || v?.enemy || null, weather: state.field?.weather?.type || null }));
+        // Acabado contra un entrenador: se queda en la arena tras su última frase (no vuelve a verse su pokemon)
+        setView((v) => ({
+            player: state.team[0], enemy: state.enemy || v?.enemy || null, weather: state.field?.weather?.type || null,
+            ...(state.status !== "active" && v?.trainerShow ? { trainerShow: v.trainerShow } : {}),
+        }));
         setPokemonsRef.current(state.team);
     }, []);
 

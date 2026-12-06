@@ -6,6 +6,7 @@ import { useAction, useAdmin, zoneImage, speciesLabel, useUnsaved, confirmDiscar
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
 import SpeciesPicker from "./SpeciesPicker";
 import Sprite from "../../components/pokemon/Sprite";
+import TrainerSprite from "../../components/trainer/TrainerSprite";
 import ZoneBackdrop from "../../components/zone/ZoneBackdrop";
 import { prepareImage } from "../../utils/imageUpload";
 
@@ -72,6 +73,10 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
     const imageFor = (f) => f.image || (zone && !zone.image && f.name !== zone.name ? zoneImage(zone) : "");
     const discard = () => { setForm(initial(zone)); setOwnList(Boolean(zone?.species?.length)); };
     const [trainerPicking, setTrainerPicking] = useState(null);
+    // Tipos de entrenador (pestaña Entrenadores): el título de cada entrenador se elige de sus títulos
+    const [trainerTypes, setTrainerTypes] = useState([]);
+    useEffect(() => { adminApi.trainerTypes().then((list) => Array.isArray(list) && setTrainerTypes(list)); }, []);
+    const typeOfTitle = (title) => trainerTypes.find((t) => (t.titles || []).includes(title)) || null;
     // Vista previa de lo que sale con los cambios sin guardar (de día y de noche)
     const [preview, setPreview] = useState({ now: null, spawn: zone?.spawn || [], loading: false });
     const [time, setTime] = useState(null);
@@ -352,8 +357,17 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
                     {form.trainers.map((trainer, i) => (
                         <article key={i} className="zone-trainer">
                             <div className="zone-trainer__fields">
-                                <input type="text" value={trainer.title} placeholder="Tipo (Pescador, Montañera...)" maxLength={30}
-                                    onChange={(e) => setTrainer(i, { title: e.target.value })} aria-label="Tipo de entrenador" />
+                                <TrainerSprite sprite={typeOfTitle(trainer.title)?.sprite || null} size={40} />
+                                {/* El título decide su tipo: frases y aspecto (pestaña Entrenadores) */}
+                                <select value={trainer.title} onChange={(e) => setTrainer(i, { title: e.target.value })} aria-label="Tipo de entrenador">
+                                    <option value="">Elige el tipo...</option>
+                                    {trainer.title && !typeOfTitle(trainer.title) && <option value={trainer.title}>{trainer.title} (sin tipo: frases genéricas)</option>}
+                                    {trainerTypes.map((t) => (
+                                        <optgroup key={t.key} label={t.name}>
+                                            {(t.titles || []).map((title) => <option key={title} value={title}>{title}</option>)}
+                                        </optgroup>
+                                    ))}
+                                </select>
                                 <input type="text" value={trainer.name} placeholder="Nombre" maxLength={30}
                                     onChange={(e) => setTrainer(i, { name: e.target.value })} aria-label="Nombre del entrenador" />
                                 <button type="button" className="btn-ghost danger" onClick={() => set("trainers")(form.trainers.filter((_, j) => j !== i))} aria-label="Quitar entrenador"><Trash2 size={16} /></button>

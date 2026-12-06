@@ -307,13 +307,16 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
         // Lo que dice un líder, entrenador o rival (o lo que pasa en la historia): en un bocadillo,
         // el tiempo de leerlo (o hasta tocarlo). Si trae sprite, el entrenador vuelve a la arena mientras habla
         if ((event.type === "leader-says" || event.type === "story") && setSpeech) {
+            // Su última frase (el combate acaba y no viene otro entrenador): se queda en la arena hasta salir
+            const rest = events.slice(index + 1);
+            const lastWords = rest.some((e) => e.type === "won" || e.type === "lost") && !rest.some((e) => e.type === "trainer-intro");
             update({ fx: null, ...(event.sprite ? { trainerShow: event.sprite } : {}) });
             setSpeech(event.type === "story"
                 ? { speaker: event.title, text: event.text, story: true }
                 : { speaker: event.leader, text: event.text });
             await pause(readingTime(event.text));
             setSpeech(null);
-            if (event.sprite) update({ trainerShow: null });
+            if (event.sprite && !lastWords) update({ trainerShow: null });
             continue;
         }
 

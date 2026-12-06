@@ -42,6 +42,11 @@ describe('panel', () => {
         const admin = await login('oak');
         const as = (method, path, body) => api()[method](`/api/admin${path}`).set('Cookie', admin).send(body);
 
+        const Zone = (await import('../src/models/templates/zone.js')).default;
+        await Zone.create({ name: 'Costa', trainers: [{ title: 'Pescador', name: 'Tomás', species: ['magikarp'] }] });
+        const list = await as('get', '/trainer-types');
+        expect(list.body.find((t) => t.key === 'pescador').usedBy).toEqual([{ name: 'Pescador Tomás', where: 'Costa' }]);
+
         const created = await as('post', '/trainer-types', {
             name: 'Bailarina', titles: 'Bailarina, Bailarín', sprite: 'idol',
             intro: '¡A bailar!\n¡Un, dos, tres!', win: ['¡Bravo!'], lose: ['Me he tropezado...'],
