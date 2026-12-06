@@ -8,9 +8,8 @@ const STATIC_FALLBACK = { boost: 1.3, drop: 0.14 };
 
 /**
  * Pokemon "de pie" en su hueco: a su tamaño real por un factor fijo (así un Onix se ve más grande que un
- * Pidgey), sin deformarse, con un tope y con los pies en el suelo. Debajo, dos sombras sacadas de su
- * propia silueta (siempre centradas en el pokemon): la proyectada, tumbada hacia atrás, y la de contacto,
- * muy aplastada bajo los pies.
+ * Pidgey), sin deformarse, con un tope y con los pies en el suelo. Debajo, su sombra: su propia silueta
+ * en gris, tumbada hacia atrás desde los pies (siempre centrada en el pokemon).
  *
  * Los GIF animados de Negro/Blanco ya vienen recortados al pokemon. Las imágenes fijas (6.ª generación en
  * adelante) traen margen transparente: se mide el contorno del dibujo (utils/spriteBox.js) y se escala y
@@ -87,9 +86,8 @@ const ArenaSprite = ({ pokemon, back = false, alt = "", onLoad, boxClass = "poke
     const style = size ? { "--sw": `${size.w}px`, "--sh": `${size.h}px`, "--dx": `${size.dx}px`, "--dy": `${size.dy}px` } : undefined;
     return (
         <div ref={boxRef} className={`${boxClass} arena-sprite` + (size ? " sized" : "")} style={style}>
-            {/* Sombras sacadas de su propia silueta: siempre centradas en el pokemon (no en el hueco) */}
+            {/* Sombra sacada de su propia silueta: siempre centrada en el pokemon (no en el hueco) */}
             {size && <span className="arena-sprite__shadow" aria-hidden="true"><img src={natural.src} alt="" /></span>}
-            {size && <span className="arena-sprite__shadow contact" aria-hidden="true"><img src={natural.src} alt="" /></span>}
             <Sprite pokemon={pokemon} back={back} alt={alt} className="arena-sprite__img" onLoad={handleLoad} loading={loading} />
         </div>
     );

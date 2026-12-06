@@ -20,7 +20,7 @@ const PokemonRow = ({ pokemon, onClick, badge = null, state = "", maxLevel = nul
     return (
         <button type="button" className={"pokemon-row " + state + (pokemon.hp === 0 ? " fainted" : "")} onClick={onClick}
             aria-label={label || `${cap(pokemon.name)}, nivel ${pokemon.level}${showHp ? `, ${pokemon.hp} de ${pokemon.maxHp} PS` : ""}`}>
-            {/* De pie y con sombras como en el combate */}
+            {/* De pie y con su sombra, como en el combate */}
             <ArenaSprite pokemon={pokemon} alt="" boxClass="pokemon-row__sprite" loading="lazy" />
             <span className="pokemon-row__main">
                 <span className="pokemon-row__title">
