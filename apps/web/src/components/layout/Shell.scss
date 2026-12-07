@@ -251,6 +251,25 @@
   }
 }
 
+/* Segmentos en el móvil: el texto corto si lo hay ("Equipo") y, en los más estrechos, más juntos */
+.screen-head__segments .seg-short { display: none; }
+
+@media (max-width: 479px) {
+  .screen-head__segments .seg-long { display: none; }
+  .screen-head__segments .seg-short { display: inline; }
+}
+
+@media (max-width: 400px) {
+  .screen-head__segments {
+    gap: 2px;
+  }
+
+  .screen-head__segments > button {
+    padding: 6px 6px;
+    font-size: 0.82rem;
+  }
+}
+
 /* La cabecera mide lo mismo que la pantalla que va debajo (cada una tiene su ancho máximo) */
 .App:is(.screen-bag, .screen-shop, .screen-market, .screen-wardrobe, .screen-daycare, .screen-badges,
   .screen-leaderboard, .screen-trades, .screen-missions, .screen-league, .screen-tower) {

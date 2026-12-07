@@ -313,8 +313,8 @@ function App() {
   };
   const tabBadges = {
     adventure: mapBadges.adventure || 0,
-    pokemon: pendingMoves,
-    items: unopened + noAppearance + (mapBadges.shop || 0) + (mapBadges.market || 0),
+    pokemon: pendingMoves + (mapBadges.market || 0),
+    items: unopened + noAppearance + (mapBadges.shop || 0),
   };
   const background = getBackground(currentGameState, user?.zone, zoneDocs[user?.zone], night);
   const nightScreen = night && !SCREEN_BACKGROUNDS[currentGameState];

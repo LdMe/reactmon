@@ -23,7 +23,10 @@ const seenInfo = () => {
  */
 const ScreenHeader = ({ state, onNavigate, onBack, badges = {}, hasInfo = false, title = null, onInfoTarget }) => {
     const [infoOpen, setInfoOpen] = useState(false);
-    const decided = useRef(null); // pantalla para la que ya se ha decidido si sale abierta
+    const decided = useRef(null);
+    // Si los segmentos no caben (móviles muy estrechos), que se vea el de la pantalla abierta
+    const activeSegment = useRef(null);
+    useEffect(() => { activeSegment.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [state]); // pantalla para la que ya se ha decidido si sale abierta
     useEffect(() => { setInfoOpen(false); }, [state]);
     // Al llegar a una pantalla con explicación: abierta si es la primera vez (se decide una vez por visita)
     useEffect(() => {
@@ -71,10 +74,11 @@ const ScreenHeader = ({ state, onNavigate, onBack, badges = {}, hasInfo = false,
                         {infoButton}
                     </div>
                     <nav className="screen-head__segments" aria-label={section.label}>
-                        {section.segments.map(([key, label]) => (
+                        {section.segments.map(([key, label, short]) => (
                             <button key={key} type="button" className={state === key ? "active" : ""} aria-current={state === key ? "page" : undefined}
+                                aria-label={short ? label : undefined} ref={state === key ? activeSegment : undefined}
                                 onClick={() => state !== key && onNavigate(key)}>
-                                {label}
+                                {short ? <><span className="seg-long">{label}</span><span className="seg-short" aria-hidden="true">{short}</span></> : label}
                                 {/* Un punto (el número ya sale en la pestaña): con números no caben las cuatro en el móvil */}
                                 {badges[key] > 0 && <span className="screen-head__dot" aria-label={`${badges[key]} pendientes`} />}
                             </button>

@@ -2,17 +2,18 @@ import { Compass, PawPrint, Backpack, UserRound } from "lucide-react";
 
 /**
  * Secciones del juego (las pestañas de la barra de abajo). Aventura y Entrenador son pestañas del mapa;
- * Pokémon y Objetos abren directamente su primera pantalla, y sus pantallas se eligen con segmentos.
+ * Pokémon y Objetos abren directamente su primera pantalla, y sus pantallas se eligen con segmentos
+ * ([pantalla, texto, texto corto para el móvil si el normal no cabe]).
  */
 export const SECTIONS = {
     adventure: { label: "Aventura", icon: Compass },
     pokemon: {
         label: "Pokémon", icon: PawPrint,
-        segments: [["list", "Equipo y PC"], ["pokedex", "Pokédex"], ["daycare", "Guardería"]],
+        segments: [["list", "Equipo y PC", "Equipo"], ["pokedex", "Pokédex"], ["daycare", "Guardería"], ["market", "Mercado"]],
     },
     items: {
         label: "Objetos", icon: Backpack,
-        segments: [["bag", "Mochila"], ["shop", "Tienda"], ["market", "Mercado"], ["wardrobe", "Armario"]],
+        segments: [["bag", "Mochila"], ["shop", "Tienda"], ["wardrobe", "Armario"]],
     },
     trainer: { label: "Entrenador", icon: UserRound },
 };
@@ -31,9 +32,9 @@ export const SCREENS = {
     list: { section: "pokemon", title: "Equipo y PC" },
     pokedex: { section: "pokemon", title: "Pokédex" },
     daycare: { section: "pokemon", title: "Guardería" },
+    market: { section: "pokemon", title: "Mercado" },
     bag: { section: "items", title: "Mochila" },
     shop: { section: "items", title: "Tienda" },
-    market: { section: "items", title: "Mercado" },
     wardrobe: { section: "items", title: "Armario" },
     league: { section: "trainer", title: "Liga" },
     tower: { section: "trainer", title: "Torre de combate" },
