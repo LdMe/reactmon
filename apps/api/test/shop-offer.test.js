@@ -54,6 +54,21 @@ describe('oferta del día', () => {
         expect(offers.every((o) => !ITEMS[o.key].notForSale)).toBe(true);
     });
 
+    test('no repite el mismo objeto muchos días seguidos', () => {
+        // Antes, fechas seguidas daban casi el mismo número: la Piedra Fuego salía 12 días seguidos
+        const keys = Array.from({ length: 730 }, (_, i) => dailyOffer(new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)).key);
+        let streak = 1;
+        let longest = 1;
+        let repeats = 0;
+        for (let i = 1; i < keys.length; i++) {
+            streak = keys[i] === keys[i - 1] ? streak + 1 : 1;
+            if (streak > 1) repeats += 1;
+            longest = Math.max(longest, streak);
+        }
+        expect(longest).toBeLessThanOrEqual(3);
+        expect(repeats / keys.length).toBeLessThan(0.08);
+    });
+
     test('el día del juego acaba a medianoche en Madrid', () => {
         // 5 dic 2026, 22:30 en Madrid (21:30 UTC) -> acaba a las 23:00 UTC
         expect(endOfGameDay(new Date('2026-12-05T21:30:00Z')).toISOString()).toBe('2026-12-05T23:00:00.000Z');

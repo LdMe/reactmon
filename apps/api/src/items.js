@@ -272,10 +272,19 @@ const OFFER_WEIGHTS = { tm: 6, evolve: 2.5, held: 1.5 };
 export const OFFER_MARKUP = 1.5;
 export const isSpecial = (item) => SPECIAL_KINDS.includes(item.kind) && !getSettings().customItems?.[item.key];
 
-/** Número pseudoaleatorio en [0, 1) fijo para una cadena (FNV-1a): la oferta no cambia en todo el día. */
+/**
+ * Número pseudoaleatorio en [0, 1) fijo para una cadena: la oferta no cambia en todo el día.
+ * FNV-1a y después una mezcla final (la de MurmurHash3): solo con FNV-1a, fechas seguidas, que se
+ * diferencian en el último carácter, daban números casi iguales y el mismo objeto muchos días seguidos.
+ */
 const seeded = (text) => {
     let h = 2166136261;
     for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x85ebca6b);
+    h ^= h >>> 13;
+    h = Math.imul(h, 0xc2b2ae35);
+    h ^= h >>> 16;
     return (h >>> 0) / 2 ** 32;
 };
 
