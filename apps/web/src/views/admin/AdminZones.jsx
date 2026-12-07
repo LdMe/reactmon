@@ -10,6 +10,7 @@ import TrainerSprite from "../../components/trainer/TrainerSprite";
 import { getRegions } from "../../utils/api/regions";
 import ZoneBackdrop from "../../components/zone/ZoneBackdrop";
 import { prepareImage } from "../../utils/imageUpload";
+import { dayImage } from "../../utils/zoneArt";
 
 /** Horarios automáticos de las especies en una zona (ver spawns.js en la API) */
 const TIME_PROFILE_LABELS = { day: "solo de día", night: "solo de noche", "more-day": "más de día", "more-night": "más de noche" };
@@ -492,7 +493,7 @@ const AdminZones = ({ focusId }) => {
                 {zones.map(withDraft).map((zone, index) => (
                     <li key={zone._id} className={"admin-row" + (zone._id === selectedId ? " active" : "")}>
                         <button type="button" className="admin-row__main" onClick={() => zone._id !== selectedId && open(zone._id)}>
-                            <img className="admin-row__thumb" src={zoneImage(zone)} alt="" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
+                            <img className="admin-row__thumb" src={dayImage(zone)} alt="" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
                             <span className="admin-row__text">
                                 <strong>{zone.name} {zone.unsaved && <span className="unsaved-dot" title="Cambios sin guardar" aria-label="Cambios sin guardar" />}</strong>
                                 <small>

@@ -39,6 +39,7 @@ export const timeAgo = (date) => {
     return `hace ${Math.floor(value)} años`;
 };
 
+/** Ruta de la imagen de día tal como se guarda en la zona (para enseñarla, dayImage de utils/zoneArt). */
 export const zoneImage = (zone) => zone.image || `/${zone.name.toLowerCase().replace(/\s/g, "-")}.png`;
 
 /** Nombre bonito de una especie (los de PokeAPI van en minúsculas y con guiones). */
