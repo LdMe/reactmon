@@ -1,9 +1,11 @@
 import fetchData from "./fetch";
 
-/** Diario: { rumors, mail, unread, pendingRumors }. Al pedirlo llegan las cartas que ya tocan. */
+/** Diario: { rumors, mail, errands, story, unread, newPages, pendingRumors }. Al pedirlo llegan las cartas que ya tocan. */
 export const getJournal = () => fetchData("/api/game/journal", "get");
-/** Abrir una carta: { letter, received, ...diario } (received: adjuntos recogidos ahora). */
+/** Abrir una carta: { letter, received, pages, ...diario } (received: adjuntos recogidos ahora; pages: páginas del diario que traía). */
 export const openLetter = (id) => fetchData(`/api/game/journal/mail/${encodeURIComponent(id)}/open`, "post");
+/** Historia: marcar como vistas las páginas nuevas del diario del explorador. Devuelve el diario. */
+export const markPagesSeen = () => fetchData("/api/game/journal/pages/seen", "post");
 
 /** Lo que pasa en la zona: { offers, steps, secret } (encargos que te ofrecen, pasos que puedes hacer aquí y su secreto). */
 export const getHere = () => fetchData("/api/game/here", "get");

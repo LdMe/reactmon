@@ -10,6 +10,7 @@ import { syncMail, openMail, journalView } from '../journal.js';
 import { companionView } from '../companion.js';
 import { errandsHere, acceptErrand, advanceErrand } from '../errands.js';
 import { secretView, solveSecret } from '../secrets.js';
+import { syncPages, markPagesSeen, pageNotice } from '../explorer.js';
 import { placeOf } from '../explore.js';
 import { loadPokemons } from '../battle/snapshot.js';
 import { timeFor } from '../testMode.js';
@@ -74,6 +75,8 @@ router.post('/errands/:id/advance', async (req, res) => {
     const user = await getUserOr404(req.user.username);
     const team = await loadPokemons(user.pokemons);
     const result = advanceErrand(user, req.params.id, team);
+    // Algunos encargos dan una página del diario del explorador
+    result.pages = syncPages(user).map(pageNotice);
     await user.save();
     res.json({ result, ...errandsHere(user, team), secret: secretView(user, team), money: user.money });
 });
@@ -82,6 +85,7 @@ router.post('/secrets/:id', async (req, res) => {
     const user = await getUserOr404(req.user.username);
     const team = await loadPokemons(user.pokemons);
     const result = solveSecret(user, req.params.id, team);
+    result.pages = syncPages(user).map(pageNotice);
     await user.save();
     res.json({ result, ...errandsHere(user, team), secret: secretView(user, team), money: user.money });
 });
@@ -89,7 +93,16 @@ router.post('/secrets/:id', async (req, res) => {
 /** Diario: rumores y correo. Antes, llegan las cartas que ya tocan (ver journal.js). */
 router.get('/journal', async (req, res) => {
     const user = await getUserOr404(req.user.username);
-    if (syncMail(user).length > 0) await user.save();
+    // Las páginas de lo que ya hubiera hecho (de antes de que existiera el diario) se apuntan aquí también
+    const changed = syncMail(user).length + syncPages(user).length;
+    if (changed > 0) await user.save();
+    res.json(journalView(user));
+});
+
+/** Diario del explorador: marcar las páginas nuevas como vistas (al abrir la pestaña Historia). */
+router.post('/journal/pages/seen', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    if (markPagesSeen(user)) await user.save();
     res.json(journalView(user));
 });
 
@@ -97,8 +110,10 @@ router.get('/journal', async (req, res) => {
 router.post('/journal/mail/:id/open', async (req, res) => {
     const user = await getUserOr404(req.user.username);
     const result = openMail(user, req.params.id);
+    // La carta sin remitente trae la primera página del diario del explorador
+    const pages = syncPages(user).map(pageNotice);
     await user.save();
-    res.json({ ...result, ...journalView(user) });
+    res.json({ ...result, pages, ...journalView(user) });
 });
 
 router.get('/pokedex-rewards', async (req, res) => {

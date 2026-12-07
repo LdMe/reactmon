@@ -109,6 +109,8 @@ const userSchema = new Schema({
     /** Encargos { id: { step, since, done } } y secretos de las zonas ya hechos (ver errands.js y secrets.js) */
     errands: { type: Schema.Types.Mixed, default: {} },
     secrets: { type: [String], default: [] },
+    /** Diario del explorador: páginas encontradas [{ id, date, seen }] y paso del final (ver explorer.js) */
+    explorer: { type: Schema.Types.Mixed, default: () => ({ pages: [], stage: 0 }) },
     /** Cebo activo: { zone, type, left } (ver items.js y useLure en explore.js) */
     lure: { type: Schema.Types.Mixed, default: null },
     hallOfFame: { type: [Schema.Types.Mixed], default: [] },

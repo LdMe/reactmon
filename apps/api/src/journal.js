@@ -22,6 +22,7 @@ import { REGIONS } from '../content/regions.js';
 import { RIVAL_SPRITES } from '../content/appearances.js';
 import { startRegion, regionBadges, isChampionOf, championRegions } from './regions.js';
 import { errandsView } from './errands.js';
+import { diaryView, diaryComplete, finaleDone } from './explorer.js';
 
 // ---------------------------------------------------------------------------
 // Rumores
@@ -159,6 +160,8 @@ const helpers = {
     regionBadges,
     isChampionOf,
     championCount: (user) => championRegions(user).length,
+    diaryComplete,
+    finaleDone,
     legendsCaught: (user) => (user.capturedPokemons || []).map(Number).filter((id) => legendIds.has(id)).length,
     rival: (user) => {
         const data = RIVALS[user.rival?.key];
@@ -225,10 +228,11 @@ export const openMail = (user, id) => {
     return { letter: { ...letter, read: true, claimed: true }, received };
 };
 
-/** Lo que ve el cliente: rumores (los pendientes primero), cartas (las nuevas primero), las sin leer y los encargos. */
+/** Lo que ve el cliente: rumores (los pendientes primero), cartas (las nuevas primero), las sin leer, los encargos y el diario del explorador. */
 export const journalView = (user) => {
     const byDate = (a, b) => new Date(b.date) - new Date(a.date);
     const rumors = [...(user.rumors || [])].sort((a, b) => Boolean(a.found) - Boolean(b.found) || byDate(a, b));
     const mail = [...(user.mail || [])].sort(byDate);
-    return { rumors, mail, errands: errandsView(user), unread: mail.filter((m) => !m.read).length, pendingRumors: rumors.filter((r) => !r.found).length };
+    const story = diaryView(user);
+    return { rumors, mail, errands: errandsView(user), story, unread: mail.filter((m) => !m.read).length, newPages: story.unseen, pendingRumors: rumors.filter((r) => !r.found).length };
 };

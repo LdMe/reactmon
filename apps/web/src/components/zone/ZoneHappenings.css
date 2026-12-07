@@ -106,3 +106,20 @@
     gap: 6px;
   }
 }
+
+.happening-sheet__page {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(#fffdf6, #fbf5e6);
+  color: #3b3226;
+  font-weight: 600;
+
+  svg {
+    flex: 0 0 auto;
+    margin-top: 3px;
+  }
+}

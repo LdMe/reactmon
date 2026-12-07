@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { MessageCircle, ScrollText, KeyRound, Check, Coins } from "lucide-react";
+import { MessageCircle, ScrollText, KeyRound, Check, Coins, Feather } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
 import { getHere, acceptErrand, advanceErrand, solveSecret } from "../../utils/api/journal";
 import TrainerSprite from "../trainer/TrainerSprite";
@@ -116,6 +116,11 @@ const ZoneHappenings = ({ refresh }) => {
                     {result.next && <p className="muted small"><ScrollText size={14} aria-hidden="true" /> Siguiente: {result.next}</p>}
                     {result.done && <p className="happening-sheet__done"><Check size={16} aria-hidden="true" /> ¡Encargo terminado!</p>}
                     <Rewards rewards={result.rewards} />
+                    {result.pages?.map((p) => (
+                        <p key={p.id} className="happening-sheet__page">
+                            <Feather size={16} aria-hidden="true" /> También encuentras una página del diario de A.: «{p.title}». La tienes en el Diario, en Historia.
+                        </p>
+                    ))}
                 </Modal>
             )}
         </section>

@@ -13,6 +13,17 @@
   gap: 4px;
 }
 
+/* Cuatro pestañas: en pantallas estrechas, sin iconos para que quepan los nombres */
+@media (max-width: 400px) {
+  .journal-tabs > button {
+    padding: 6px 4px;
+  }
+
+  .journal-tabs > button > svg {
+    display: none;
+  }
+}
+
 /* Correo */
 
 .journal-mail {
@@ -261,4 +272,9 @@
     gap: 2px;
     text-align: left;
   }
+}
+
+.letter-sheet__page {
+  width: 100%;
+  margin-top: var(--space-3);
 }

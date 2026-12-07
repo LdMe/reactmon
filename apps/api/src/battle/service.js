@@ -12,6 +12,7 @@ import { addMoney } from '../economy.js';
 import { labelEvents, abilityOf, trapsByAbility, runAway, naturalCure, hasPickup } from './traits.js';
 import { chapterAct, stepTeam, nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
 import { legendHere, legendById, legendLevel } from '../legends.js';
+import { FINALE, finaleBattle, finaleLegend, finaleLevel, advanceFinale } from '../explorer.js';
 import { advanceEggs } from '../daycare.js';
 import { prepareChallenge, resolveChallenge, forfeitChallenge, DOMAIN_LINES } from '../domain.js';
 import Zone from '../models/templates/zone.js';
@@ -364,12 +365,21 @@ const linesFor = (battle, user, gymDoc = null) => {
         const step = chapter?.steps[battle.villainStep];
         return withOwnLines({ intro: step?.before, win: chapter?.taunt, lose: step?.after }, name, options);
     }
+    if (battle.kind === 'story') {
+        const step = finaleStepById(battle.storyStep);
+        return withOwnLines({ intro: step?.before, win: 'Todavía no. Vuelve cuando estés listo: la isla no se va a mover.', lose: step?.after }, name, options);
+    }
     if (gymDoc && battle.trainerIndex === (gymDoc.trainers?.length || 0) - 1) {
         // El líder (o quien cierra la Liga)
         return withOwnLines({ intro: gymDoc.dialogue?.before, win: gymDoc.dialogue?.win, lose: gymDoc.dialogue?.after }, gymDoc.leader || name, options);
     }
     return pickLines(name, options);
 };
+
+/** Paso del final del diario por su id (combate o leyenda). */
+const finaleStepById = (id) => FINALE.steps.find((s) => s.id === id) || null;
+/** Leyenda de un combate: la de su zona o la del final del diario. */
+const battleLegend = (id) => legendById(id) || (finaleStepById(id)?.kind === 'legend' ? finaleStepById(id) : null);
 
 /** Quién habla: el líder con su nombre de líder (el último entrenador del gimnasio); los demás, con el suyo. */
 const speakerName = (battle, gymDoc = null) =>
@@ -423,7 +433,8 @@ const serialize = async (battle, user) => {
     const rival = encounter ? { name: battle.trainerName, intro: battle.turn === 0 ? rivalLines(user, encounter).intro : '' } : null;
     const chapter = battle.kind === 'villain' ? chapterById(battle.villainChapter) : null;
     const villainStep = chapter?.steps[battle.villainStep];
-    const legend = battle.legendary ? legendById(battle.legendary) : null;
+    const legend = battle.legendary ? battleLegend(battle.legendary) : null;
+    const storyStep = battle.kind === 'story' ? finaleStepById(battle.storyStep) : null;
     const domain = battle.kind === 'domain' && battle.domain ? {
         gymId: battle.gym, gym: battle.domain.gymName, league: Boolean(battle.domain.league), defender: battle.domain.defenderName,
         stake: battle.domain.stake ? { mine: battle.domain.stake.mineName, theirs: battle.domain.stake.theirsName } : null,
@@ -436,6 +447,8 @@ const serialize = async (battle, user) => {
         rival,
         villain,
         legendary,
+        // Final del diario del explorador: dónde y qué paso
+        story: storyStep ? { place: FINALE.place, title: storyStep.title } : null,
         status: battle.status,
         turn: battle.turn,
         trainer: battle.kind === 'wild' ? null : {
@@ -480,13 +493,15 @@ const serialize = async (battle, user) => {
  * Un salvaje en curso se abandona si se pide otra cosa (equivale a huir);
  * un combate de entrenador o gimnasio no: hay que terminarlo.
  */
-export const startBattle = async (username, kind, { gymId, legendary = false, stake = null } = {}) => {
+export const startBattle = async (username, kind, { gymId, legendary = false, finale = false, stake = null } = {}) => {
     await activeEvents();
     const user = await getUser(username);
     const existing = await getActiveBattle(user._id, user);
     if (existing) {
         const sameGym = !['gym', 'league', 'domain'].includes(kind) || !gymId || sameId(existing.gym, gymId);
-        if (existing.kind === kind && sameGym) {
+        // Una leyenda no retoma un salvaje normal que hubiera a medias (se abandona)
+        const sameWild = !(legendary && !existing.legendary);
+        if (existing.kind === kind && sameGym && sameWild) {
             return { battle: await serialize(existing, user), events: [], resumed: true };
         }
         if (existing.kind !== 'wild') {
@@ -502,7 +517,14 @@ export const startBattle = async (username, kind, { gymId, legendary = false, st
 
     const battle = new Battle({ user: user._id, kind });
     let enemies = [];
-    if (kind === 'wild' && legendary) {
+    if (kind === 'wild' && legendary && finale) {
+        // La leyenda del final del diario del explorador
+        const step = finaleLegend(user);
+        if (!step) throw new HttpError(409, 'Ahora no hay nada esperándote en la Isla Meridiana');
+        battle.legendary = step.id;
+        const pokemon = await generators.legend(step.species, finaleLevel(user, step.level));
+        enemies = pokemon ? [pokemon] : [];
+    } else if (kind === 'wild' && legendary) {
         const legend = legendHere(user);
         if (!legend) throw new HttpError(409, 'Aquí no hay ninguna leyenda esperando');
         battle.legendary = legend.id;
@@ -569,6 +591,14 @@ export const startBattle = async (username, kind, { gymId, legendary = false, st
         enemies = (await Promise.all(stepTeam(user, next.chapter, next.step).map(([name, level]) => generators.trainerSpecies(name, level)))).filter(Boolean);
         // Los administradores y el jefe llevan un objeto en su estrella
         if (next.index === next.chapter.steps.length - 1) await holdAce(enemies, next.step.team.at(-1)[1] >= 50 ? 'leftovers' : 'sitrus-berry');
+    } else if (kind === 'story') {
+        // Final del diario del explorador: combates en la Isla Meridiana
+        const { step, team: list } = finaleBattle(user);
+        battle.storyStep = step.id;
+        battle.trainerName = step.trainer;
+        battle.ai = villainStyle({ boss: true }, rng);
+        enemies = (await Promise.all(list.map(([name, level]) => generators.trainerSpecies(name, level)))).filter(Boolean);
+        await holdAce(enemies, 'leftovers');
     } else if (kind === 'domain') {
         // Reto a quien defiende un gimnasio: copias de sus pokemon (ver domain.js)
         const challenge = await prepareChallenge(user, gymId, stake, battle, team);
@@ -782,7 +812,10 @@ const advanceEnemy = async (battle, user, enemies, events) => {
     }
     if (battle.legendary) {
         // Debilitado no se captura: se marcha, pero sigue esperando en su zona
-        events.push({ type: 'story', title: 'Leyenda', text: 'El legendario se marcha malherido. Seguro que vuelve a aparecer por aquí: la próxima vez, intenta capturarlo.' });
+        const text = finaleStepById(battle.legendary)
+            ? 'Deoxys vuelve a encerrarse en su roca. Sigue en el cráter: puedes volver a intentarlo desde el Diario.'
+            : 'El legendario se marcha malherido. Seguro que vuelve a aparecer por aquí: la próxima vez, intenta capturarlo.';
+        events.push({ type: 'story', title: 'Leyenda', text });
     }
     if (battle.kind === 'tower') {
         // Torre: siempre hay otro entrenador; cada uno vencido suma a la racha y da dinero
@@ -827,6 +860,10 @@ const advanceEnemy = async (battle, user, enemies, events) => {
                 events.push({ type: 'villain-progress', done: done + 1, total: chapter.steps.length });
             }
         }
+    }
+    if (battle.kind === 'story') {
+        trainerSays(events, battle, 'lose');
+        events.push(...advanceFinale(user, battle.storyStep));
     }
     if (battle.kind === 'rival') {
         const encounter = encounterById(battle.rivalEncounter);
@@ -1022,6 +1059,8 @@ export const act = async (username, battleId, action = {}) => {
                 battle.status = 'captured';
                 events.push({ type: 'captured', pokemon: enemy.name, shakes: 3, ...(toPc ? { where: 'pc' } : {}) });
                 if (battle.legendary) events.push({ type: 'story', title: 'Leyenda', text: `${enemy.name.charAt(0).toUpperCase() + enemy.name.slice(1)} ha decidido acompañarte. Pocos entrenadores pueden decir lo mismo.` });
+                // La leyenda del final del diario: el final queda hecho
+                if (finaleStepById(battle.legendary)) events.push(...advanceFinale(user, battle.legendary));
                 happenings.push({ what: 'capture', types: typesOf(enemy), kind: battle.kind, zone: user.zone });
             } else {
                 // Se escapa de la ball, pero sigue el combate: el rival aprovecha el turno

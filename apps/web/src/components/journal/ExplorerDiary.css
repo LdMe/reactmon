@@ -1,0 +1,136 @@
+/* Historia: el diario del explorador desaparecido */
+
+.diary-head,
+.diary-group,
+.diary-finale {
+  padding: var(--space-3) var(--space-4);
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 var(--space-2);
+    font-size: 1.05rem;
+  }
+}
+
+.diary-head p {
+  margin: 0 0 var(--space-2);
+}
+
+.diary-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+  margin-bottom: 4px;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #b08a4a;
+  }
+}
+
+.diary-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.diary-page {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(#fffdf6, #fbf5e6);
+  box-shadow: none;
+  color: #3b3226;
+  text-align: left;
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    transform: none;
+    box-shadow: var(--shadow-sm);
+  }
+
+  &.missing {
+    background: var(--surface-muted);
+    color: var(--text-muted);
+    font-weight: 400;
+    font-style: italic;
+    align-items: flex-start;
+
+    svg {
+      flex: 0 0 auto;
+      margin-top: 3px;
+    }
+  }
+}
+
+.diary-page__title {
+  flex: 1;
+}
+
+.diary-page__clue {
+  flex: 1;
+  font-size: 0.9rem;
+}
+
+.diary-sheet__paper {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  /* Papel viejo */
+  background: linear-gradient(#fbf3df, #f1e3c2);
+  color: #3b3226;
+  box-shadow: var(--shadow-sm);
+  line-height: 1.6;
+  font-family: Georgia, "Times New Roman", serif;
+
+  p {
+    margin: 0 0 var(--space-3);
+    white-space: pre-line;
+  }
+
+  p:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.diary-finale {
+  border: 2px solid #b08a4a;
+
+  p {
+    margin: 0 0 var(--space-2);
+    white-space: pre-line;
+  }
+
+  > .btn-primary {
+    width: 100%;
+    margin-top: var(--space-2);
+  }
+}
+
+.diary-finale__step {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+
+  p {
+    margin: 4px 0;
+  }
+}
+
+.diary-finale__done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}

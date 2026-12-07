@@ -20,6 +20,7 @@ import {
     APPEARANCES, TITLES, TRAINER_TITLE_SPRITES, DEFAULT_TRAINER_SPRITE, LEADER_SPRITES, RIVAL_SPRITES, VILLAIN_SPRITES,
 } from '../content/appearances.js';
 import { VILLAIN_CHAPTERS } from '../content/villains.js';
+import { EXPLORER } from '../content/explorer.js';
 import { chapterDone } from './villains.js';
 import { trainerTypes, typeKeyFor } from './trainerLines.js';
 import { isChampionOf } from './regions.js';
@@ -228,6 +229,7 @@ export const trainerSprite = (name = '', { seed = '' } = {}) => {
     if (LEADER_SPRITES[text]) return LEADER_SPRITES[text];
     const first = text.split(',')[0].trim();
     if (VILLAIN_NAMES[first]) return VILLAIN_NAMES[first];
+    if (first === EXPLORER.name) return EXPLORER.sprite;
     if (/Ocaso/.test(text)) {
         const role = Object.keys(VILLAIN_TITLES).find((t) => text.startsWith(t));
         if (role) return VILLAIN_TITLES[role];

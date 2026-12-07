@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { Compass, Footprints, Gift, HeartPulse, Coins, AlertTriangle, Binoculars, BookMarked, Map as MapIcon } from "lucide-react";
+import { Compass, Footprints, Gift, HeartPulse, Coins, AlertTriangle, Binoculars, BookMarked, Feather, Map as MapIcon } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import { explore } from "../../utils/api/battle";
@@ -25,6 +25,7 @@ const describe = (e) => {
             : { icon: HeartPulse, title: "Un respiro", text: e.text };
         case "trail": return { icon: Footprints, title: "Un rastro", text: `Encuentras huellas de un pokemon poco común. En los próximos ${e.left} encuentros de esta zona saldrán pokemon más raros (y es más fácil que alguno sea shiny).` };
         case "companion-find": return { icon: null, title: `¡${cap(e.pokemon)} ha encontrado algo!`, text: `${cap(e.pokemon)} vuelve con ${e.quantity > 1 ? `${e.quantity} × ` : "una "}${e.name} y te mira muy orgulloso.` };
+        case "explorer-page": return { icon: Feather, title: "Una página del diario", text: `${e.text} «${e.page.title}»: la guardas en tu Diario, en Historia.` };
         case "rumor": return {
             icon: Binoculars, title: e.from, quote: e.text,
             text: `Lo apuntas en tu Diario y en la Pokédex. Mientras no lo veas, ${cap(e.species)} saldrá más por aquí${e.time ? (e.time === "night" ? " de noche" : " de día") : ""}.`,
@@ -117,6 +118,7 @@ const ExploreView = ({ onFinish }) => {
                 <div className="explore-card__actions">
                     <button className="btn-primary" onClick={next}><Compass size={20} aria-hidden="true" /> Seguir explorando</button>
                     {event.type === "rumor" && <button className="btn-ghost" onClick={() => onFinish("journal")}><BookMarked size={18} aria-hidden="true" /> Ver el Diario</button>}
+                    {event.type === "explorer-page" && <button className="btn-ghost" onClick={() => onFinish("journal")}><Feather size={18} aria-hidden="true" /> Leerla en el Diario</button>}
                     <button className="btn-ghost" onClick={() => onFinish("map")}><MapIcon size={18} aria-hidden="true" /> Volver al mapa</button>
                 </div>
             </article>

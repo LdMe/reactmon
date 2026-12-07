@@ -8,6 +8,8 @@ import { getActivePvp, viewFor } from '../battle/pvp.js';
 import { ensureRival, rivalView } from '../rival.js';
 import { villainView } from '../villains.js';
 import { legendsView } from '../legends.js';
+import { finaleStep } from '../explorer.js';
+import HttpError from '../utils/httpError.js';
 import { userRegion, regionBadges, isChampionOf } from '../regions.js';
 
 const router = Router();
@@ -54,6 +56,16 @@ router.post('/explore', async (req, res) => {
 
 router.post('/legendary', async (req, res) => {
     res.json(await startBattle(req.user.username, 'wild', { legendary: true }));
+});
+
+/** Final del diario del explorador: el combate que toca en la Isla Meridiana, o su leyenda. */
+router.post('/finale', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const step = finaleStep(user);
+    if (!step) throw new HttpError(409, 'Ahora no hay nada esperándote en la Isla Meridiana');
+    res.json(step.kind === 'legend'
+        ? await startBattle(req.user.username, 'wild', { legendary: true, finale: true })
+        : await startBattle(req.user.username, 'story'));
 });
 
 /** Leyendas: la que espera en la zona del jugador y las pistas de las demás. */

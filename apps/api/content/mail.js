@@ -81,6 +81,20 @@ export const MAIL = [
         when: (user, h) => h.championCount(user) >= 1,
     },
     {
+        id: 'explorer-boat', from: () => ({ name: 'Capitana Brisa', sprite: 'sailor' }),
+        subject: 'Las corrientes están en calma',
+        body: () => '¡{player}!\n\nMe han dicho en el puerto que tienes todas las páginas de esa tal A. Y que las tres corrientes llevan días en calma, cosa que no había visto en mi vida.\n\nTe debía un viaje, ¿te acuerdas? Pues mi barco está listo. Cuando quieras zarpar a la Isla Meridiana, búscalo en tu Diario, en la pestaña Historia.\n\nBrisa',
+        items: () => [],
+        when: (user, h) => h.diaryComplete(user),
+    },
+    {
+        id: 'explorer-thanks', from: () => ({ name: 'Ariadna', sprite: 'veteranf' }),
+        subject: 'La última página',
+        body: () => '{player}:\n\nVuelvo a casa después de veinte años. Los profesores de las tres regiones me han reñido a la vez, cada uno por carta; me lo merezco.\n\nGracias por terminar lo que yo empecé. Cuida de Deoxys: parece un pokemon de otro mundo, pero en el fondo solo quería que alguien viniera a buscarle.\n\nSi algún día escribes tu propio diario, guárdame una página.\n\nA.',
+        items: () => [{ item: 'ultra-ball', quantity: 10 }],
+        when: (user, h) => h.finaleDone(user),
+    },
+    {
         id: 'rival-1', from: (region, user, h) => h.rival(user),
         subject: (user, h) => h.rivalLetter(user, 1).subject,
         body: (region, first, h, user) => h.rivalLetter(user, 1).body,

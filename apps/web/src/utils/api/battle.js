@@ -2,6 +2,7 @@ import fetchData from "./fetch";
 
 /**
  * Empieza (o retoma) un combate. kind: "wild" | "trainer" | "gym" | "league" | "tower" | "rival" | "villain" | "legendary" | "domain"
+ * | "finale" (lo que toque en el final del diario del explorador: un combate o su leyenda)
  * "domain": reto a quien defiende el gimnasio `gymId`; body: { stake: { mine, theirs } } en los apostados.
  */
 export const startBattle = (kind, gymId = null, body = undefined) =>

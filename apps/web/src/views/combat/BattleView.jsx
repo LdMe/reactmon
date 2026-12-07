@@ -103,8 +103,8 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
     }
 
     const state = battle.battle;
-    // Los legendarios de la historia son salvajes: se capturan y se puede huir
-    const wildLike = kind === "wild" || kind === "legendary";
+    // Los legendarios de la historia son salvajes: se capturan y se puede huir (también la del final del diario)
+    const wildLike = kind === "wild" || kind === "legendary" || state.kind === "wild";
     const buttons = [
         { name: "Objetos", hint: "Curar o revivir", onClick: () => setPanel("items"), icon: Backpack, tone: "items" },
         ...(wildLike ? [{ name: "Capturar", hint: "Lanzar una ball", onClick: () => setPanel("balls"), image: "/pokeball.svg", tone: "capture" }] : []),
@@ -221,6 +221,7 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
                             {state.gym?.rematch && <span className="chip">Revancha</span>}
                             {state.tower && <span className="chip">Racha {state.tower.streak} · récord {state.tower.record}</span>}
                             {state.villain && <span className="chip">Ocaso {state.villain.step}/{state.villain.steps}</span>}
+                            {state.story && <span className="chip">{state.story.place}</span>}
                             {state.domain && <span className="chip gold" title={`Reto por el dominio del ${state.domain.gym}`}>Dominio</span>}
                             {state.domain?.stake && <span className="chip" title="Quien gane se lleva el pokemon del otro">Apuesta: {cap(state.domain.stake.mine)} por {cap(state.domain.stake.theirs)}</span>}
                         </div>

@@ -983,6 +983,75 @@ describe('leyendas', () => {
     });
 });
 
+describe('diario del explorador: el final', () => {
+    const get = (path) => api().get(path).set('Cookie', cookie);
+    const allPages = async (extra = {}) => {
+        const { PAGES } = await import('../../content/explorer.js');
+        await User.updateOne({ _id: ash._id }, { $set: { champions: ['auria', 'brumaria', 'coralia'], championships: 3,
+            explorer: { pages: PAGES.map((p) => ({ id: p.id, date: new Date(), seen: true })), stage: 0 }, ...extra } });
+    };
+    const winFinale = async () => {
+        const start = await post('/api/battle/finale');
+        expect(start.body.error).toBeUndefined();
+        let res;
+        for (let i = 0; i < 12 && (!res || res.body.battle.status === 'active'); i++) res = await act(start.body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.battle.status).toBe('won');
+        await api().put('/api/user/pokemons/heal').set('Cookie', cookie);
+        return { start, res };
+    };
+
+    test('sin todas las páginas no se puede zarpar', async () => {
+        await team({});
+        expect((await post('/api/battle/finale')).status).toBe(409);
+        expect((await get('/api/game/journal')).body.story.finale).toBeNull();
+    });
+
+    test('Umbra, Ariadna y la leyenda, en orden; al capturarla, el final queda hecho con su premio y carta', async () => {
+        await team({ level: 100, baseStat: 300 });
+        enemySpec = [{ hp: 1, level: 90 }];
+        await allPages({ items: { 'master-ball': 1 } });
+        const journal = (await get('/api/game/journal')).body;
+        expect(journal.story.finale).toMatchObject({ place: 'Isla Meridiana', stage: 0, steps: 3, done: false, current: { id: 'umbra', kind: 'battle' } });
+        // Con las tres Ligas, acto III: niveles al final de la franja
+        expect(journal.story.finale.current.level).toBe(100);
+        // Brisa avisa de que puedes zarpar
+        expect(journal.mail.map((m) => m.id)).toContain('explorer-boat');
+
+        const umbra = await winFinale();
+        expect(umbra.start.body.battle.kind).toBe('story');
+        expect(umbra.start.body.battle.story).toMatchObject({ place: 'Isla Meridiana', title: 'La playa' });
+        expect(umbra.start.body.battle.trainer.name).toBe('Umbra, jefe de Ocaso');
+        expect(umbra.res.body.events).toContainEqual(expect.objectContaining({ type: 'story', title: 'La playa' }));
+
+        const ariadna = await winFinale();
+        expect(ariadna.start.body.battle.trainer).toMatchObject({ name: 'Ariadna, la exploradora', sprite: 'veteranf' });
+        expect((await get('/api/game/journal')).body.story.finale.current).toMatchObject({ id: 'deoxys', kind: 'legend' });
+
+        const legend = await post('/api/battle/finale');
+        expect(legend.body.battle.kind).toBe('wild');
+        expect(legend.body.battle.legendary.intro).toMatch(/estrella/);
+        const res = await act(legend.body.battle._id, { type: 'capture', ball: 'master-ball' });
+        expect(res.body.battle.status).toBe('captured');
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'story', title: 'La última página' }));
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'reward-item', item: 'master-ball' }));
+
+        const after = (await get('/api/game/journal')).body;
+        expect(after.story.finale).toMatchObject({ done: true, current: null, epilogue: expect.stringMatching(/Deoxys/) });
+        expect(after.mail.map((m) => m.id)).toContain('explorer-thanks');
+        expect((await post('/api/battle/finale')).status).toBe(409);
+    });
+
+    test('si pierdes contra Umbra, el paso no avanza', async () => {
+        await team({ level: 3, hp: 1 });
+        enemySpec = [{ level: 90, baseStat: 300 }];
+        await allPages();
+        const start = await post('/api/battle/finale');
+        const res = await act(start.body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.battle.status).toBe('lost');
+        expect((await User.findById(ash._id)).explorer.stage).toBe(0);
+    });
+});
+
 describe('empezar de cero', () => {
     test('borra los pokemon y el progreso, conserva la cuenta y deja cambiar el modo Ironman', async () => {
         const [mine] = await team({});

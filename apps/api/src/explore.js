@@ -7,6 +7,7 @@
  *   trail      un rastro: los siguientes encuentros en esta zona son más raros (y algo más shiny)
  *   companion-find  tu compañero encuentra algo (con vínculo alto, ver companion.js)
  *   rumor      alguien te cuenta que ha visto un pokemon poco común en la zona (se apunta en el Diario, ver journal.js)
+ *   explorer-page  una página del diario del explorador escondida en la zona (ver explorer.js)
  * Quien te regala algo o te cura es un personaje con su sprite: de los entrenadores de la zona, de la
  * gente típica de ese sitio (pescadores en la costa, montañeros en la cumbre...) o de la general
  * (enfermera, abuelos, niños...). Ver PEOPLE y `personFor`.
@@ -22,6 +23,7 @@ import Zone from './models/templates/zone.js';
 import { trainerTypes, typeKeyFor, trainerFullName } from './trainerLines.js';
 import { spawnTable } from './spawns.js';
 import { makeRumor, rumorCandidates, pendingRumors, MAX_ZONE_RUMORS } from './journal.js';
+import { pageHere, findPage, pageNotice } from './explorer.js';
 import { companionIn, COMPANION_FIND_BOND } from './companion.js';
 import { addBond, bondOf } from './bond.js';
 
@@ -180,7 +182,10 @@ export const exploreStep = async (user, team, random = Math.random) => {
     const roomForRumor = user.zone && pendingRumors(user).filter((r) => r.zone === user.zone).length < MAX_ZONE_RUMORS;
     const table = roomForRumor ? await spawnTable(user.zone) : [];
     const canRumor = table.length > 0 && rumorCandidates(user, user.zone, table).length > 0;
+    // Página del diario del explorador escondida aquí: sale bastante (es lo que has venido a buscar)
+    const page = pageHere(user);
     const options = [
+        page && ['explorer-page', 60],
         canFind && ['find-item', 40],
         canFind && ['find-money', 15],
         canFind && ['gift', 10],
@@ -214,6 +219,9 @@ export const exploreStep = async (user, team, random = Math.random) => {
     } else if (type === 'companion-find') {
         event = { ...giveItem(user, weighted(FINDS[tier], random), random, 'companion-find'), pokemon: buddy.name, speciesId: buddy.id, shiny: Boolean(buddy.shiny) };
         countFind(user);
+    } else if (type === 'explorer-page') {
+        findPage(user, page);
+        event = { type: 'explorer-page', page: pageNotice(page), text: 'Entre las piedras asoma algo blanco: una hoja de cuaderno, doblada con cuidado y envuelta en tela encerada. La letra ya la conoces.' };
     } else if (type === 'rumor') {
         const person = personFor('gift', await zoneOf(user), random);
         const rumor = await makeRumor(user, person, random, { table });

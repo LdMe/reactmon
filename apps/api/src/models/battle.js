@@ -10,7 +10,7 @@ export const BATTLE_TTL_MS = 60 * 60 * 1000;
  */
 const battleSchema = new Schema({
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    kind: { type: String, enum: ['wild', 'trainer', 'gym', 'league', 'tower', 'pvp', 'rival', 'villain', 'domain'], required: true },
+    kind: { type: String, enum: ['wild', 'trainer', 'gym', 'league', 'tower', 'pvp', 'rival', 'villain', 'domain', 'story'], required: true },
     status: {
         type: String,
         enum: ['active', 'won', 'lost', 'fled', 'captured', 'abandoned'],
@@ -35,12 +35,14 @@ const battleSchema = new Schema({
     /** Combate contra el Equipo Ocaso: capítulo y paso (ver content/villains.js) */
     villainChapter: String,
     villainStep: Number,
+    /** Combate del final del diario del explorador: id del paso (ver content/explorer.js) */
+    storyStep: String,
     /**
      * Reto a quien defiende un gimnasio (ver domain.js): { defender, defenderName, stake: { mine, theirs } | null }.
      * Los rivales son copias de sus pokemon (los suyos se quedan en el gimnasio).
      */
     domain: { type: Schema.Types.Mixed, default: null },
-    /** Encuentro con un legendario (ver content/legendaries.js): combate salvaje especial */
+    /** Encuentro con un legendario (ver content/legendaries.js, o el del final en content/explorer.js): combate salvaje especial */
     legendary: String,
     enemyTeam: [{ type: Schema.Types.ObjectId, ref: 'Pokemon' }],
     enemyActive: { type: Number, default: 0 },
