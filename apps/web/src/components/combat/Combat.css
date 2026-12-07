@@ -723,7 +723,10 @@
 }
 
 /* --- Entrenador en la arena (al entrar, al hablar y al llegar el siguiente) ---------- */
-.battle-side.enemy.trainer-on-stage .pokemon-card {
+/* Mientras el entrenador está en la arena, su pokemon no se ve. También cada hijo: el sprite medido se
+   pone `visibility: visible` (ArenaSprite.css) y, sin esto, se vería aunque la tarjeta esté oculta. */
+.battle-side.enemy.trainer-on-stage .pokemon-card,
+.battle-side.enemy.trainer-on-stage .pokemon-card * {
   visibility: hidden;
 }
 
