@@ -6,6 +6,7 @@ import { getPc } from "../../utils/fetchPokemons";
 import { getMarket, getQuote, createListing, cancelListing, buyListing } from "../../utils/api/market";
 import PokemonRow from "../../components/pokemon/PokemonRow";
 import PokemonSheet from "../../components/pokemon/PokemonSheet";
+import PokemonPicker from "../../components/pokemon/PokemonPicker";
 import Modal from "../../components/modal/Modal";
 import { cap } from "../../utils/battleEvents";
 import { timeLeft } from "../../utils/timeLeft";
@@ -28,6 +29,7 @@ const SORTS = {
     grade: { label: "Mejor calidad", fn: (a, b) => (b.pokemon.quality || 0) - (a.pokemon.quality || 0) },
     level: { label: "Nivel", fn: (a, b) => b.pokemon.level - a.pokemon.level },
 };
+const ORIGINS = { all: "Todas", system: "Del mercado", players: "De entrenadores" };
 const STATUS = { open: "A la venta", sold: "Vendido", cancelled: "Retirado", expired: "Caducado" };
 const pct = (n) => `${Math.round(n * 100)} %`;
 
@@ -132,14 +134,18 @@ const Market = ({ onFinish }) => {
 
             {tab === "buy" &&
                 <div className="market-tools">
-                    <select value={origin} onChange={(e) => { setOrigin(e.target.value); setSheet(null); }} aria-label="De quién">
-                        <option value="all">Todas las ofertas</option>
-                        <option value="system">Del mercado</option>
-                        <option value="players">De entrenadores</option>
-                    </select>
-                    <select value={sort} onChange={(e) => { setSort(e.target.value); setSheet(null); }} aria-label="Ordenar">
-                        {Object.entries(SORTS).map(([key, s]) => <option key={key} value={key}>{s.label}</option>)}
-                    </select>
+                    <div className="chip-row" role="radiogroup" aria-label="De quién">
+                        {Object.entries(ORIGINS).map(([key, label]) => (
+                            <button key={key} type="button" role="radio" aria-checked={origin === key} className={"chip-toggle" + (origin === key ? " active" : "")}
+                                onClick={() => { setOrigin(key); setSheet(null); }}>{label}</button>
+                        ))}
+                    </div>
+                    <div className="chip-row" role="radiogroup" aria-label="Ordenar">
+                        {Object.entries(SORTS).map(([key, s]) => (
+                            <button key={key} type="button" role="radio" aria-checked={sort === key} className={"chip-toggle" + (sort === key ? " active" : "")}
+                                onClick={() => { setSort(key); setSheet(null); }}>{s.label}</button>
+                        ))}
+                    </div>
                 </div>}
             </div>
 
@@ -165,16 +171,17 @@ const Market = ({ onFinish }) => {
                 ? <EmptyState icon={Lock} title="Aún no puedes vender">Para vender en el mercado necesitas {rules.minBadges} medalla{rules.minBadges === 1 ? "" : "s"}.</EmptyState>
                 : <>
                     <p className="panel muted small">
-                        Elige un pokemon de tu PC. Puedes pedir entre {rules.minPriceRate}× y {rules.maxPriceRate}× su valor; al venderse cobras el precio menos un {pct(rules.commission)} de comisión.
+                        Elige un pokemon de tu PC y ponle precio. Puedes pedir entre {rules.minPriceRate}× y {rules.maxPriceRate}× su valor; al venderse cobras el precio menos un {pct(rules.commission)} de comisión.
                         Mientras está a la venta sigue en tu PC, pero no puedes usarlo. Dura {rules.listingDays} días y puedes tener {rules.maxListings} a la venta a la vez.
                     </p>
                     {sellable.length === 0
                         ? <EmptyState icon={Store} title="Nada que vender">No tienes pokemon en el PC que puedas vender (los favoritos no se venden).</EmptyState>
-                        : <ul className="team-list">
-                            {sellable.map((p) => (
-                                <li key={p._id}><PokemonRow pokemon={p} showHp={false} onClick={() => openSell(p)} /></li>
-                            ))}
-                        </ul>}
+                        : <div className="panel">
+                            <PokemonPicker inline team={[]} pc={pc} busy={busy}
+                                status={(p) => (p.favorite ? { disabled: "Es favorito: no se vende" } : p.listed ? { disabled: "Ya está a la venta" } : {})}
+                                actionLabel={([p]) => (p ? `Vender a ${cap(p.name)}` : "Elige uno")}
+                                onConfirm={([p]) => openSell(p)} />
+                        </div>}
                 </>)}
 
             {tab === "mine" && (data.mine.length === 0

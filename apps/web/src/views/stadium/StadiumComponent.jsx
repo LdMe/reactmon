@@ -3,7 +3,8 @@ import { useEffect, useState, useContext } from "react";
 import pokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import socketContext from "../../context/socketContext";
-import Pokemon from "../../components/pokemon/PokemonComponent";
+import PokeSlot from "../../components/pokemon/PokeSlot";
+import PokemonSheet from "../../components/pokemon/PokemonSheet";
 import StadiumUserComponent from "./StadiumUserComponent";
 import PvpCombat from "./PvpCombat";
 import "./Stadium.css";
@@ -30,6 +31,7 @@ const Stadium = ({ onFinish }) => {
     const [users, setUsers] = useState([]);
     const [battle, setBattle] = useState(null);
     const [mode, setMode] = useState("level50");
+    const [sheet, setSheet] = useState(null); // ficha de un pokemon: { list, index, where }
 
     useEffect(() => {
         const handleMembers = (members) => setUsers(members.filter((u) => u !== myUsername));
@@ -104,6 +106,7 @@ const Stadium = ({ onFinish }) => {
                                 key={user}
                                 username={user}
                                 onClick={(e) => { e.stopPropagation(); handleChallenge(user); }}
+                                onShow={(list, index, owner) => setSheet({ list, index, where: `Equipo de ${owner}` })}
                             />
                         ))}
                     </div>
@@ -112,18 +115,20 @@ const Stadium = ({ onFinish }) => {
 
             <section className="panel">
                 <h2>Mi equipo</h2>
-                <section className="pokemon-container">
-                    {misPokemons.map((pokemon) => (
-                        <Pokemon
-                            key={pokemon._id}
-                            data={pokemon}
-                            showJustLevel={true}
-                            showHp={false}
-                            isCombat={false}
-                        />
+                <ul className="slot-strip" aria-label="Mi equipo">
+                    {misPokemons.map((pokemon, i) => (
+                        <li key={pokemon._id}>
+                            <PokeSlot pokemon={pokemon} variant="team" showHp={false} lead={i === 0}
+                                onClick={() => setSheet({ list: misPokemons, index: i, where: "Tu equipo" })} />
+                        </li>
                     ))}
-                </section>
+                </ul>
+                <p className="muted small">Se lucha con la vida llena. Para cambiar el orden o quién va, ve a Pokémon.</p>
             </section>
+
+            {sheet &&
+                <PokemonSheet list={sheet.list} index={sheet.index} where={sheet.where} onIndex={(index) => setSheet({ ...sheet, index })}
+                    onClose={() => setSheet(null)} pokemonProps={{ showHp: false, showJustLevel: true }} showSellPrice={false} />}
         </section>
     );
 };

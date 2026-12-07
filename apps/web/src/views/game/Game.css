@@ -159,32 +159,6 @@
   }
 }
 
-.target-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: var(--space-2);
-}
-
-.target {
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--space-2);
-  text-transform: capitalize;
-  font-size: 0.85rem;
-
-  img {
-    width: 48px;
-    height: 48px;
-    object-fit: contain;
-    image-rendering: pixelated;
-  }
-
-  small {
-    color: var(--text-muted);
-    font-weight: 600;
-  }
-}
-
 /* --- Medallas ---------------------------------------------------------------- */
 .badges {
   list-style: none;
@@ -539,9 +513,6 @@
   gap: var(--space-2);
   flex: 1 1 320px;
 
-  .trade-chooser {
-    align-self: stretch;
-  }
 }
 
 .trade-mon {
@@ -580,15 +551,6 @@
   gap: 4px;
   max-width: 360px;
   margin-bottom: var(--space-3);
-}
-
-.trade-chooser {
-  margin-bottom: var(--space-3);
-}
-
-.target.selected {
-  outline: 3px solid var(--yellow);
-  background: #fff4c2;
 }
 
 /* --- Guardería y huevos -------------------------------------------------------- */
@@ -968,11 +930,6 @@
   }
 }
 
-/* Aviso de "no tendría efecto": a todo el ancho, no en una casilla de la rejilla */
-.target-list > .muted {
-  grid-column: 1 / -1;
-}
-
 /* --- Explorar: lo que ha pasado ------------------------------------------------- */
 .explore-card {
   display: flex;
@@ -1201,25 +1158,6 @@
   }
 }
 
-/* Los que no pueden usarlo se ven, apagados y con el motivo */
-.target.unfit {
-  opacity: 0.5;
-  filter: grayscale(0.8);
-  cursor: not-allowed;
-}
-
-.target__note {
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.2;
-  text-transform: none;
-  color: var(--text-muted);
-
-  &.ok {
-    color: #15803d;
-  }
-}
-
 /* Tienda: ver la ficha del movimiento de una MT/MO antes de comprarla */
 .item-card__move {
   align-self: flex-start;
@@ -1322,22 +1260,32 @@
   }
 }
 
-/* Mochila: botón para añadir los pokemon del PC a la lista */
-.target-list__more {
-  grid-column: 1 / -1;
-  min-height: 40px;
+/* --- Mercado (ver Market.jsx) ----------------------------------------------------- */
+/* Origen y orden de las ofertas: dos filas de botones que se desplazan de lado si no caben */
+.market-tools {
+  display: grid;
+  gap: 6px;
+
+  > .chip-row {
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar { display: none; }
+  }
+
+  .chip-toggle {
+    flex-shrink: 0;
+    min-height: 32px;
+    white-space: nowrap;
+  }
 }
 
-/* --- Mercado (ver Market.jsx) ----------------------------------------------------- */
-.market-tools {
-  display: flex;
-  gap: var(--space-2);
-  padding: 0;
-
-  > select {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 40px;
+@media (min-width: 640px) {
+  .market-tools {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
   }
 }
 

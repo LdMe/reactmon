@@ -358,10 +358,3 @@
   }
 }
 
-/* Herramientas pequeñas de la pantalla (p. ej. «Actualizar»), alineadas a la derecha bajo la cabecera */
-.page-tools {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-bottom: calc(-1 * var(--space-2));
-}

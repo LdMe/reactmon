@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Crown, Swords, Coins, Shield, Lock, Clock, Dices, Undo2, Pencil, X } from "lucide-react";
+import { Crown, Swords, Coins, Shield, Lock, Clock, Dices, Undo2, Pencil } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
 import PokemonContext from "../../context/pokemonContext";
 import ArenaSprite from "../combat/ArenaSprite";
@@ -8,6 +8,7 @@ import { cap } from "../../utils/battleEvents";
 import { getDomain, placeDefenders, withdrawDefenders } from "../../utils/api/domain";
 import "./GymDomain.css";
 import { useConfirm } from "../feedback/Feedback";
+import PokemonPicker from "../pokemon/PokemonPicker";
 
 const WHERE = { team: "Equipo", pc: "PC", gym: "Defendiendo" };
 const hhmm = (date) => new Date(date).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
@@ -48,14 +49,14 @@ const PlaceForm = ({ data, onDone, onCancel }) => {
     const typeOk = !needsType || chosen.some((p) => p.ofType);
     const teamLeft = data.me.candidates.filter((p) => p.where === "team" && !picked.includes(String(p._id))).length;
     const reward = Math.round(data.rewards.base * (1 + data.rewards.perStake * stakes.length) * (allType ? data.rewards.typeBonus : 1));
+    // En el selector: arriba el equipo; abajo el PC y los que ya defienden
+    const team = data.me.candidates.filter((p) => p.where === "team");
+    const others = data.me.candidates.filter((p) => p.where !== "team");
 
-    const toggle = (id) => {
-        if (picked.includes(id)) {
-            setPicked(picked.filter((x) => x !== id));
-            setStakes(stakes.filter((x) => x !== id));
-        } else if (picked.length < maxPokemons) {
-            setPicked([...picked, id]);
-        }
+    const onPick = (list) => {
+        const ids = list.map((p) => String(p._id));
+        setPicked(ids);
+        setStakes((st) => st.filter((id) => ids.includes(id)));
     };
     const toggleStake = (id) => setStakes(stakes.includes(id) ? stakes.filter((x) => x !== id) : [...stakes, id]);
 
@@ -72,53 +73,57 @@ const PlaceForm = ({ data, onDone, onCancel }) => {
         <div className="domain-form">
             <p className="muted small">
                 Elige hasta {maxPokemons} de nivel {data.gym.maxLevel} como mucho
-                {needsType ? <>, al menos uno de tipo {types.map((t) => <Type key={t} type={{ name: t }} />)}</> : null}.
+                {needsType ? <>, al menos uno de tipo {types.map((t) => <Type key={t} type={{ name: t }} />)} (marcados con ◆)</> : null}.
                 Mientras defienden no puedes usarlos. Si te echan, vuelven a casa y descansan {data.rules.restHours} h.
             </p>
-            <ul className="domain-form__list">
-                {data.me.candidates.map((p) => {
-                    const id = String(p._id);
-                    const on = picked.includes(id);
-                    const disabled = Boolean(p.blocked) || (!on && picked.length >= maxPokemons);
-                    return (
-                        <li key={id} className={"domain-form__item" + (on ? " on" : "") + (p.blocked ? " blocked" : "")}>
-                            <label>
-                                <input type="checkbox" checked={on} disabled={disabled && !on} onChange={() => toggle(id)} />
-                                <Mon pokemon={{ ...p, staked: false }}>
-                                    <span className="domain-mon__where">{WHERE[p.where]}{p.ofType ? " · de su tipo" : ""}</span>
-                                    {p.blocked && <span className="domain-mon__blocked">{p.blocked}</span>}
-                                </Mon>
-                            </label>
-                            {on &&
-                                <label className="domain-form__stake" title={p.favorite ? "Los favoritos no se pueden apostar" : "Quien te gane un reto apostado puede llevárselo"}>
-                                    <input type="checkbox" checked={stakes.includes(id)} disabled={p.favorite} onChange={() => toggleStake(id)} />
-                                    <Dices size={14} aria-hidden="true" /> Apostar
-                                </label>}
-                        </li>
-                    );
-                })}
-            </ul>
-            <label className="domain-form__personality">
-                Cómo luchan
-                <select value={personality} onChange={(e) => setPersonality(e.target.value)}>
-                    {data.rules.personalities.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-                </select>
-            </label>
-            <p className="domain-form__reward">
-                <Coins size={16} aria-hidden="true" /> Por cada reto que defiendas: <strong>{reward}</strong> monedas
-                (el doble si el reto es apostado), hasta {data.rewards.maxPaidDefenses} al día.
-                {stakes.length > 0 && <> Cada pokemon apostado suma un {Math.round(data.rewards.perStake * 100)} %.</>}
-                {allType && <> Todos de su tipo: +{Math.round((data.rewards.typeBonus - 1) * 100)} %.</>}
-            </p>
-            {!typeOk && <p className="toast error">Al menos uno tiene que ser del tipo del gimnasio.</p>}
-            {teamLeft < 1 && chosen.length > 0 && <p className="toast error">Tienes que quedarte al menos un pokemon en el equipo.</p>}
-            {error && <p className="toast error">{error}</p>}
-            <div className="domain-actions">
-                {onCancel && <button onClick={onCancel} disabled={busy}><X size={16} aria-hidden="true" /> Cancelar</button>}
-                <button className="btn-primary" disabled={busy || chosen.length === 0 || !typeOk || teamLeft < 1} onClick={submit}>
-                    <Shield size={16} aria-hidden="true" /> {data.status === "mine" && data.defenders.length ? "Guardar cambios" : "Defender el gimnasio"}
-                </button>
-            </div>
+            <PokemonPicker inline multiple max={maxPokemons} initial={picked} team={team} pc={others} pcLabel="PC y defensores" busy={busy}
+                onChange={onPick}
+                status={(p) => {
+                    const full = data.me.candidates.find((c) => String(c._id) === String(p._id)) || p;
+                    if (full.blocked) return { disabled: full.blocked };
+                    return { note: [WHERE[full.where], full.ofType && needsType ? "de su tipo" : null, `vale ${full.value}`].filter(Boolean).join(" · "),
+                        mark: full.ofType && needsType ? "◆" : full.where === "gym" ? "🛡" : null };
+                }}
+                confirmDisabled={() => !typeOk || teamLeft < 1}
+                actionLabel={() => (data.status === "mine" && data.defenders.length ? "Guardar" : "Defender")}
+                barExtra={onCancel && <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>Cancelar</button>}
+                onConfirm={submit}
+                footer={<div className="domain-form__options">
+                    {chosen.length > 0 &&
+                        <div className="domain-form__stakes">
+                            <p className="domain-form__label"><Dices size={14} aria-hidden="true" /> Apostar <span className="muted">(quien te gane un reto apostado puede llevárselo)</span></p>
+                            <div className="chip-row">
+                                {chosen.map((p) => {
+                                    const id = String(p._id);
+                                    return (
+                                        <button key={id} type="button" role="switch" aria-checked={stakes.includes(id)} disabled={p.favorite}
+                                            title={p.favorite ? "Los favoritos no se pueden apostar" : undefined}
+                                            className={"chip-toggle" + (stakes.includes(id) ? " active" : "")} onClick={() => toggleStake(id)}>
+                                            {cap(p.name)}{p.favorite ? " ♥" : ""}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>}
+                    <div>
+                        <p className="domain-form__label">Cómo luchan</p>
+                        <div className="chip-row" role="radiogroup" aria-label="Cómo luchan">
+                            {data.rules.personalities.map((p) => (
+                                <button key={p.key} type="button" role="radio" aria-checked={personality === p.key}
+                                    className={"chip-toggle" + (personality === p.key ? " active" : "")} onClick={() => setPersonality(p.key)}>{p.label}</button>
+                            ))}
+                        </div>
+                    </div>
+                    <p className="domain-form__reward">
+                        <Coins size={16} aria-hidden="true" /> Por cada reto que defiendas: <strong>{reward}</strong> monedas
+                        (el doble si el reto es apostado), hasta {data.rewards.maxPaidDefenses} al día.
+                        {stakes.length > 0 && <> Cada pokemon apostado suma un {Math.round(data.rewards.perStake * 100)} %.</>}
+                        {allType && <> Todos de su tipo: +{Math.round((data.rewards.typeBonus - 1) * 100)} %.</>}
+                    </p>
+                    {!typeOk && chosen.length > 0 && <p className="toast error">Al menos uno tiene que ser del tipo del gimnasio.</p>}
+                    {teamLeft < 1 && chosen.length > 0 && <p className="toast error">Tienes que quedarte al menos un pokemon en el equipo.</p>}
+                    {error && <p className="toast error">{error}</p>}
+                </div>} />
         </div>
     );
 };
@@ -148,25 +153,14 @@ const StakeForm = ({ data, onChallenge, onCancel }) => {
                 ))}
             </div>
             <p className="domain-form__label">Te juegas {target && <span className="muted">(valor mínimo {need})</span>}</p>
-            <div className="domain-pick">
-                {data.me.stakeCandidates.map((p) => {
-                    const short = target && p.value < need;
-                    return (
-                        <button key={p._id} type="button" disabled={short} title={short ? `Vale ${p.value}: necesitas ${need}` : undefined}
-                            className={"domain-pick__item" + (mine === String(p._id) ? " on" : "")} onClick={() => setMine(String(p._id))}>
-                            <Mon pokemon={p} />
-                        </button>
-                    );
-                })}
-            </div>
-            {valid && <p className="domain-form__reward">Te juegas a <strong>{cap(mineMon.name)}</strong> (valor {mineMon.value}) por su <strong>{cap(target.name)}</strong> (valor {target.value}). Si ganas, además cobras {data.rewards.winStaked} monedas.</p>}
-            <div className="domain-actions">
-                <button onClick={onCancel}><X size={16} aria-hidden="true" /> Cancelar</button>
-                <button className="btn-primary" disabled={!valid}
-                    onClick={async () => (await confirm({ title: "¿Retar apostando?", message: `Te juegas a ${cap(mineMon.name)} por ${cap(target.name)}.`, note: "Quien gane se queda el pokemon del otro.", confirmLabel: "Retar", danger: true })) && onChallenge({ mine, theirs })}>
-                    <Dices size={16} aria-hidden="true" /> Retar apostando
-                </button>
-            </div>
+            <PokemonPicker inline key={theirs} team={data.me.stakeCandidates} pc={[]}
+                onChange={([p]) => setMine(p ? String(p._id) : null)}
+                status={(p) => (target && p.value < need ? { disabled: `Vale ${p.value}: necesitas ${need}` } : { note: `Vale ${p.value}` })}
+                confirmDisabled={() => !valid}
+                actionLabel={() => "Retar apostando"}
+                barExtra={<button type="button" className="btn-ghost" onClick={onCancel}>Cancelar</button>}
+                footer={valid && <p className="domain-form__reward">Te juegas a <strong>{cap(mineMon.name)}</strong> (valor {mineMon.value}) por su <strong>{cap(target.name)}</strong> (valor {target.value}). Si ganas, además cobras {data.rewards.winStaked} monedas.</p>}
+                onConfirm={async () => (await confirm({ title: "¿Retar apostando?", message: `Te juegas a ${cap(mineMon.name)} por ${cap(target.name)}.`, note: "Quien gane se queda el pokemon del otro.", confirmLabel: "Retar", danger: true })) && onChallenge({ mine, theirs })} />
         </div>
     );
 };

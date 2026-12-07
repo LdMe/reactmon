@@ -1,12 +1,12 @@
 import { useCallback, useContext, useEffect, useState } from "react";
-import { Coins, Egg, Heart, RefreshCw, Plus } from "lucide-react";
+import { Coins, Egg, Heart, Plus } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import { getPc } from "../../utils/fetchPokemons";
 import { collectEgg, depositDaycare, getDaycare, withdrawDaycare, getItems, getDaycareCompatibility } from "../../utils/api/game";
 import { cap, describeEvent } from "../../utils/battleEvents";
 import "./Game.css";
-import Sprite from "../../components/pokemon/Sprite";
+import { PokemonPickerSheet } from "../../components/pokemon/PokemonPicker";
 import ArenaSprite from "../../components/combat/ArenaSprite";
 import GradeBadge from "../../components/pokemon/GradeBadge";
 import GenderIcon from "../../components/pokemon/GenderIcon";
@@ -32,6 +32,7 @@ const Daycare = ({ onFinish }) => {
     const [pc, setPc] = useState([]);
     const [catalog, setCatalog] = useState({});
     const [picking, setPicking] = useState(false);
+    const [busy, setBusy] = useState(false);
     const [compat, setCompat] = useState(null); // con un pokemon dentro: { partner, candidates }
     const [message, setMessage] = useState(null);
 
@@ -43,6 +44,11 @@ const Daycare = ({ onFinish }) => {
     useEffect(() => {
         load();
         getItems().then((list) => Array.isArray(list) && setCatalog(Object.fromEntries(list.map((i) => [i.key, i]))));
+    }, [load]);
+    // La experiencia y los huevos avanzan con el tiempo: se refresca sola cada minuto (si se está mirando)
+    useEffect(() => {
+        const timer = setInterval(() => { if (!document.hidden) load(); }, 60000);
+        return () => clearInterval(timer);
     }, [load]);
 
     const startPicking = async () => {
@@ -57,7 +63,8 @@ const Daycare = ({ onFinish }) => {
     const depositPokemon = async (p) => {
         const c = compat?.candidates?.[p._id];
         if (c && !c.ok && !(await confirm({ title: "No tendrán huevos", message: `${c.reason}.`, note: "Si lo dejas igualmente, los dos ganarán experiencia.", confirmLabel: "Dejarlo igualmente" }))) return;
-        run(depositDaycare(p._id), `${cap(p.name)} se queda en la guardería.`);
+        setBusy(true);
+        try { await run(depositDaycare(p._id), `${cap(p.name)} se queda en la guardería.`); } finally { setBusy(false); }
     };
 
     const run = async (promise, okText) => {
@@ -73,8 +80,13 @@ const Daycare = ({ onFinish }) => {
     };
 
     if (!data) return <Loading />;
-    // Los que están a la venta en el mercado no pueden ir a la guardería
-    const candidates = [...misPokemons, ...pc.map((p) => ({ ...p, inPc: true }))].filter((p) => !p.listed);
+    /** En el selector: los que están a la venta no pueden ir; con uno dentro, si tendrían huevos. */
+    const pickStatus = (p) => {
+        if (p.listed) return { disabled: "Está a la venta en el mercado" };
+        const c = compat?.candidates?.[p._id];
+        if (!c) return {};
+        return c.ok ? { note: `Huevos de ${cap(c.mother)}`, mark: "🥚" } : { note: `${c.reason}: sin huevos` };
+    };
     const full = data.slots.length >= data.maxSlots;
     const eggText = (res) => {
         const used = (res.usedItems || []).map((u) => `${catalog[u.item]?.name || u.item} de ${cap(u.pokemon)}`);
@@ -115,7 +127,7 @@ const Daycare = ({ onFinish }) => {
                             </div>
                         </div>
                     ))}
-                    {!full && !picking &&
+                    {!full &&
                         <button className="daycare__empty" onClick={startPicking}>
                             <Plus size={24} aria-hidden="true" /> Dejar un pokemon
                         </button>}
@@ -126,33 +138,7 @@ const Daycare = ({ onFinish }) => {
                         <Heart size={16} aria-hidden="true" fill={data.pair.ok ? "currentColor" : "none"} />
                         {data.pair.ok ? `Se llevan bien: sus huevos serán de ${cap(data.pair.species)} (la especie de la madre).` : `${data.pair.reason}: no tendrán huevos.`}
                     </p>}
-                <button className="btn-ghost" onClick={load} aria-label="Actualizar"><RefreshCw size={16} aria-hidden="true" /> Actualizar</button>
 
-                {picking &&
-                    <>
-                        <h3>¿Cuál dejas?</h3>
-                        <p className="muted small">
-                            {data.slots.length === 1
-                                ? `Crían un macho y una hembra con algún grupo huevo en común, o cualquiera con un Ditto. Junto a cada uno ves si podría tener huevos con ${cap(data.slots[0].pokemon?.name)}.`
-                                : "Para usar un Lazo destino o una Piedra eterna, dáselo antes desde la mochila."}
-                        </p>
-                        {data.slots.length === 1 && !compat && <p className="muted small">Mirando con cuáles se llevaría bien...</p>}
-                        <div className="target-list">
-                            {candidates.map((p) => {
-                                const c = compat?.candidates?.[p._id];
-                                return (
-                                    <button key={p._id} className={"target" + (c && !c.ok ? " unfit" : "")} onClick={() => depositPokemon(p)}
-                                        title={c ? (c.ok ? `Huevos de ${cap(c.mother)}` : c.reason) : undefined}>
-                                        <Sprite pokemon={p} />
-                                        <span>{cap(p.name)} <GenderIcon gender={p.gender} /></span>
-                                        <small>Nv. {p.level}{p.inPc ? " · PC" : ""} <GradeBadge grade={p.grade} /></small>
-                                        {c && <small className={"target__note" + (c.ok ? " ok" : "")}>{c.ok ? `♥ Huevos de ${cap(c.mother)}` : "Sin huevos"}</small>}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        <button className="btn-ghost" onClick={() => setPicking(false)}>Cancelar</button>
-                    </>}
             </section>
 
             <section className="panel">
@@ -180,6 +166,17 @@ const Daycare = ({ onFinish }) => {
                     )}
             </section>
 
+            {picking &&
+                <PokemonPickerSheet title="¿Cuál dejas?" onClose={() => setPicking(false)}
+                    intro={<>
+                        <p>{data.slots.length === 1
+                            ? `Crían un macho y una hembra con algún grupo huevo en común, o cualquiera con un Ditto. Los marcados con 🥚 podrían tener huevos con ${cap(data.slots[0].pokemon?.name)}.`
+                            : "Para usar un Lazo destino o una Piedra eterna, dáselo antes desde la mochila."}</p>
+                        {data.slots.length === 1 && !compat && <p>Mirando con cuáles se llevaría bien...</p>}
+                    </>}
+                    team={misPokemons} pc={pc} status={pickStatus} busy={busy}
+                    actionLabel={([p]) => (p ? `Dejar a ${cap(p.name)}` : "Dejar")}
+                    onConfirm={([p]) => depositPokemon(p)} />}
         </section>
     );
 };

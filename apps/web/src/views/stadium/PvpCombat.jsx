@@ -4,7 +4,7 @@ import usePvpBattle from "../../hooks/usePvpBattle";
 import { skipWait, cap } from "../../utils/battleEvents";
 import Combat from "../../components/combat/CombatComponent";
 import MoveSelector from "../../components/combat/MoveSelector";
-import Pokemon from "../../components/pokemon/PokemonComponent";
+import MisPokemons from "../MisPokemons";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
 import { useImmersive } from "../../context/shellContext";
 import { useConfirm } from "../../components/feedback/Feedback";
@@ -38,22 +38,9 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
     /** Equipo para elegir quién sale: `onPick(index)`; sin `onBack` no se puede cerrar. */
     const teamPanel = (title, onPick, onBack = null) => (
         <section className="battle-panel battle-team">
-            <section className="mis-pokemons">
-                <section className="pokemons--title"><h2>{title}</h2></section>
-                <section className="pokemon-container combat">
-                    {battle.me.team.map((pokemon) => pokemon.index !== battle.me.active.index && (
-                        <Pokemon
-                            key={pokemon._id}
-                            data={pokemon}
-                            isCombat={true}
-                            onClick={() => { if (!pvp.busy && pokemon.hp > 0) { setPanel(null); onPick(pokemon.index); } }}
-                            defaultClassName={pokemon.hp === 0 || pvp.busy ? "disabled" : ""}
-                            markMaxLevel={false}
-                        />
-                    ))}
-                </section>
-            </section>
-            {onBack && <button className="move back" onClick={onBack}>Volver</button>}
+            <MisPokemons title={title} team={battle.me.team} disabled={pvp.busy} onBack={onBack}
+                activeId={battle.me.team.find((p) => p.index === battle.me.active.index)?._id}
+                onCombatSwap={(pokemon) => { setPanel(null); onPick(pokemon.index); }} />
         </section>
     );
     let panelNode = null;

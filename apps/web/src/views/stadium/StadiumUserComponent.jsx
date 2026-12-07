@@ -1,52 +1,42 @@
-import Pokemon from "../../components/pokemon/PokemonComponent";
-import { Swords, ChevronDown } from "lucide-react";
+import { Swords } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getUserData } from "../../utils/fetchPokemons";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
-const StadiumUserComponent = ({ username, onClick }) => {
-    const [showPokemons, setShowPokemons] = useState(false);
+import PokeSlot from "../../components/pokemon/PokeSlot";
+
+/**
+ * Entrenador conectado en el estadio: aspecto, nombre y título, su equipo en huecos (tocar uno abre
+ * su ficha con onShow(lista, índice)) y el botón de retar.
+ */
+const StadiumUserComponent = ({ username, onClick, onShow }) => {
     const [user, setUser] = useState(null);
     useEffect(() => {
-        getUser(username);
+        let alive = true;
+        getUserData(username).then((data) => alive && data && !data.error && setUser(data));
+        return () => { alive = false; };
     }, [username]);
-    const toggleShowPokemons = () => {
-        setShowPokemons(showPokemons => !showPokemons);
-    }
-    const getUser = async (username) =>{
-        const user = await getUserData(username);
-        setUser(user);
-    }
-    if (user === null) {
-        return null;
-    }
+    if (user === null) return null;
+    const team = user.pokemons || [];
     return (
         <article className="user-card">
             <div className="user-card__row">
-                <button className="btn-ghost user-card__name" onClick={toggleShowPokemons} aria-expanded={showPokemons}>
-                    <ChevronDown size={18} aria-hidden="true" className={showPokemons ? "open" : ""} />
-                    <TrainerSprite sprite={user.appearance} size={40} />
-                    {user.username}
-                    <span className="chip">{user.pokemons.length} pokemon</span>
-                </button>
+                <TrainerSprite sprite={user.appearance} size={44} />
+                <span className="user-card__who">
+                    <strong>{user.username}</strong>
+                    {user.title && <small className="muted">«{user.title}»</small>}
+                </span>
                 <button className="btn-primary" onClick={onClick} aria-label={`Retar a ${user.username}`}>
                     <Swords size={18} aria-hidden="true" /> Retar
                 </button>
             </div>
-            {showPokemons &&
-                <section className="pokemon-container">
-                    {user.pokemons.map((pokemon) => (
-                        <Pokemon
-                            key={pokemon._id}
-                            data={pokemon}
-                            showJustLevel={true}
-                            showHp={false}
-                            isCombat={false}
-                        />
+            {team.length > 0 &&
+                <ul className="slot-strip" aria-label={`Equipo de ${user.username}`}>
+                    {team.map((pokemon, i) => (
+                        <li key={pokemon._id}><PokeSlot pokemon={pokemon} variant="team" showHp={false} onClick={() => onShow?.(team, i, user.username)} /></li>
                     ))}
-                </section>
-            }
+                </ul>}
         </article>
     );
-}
+};
 
 export default StadiumUserComponent;

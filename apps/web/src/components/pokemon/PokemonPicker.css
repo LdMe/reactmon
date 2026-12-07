@@ -32,7 +32,7 @@
   gap: 6px;
 
   &.team {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 96px));
   }
 }
 
@@ -91,6 +91,30 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+/* Con dos botones: el texto en su línea y los botones debajo, a la derecha */
+.picker-bar.has-extra {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+
+  > .picker-bar__info {
+    flex-basis: 100%;
+  }
+
+  > button:first-of-type {
+    margin-left: auto;
+  }
+}
+
+@media (min-width: 640px) {
+  .picker-bar.has-extra {
+    flex-wrap: nowrap;
+
+    > .picker-bar__info {
+      flex-basis: auto;
+    }
   }
 }
 

@@ -183,3 +183,27 @@
     color: var(--navy);
   }
 }
+
+/* Abajo: el elegido y el botón de sacarlo */
+.team-grid__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 40px;
+  margin-top: 6px;
+  font-size: 0.85rem;
+
+  > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    flex: none;
+    min-height: 36px;
+    padding: 6px 18px;
+  }
+}

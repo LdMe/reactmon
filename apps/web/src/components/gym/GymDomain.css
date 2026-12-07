@@ -139,58 +139,6 @@
   font-weight: 700;
 }
 
-.domain-form__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--space-2);
-}
-
-.domain-form__item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  border: 2px solid transparent;
-  border-radius: var(--radius-sm);
-
-  > label:first-child {
-    position: relative;
-    cursor: pointer;
-
-    input {
-      position: absolute;
-      top: var(--space-2);
-      left: var(--space-2);
-    }
-  }
-
-  &.on {
-    border-color: var(--blue);
-  }
-
-  &.blocked {
-    opacity: 0.6;
-  }
-}
-
-.domain-form__stake {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  font-size: 0.85rem;
-  padding-bottom: var(--space-1);
-}
-
-.domain-form__personality {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: 600;
-}
-
 .domain-pick__item {
   padding: 0;
   border: 2px solid transparent;
@@ -204,4 +152,31 @@
   &:disabled {
     opacity: 0.5;
   }
+}
+
+/* Bajo el selector: apuestas de los elegidos, cómo luchan, recompensa y avisos */
+.domain-form__options {
+  display: grid;
+  gap: var(--space-3);
+
+  > div {
+    display: grid;
+    gap: 6px;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .chip-toggle:disabled {
+    opacity: 0.5;
+  }
+}
+
+.domain-form__label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
 }

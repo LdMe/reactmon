@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getItems } from "../../utils/api/game";
 import ItemIcon from "../../views/game/ItemIcon";
+import { cap } from "../../utils/battleEvents";
 
 let catalogCache = null;
 
@@ -52,7 +53,7 @@ const BattleBag = ({ mode, bag, team, disabled, onCapture, onUseItem, onClose })
             ))}
             {item && team.filter(canUseOn).map((pokemon) => (
                 <button key={pokemon._id} className="move" disabled={disabled} onClick={() => onUseItem(item, pokemon._id)}>
-                    <strong>{pokemon.name}</strong>
+                    <strong>{cap(pokemon.name)}</strong>
                     <small>{pokemon.hp}/{pokemon.maxHp} PS</small>
                 </button>
             ))}

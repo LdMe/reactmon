@@ -31,52 +31,22 @@
 .user-card__row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
 
   .btn-primary {
     flex-shrink: 0;
+    margin-left: auto;
   }
 }
 
-.user-card__name {
-  min-height: 0;
-  padding: 4px;
-  font-size: 1rem;
-  gap: var(--space-2);
+.user-card__who {
+  display: grid;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 
-  .chip {
-    display: none;
+  strong,
+  small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
-
-  @media (min-width: 480px) {
-    .chip {
-      display: inline-flex;
-    }
-  }
-
-  svg {
-    transition: transform 0.15s ease;
-  }
-
-  svg.open {
-    transform: rotate(180deg);
-  }
-
-  &:hover:not(:disabled) {
-    transform: none;
-    box-shadow: none;
-  }
-}
-
-.stadium .pokemon-container {
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-}
-
-.stadium .pokemon-card.no-hp .pokemon-card__sprite {
-  height: 80px;
 }

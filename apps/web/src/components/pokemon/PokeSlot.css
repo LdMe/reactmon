@@ -218,3 +218,13 @@
 @media (prefers-reduced-motion: reduce) {
   .poke-slot.selected { animation: none; }
 }
+
+/* Tira de huecos de un equipo (estadio, rivales...): seis columnas que no crecen demasiado */
+.slot-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 88px));
+  gap: 6px;
+}

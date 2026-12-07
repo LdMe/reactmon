@@ -11,7 +11,7 @@ import ItemIcon from "./ItemIcon";
 import StatGains from "../../components/pokemon/StatGains";
 import { ITEM_CATEGORIES, categoryOf } from "../../utils/itemCategories";
 import "./Game.css";
-import Sprite from "../../components/pokemon/Sprite";
+import { PokemonPickerSheet } from "../../components/pokemon/PokemonPicker";
 import LearnMoveModal from "../../components/pokemon/LearnMoveModal";
 import EvolutionModal from "../../components/pokemon/EvolutionModal";
 import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
@@ -69,6 +69,7 @@ const Bag = ({ onFinish }) => {
     const [evolution, setEvolution] = useState(null); // { from, to }: ventana de evolución
     const [learnQueue, setLearnQueue] = useState([]); // movimientos nuevos (caramelos) con cuatro ya aprendidos
     const [field, setField] = useState(null); // { zone, types, lure, trail }: para el Incienso y el Cebo
+    const [busy, setBusy] = useState(false);
     const [pc, setPc] = useState(null); // pokemon del PC (completos), solo si se piden: también se les pueden dar objetos
     const loadPc = () => getPc({ full: true }).then((list) => Array.isArray(list) && setPc(list.map((p) => ({ ...p, inPc: true }))));
 
@@ -216,6 +217,12 @@ const Bag = ({ onFinish }) => {
         }
     };
 
+    // Objeto elegido que se usa sobre un pokemon: hoja con su efecto y el selector
+    const sheetItem = selected && catalog[selected] && !FIELD_KINDS.includes(catalog[selected].kind) ? { key: selected, ...catalog[selected] } : null;
+    const sheetUsage = sheetItem ? usageOf(sheetItem) : null;
+    const sheetLoading = sheetItem?.kind === "evolve" && !evolveTargets[sheetItem.key];
+    const sheetNone = sheetItem && !sheetLoading && [...misPokemons, ...(sheetItem.kind === "evolve" ? [] : pc || [])].every((p) => !fitFor(sheetItem, p).ok);
+
     const learnNext = learnQueue[0];
     const learner = learnNext && misPokemons.find((p) => p.pendingMoves?.includes(learnNext.move));
 
@@ -247,10 +254,8 @@ const Bag = ({ onFinish }) => {
                 {shown.map(([key, count]) => {
                     const item = { key, ...catalog[key] };
                     const usage = usageOf(item);
-                    const open = selected === key;
                     const isField = FIELD_KINDS.includes(item.kind);
-                    const fits = open && !isField ? [...misPokemons, ...(item.kind === "evolve" ? [] : pc || [])].map((pokemon) => ({ pokemon, ...fitFor(item, pokemon) })) : [];
-                    const loading = item.kind === "evolve" && open && !evolveTargets[key];
+                    const open = selected === key && isField;
                     return (
                         <li key={key} className={"item-card" + (open ? " open" : "")}>
                             <div className="item-card__head">
@@ -287,33 +292,39 @@ const Bag = ({ onFinish }) => {
                                             ))}
                                         </div>)}
                                 </div>}
-                            {open && (item.kind === "held" || item.kind === "breeding") && <small className="muted">{usage.text}</small>}
-                            {/* MT y MO: qué hace el movimiento antes de elegir a quién enseñárselo */}
-                            {open && item.move && <MoveCard name={item.move} label={item.name.replace(/^M[TO] /, "")} />}
-                            {open && !isField &&
-                                <div className="target-list">
-                                    {loading && <span className="muted">Mirando a quién le sirve...</span>}
-                                    {!loading && fits.every((f) => !f.ok) &&
-                                        <span className="muted">{LEARN_KINDS.includes(item.kind) ? "Ningún pokemon de tu equipo puede aprenderlo." : "No tendría efecto en ningún pokemon."}</span>}
-                                    {fits.map(({ pokemon, ok, note }) => (
-                                        <button key={pokemon._id} className={"target" + (ok ? "" : " unfit")} disabled={!ok}
-                                            aria-label={`${usage.action} ${item.name} en ${pokemon.name}: ${note}`}
-                                            onClick={() => (LEARN_KINDS.includes(item.kind) ? setLearning({ key, item, pokemon }) : handleUse(key, pokemon))}>
-                                            <Sprite pokemon={pokemon} />
-                                            <span>{pokemon.name}</span>
-                                            {!["level", "tm", "hm", "reminder"].includes(item.kind) && <small>Nv. {pokemon.level}{pokemon.inPc ? " · PC" : ""}</small>}
-                                            {["level", "tm", "hm", "reminder"].includes(item.kind) && pokemon.inPc && <small>PC</small>}
-                                            <small className={"target__note" + (ok ? " ok" : "")}>{note}</small>
-                                        </button>
-                                    ))}
-                                    {pc === null && item.kind !== "evolve" &&
-                                        <button className="btn-ghost target-list__more" onClick={loadPc}>Ver también los del PC</button>}
-                                </div>
-                            }
                         </li>
                     );
                 })}
             </ul>
+            {sheetItem &&
+                <PokemonPickerSheet key={sheetItem.key} title={sheetItem.name} onClose={() => setSelected(null)}
+                    intro={<>
+                        <p>{sheetItem.description}</p>
+                        {sheetUsage.text && <p>{sheetUsage.text}</p>}
+                        {/* MT y MO: qué hace el movimiento antes de elegir a quién enseñárselo */}
+                        {sheetItem.move && <MoveCard name={sheetItem.move} label={sheetItem.name.replace(/^M[TO] /, "")} />}
+                        {sheetLoading
+                            ? <p>Mirando a quién le sirve...</p>
+                            : sheetNone && <p><strong>{LEARN_KINDS.includes(sheetItem.kind) ? "Ningún pokemon de tu equipo puede aprenderlo." : "No tendría efecto en ningún pokemon de tu equipo."}</strong></p>}
+                    </>}
+                    team={misPokemons}
+                    pc={sheetItem.kind === "evolve" ? [] : pc}
+                    onLoadPc={sheetItem.kind === "evolve" ? null : loadPc}
+                    status={(p) => {
+                        const fit = fitFor(sheetItem, p);
+                        return fit.ok ? { note: fit.note } : { disabled: fit.note };
+                    }}
+                    actionLabel={([p]) => (p ? `${sheetUsage.action} a ${cap(p.name)}` : sheetUsage.action)}
+                    busy={busy}
+                    onConfirm={async ([p]) => {
+                        if (LEARN_KINDS.includes(sheetItem.kind)) {
+                            setSelected(null);
+                            setLearning({ key: sheetItem.key, item: sheetItem, pokemon: p });
+                            return;
+                        }
+                        setBusy(true);
+                        try { await handleUse(sheetItem.key, p); } finally { setBusy(false); }
+                    }} />}
             {learning &&
                 <LearnMoveModal item={learning.item} pokemon={learning.pokemon} onClose={() => setLearning(null)}
                     onConfirm={(move, forget) => handleUse(learning.key, learning.pokemon, { move, forget })} />

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, SlidersHorizontal, X, Monitor } from "lucide-react";
 import Modal from "../modal/Modal";
 import PokeSlot from "./PokeSlot";
@@ -20,11 +20,16 @@ const SEARCH_FROM = 12;
  *   status(p, where) → { disabled: true | "motivo", note: "texto", mark: "♥" }   (todo opcional)
  *   multiple, max   elegir varios (como mucho `max`); initial: ids ya elegidos
  *   actionLabel(elegidos) → texto del botón; onConfirm(elegidos): lo que hace (recibe pokemon, no ids)
+ *   onChange(elegidos)       cada vez que cambia la elección (para enseñar algo según lo elegido)
+ *   confirmDisabled(elegidos) → true: el botón no se puede pulsar (validaciones de la pantalla)
+ *   footer          algo más bajo la lista y sobre la barra (opciones de lo elegido, avisos...)
+ *   barExtra        otro botón en la barra, antes del principal (p. ej. Cancelar)
  *   inline          dentro de la página (la barra de abajo se queda encima de la barra de pestañas);
  *                   si no, va dentro de una ventana (PokemonPickerSheet)
  */
 const PokemonPicker = ({ team = [], pc = [], onLoadPc = null, status = () => ({}), multiple = false, max = Infinity, initial = [],
-    actionLabel = () => "Elegir", onConfirm, busy = false, inline = false, teamLabel = "Equipo", pcLabel = "PC" }) => {
+    actionLabel = () => "Elegir", onConfirm, busy = false, inline = false, teamLabel = "Equipo", pcLabel = "PC",
+    onChange = null, confirmDisabled = null, footer = null, barExtra = null }) => {
     const [picked, setPicked] = useState(initial);
     const [focus, setFocus] = useState(null); // { id, where }: el último tocado (para enseñar su nota)
     const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -69,9 +74,13 @@ const PokemonPicker = ({ team = [], pc = [], onLoadPc = null, status = () => ({}
     };
 
     const chosen = picked.map(find).filter(Boolean).map(([p]) => p);
+    const onChangeRef = useRef(onChange);
+    onChangeRef.current = onChange;
+    const pickedKey = picked.join(",");
+    useEffect(() => { onChangeRef.current?.(chosen); }, [pickedKey]); // eslint-disable-line react-hooks/exhaustive-deps
     const focused = focus ? find(focus.id) : null;
     const focusInfo = focused ? info(focused[0], focused[1]) : null;
-    const canConfirm = chosen.length > 0 && !busy;
+    const canConfirm = chosen.length > 0 && !busy && !confirmDisabled?.(chosen);
 
     return (
         <div className={"pokemon-picker" + (inline ? " inline" : "")}>
@@ -104,8 +113,10 @@ const PokemonPicker = ({ team = [], pc = [], onLoadPc = null, status = () => ({}
                 </section>}
             {team.length === 0 && (!pc || pc.length === 0) && pc !== null && <p className="muted">No tienes pokemon que elegir.</p>}
 
+            {footer}
+
             {/* Abajo: el tocado (con su nota) y la acción */}
-            <div className="picker-bar">
+            <div className={"picker-bar" + (barExtra ? " has-extra" : "")}>
                 <div className="picker-bar__info">
                     {multiple
                         ? <>
@@ -123,6 +134,7 @@ const PokemonPicker = ({ team = [], pc = [], onLoadPc = null, status = () => ({}
                         </span>
                         : <span className="muted">Toca un pokemon.</span>}
                 </div>
+                {barExtra}
                 <button type="button" className="btn-primary" disabled={!canConfirm} onClick={() => onConfirm?.(chosen)}>
                     {actionLabel(chosen)}
                 </button>
