@@ -31,6 +31,7 @@ export const MAP_TABS = ["adventure", "trainer"];
 export const SCREENS = {
     zone: { section: "adventure", title: "Viajar" },
     missions: { section: "adventure", title: "Misiones y eventos" },
+    journal: { section: "adventure", title: "Diario" },
     gym: { section: "adventure", title: "Gimnasio" },
     explore: { section: "adventure", title: "Explorar" },
     heal: { section: "adventure", title: "Centro Pokémon" },

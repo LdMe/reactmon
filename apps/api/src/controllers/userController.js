@@ -381,6 +381,9 @@ const getUser = async (username) => {
     }
     const userData = { ...user._doc };
     delete userData.password;
+    // El Diario va aparte (GET /api/game/journal)
+    delete userData.rumors;
+    delete userData.mail;
     userData.pc = pcInfo(user);
     return userData;
 }
@@ -439,6 +442,9 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.explore = null;
     user.trail = null;
     user.lure = null;
+    // El Diario es de la partida: rumores y cartas empiezan de cero
+    user.rumors = [];
+    user.mail = [];
     user.daycare = null;
     user.eggs = [];
     user.pokedexRewards = [];

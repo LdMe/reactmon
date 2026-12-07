@@ -1,0 +1,257 @@
+/* Diario: correo y rumores */
+
+.journal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Correo */
+
+.journal-mail {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.letter {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+    background: var(--surface-muted);
+  }
+
+  &.unread {
+    background: var(--tone-soft, rgba(255, 255, 255, 0.6));
+  }
+
+  &.unread .letter__text strong {
+    font-weight: 800;
+  }
+}
+
+.letter__from {
+  flex: 0 0 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  overflow: hidden;
+  color: var(--text-muted);
+}
+
+.letter__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  strong {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.letter__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.letter__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.letter-sheet__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.letter-sheet__body {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  /* Papel de carta */
+  background: linear-gradient(#fffdf6, #fbf5e6);
+  color: #3b3226;
+  box-shadow: var(--shadow-sm);
+  line-height: 1.55;
+
+  p {
+    margin: 0 0 var(--space-3);
+    white-space: pre-line;
+  }
+
+  p:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.letter-sheet__items {
+  margin-top: var(--space-3);
+
+  p {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 var(--space-2);
+    font-weight: 700;
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+/* Rumores */
+
+.journal-rumors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  > p {
+    margin: 0;
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+  }
+}
+
+@media (min-width: 960px) {
+  .journal-rumors ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.rumor {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.rumor__sprite {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* Sin verlo todavía: solo su silueta */
+.silhouette {
+  filter: brightness(0) opacity(0.55);
+}
+
+.rumor__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  q {
+    font-style: italic;
+    quotes: "«" "»";
+  }
+}
+
+.rumor__place {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.rumor__found {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* Explorar: el pokemon del rumor */
+.explore-rumor {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+
+  .rumor__sprite {
+    flex-basis: 72px;
+    width: 72px;
+    height: 72px;
+  }
+
+  span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+  }
+}

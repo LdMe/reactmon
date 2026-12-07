@@ -178,6 +178,9 @@ export const spawnTable = async (zoneOrName, { extraNames = [], ignoreGeneration
 };
 
 /** Peso de una entrada de la tabla según su rareza, la hora y los multiplicadores de eventos. */
+/** Rumor del Diario (ver journal.js): lo que se multiplica la probabilidad de su especie en su zona. */
+export const RUMOR_BOOST = 4;
+
 /** Rastro (explorar): las especies menos comunes salen bastante más (los legendarios no). */
 const TRAIL_BOOST = { common: 1, uncommon: 2, rare: 4, 'very-rare': 6, legendary: 1 };
 

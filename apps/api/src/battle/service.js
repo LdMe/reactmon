@@ -7,6 +7,7 @@ import { givePack, findPackType, packSources, giveNewPokemon } from '../packs.js
 import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById, rivalPersonality, encounterRegion } from '../rival.js';
 import { trainerStyle, gymStyle, rivalStyle, villainStyle, towerStyle, personalityLabel } from './personalities.js';
 import { useTrail, useLure } from '../explore.js';
+import { rumorSpeciesHere, confirmRumors } from '../journal.js';
 import { addMoney } from '../economy.js';
 import { labelEvents, abilityOf, trapsByAbility, runAway, naturalCure, hasPickup } from './traits.js';
 import { chapterAct, stepTeam, nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
@@ -247,7 +248,9 @@ const generateWild = async (user, team) => {
         });
         if (chosen?._id) return [chosen];
     }
-    const pokemon = await generators.random(level, false, user.zone, { trail, lure, time: timeFor(user) });
+    // Rumores sin confirmar de esta zona (y esta hora): esas especies salen más
+    const time = timeFor(user);
+    const pokemon = await generators.random(level, false, user.zone, { trail, lure, time, rumors: rumorSpeciesHere(user, time) });
     return pokemon ? [pokemon] : [];
 };
 
@@ -593,7 +596,11 @@ export const startBattle = async (username, kind, { gymId, legendary = false, st
     if (firstAlive > 0) swapTeam(user, 0, firstAlive);
     markSeen(user, enemies.slice(0, 1));
     // Pokédex: dónde se ha visto (solo los salvajes de la zona; los legendarios de la historia no viven ahí)
-    if (kind === 'wild' && !battle.legendary) markSeenAt(user, enemies[0], user.zone, new Date(), timeFor(user));
+    if (kind === 'wild' && !battle.legendary) {
+        markSeenAt(user, enemies[0], user.zone, new Date(), timeFor(user));
+        // Si había un rumor de esa especie aquí, queda confirmado
+        confirmRumors(user, enemies[0].id, user.zone);
+    }
     await Promise.all([battle.save(), user.save()]);
     return { battle: await serialize(battle, user), events: [], resumed: false, trail: Boolean(user.$locals.trailUsed) };
 };

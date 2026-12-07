@@ -339,3 +339,55 @@ span.pokedex-slot__sprite {
   gap: 2px;
   color: var(--text-muted);
 }
+
+/* Rumores del Diario: especies que no has visto pero de las que te han hablado */
+.pokedex-slot.rumored {
+  cursor: pointer;
+  border: 1px dashed var(--border);
+  color: var(--text);
+
+  strong {
+    color: var(--text-muted);
+  }
+}
+
+.pokedex-slot__rumor {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  color: var(--text-muted);
+}
+
+.silhouette {
+  filter: brightness(0) opacity(0.55);
+}
+
+.rumor-list li {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+
+  q {
+    font-style: italic;
+    quotes: "«" "»";
+  }
+}
+
+.dex-rumor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}
+
+.dex-rumor__sprite {
+  width: 140px;
+  height: 140px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}

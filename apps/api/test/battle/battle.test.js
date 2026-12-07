@@ -47,6 +47,17 @@ const team = async (...specs) => {
 };
 
 describe('salvaje', () => {
+    test('ver en su zona la especie de un rumor lo confirma', async () => {
+        await team({});
+        const { zone } = await User.findById(ash._id);
+        const rumor = (id, where) => ({ id: `r${id}${where}`, species: 'rattata', speciesId: id, zone: where, time: null, found: null });
+        await User.updateOne({ _id: ash._id }, { rumors: [rumor(19, zone), rumor(19, 'Otra zona'), rumor(25, zone)] });
+        const { body } = await post('/api/battle/wild');
+        expect(body.battle.kind).toBe('wild');
+        const { rumors } = await User.findById(ash._id);
+        expect(rumors.map((r) => Boolean(r.found))).toEqual([true, false, false]);
+    });
+
     test('empezar y retomar el mismo combate', async () => {
         await team({});
         const first = await post('/api/battle/wild');

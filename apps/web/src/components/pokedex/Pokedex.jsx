@@ -1,5 +1,5 @@
 import { useState, useEffect, useContext, useCallback } from 'react';
-import { Gift, SlidersHorizontal, Search, X } from 'lucide-react';
+import { Gift, SlidersHorizontal, Search, X, Binoculars } from 'lucide-react';
 
 import { getTemplatePokemons } from '../../utils/fetchPokemons';
 import pokemonContext from '../../context/pokemonContext';
@@ -10,6 +10,8 @@ import Pokemon from '../pokemon/PokemonComponent';
 import Modal from '../modal/Modal';
 import PokedexRewards from '../../views/game/PokedexRewards';
 import { getGameConfig, getPokedexRewards } from '../../utils/api/game';
+import { getJournal } from '../../utils/api/journal';
+import RumorList from './RumorList';
 import { cap } from '../../utils/battleEvents';
 
 import "./Pokedex.scss";
@@ -43,6 +45,9 @@ const Pokedex = ({ onFinish }) => {
     const [generation, setGeneration] = useState(null);
     const [sheet, setSheet] = useState(null); // "filters" | "rewards" | null
     const [claimable, setClaimable] = useState(0);
+    // Rumores del Diario sin comprobar: las especies que no has visto salen en silueta
+    const [rumors, setRumors] = useState([]);
+    const [rumored, setRumored] = useState(null); // { id, species, sprite } del hueco abierto
     const { seenPokemons, capturedPokemons } = useContext(pokemonContext);
     const { user } = useContext(loggedInContext);
 
@@ -51,6 +56,7 @@ const Pokedex = ({ onFinish }) => {
     }), []);
     useEffect(() => {
         getGameConfig().then((data) => !data?.error && setConfig(data));
+        getJournal().then((data) => !data?.error && setRumors(data.rumors.filter((r) => !r.found)));
         loadRewards();
     }, [loadRewards]);
     useEffect(() => {
@@ -67,6 +73,7 @@ const Pokedex = ({ onFinish }) => {
     const seen = new Set((seenPokemons || []).map(Number));
     const captured = new Set((capturedPokemons || []).map(Number));
     const byId = new Map(templatePokemons.map((p) => [Number(p.id), p]));
+    const rumorsOf = (id) => rumors.filter((r) => Number(r.speciesId) === id);
     const countIn = (g, set) => [...set].filter((id) => id >= g.first && id <= g.last).length;
 
     const search = query.trim().toLowerCase().replace(/^n[ºo°.]?\s*(?=\d)/, "");
@@ -158,6 +165,14 @@ const Pokedex = ({ onFinish }) => {
                                             <Sprite className="pokedex-slot__sprite" src={pokemon.sprites?.front_default || null} id={pokemon.id} loading="lazy" />
                                             <strong>{cap(pokemon.name)}</strong>
                                         </button>
+                                        : rumorsOf(id).length > 0
+                                        ? <button type="button" className="pokedex-slot unknown rumored" title="Te han hablado de él"
+                                            onClick={() => setRumored({ id, ...rumorsOf(id)[0] })}>
+                                            <span className="pokedex-slot__number">Nº {pad(id)}</span>
+                                            <Binoculars className="pokedex-slot__rumor" size={14} aria-label="Rumor" />
+                                            <Sprite className="pokedex-slot__sprite silhouette" src={rumorsOf(id)[0].sprite} id={id} loading="lazy" />
+                                            <strong>{cap(rumorsOf(id)[0].species)}</strong>
+                                        </button>
                                         : <div className="pokedex-slot unknown" title="Todavía no lo has visto">
                                             <span className="pokedex-slot__number">Nº {pad(id)}</span>
                                             <span className="pokedex-slot__sprite" aria-hidden="true">?</span>
@@ -205,6 +220,16 @@ const Pokedex = ({ onFinish }) => {
                         defaultClassName="pokedex-detail"
                     />
                     <SeenLocations id={selectedPokemon.id} />
+                    <RumorList rumors={rumorsOf(Number(selectedPokemon.id))} />
+                </Modal>
+            }
+            {rumored &&
+                <Modal onClose={() => setRumored(null)} title={<h2>Nº {pad(rumored.id)} · {cap(rumored.species)}</h2>}>
+                    <div className="dex-rumor">
+                        <Sprite className="dex-rumor__sprite silhouette" src={rumored.sprite} id={rumored.id} alt="" />
+                        <p className="muted">Todavía no lo has visto. Solo sabes lo que te han contado:</p>
+                    </div>
+                    <RumorList rumors={rumorsOf(rumored.id)} />
                 </Modal>
             }
         </div>

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { Compass, Footprints, Gift, HeartPulse, Coins, AlertTriangle, Map as MapIcon } from "lucide-react";
+import { Compass, Footprints, Gift, HeartPulse, Coins, AlertTriangle, Binoculars, BookMarked, Map as MapIcon } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import { explore } from "../../utils/api/battle";
@@ -7,6 +7,9 @@ import BattleView from "../combat/BattleView";
 import ItemIcon from "./ItemIcon";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
 import { typeLabel } from "../../utils/types";
+import { cap } from "../../utils/battleEvents";
+import Sprite from "../../components/pokemon/Sprite";
+import RumorPlace from "../../components/journal/RumorPlace";
 import "./Game.css";
 import Loading from "../../components/feedback/Loading";
 import EmptyState from "../../components/feedback/EmptyState";
@@ -21,6 +24,10 @@ const describe = (e) => {
             ? { icon: HeartPulse, title: e.healer, quote: e.text, text: "Tu equipo recupera la vida, el estado y los PP." }
             : { icon: HeartPulse, title: "Un respiro", text: e.text };
         case "trail": return { icon: Footprints, title: "Un rastro", text: `Encuentras huellas de un pokemon poco común. En los próximos ${e.left} encuentros de esta zona saldrán pokemon más raros (y es más fácil que alguno sea shiny).` };
+        case "rumor": return {
+            icon: Binoculars, title: e.from, quote: e.text,
+            text: `Lo apuntas en tu Diario y en la Pokédex. Mientras no lo veas, ${cap(e.species)} saldrá más por aquí${e.time ? (e.time === "night" ? " de noche" : " de día") : ""}.`,
+        };
         default: return { icon: Compass, title: "Explorando", text: "" };
     }
 };
@@ -99,10 +106,16 @@ const ExploreView = ({ onFinish }) => {
                     {event.sprite && !event.item && <Icon size={20} aria-hidden="true" />}
                     {text}
                 </p>
+                {event.type === "rumor" &&
+                    <p className="explore-rumor">
+                        <Sprite className="rumor__sprite silhouette" src={event.speciesSprite} id={event.speciesId} alt="" />
+                        <span><strong>{cap(event.species)}</strong><RumorPlace rumor={event} /></span>
+                    </p>}
                 {result.trail > 0 && event.type !== "trail" && <p className="muted small"><Footprints size={14} aria-hidden="true" /> Sigues un rastro: {result.trail} encuentro{result.trail === 1 ? "" : "s"} más.</p>}
                 {result.lure && <p className="muted small">Cebo de tipo {typeLabel(result.lure.type)}: {result.lure.left} encuentro{result.lure.left === 1 ? "" : "s"} más.</p>}
                 <div className="explore-card__actions">
                     <button className="btn-primary" onClick={next}><Compass size={20} aria-hidden="true" /> Seguir explorando</button>
+                    {event.type === "rumor" && <button className="btn-ghost" onClick={() => onFinish("journal")}><BookMarked size={18} aria-hidden="true" /> Ver el Diario</button>}
                     <button className="btn-ghost" onClick={() => onFinish("map")}><MapIcon size={18} aria-hidden="true" /> Volver al mapa</button>
                 </div>
             </article>

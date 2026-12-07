@@ -6,6 +6,7 @@ import { MAX_POKEMON, availableGenerations, TIME_ZONE, NIGHT_START, NIGHT_END, t
 import { moveInfo } from '../battle/moveInfo.js';
 import { allItems } from '../items.js';
 import { seenLocations } from '../pokedex.js';
+import { syncMail, openMail, journalView } from '../journal.js';
 import Zone from '../models/templates/zone.js';
 import { regionsView, regionOfZone, REGIONS } from '../regions.js';
 
@@ -38,6 +39,21 @@ router.get('/regions', async (req, res) => {
 /** Zonas donde el jugador ha visto una especie (solo esas) */
 router.get('/pokedex/:id/locations', async (req, res) => {
     res.json(await seenLocations(await getUserOr404(req.user.username), req.params.id));
+});
+
+/** Diario: rumores y correo. Antes, llegan las cartas que ya tocan (ver journal.js). */
+router.get('/journal', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    if (syncMail(user).length > 0) await user.save();
+    res.json(journalView(user));
+});
+
+/** Abrir una carta: queda leída y se recogen sus adjuntos. */
+router.post('/journal/mail/:id/open', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const result = openMail(user, req.params.id);
+    await user.save();
+    res.json({ ...result, ...journalView(user) });
 });
 
 router.get('/pokedex-rewards', async (req, res) => {

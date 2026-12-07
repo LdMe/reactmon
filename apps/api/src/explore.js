@@ -5,6 +5,7 @@
  *   healer     alguien cura a tu equipo (solo si lo necesita)
  *   gift       un entrenador te regala algo mejor
  *   trail      un rastro: los siguientes encuentros en esta zona son más raros (y algo más shiny)
+ *   rumor      alguien te cuenta que ha visto un pokemon poco común en la zona (se apunta en el Diario, ver journal.js)
  * Quien te regala algo o te cura es un personaje con su sprite: de los entrenadores de la zona, de la
  * gente típica de ese sitio (pescadores en la costa, montañeros en la cumbre...) o de la general
  * (enfermera, abuelos, niños...). Ver PEOPLE y `personFor`.
@@ -18,6 +19,8 @@ import { getItem, addItems, countOf, MAX_ITEM_STACK } from './items.js';
 import { addMoney } from './economy.js';
 import Zone from './models/templates/zone.js';
 import { trainerTypes, typeKeyFor, trainerFullName } from './trainerLines.js';
+import { spawnTable } from './spawns.js';
+import { makeRumor, rumorCandidates, pendingRumors, MAX_ZONE_RUMORS } from './journal.js';
 
 export const TRAIL_ENCOUNTERS = 3;
 
@@ -167,12 +170,17 @@ export const exploreStep = async (user, team, random = Math.random) => {
     const canFind = findsToday(user) < dailyFinds;
     const hurt = team.some((p) => p.hp < p.maxHp || p.status);
     const trailHere = user.trail?.zone === user.zone && user.trail?.left > 0;
+    // Rumor: solo si hay algo de lo que hablar en la zona (y no hay ya demasiados sin confirmar)
+    const roomForRumor = user.zone && pendingRumors(user).filter((r) => r.zone === user.zone).length < MAX_ZONE_RUMORS;
+    const table = roomForRumor ? await spawnTable(user.zone) : [];
+    const canRumor = table.length > 0 && rumorCandidates(user, user.zone, table).length > 0;
     const options = [
         canFind && ['find-item', 40],
         canFind && ['find-money', 15],
         canFind && ['gift', 10],
         hurt && ['healer', 15],
         !trailHere && ['trail', 20],
+        canRumor && ['rumor', 20],
     ].filter(Boolean);
     if (options.length === 0) return { kind: 'battle' };
     const [type] = weighted(options, random);
@@ -196,6 +204,14 @@ export const exploreStep = async (user, team, random = Math.random) => {
         await Promise.all(team.map((p) => Pokemon.updateOne({ _id: p._id }, { $set: { hp: p.maxHp } })));
         const person = personFor('heal', await zoneOf(user), random);
         event = { type: 'healer', healer: person.name, sprite: person.sprite, text: person.text };
+    } else if (type === 'rumor') {
+        const person = personFor('gift', await zoneOf(user), random);
+        const rumor = await makeRumor(user, person, random, { table });
+        if (!rumor) return { kind: 'battle' };
+        event = {
+            type: 'rumor', from: person.name, sprite: person.sprite, text: rumor.text,
+            species: rumor.species, speciesId: rumor.speciesId, speciesSprite: rumor.sprite, zone: rumor.zone, time: rumor.time,
+        };
     } else {
         user.trail = { zone: user.zone, left: TRAIL_ENCOUNTERS };
         user.markModified?.('trail');

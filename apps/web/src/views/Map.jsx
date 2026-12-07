@@ -2,11 +2,12 @@ import { useContext, useEffect, useState } from "react";
 import { Shirt, Bell, Lock, Check,
     Trees, Swords, Shield, HeartPulse, Store, BookOpen,
     Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Moon, PackageOpen,
-    Target, ChevronRight, Sparkles, Coins,
+    Target, ChevronRight, Sparkles, Coins, BookMarked,
 } from "lucide-react";
 import RestartGame from "./game/RestartGame";
 import StoryCard from "./game/StoryCard";
 import { getMissions } from "../utils/api/game";
+import { getJournal } from "../utils/api/journal";
 import { getZones } from "../utils/fetchPokemons";
 import { zoneArt } from "../utils/zoneArt";
 import TrainerSprite from "../components/trainer/TrainerSprite";
@@ -207,6 +208,14 @@ const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
         getMissions().then((res) => !res?.error && setMissions(res.missions || [])).catch(() => { });
     }, [isLogged]);
 
+    // Diario: cartas sin leer y rumores por comprobar (al ganar medallas o Ligas pueden llegar cartas)
+    const [journal, setJournal] = useState(null);
+    useEffect(() => {
+        if (!isLogged) return;
+        getJournal().then((res) => !res?.error && setJournal(res)).catch(() => { });
+    }, [isLogged, user?.badges?.length, user?.championships, user?.region]);
+    const unreadMail = journal?.unread || 0;
+
     // La zona en la que está (imagen, gimnasio) y lo que pasa en ella (Equipo Ocaso, rival...)
     const [zone, setZone] = useState(null);
     useEffect(() => {
@@ -248,7 +257,7 @@ const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
     ].filter(Boolean);
 
     // Lo pendiente que solo se sabe aquí, para las pestañas y los segmentos (lo demás lo calcula App)
-    const adventureBadge = news.length + claimable;
+    const adventureBadge = news.length + claimable + unreadMail;
     useEffect(() => {
         onBadges?.({ adventure: adventureBadge, shop: freshOffers, market: sales.length });
     }, [adventureBadge, freshOffers, sales.length]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -321,6 +330,12 @@ const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
                         <NewsRow icon={Target} onClick={() => onFinish("missions")}>
                             Misiones de hoy {missions ? <strong>{missions.filter((m) => m.done).length}/{missions.length}</strong> : null}
                             {claimable > 0 && <span className="tab-badge inline">{claimable} por cobrar</span>}
+                        </NewsRow>
+                        <NewsRow icon={BookMarked} onClick={() => onFinish("journal")}>
+                            Diario
+                            {unreadMail > 0
+                                ? <span className="tab-badge inline">{unreadMail === 1 ? "1 carta nueva" : `${unreadMail} cartas nuevas`}</span>
+                                : journal?.pendingRumors > 0 && <small className="muted"> · {journal.pendingRumors} rumor{journal.pendingRumors === 1 ? "" : "es"} por comprobar</small>}
                         </NewsRow>
                         {news.map((n) => <NewsRow key={n.key} icon={n.icon} onClick={n.to}>{n.text}</NewsRow>)}
                     </ul>

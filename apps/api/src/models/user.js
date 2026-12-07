@@ -101,6 +101,9 @@ const userSchema = new Schema({
     /** Explorar: hallazgos de hoy { date: AAAA-MM-DD, finds } y rastro activo { zone, left } (ver explore.js) */
     explore: { type: Schema.Types.Mixed, default: null },
     trail: { type: Schema.Types.Mixed, default: null },
+    /** Diario: rumores que te han contado al explorar y cartas recibidas (ver journal.js) */
+    rumors: { type: [Schema.Types.Mixed], default: [] },
+    mail: { type: [Schema.Types.Mixed], default: [] },
     /** Cebo activo: { zone, type, left } (ver items.js y useLure en explore.js) */
     lure: { type: Schema.Types.Mixed, default: null },
     hallOfFame: { type: [Schema.Types.Mixed], default: [] },
