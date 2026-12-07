@@ -49,12 +49,16 @@ const ArenaSpriteBox = ({ pokemon, src, id, shiny, back = false, alt = "", onLoa
             setSize({
                 w: Math.round(w * s), h: Math.round(h * s),
                 dx: Math.round((w / 2 - (box.x0 + box.x1) / 2) * s), dy: Math.round((h - box.y1) * s),
+                cw: Math.round(cw * s),
             });
             return;
         }
         const boost = fixed ? STATIC_FALLBACK.boost : 1;
         const s = fixed ? fit(w / boost, h / boost) * boost : fit(w, h);
-        setSize({ w: Math.round(w * s), h: Math.round(h * s), dx: 0, dy: fixed ? Math.round(h * s * STATIC_FALLBACK.drop) : 0 });
+        setSize({
+            w: Math.round(w * s), h: Math.round(h * s), dx: 0, dy: fixed ? Math.round(h * s * STATIC_FALLBACK.drop) : 0,
+            cw: Math.round((w * s) / boost),
+        });
     }, [natural]);
 
     useLayoutEffect(measure, [measure]);
@@ -80,9 +84,12 @@ const ArenaSpriteBox = ({ pokemon, src, id, shiny, back = false, alt = "", onLoa
         contentBox(src).then((box) => { if (latest.current === src) setNatural({ ...base, box }); });
     };
 
-    const style = size ? { "--sw": `${size.w}px`, "--sh": `${size.h}px`, "--dx": `${size.dx}px`, "--dy": `${size.dy}px` } : undefined;
+    // --cw: ancho del dibujo (sin el margen de las imágenes fijas), para el suelo
+    const style = size ? { "--sw": `${size.w}px`, "--sh": `${size.h}px`, "--dx": `${size.dx}px`, "--dy": `${size.dy}px`, "--cw": `${size.cw}px` } : undefined;
     return (
         <div ref={boxRef} className={`${boxClass} arena-sprite` + (size ? " sized" : "")} style={style}>
+            {/* Suelo (solo en la arena): un óvalo claro centrado bajo sus pies */}
+            {size && <span className="arena-sprite__ground" aria-hidden="true" />}
             {/* Sombra sacada de su propia silueta: siempre centrada en el pokemon (no en el hueco) */}
             {size && <span className="arena-sprite__shadow" aria-hidden="true"><img src={natural.src} alt="" /></span>}
             <Sprite pokemon={pokemon} src={src} id={id} shiny={shiny} back={back} alt={alt} className="arena-sprite__img" onLoad={handleLoad} loading={loading} />

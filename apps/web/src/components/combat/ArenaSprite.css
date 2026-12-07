@@ -94,6 +94,30 @@
   }
 }
 
+/*
+ * Suelo bajo el pokemon en la arena: un óvalo claro (perspectiva), centrado en su dibujo y con los pies
+ * algo dentro, con el borde un poco más oscuro y que se funde con el fondo. La sombra cae encima.
+ */
+.arena-sprite__ground {
+  display: none;
+}
+
+.battle-side .arena-sprite__ground {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: -1;
+  width: clamp(64px, calc(var(--cw, 60px) * 1.2), 130%);
+  aspect-ratio: 3.6 / 1;
+  transform: translate(-50%, 30%);
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(ellipse at center, rgba(244, 238, 222, 0.8) 0%, rgba(226, 218, 196, 0.72) 58%, rgba(170, 160, 135, 0.55) 70%, rgba(170, 160, 135, 0) 72%);
+  pointer-events: none;
+}
+
 /* Al caer o ser capturado, sin sombra */
 .battle-side.down .arena-sprite__shadow,
 .battle-side.capture-throw .arena-sprite__shadow,
