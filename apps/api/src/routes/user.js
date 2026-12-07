@@ -8,6 +8,7 @@ import Zone, { zoneLockReason } from "../models/templates/zone.js";
 import { Router } from "express";
 import { pcInfo, buyPcBox } from "../storage.js";
 import { sellPokemons } from "../selling.js";
+import { setCompanion } from "../companion.js";
 import { REGIONS, availableRegions, regionOfZone, userRegion, regionsView } from "../regions.js";
 
 const router = Router();
@@ -65,6 +66,14 @@ router.post("/pokemons/pc/sell", async (req, res) => {
 router.post("/pokemons/:id/sell", async (req, res) => {
     await assertNoActiveBattle(req.user.username);
     res.json(await sellPokemons(await getUserOr404(req.user.username), [req.params.id], { from: 'any', strict: true }));
+});
+
+/** Elegir compañero (uno del equipo) o dejar de llevarlo: { pokemonId | null } → { companion } */
+router.put("/companion", async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    setCompanion(user, req.body?.pokemonId || null);
+    await user.save();
+    res.json({ companion: user.companion ? String(user.companion) : null });
 });
 
 /** Marcar o desmarcar como favorito: { favorite } */

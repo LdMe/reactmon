@@ -18,6 +18,8 @@ const userSchema = new Schema({
                 ref: "Pokemon"
             }
         ],
+    /** Compañero: uno del equipo que va contigo por el mapa (ver companion.js) */
+    companion: { type: Schema.Types.ObjectId, ref: "Pokemon", default: null },
     savedPokemons:
         [
             {

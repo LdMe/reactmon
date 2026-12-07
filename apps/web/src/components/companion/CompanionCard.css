@@ -1,0 +1,68 @@
+/* Compañero en el mapa: su sprite y lo que comenta, como un bocadillo */
+.companion-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    transform: none;
+  }
+
+  &.empty {
+    span {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+  }
+}
+
+.companion-card__sprite.arena-sprite {
+  --sprite-scale: 1;
+  --sprite-max: 1;
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+}
+
+.companion-card__bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.35;
+
+  /* Piquito del bocadillo, hacia el pokemon */
+  &::before {
+    content: "";
+    position: absolute;
+    left: -7px;
+    top: 50%;
+    border: 7px solid transparent;
+    border-left: 0;
+    border-right-color: var(--surface-muted);
+    transform: translateY(-50%);
+  }
+}
+
+.companion-card__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  .bond-hearts {
+    flex-direction: row;
+  }
+}

@@ -10,6 +10,7 @@ import ArenaSprite from "../combat/ArenaSprite";
 import ItemIcon from "../../views/game/ItemIcon";
 import useItemCatalog from "../../utils/useItemCatalog";
 import { X } from "lucide-react";
+import BondHearts from "./BondHearts";
 const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, isSelected = false, isEnemy = false, showJustLevel = false, children, defaultClassName = "" ,fullInfo = false,showPokeball = false, markMaxLevel = true, onReorderMoves = null, onRemoveItem = null}) => {
     const [loaded, setLoaded] = useState(false);
     const {capturedPokemons,getMaxLevel,} = useContext(pokemonContext);
@@ -85,6 +86,11 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
                                             </span>
                                             : <small>Ninguno. Equípale uno desde la mochila.</small>}
                                     </dd>
+                                </div>}
+                            {data.owner && data.bond &&
+                                <div>
+                                    <dt>Vínculo</dt>
+                                    <dd><BondHearts bond={data.bond} showLabel /></dd>
                                 </div>}
                         </dl>}
                     {data.types?.length > 0 && <Types types={handleTypes(data.types)} />}

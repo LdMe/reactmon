@@ -14,6 +14,7 @@ uniqueId
 
 */
 
+import { BOND_START, bondInfo } from '../config/bond.js';
 import mongoose,{Schema} from "mongoose";
 import { ABILITIES, abilityOf } from "../battle/traits.js";
 import { qualityOf, gradeOf } from "../config/quality.js";
@@ -55,6 +56,8 @@ const pokemonSchema = new Schema({
     favorite: { type: Boolean, default: false },
     // Objeto equipado (clave de items.js) o null
     heldItem: { type: String, default: null },
+    // Vínculo con su entrenador, de 0 a 255 (ver config/bond.js)
+    friendship: { type: Number, default: BOND_START },
     species: Object,
     owner: {
         type: Schema.Types.ObjectId,
@@ -97,6 +100,11 @@ pokemonSchema.virtual('grade').get(function () {
 
 pokemonSchema.virtual('xpNext').get(function () {
     return this.level ? xpToNext(this.level) : null;
+});
+
+/** Vínculo para la ficha: { value, hearts (0-5), label } (ver config/bond.js). */
+pokemonSchema.virtual('bond').get(function () {
+    return this.owner ? bondInfo(this.friendship) : null;
 });
 
 /** Habilidad con su nombre y descripción en castellano (ver battle/traits.js); `active`: si tiene efecto. */

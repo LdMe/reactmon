@@ -12,3 +12,7 @@ export const setFavorite = (id, favorite) => fetchData(`/api/user/pokemons/${id}
 export const sellPokemon = (id) => fetchData(`/api/user/pokemons/${id}/sell`, "post");
 /** Vender varios del PC (los favoritos se saltan): { sold, skipped, earned, money, items, pc } */
 export const sellMany = (ids) => fetchData("/api/user/pokemons/pc/sell", "post", { ids });
+/** Elegir compañero (uno del equipo) o dejar de llevarlo (null): { companion } */
+export const setCompanion = (pokemonId) => fetchData("/api/user/companion", "put", { pokemonId });
+/** Compañero y lo que comenta de la zona: { pokemon: { _id, name, id, shiny, sprites, level, bond } | null, line } */
+export const getCompanion = () => fetchData("/api/game/companion", "get");

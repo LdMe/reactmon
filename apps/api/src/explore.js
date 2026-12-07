@@ -5,6 +5,7 @@
  *   healer     alguien cura a tu equipo (solo si lo necesita)
  *   gift       un entrenador te regala algo mejor
  *   trail      un rastro: los siguientes encuentros en esta zona son más raros (y algo más shiny)
+ *   companion-find  tu compañero encuentra algo (con vínculo alto, ver companion.js)
  *   rumor      alguien te cuenta que ha visto un pokemon poco común en la zona (se apunta en el Diario, ver journal.js)
  * Quien te regala algo o te cura es un personaje con su sprite: de los entrenadores de la zona, de la
  * gente típica de ese sitio (pescadores en la costa, montañeros en la cumbre...) o de la general
@@ -21,6 +22,8 @@ import Zone from './models/templates/zone.js';
 import { trainerTypes, typeKeyFor, trainerFullName } from './trainerLines.js';
 import { spawnTable } from './spawns.js';
 import { makeRumor, rumorCandidates, pendingRumors, MAX_ZONE_RUMORS } from './journal.js';
+import { companionIn, COMPANION_FIND_BOND } from './companion.js';
+import { addBond, bondOf } from './bond.js';
 
 export const TRAIL_ENCOUNTERS = 3;
 
@@ -164,6 +167,9 @@ const giveItem = (user, [item, min, max], random, type) => {
  */
 export const exploreStep = async (user, team, random = Math.random) => {
     if (!team.some((p) => p.hp > 0)) throw new HttpError(409, 'Tus pokemons están debilitados');
+    // Explorar con tu compañero os une un poco más
+    const buddy = companionIn(user, team);
+    if (buddy) await addBond(buddy._id, 1);
     const { chance, dailyFinds } = exploreSettings();
     if (random() >= chance) return { kind: 'battle' };
 
@@ -181,6 +187,7 @@ export const exploreStep = async (user, team, random = Math.random) => {
         hurt && ['healer', 15],
         !trailHere && ['trail', 20],
         canRumor && ['rumor', 20],
+        canFind && buddy && bondOf(buddy) >= COMPANION_FIND_BOND && ['companion-find', 12],
     ].filter(Boolean);
     if (options.length === 0) return { kind: 'battle' };
     const [type] = weighted(options, random);
@@ -204,6 +211,9 @@ export const exploreStep = async (user, team, random = Math.random) => {
         await Promise.all(team.map((p) => Pokemon.updateOne({ _id: p._id }, { $set: { hp: p.maxHp } })));
         const person = personFor('heal', await zoneOf(user), random);
         event = { type: 'healer', healer: person.name, sprite: person.sprite, text: person.text };
+    } else if (type === 'companion-find') {
+        event = { ...giveItem(user, weighted(FINDS[tier], random), random, 'companion-find'), pokemon: buddy.name, speciesId: buddy.id, shiny: Boolean(buddy.shiny) };
+        countFind(user);
     } else if (type === 'rumor') {
         const person = personFor('gift', await zoneOf(user), random);
         const rumor = await makeRumor(user, person, random, { table });

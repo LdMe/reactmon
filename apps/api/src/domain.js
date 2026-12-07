@@ -17,6 +17,7 @@
  *   `maxPaidDefenses` defensas cobradas al día, y cada pareja de jugadores cobra una vez al día.
  * - Abandonar un reto (dejarlo caducar) cuenta como perderlo, apuesta incluida.
  */
+import { BOND_START } from './config/bond.js';
 import Gym from './models/gym.js';
 import GymDomain from './models/gymDomain.js';
 import Pokemon from './models/pokemon.js';
@@ -163,9 +164,9 @@ const sendHome = async (userId, ids, { rest = false, now = new Date() } = {}) =>
     await Pokemon.updateMany({ _id: { $in: ids } }, { $set: { gymRestUntil: rest ? new Date(now.getTime() + DOMAIN.restMs) : null } });
 };
 
-/** Un pokemon cambia de dueño (apuesta ganada): curado, sin marca de favorito. */
+/** Un pokemon cambia de dueño (apuesta ganada): curado, sin marca de favorito y con el vínculo de cero. */
 const changeOwner = (pokemonId, userId) => Pokemon.updateOne({ _id: pokemonId }, {
-    $set: { owner: userId, favorite: false, listed: false, gymRestUntil: null, status: null, sleepTurns: 0, movePp: {} },
+    $set: { owner: userId, favorite: false, listed: false, gymRestUntil: null, status: null, sleepTurns: 0, movePp: {}, friendship: BOND_START },
 });
 const healFully = async (pokemonId) => {
     const p = await Pokemon.findById(pokemonId, { maxHp: 1 }).lean();

@@ -668,6 +668,8 @@ const hasBattleItem = (battle, pokemonId) => Boolean(battle.items) && Object.has
 const combatantOf = (battle, pokemon) => {
     const c = toCombatant(pokemon, battle.pp, stagesOf(battle, pokemon._id), volatileOf(battle, pokemon._id));
     if (hasBattleItem(battle, pokemon._id)) c.heldItem = battle.items[String(pokemon._id)];
+    // Vínculo (ver config/bond.js): solo los tuyos y no contra otros jugadores (dominio)
+    if (pokemon.owner && battle.kind !== 'domain') c.bond = pokemon.friendship ?? 0;
     return c;
 };
 /** Movimientos que cambian objetos de manos (sus eventos). */

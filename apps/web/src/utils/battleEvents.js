@@ -151,7 +151,7 @@ export const describeEvent = (raw) => {
         case "asleep": return `${e.pokemon} está dormido...`;
         case "braced": return `¡${e.pokemon} se prepara para aguantar!`;
         case "heal-bell": return `¡${e.move} cura los problemas de estado de ${whose(e.side)}!`;
-        case "status-cured": return `${e.pokemon} ya no tiene problemas de estado.`;
+        case "status-cured": return e.bond ? `¡${e.pokemon} se sacude el problema de estado para que no te preocupes!` : `${e.pokemon} ya no tiene problemas de estado.`;
         case "crash": return `¡${e.pokemon} ha fallado y se ha estrellado!`;
         case "crash-damage": return "";
         case "foresee": return `¡${e.pokemon} ha previsto un ataque!`;
@@ -199,7 +199,7 @@ export const describeEvent = (raw) => {
             if (e.cured) return `¡${e.pokemon} se come su ${e.itemName || "baya"} y se cura!`;
             return `¡${e.pokemon} se come su ${e.itemName || "baya"} y recupera ${e.amount} PS!`;
         case "item-activated": return `¡La ${e.itemName || "Garra Rápida"} de ${e.pokemon} le deja moverse primero!`;
-        case "endure": return e.by === "move" ? `¡${e.pokemon} aguanta el golpe!` : e.by === "item" ? `¡${e.pokemon} aguanta el golpe gracias a su ${e.itemName || "Banda Focus"}!` : `¡${e.pokemon} aguanta el golpe gracias a ${e.abilityLabel || "su habilidad"}!`;
+        case "endure": return e.by === "bond" ? `¡${e.pokemon} aguanta el golpe! No quería decepcionarte.` : e.by === "move" ? `¡${e.pokemon} aguanta el golpe!` : e.by === "item" ? `¡${e.pokemon} aguanta el golpe gracias a su ${e.itemName || "Banda Focus"}!` : `¡${e.pokemon} aguanta el golpe gracias a ${e.abilityLabel || "su habilidad"}!`;
         case "ability":
             if (e.traced) return `[${e.abilityLabel || e.ability} de ${e.pokemon}] ¡Copia ${e.tracedLabel || e.traced}!`;
             return `[${e.abilityLabel || e.ability} de ${e.pokemon}]`;

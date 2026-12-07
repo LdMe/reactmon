@@ -53,6 +53,7 @@
  *   flee        side = quien hace huir (Teletransporte, Rugido...): en salvajes termina el combate
  */
 
+import { bondEndures, bondCures } from '../config/bond.js';
 import {
     statModifier, accuracyModifier, ignoresBurn, damageModifier, abilityBlocks, enduresHit, ohkoImmune, noRecoil,
     blocksFlinch, blocksConfusion, effectChanceMultiplier, blocksStatus, blocksStatDrop, berryHeal,
@@ -1649,7 +1650,8 @@ const useMove = (attacker, defender, move, side, rng, events, field, ctx) => {
         // Falsotortazo nunca debilita (le deja con 1 PS)
         defender.hp = Math.max(move.name === 'false-swipe' ? Math.min(1, defender.hp) : 0, defender.hp - damage);
         if (defender.hp === 0 && damage > 0 && !endured) {
-            const by = defender.volatile.enduring ? 'move' : enduresHit(defender, wasFull);
+            // Vínculo: a veces aguanta por no decepcionar a su entrenador (ver config/bond.js)
+            const by = defender.volatile.enduring ? 'move' : enduresHit(defender, wasFull) || bondEndures(defender, rng);
             if (by) {
                 defender.hp = 1;
                 endured = by;
@@ -1926,6 +1928,11 @@ const endOfTurn = (combatant, side, opponent, events, field, rng) => {
         events.push({ type: 'ability', side, pokemon: combatant.name, ability: combatant.ability });
         cureStatus(combatant);
         events.push({ type: 'status-cured', side, pokemon: combatant.name });
+    }
+    // Vínculo: a veces se sacude el problema de estado para que su entrenador no se preocupe
+    if (bondCures(combatant, rng)) {
+        cureStatus(combatant);
+        events.push({ type: 'status-cured', side, pokemon: combatant.name, bond: true });
     }
     // Restos
     const leftovers = leftoversHeal(combatant);

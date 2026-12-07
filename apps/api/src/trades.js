@@ -5,6 +5,7 @@
  *   3. `confirm`: A acepta y se intercambian (o cancela).
  * Al llegar, los que evolucionan por intercambio sin objeto (Kadabra, Machoke...) evolucionan.
  */
+import { BOND_START } from './config/bond.js';
 import mongoose, { Schema } from 'mongoose';
 import User from './models/user.js';
 import Pokemon from './models/pokemon.js';
@@ -160,6 +161,9 @@ export const confirmTrade = async (username, id) => {
     receive(other, mine);
     mine.owner = other._id;
     theirs.owner = user._id;
+    // Con su nuevo entrenador, el vínculo empieza de cero (ver config/bond.js)
+    mine.friendship = BOND_START;
+    theirs.friendship = BOND_START;
     await Promise.all([mine.save(), theirs.save(), user.save(), other.save()]);
 
     const evolutions = (await Promise.all([tradeEvolution(theirs), tradeEvolution(mine)])).filter(Boolean);

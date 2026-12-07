@@ -7,6 +7,10 @@ import { moveInfo } from '../battle/moveInfo.js';
 import { allItems } from '../items.js';
 import { seenLocations } from '../pokedex.js';
 import { syncMail, openMail, journalView } from '../journal.js';
+import { companionView } from '../companion.js';
+import { placeOf } from '../explore.js';
+import { loadPokemons } from '../battle/snapshot.js';
+import { timeFor } from '../testMode.js';
 import Zone from '../models/templates/zone.js';
 import { regionsView, regionOfZone, REGIONS } from '../regions.js';
 
@@ -39,6 +43,14 @@ router.get('/regions', async (req, res) => {
 /** Zonas donde el jugador ha visto una especie (solo esas) */
 router.get('/pokedex/:id/locations', async (req, res) => {
     res.json(await seenLocations(await getUserOr404(req.user.username), req.params.id));
+});
+
+/** Compañero: quién va contigo y qué comenta de la zona en la que estás. */
+router.get('/companion', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const team = await loadPokemons(user.pokemons);
+    const zone = user.zone ? await Zone.findOne({ name: user.zone }, { name: 1, habitat: 1 }).lean() : null;
+    res.json(companionView(user, team, { place: placeOf(zone), time: timeFor(user) }));
 });
 
 /** Diario: rumores y correo. Antes, llegan las cartas que ya tocan (ver journal.js). */

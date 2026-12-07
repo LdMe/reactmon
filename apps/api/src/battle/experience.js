@@ -4,6 +4,7 @@ import { moveLabel, statAtLevel } from './snapshot.js';
 import pokemonController from '../controllers/pokemon/pokemonController.js';
 import { getSettings } from '../settings.js';
 import { eventMultiplierSync } from '../events.js';
+import { addBond, bondForXp } from '../bond.js';
 
 /** { nombreInterno: nombre en castellano } de una lista de movimientos. */
 const moveLabels = async (names) => {
@@ -63,6 +64,8 @@ export const gainXp = async (pokemonId, amount, events, { share = false } = {}) 
     if (level >= cap) xp = Math.min(xp, xpToNext(level));
     bar.push({ level, from, to: xp, next: xpToNext(level) });
     await Pokemon.updateOne({ _id: pokemon._id }, { xp });
+    // Combatir juntos une: algo de vínculo por la experiencia y más por cada nivel (antes de subir, por si evoluciona por amistad)
+    if (pokemon.owner) await addBond(pokemon._id, bondForXp(levels));
 
     let updated = pokemon;
     for (let i = 0; i < levels; i++) {

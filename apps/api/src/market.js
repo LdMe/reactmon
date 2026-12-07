@@ -16,6 +16,7 @@
  *
  * Ajustes en settings.market.
  */
+import { BOND_START } from './config/bond.js';
 import mongoose, { Schema } from 'mongoose';
 import Pokemon from './models/pokemon.js';
 import User from './models/user.js';
@@ -292,7 +293,7 @@ export const buyListing = async (username, listingId, now = new Date()) => {
         await User.updateOne({ _id: listing.seller }, { $pull: { savedPokemons: pokemon._id, pokemons: pokemon._id }, $inc: { money: earned } });
         await recordMoney(listing.seller, earned, 'market');
     }
-    await Pokemon.updateOne({ _id: pokemon._id }, { $set: { owner: user._id, listed: false, favorite: false, xp: pokemon.xp || 0 }, $unset: { origin: 1 } });
+    await Pokemon.updateOne({ _id: pokemon._id }, { $set: { owner: user._id, listed: false, favorite: false, xp: pokemon.xp || 0, friendship: BOND_START }, $unset: { origin: 1 } });
     const fresh = await User.findById(user._id);
     const where = fresh.pokemons.length < MAX_TEAM ? 'team' : 'pc';
     if (where === 'team') fresh.pokemons.push(pokemon._id); else fresh.savedPokemons.push(pokemon._id);

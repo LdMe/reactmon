@@ -376,3 +376,20 @@
     color: var(--danger);
   }
 }
+
+/* Vínculo con su entrenador (ver BondHearts) */
+.bond-hearts {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bond-hearts__icons {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--text-muted);
+
+  .on {
+    color: #e0457b;
+  }
+}

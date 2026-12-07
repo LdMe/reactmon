@@ -24,6 +24,7 @@ const describe = (e) => {
             ? { icon: HeartPulse, title: e.healer, quote: e.text, text: "Tu equipo recupera la vida, el estado y los PP." }
             : { icon: HeartPulse, title: "Un respiro", text: e.text };
         case "trail": return { icon: Footprints, title: "Un rastro", text: `Encuentras huellas de un pokemon poco común. En los próximos ${e.left} encuentros de esta zona saldrán pokemon más raros (y es más fácil que alguno sea shiny).` };
+        case "companion-find": return { icon: null, title: `¡${cap(e.pokemon)} ha encontrado algo!`, text: `${cap(e.pokemon)} vuelve con ${e.quantity > 1 ? `${e.quantity} × ` : "una "}${e.name} y te mira muy orgulloso.` };
         case "rumor": return {
             icon: Binoculars, title: e.from, quote: e.text,
             text: `Lo apuntas en tu Diario y en la Pokédex. Mientras no lo veas, ${cap(e.species)} saldrá más por aquí${e.time ? (e.time === "night" ? " de noche" : " de día") : ""}.`,

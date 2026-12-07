@@ -442,7 +442,8 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.explore = null;
     user.trail = null;
     user.lure = null;
-    // El Diario es de la partida: rumores y cartas empiezan de cero
+    // El Diario y el compañero son de la partida: empiezan de cero
+    user.companion = null;
     user.rumors = [];
     user.mail = [];
     user.daycare = null;

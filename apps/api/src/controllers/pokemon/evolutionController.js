@@ -2,6 +2,7 @@ import speciesController from "./speciesController.js";
 import { fetchData } from "./utils.js";
 import EvolutionTemplate from "../../models/templates/evolutionChain.js";
 import { MAX_POKEMON, EVOLUTION_ITEMS, timeOfDay } from "../../config/pokemon.js";
+import { BOND_EVOLVE } from "../../config/bond.js";
 
 /**
  * Cadena evolutiva: lista de fases [{ name, id, from, trigger, level, item, heldItem, timeOfDay, isBaby }].
@@ -93,15 +94,18 @@ const childrenOf = (chain, name) => chain.filter((stage) => stage.from === name)
 /**
  * Forma que le toca por nivel a un pokemon que sube de nivel: avanza mientras alguna evolución
  * sea por nivel y lo tenga. Si hay varias (Wurmple, Tyrogue), una al azar.
- * Nunca retrocede ni evoluciona sola con piedra, intercambio o amistad.
+ * Con vínculo alto (BOND_EVOLVE, ver config/bond.js) también evolucionan los de amistad, a su hora si la tienen.
+ * Nunca retrocede ni evoluciona sola con piedra o intercambio.
  */
-const evolve = (pokemon, random = Math.random) => {
+const evolve = (pokemon, random = Math.random, { now = new Date(), time = null } = {}) => {
     const chain = normalize(pokemon.evolutions);
     if (!chain.some((stage) => stage.name === pokemon.name)) return pokemon.name;
+    const bonded = Boolean(pokemon.owner) && (pokemon.friendship ?? 0) >= BOND_EVOLVE;
+    const byFriendship = (stage) => bonded && stage.trigger === "friendship" && (!stage.timeOfDay || stage.timeOfDay === (time || timeOfDay(now)));
     let name = pokemon.name;
     for (;;) {
-        const options = childrenOf(chain, name).filter((stage) =>
-            stage.trigger === "level-up" && stage.level != null && stage.level <= pokemon.level && !stage.isBaby);
+        const options = childrenOf(chain, name).filter((stage) => !stage.isBaby
+            && ((stage.trigger === "level-up" && stage.level != null && stage.level <= pokemon.level) || byFriendship(stage)));
         if (options.length === 0) return name;
         name = options[Math.floor(random() * options.length)].name;
     }

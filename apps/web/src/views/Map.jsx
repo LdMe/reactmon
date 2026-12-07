@@ -6,6 +6,7 @@ import { Shirt, Bell, Lock, Check,
 } from "lucide-react";
 import RestartGame from "./game/RestartGame";
 import StoryCard from "./game/StoryCard";
+import CompanionCard from "../components/companion/CompanionCard";
 import { getMissions } from "../utils/api/game";
 import { getJournal } from "../utils/api/journal";
 import { getZones } from "../utils/fetchPokemons";
@@ -313,6 +314,10 @@ const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
                     </nav>
                     {fainted && <p className="zone-hero__warning">Tu equipo está debilitado: pasa por el Centro Pokémon.</p>}
                 </article>
+
+                {/* Tu compañero y lo que comenta (cambia con la zona, la hora y cómo está el equipo) */}
+                {misPokemons.length > 0 &&
+                    <CompanionCard refresh={`${user?.zone}|${user?.companion}|${night}|${misPokemons.map((p) => p.hp).join(",")}`} onChoose={() => onFinish("list")} />}
 
                 {!fainted && <StoryCard zone={user?.zone} onFight={onFinish} onStory={setStory} />}
 

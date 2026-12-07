@@ -1,8 +1,8 @@
 import { useContext, useEffect, useState } from "react";
-import { X, Heart, PackagePlus, Coins, Search, SlidersHorizontal, Scale, FileText, ArrowDownToLine, ArrowUpFromLine, Move, CheckSquare, Tag } from "lucide-react";
+import { X, Heart, Footprints, PackagePlus, Coins, Search, SlidersHorizontal, Scale, FileText, ArrowDownToLine, ArrowUpFromLine, Move, CheckSquare, Tag } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
-import { getPcInfo, buyPcBox, setFavorite, sellPokemon, sellMany } from "../../utils/api/pc";
+import { getPcInfo, buyPcBox, setFavorite, sellPokemon, sellMany, setCompanion } from "../../utils/api/pc";
 import PcFilters from "../../components/pokemon/PcFilters";
 import { EMPTY_FILTERS, filterPc, hasFilters, countFilters, PC_SORTS, sortPc } from "../../utils/pcFilters";
 import { getPc, saveToPc, removeFromPc, reorderMoves } from "../../utils/fetchPokemons";
@@ -43,7 +43,7 @@ const DockButton = ({ icon: Icon, children, className = "", ...props }) => (
  */
 const TeamView = ({ onFinish }) => {
     const { misPokemons: team, swapPokemons, getMisPokemons, setPokemons } = useContext(PokemonContext);
-    const { refreshUserData } = useContext(loggedInContext);
+    const { refreshUserData, user } = useContext(loggedInContext);
     const wide = useMediaQuery("(min-width: 960px)");
     const canDrag = useMediaQuery("(hover: hover) and (pointer: fine)");
 
@@ -244,6 +244,14 @@ const TeamView = ({ onFinish }) => {
         if (where === "pc") setPc((list) => list.map((p) => (p._id === pokemon._id ? { ...p, favorite: res.favorite } : p)));
         else await getMisPokemons();
     };
+    // Compañero: uno del equipo que va contigo por el mapa (tocarlo otra vez deja de llevarlo)
+    const isCompanion = (pokemon) => Boolean(user?.companion) && String(user.companion) === String(pokemon?._id);
+    const toggleCompanion = async (pokemon) => {
+        const res = await run(() => setCompanion(isCompanion(pokemon) ? null : pokemon._id));
+        if (!res || res.error) return;
+        refreshUserData();
+        say("ok", res.companion ? `${cap(pokemon.name)} te acompañará por el mapa.` : `${cap(pokemon.name)} ya no va contigo.`);
+    };
     const buyBox = async () => {
         const price = pcInfo?.nextBoxPrice;
         if (price == null) return;
@@ -415,8 +423,14 @@ const TeamView = ({ onFinish }) => {
                 aria-label={`Vender por ${pokemon.sellPrice} monedas`}><Coins size={18} aria-hidden="true" /> Vender · {pokemon.sellPrice}</button>
         );
         if (where === "team") {
+            const buddy = isCompanion(pokemon);
             return <>
-                {fav}{compare}{moveBtn}
+                {fav}
+                <button className={"btn-ghost companion-toggle" + (buddy ? " active" : "")} disabled={busy} onClick={() => toggleCompanion(pokemon)} aria-pressed={buddy}
+                    title={buddy ? "Dejar de llevarlo de compañero" : "Llevarlo de compañero por el mapa"}>
+                    <Footprints size={18} aria-hidden="true" /> {buddy ? "Tu compañero" : "Compañero"}
+                </button>
+                {compare}{moveBtn}
                 <button disabled={busy || team.length <= 1 || pcFull} onClick={() => toPc(pokemon)}>Al PC</button>
                 {sellBtn}
             </>;
@@ -498,6 +512,10 @@ const TeamView = ({ onFinish }) => {
                         <DockButton icon={Heart} onClick={() => toggleFavorite(selected)} disabled={busy} className={selected.favorite ? "fav" : ""} aria-pressed={Boolean(selected.favorite)}>
                             Favorito
                         </DockButton>
+                        {selectedWhere === "team" &&
+                            <DockButton icon={Footprints} onClick={() => toggleCompanion(selected)} disabled={busy} className={isCompanion(selected) ? "fav" : ""} aria-pressed={isCompanion(selected)}>
+                                Compañero
+                            </DockButton>}
                         {selected.listed
                             ? <DockButton icon={Tag} onClick={() => onFinish("market")}>Mercado</DockButton>
                             : selectedWhere === "team"

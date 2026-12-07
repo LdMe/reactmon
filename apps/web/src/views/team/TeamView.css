@@ -248,6 +248,16 @@
   }
 }
 
+/* Compañero en la ficha: resaltado si es el tuyo */
+.companion-toggle {
+  flex: 0 0 auto;
+
+  &.active {
+    color: var(--success-text);
+    background: var(--success-bg);
+  }
+}
+
 /* --- Tablet: más sitio para todo ------------------------------------------------------------ */
 @media (min-width: 640px) {
   .team-view {
