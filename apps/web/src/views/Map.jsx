@@ -226,7 +226,7 @@ const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
     // Dominio del gimnasio de la zona (solo interesa con la medalla)
     const gymDomain = gym && hasBadge ? domains?.gyms?.find((g) => String(g.gym) === String(gym._id)) : null;
     const domainStatus = !gymDomain ? null : gymDomain.status === "mine" ? "Lo defiendes" : gymDomain.status === "free" ? "Libre" : gymDomain.status === "held" ? `De ${gymDomain.holder}` : null;
-    const gymStatus = !gym ? "Sin gimnasio" : gymClosed ? "Cerrado" : domainStatus || (hasBadge ? "Revancha" : `Nivel ${gym.maxLevel}`);
+    const gymStatus = !gym ? "Sin gimnasio" : gymClosed ? "Cerrado" : domainStatus || (hasBadge ? "Revancha" : `Nivel ${gym.level ?? gym.maxLevel}`);
     // Noticias del dominio sin leer: a quién han echado y cuántos retos han defendido
     const domainNews = (domains?.news || []).slice(0, domains?.unread || 0);
     const kicked = domainNews.filter((n) => n.type === "lost").slice(0, 2);

@@ -34,8 +34,8 @@ const Gyms = ({ onSelect, onChallenge }) => {
     }
     const hasBadge = user?.badges?.some((b) => String(b.gym) === String(gym._id));
     const rewards = gym.rewards || {};
-    // Nivel máximo tras ganarlo (sin dato propio, el de Ajustes; el servidor manda)
-    const newMax = rewards.levelBonus > 0 ? gym.maxLevel + rewards.levelBonus : null;
+    // Nivel máximo tras ganarlo: lo calcula el servidor según el acto de la región
+    const newMax = gym.levelCap ?? (rewards.levelBonus > 0 ? gym.maxLevel + rewards.levelBonus : null);
     const prizes = [
         ...(newMax && newMax > (user?.maxLevel || 0) ? [{ key: "level", label: `Nivel máximo ${newMax}` }] : []),
         ...(rewards.items || []).map((r) => ({ key: r.item, item: catalog[r.item], label: `${r.quantity > 1 ? `${r.quantity} × ` : ""}${catalog[r.item]?.name || r.item}` })),
@@ -48,7 +48,7 @@ const Gyms = ({ onSelect, onChallenge }) => {
             {gym.leader && <p className="gym-card__leader">Líder: <strong>{gym.leader}</strong></p>}
             <div className="gym-card__facts">
                 <span className="chip"><Users size={14} aria-hidden="true" /> {gym.trainers.length} entrenadores</span>
-                <span className="chip">Nivel {gym.maxLevel}</span>
+                <span className="chip">Nivel {gym.level ?? gym.maxLevel}</span>
             </div>
             {gym.types?.length > 0 &&
                 <div className="types">{gym.types.map((t) => <Type key={t.name} type={t} />)}</div>}

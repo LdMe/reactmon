@@ -6,7 +6,7 @@
  * en la que empiezas), estés en la zona que estés; ganes o pierdas, cuenta como hecho.
  */
 import { RIVALS, STARTER_COUNTER, STARTER_LINES, RIVAL_ENCOUNTERS } from '../content/rivals.js';
-import { regionOfZoneName, regionBadges, regionBoost, startRegion } from './regions.js';
+import { regionOfZoneName, regionBadges, regionAct, actLevel, championRegions, startRegion } from './regions.js';
 
 const STARTER_IDS = Object.keys(STARTER_COUNTER).map(Number);
 const pick = (list, random = Math.random) => list[Math.floor(random() * list.length)];
@@ -38,16 +38,27 @@ export const firstEncounter = (user) => {
 /** Fase de una línea evolutiva a un nivel: la última cuya entrada no pasa de ese nivel. */
 const stageAt = (line, level) => line.filter(([, from]) => from <= level).at(-1)[0];
 
+/** Compañeros de una región: los suyos o, si no tiene para esa región, los de siempre (Auria). */
+const linesOf = (data, region) => data.companionsByRegion?.[region] || data.companions;
+
+/** Nivel al que lucha el rival en un encuentro (trasladado al acto de su región). */
+export const encounterLevel = (encounter, user = null) =>
+    user ? actLevel(encounter.level, regionAct(user, encounterRegion(encounter))) : encounter.level;
+
 /**
- * Equipo del rival en un encuentro: [{ name, level }] (su inicial primero, dos niveles más). Sus compañeros
- * son los de la región del encuentro; en una región que no es la de inicio, el nivel se adapta (regionBoost).
+ * Equipo del rival en un encuentro: [{ name, level }] (su inicial el último, con dos niveles más).
+ * Sus compañeros son los de la región del encuentro. Si esa región no es tu primer acto, el rival ha
+ * viajado como tú: alterna compañeros nuevos con los veteranos de las regiones donde ya ganaste la Liga.
  */
 export const rivalTeam = (rival, encounter, user = null) => {
     const data = RIVALS[rival.key];
     const region = encounterRegion(encounter);
-    const lines = data.companionsByRegion?.[region] || data.companions;
-    const level = Math.min(100, encounter.level + (user ? regionBoost(user, region) : 0));
-    const companions = lines.slice(0, encounter.companions)
+    const act = user ? regionAct(user, region) : 0;
+    const level = Math.min(100, encounterLevel(encounter, user));
+    const fresh = linesOf(data, region);
+    const veterans = user ? championRegions(user).filter((r) => r !== region).slice(0, act).flatMap((r) => linesOf(data, r)) : [];
+    const pool = veterans.length ? fresh.flatMap((line, i) => [line, veterans[i]].filter(Boolean)) : fresh;
+    const companions = pool.slice(0, encounter.companions)
         .map((line, i) => ({ name: stageAt(line, level), level: Math.max(1, level - (i % 3)) }));
     const starterLevel = Math.min(100, level + (encounter.starterBonus ?? 2));
     return [...companions, { name: stageAt(STARTER_LINES[rival.starter], starterLevel), level: starterLevel }];
@@ -97,8 +108,8 @@ export const rivalView = (user) => {
         starter: user.rival.starter,
         beaten: (user.rival.beaten || []).filter((id) => !encounterById(id)?.first).length,
         total: RIVAL_ENCOUNTERS.filter((e) => !e.first).length,
-        // Nivel al que lucha (fuera de la región de inicio se adapta al jugador)
-        pending: pending ? { id: pending.id, level: Math.min(100, pending.level + regionBoost(user, encounterRegion(pending))), size: pending.companions + 1, intro: rivalLines(user, pending).intro } : null,
+        // Nivel al que lucha (en los actos II y III, trasladado a su franja)
+        pending: pending ? { id: pending.id, level: Math.min(100, encounterLevel(pending, user)), size: pending.companions + 1, intro: rivalLines(user, pending).intro } : null,
     };
 };
 

@@ -4,13 +4,13 @@ import { getSettings } from '../settings.js';
 import { activeEvents, eventMultiplierSync } from '../events.js';
 import { trackMissions, happeningsFromEvents } from '../missions.js';
 import { givePack, findPackType, packSources, giveNewPokemon } from '../packs.js';
-import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById, rivalPersonality } from '../rival.js';
+import { ensureRival, pendingEncounter, rivalTeam, rivalName, rivalLines, encounterById, rivalPersonality, encounterRegion } from '../rival.js';
 import { trainerStyle, gymStyle, rivalStyle, villainStyle, towerStyle, personalityLabel } from './personalities.js';
 import { useTrail, useLure } from '../explore.js';
 import { addMoney } from '../economy.js';
 import { labelEvents, abilityOf, trapsByAbility, runAway, naturalCure, hasPickup } from './traits.js';
-import { chapterBoost, nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
-import { legendHere, legendById } from '../legends.js';
+import { chapterAct, stepTeam, nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
+import { legendHere, legendById, legendLevel } from '../legends.js';
 import { advanceEggs } from '../daycare.js';
 import { prepareChallenge, resolveChallenge, forfeitChallenge, DOMAIN_LINES } from '../domain.js';
 import Zone from '../models/templates/zone.js';
@@ -34,7 +34,7 @@ import { markSeenAt, registerCaught } from '../pokedex.js';
 import { gymSprite, trainerSprite } from '../style.js';
 import { pickLines, withOwnLines, trainerFullName, namesForTitle } from '../trainerLines.js';
 import { ensureGenders } from '../breeding.js';
-import { DEFAULT_REGION, regionOfZone, userRegion, startRegion, regionBadges, isChampionOf, championRegions } from '../regions.js';
+import { DEFAULT_REGION, regionOfZone, userRegion, regionBadges, isChampionOf, championRegions, regionAct, actLevel, actRange, actRewards } from '../regions.js';
 
 const itemNames = () => Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name]));
 
@@ -201,10 +201,9 @@ const awardPack = async (user, key, events) => {
     events.push({ type: 'pack', pack: key, name: pack.name, tier: pack.tier, color: pack.color });
 };
 
-/** Premios propios de un gimnasio la primera vez que se gana (ver models/gym.js). */
-const giveGymRewards = async (user, gym, events) => {
-    const rewards = gym.rewards || {};
-    for (const { item, quantity } of rewards.items || []) {
+/** Da objetos (hasta llenar cada hueco de la mochila) y los anuncia en el combate. */
+const giveItems = (user, items, events) => {
+    for (const { item, quantity } of items || []) {
         const qty = Math.max(1, quantity || 1);
         let catalog;
         try { catalog = getItem(item); } catch { continue; }
@@ -212,17 +211,28 @@ const giveGymRewards = async (user, gym, events) => {
         if (room > 0) addItems(user, item, Math.min(room, qty));
         events.push({ type: 'reward-item', item, name: catalog.name, quantity: qty });
     }
+};
+
+/** Niveles que suben los entrenadores de un gimnasio (o la Liga) en el acto de su región (0 en el I). */
+const gymBoost = (user, gym, region) => Math.max(0, actLevel(gym.maxLevel || 0, regionAct(user, region)) - (gym.maxLevel || 0));
+
+/** Premios propios de un gimnasio la primera vez que se gana (ver models/gym.js), según el acto de su región. */
+const giveGymRewards = async (user, gym, events) => {
+    const rewards = gym.rewards || {};
+    const act = regionAct(user, gym.region || userRegion(user));
+    giveItems(user, actRewards({ items: rewards.items }, act).items, events);
     if (rewards.pokemon?.species) {
         const level = rewards.pokemon.level || gym.maxLevel || 10;
-        const given = await giveNewPokemon(user, rewards.pokemon.species, level);
+        const given = await giveNewPokemon(user, rewards.pokemon.species, actLevel(level, act));
         if (given) events.push({ type: 'reward-pokemon', ...given });
     }
     if (rewards.pack) await awardPack(user, rewards.pack, events);
 };
 
 const generateWild = async (user, team) => {
-    const zone = await Zone.findOne({ name: user.zone }, { wildLevel: 1 }).lean();
-    const level = wildLevelFor(zone, team);
+    const zone = await Zone.findOne({ name: user.zone }, { wildLevel: 1, region: 1, generations: 1 }).lean();
+    // El rango de la zona está escrito para el acto I: se traslada al acto de su región
+    const level = wildLevelFor(zone && { wildLevel: actRange(zone.wildLevel, regionAct(user, regionOfZone(zone))) }, team);
     // Rastro encontrado al explorar: este encuentro sale con más rareza
     const trail = useTrail(user);
     user.$locals.trailUsed = trail;
@@ -247,8 +257,9 @@ const generateWild = async (user, team) => {
  */
 const generateTrainer = async (user, team) => {
     const count = Math.min(MAX_TEAM, Math.floor(rng() * team.length) + 2);
-    const zone = await Zone.findOne({ name: user.zone }, { trainers: 1, trainerLevel: 1 }).lean();
-    const { levels } = trainerLevels(team, count, { range: zone?.trainerLevel });
+    const zone = await Zone.findOne({ name: user.zone }, { trainers: 1, trainerLevel: 1, region: 1, generations: 1 }).lean();
+    const range = zone ? actRange(zone.trainerLevel, regionAct(user, regionOfZone(zone))) : null;
+    const { levels } = trainerLevels(team, count, { range });
     const trainers = (zone?.trainers || []).filter((t) => t.species?.length);
     // Su personalidad sale de su título; los novatos no eligen bien ni sus movimientos
     if (trainers.length > 0) {
@@ -402,7 +413,7 @@ const serialize = async (battle, user) => {
     let gym = null;
     if (battle.kind === 'gym' || battle.kind === 'league') {
         const gymDoc = await Gym.findById(battle.gym);
-        gym = { _id: battle.gym, name: gymDoc?.name, trainers: gymDoc?.trainers?.length || 0, rematch: battle.levelBoost > 0, league: battle.kind === 'league',
+        gym = { _id: battle.gym, name: gymDoc?.name, trainers: gymDoc?.trainers?.length || 0, rematch: Boolean(battle.rematch), league: battle.kind === 'league',
             leader: gymDoc?.leader || '', sprite: gymSprite(gymDoc), intro: battle.turn === 0 && battle.trainerIndex === 0 ? gymDoc?.dialogue?.before || '' : '' };
     }
     const encounter = battle.kind === 'rival' && user.rival?.key ? encounterById(battle.rivalEncounter) : null;
@@ -492,7 +503,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false, st
         const legend = legendHere(user);
         if (!legend) throw new HttpError(409, 'Aquí no hay ninguna leyenda esperando');
         battle.legendary = legend.id;
-        const pokemon = await generators.legend(legend.species, legend.level);
+        const pokemon = await generators.legend(legend.species, legendLevel(user, legend));
         enemies = pokemon ? [pokemon] : [];
     } else if (kind === 'wild') {
         enemies = await generateWild(user, team);
@@ -511,9 +522,12 @@ export const startBattle = async (username, kind, { gymId, legendary = false, st
         if (blocked) throw new HttpError(409, blocked);
         battle.gym = gym._id;
         battle.trainerName = gymTrainerName(gym.trainers[0].name, 'Entrenador');
-        // Revancha (ya tiene la medalla) o región que no es la de inicio: los rivales suben hasta su nivel máximo
-        if (user.badges.some((b) => sameId(b.gym, gym._id)) || userRegion(user) !== startRegion(user)) {
-            battle.levelBoost = Math.max(0, user.maxLevel - (gym.maxLevel || 0));
+        // Acto II o III: sus niveles se trasladan a la franja del acto. Revancha (ya tiene la medalla):
+        // además suben hasta el nivel máximo del jugador.
+        battle.levelBoost = gymBoost(user, gym, userRegion(user));
+        if (user.badges.some((b) => sameId(b.gym, gym._id))) {
+            battle.rematch = true;
+            battle.levelBoost = Math.max(battle.levelBoost, user.maxLevel - (gym.maxLevel || 0));
         }
         enemies = await generateGymTrainer(gym, 0, battle.levelBoost);
         battle.ai = gymStyle(battle.trainerName, { leader: gym.trainers.length === 1 }, rng);
@@ -526,8 +540,9 @@ export const startBattle = async (username, kind, { gymId, legendary = false, st
         if (!gym.trainers?.length) throw new HttpError(409, 'La Liga no tiene entrenadores');
         battle.gym = gym._id;
         battle.trainerName = gym.trainers[0].name || 'Alto Mando';
-        // En una región que no es la de inicio, la Liga se adapta al nivel del jugador
-        if (region !== startRegion(user)) battle.levelBoost = Math.max(0, user.maxLevel - (gym.maxLevel || 0));
+        // Acto II o III: la Liga se traslada a la franja del acto
+        battle.levelBoost = gymBoost(user, gym, region);
+        battle.rematch = isChampionOf(user, region);
         enemies = await generateGymTrainer(gym, 0, battle.levelBoost || 0);
         battle.ai = gymStyle(battle.trainerName, { league: true }, rng);
     } else if (kind === 'rival') {
@@ -547,9 +562,8 @@ export const startBattle = async (username, kind, { gymId, legendary = false, st
         battle.villainStep = next.index;
         battle.trainerName = next.step.trainer;
         battle.ai = villainStyle({ boss: next.index === next.chapter.steps.length - 1 }, rng);
-        // En una región que no es la de inicio, sus combates se adaptan al nivel del jugador
-        const boost = chapterBoost(user, next.chapter);
-        enemies = (await Promise.all(next.step.team.map(([name, level]) => generators.trainerSpecies(name, Math.min(100, level + boost))))).filter(Boolean);
+        // Acto II o III: sus niveles se trasladan a la franja del acto
+        enemies = (await Promise.all(stepTeam(user, next.chapter, next.step).map(([name, level]) => generators.trainerSpecies(name, level)))).filter(Boolean);
         // Los administradores y el jefe llevan un objeto en su estrella
         if (next.index === next.chapter.steps.length - 1) await holdAce(enemies, next.step.team.at(-1)[1] >= 50 ? 'leftovers' : 'sitrus-berry');
     } else if (kind === 'domain') {
@@ -794,15 +808,11 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         if (chapter && done === battle.villainStep) {
             const finished = advanceChapter(user, chapter);
             if (finished) {
-                addMoney(user, chapter.rewards.money, 'villain');
-                events.push({ type: 'money', amount: chapter.rewards.money, total: user.money, villain: true });
-                for (const { item, quantity } of chapter.rewards.items || []) {
-                    let catalog;
-                    try { catalog = getItem(item); } catch { continue; }
-                    const room = Math.max(0, MAX_ITEM_STACK - countOf(user, item));
-                    if (room > 0) addItems(user, item, Math.min(room, quantity));
-                    events.push({ type: 'reward-item', item, name: catalog.name, quantity });
-                }
+                // Acto II o III: más dinero y objetos mejores
+                const rewards = actRewards(chapter.rewards, chapterAct(user, chapter));
+                addMoney(user, rewards.money, 'villain');
+                events.push({ type: 'money', amount: rewards.money, total: user.money, villain: true });
+                giveItems(user, rewards.items, events);
                 events.push({ type: 'story', title: chapter.title, text: chapter.outro });
             } else {
                 events.push({ type: 'villain-progress', done: done + 1, total: chapter.steps.length });
@@ -814,15 +824,10 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         if (encounter && user.rival && !(user.rival.beaten || []).includes(encounter.id)) {
             user.rival = { ...user.rival, beaten: [...(user.rival.beaten || []), encounter.id], ...(encounter.first ? { firstPending: false } : {}) };
             user.markModified('rival');
-            addMoney(user, encounter.money, 'rival');
-            events.push({ type: 'money', amount: encounter.money, total: user.money, rival: true });
-            for (const { item, quantity } of encounter.items || []) {
-                let catalog;
-                try { catalog = getItem(item); } catch { continue; }
-                const room = Math.max(0, MAX_ITEM_STACK - countOf(user, item));
-                if (room > 0) addItems(user, item, Math.min(room, quantity));
-                events.push({ type: 'reward-item', item, name: catalog.name, quantity });
-            }
+            const rewards = actRewards(encounter, regionAct(user, encounterRegion(encounter)));
+            addMoney(user, rewards.money, 'rival');
+            events.push({ type: 'money', amount: rewards.money, total: user.money, rival: true });
+            giveItems(user, rewards.items, events);
         }
         trainerSays(events, battle, 'lose');
     }
@@ -857,7 +862,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
                 user.champions = [...new Set([...championRegions(user), region])];
                 const before = user.maxLevel;
                 const levelBonus = gym.rewards?.levelBonus || 0;
-                if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, (gym.maxLevel || 0) + (battle.levelBoost || 0) + levelBonus));
+                if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, actLevel((gym.maxLevel || 0) + levelBonus, regionAct(user, region))));
                 if (user.maxLevel > before) events.push({ type: 'max-level', from: before, to: user.maxLevel });
                 await giveGymRewards(user, gym, events);
             }
@@ -870,10 +875,8 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             const levelBonus = gym.rewards?.levelBonus ?? getSettings().gymLevelBonus;
             const before = user.maxLevel;
             const firstWin = !user.badges.some((b) => sameId(b.gym, gym._id));
-            // En una región que no es la de inicio, la primera victoria sube el nivel máximo desde el nivel al que se ha luchado
-            const outside = userRegion(user) !== startRegion(user);
-            const base = (gym.maxLevel || 0) + (firstWin && outside ? battle.levelBoost || 0 : 0);
-            if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, base + levelBonus));
+            // El nivel máximo sube por la misma curva que los niveles (en los actos II y III, trasladado a su franja)
+            if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, actLevel((gym.maxLevel || 0) + levelBonus, regionAct(user, userRegion(user)))));
             const bonus = moneyForGym(gym.maxLevel + (battle.levelBoost || 0));
             addMoney(user, bonus, 'gym');
             events.push({ type: 'money', amount: bonus, total: user.money, gym: true });

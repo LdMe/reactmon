@@ -19,8 +19,10 @@ const battleSchema = new Schema({
     },
     gym: { type: Schema.Types.ObjectId, ref: 'Gym' },
     trainerIndex: { type: Number, default: 0 },
-    /** Revancha de gimnasio: niveles extra de los rivales */
+    /** Niveles extra de los rivales de gimnasio o Liga (acto II o III, o revancha) */
     levelBoost: { type: Number, default: 0 },
+    /** Gimnasio o Liga que ya había ganado (revancha) */
+    rematch: { type: Boolean, default: false },
     /** Torre de combate: entrenadores vencidos seguidos */
     towerStreak: { type: Number, default: 0 },
     trainerName: String,

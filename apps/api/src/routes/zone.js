@@ -3,7 +3,8 @@ import { Router } from "express";
 import zoneController from "../controllers/pokemon/zoneController.js";
 import { getUserOr404 } from "../controllers/guards.js";
 import { zoneLockReason, zoneRequirements } from "../models/templates/zone.js";
-import { regionOfZone, userRegion } from "../regions.js";
+import { regionOfZone, userRegion, gymLevels } from "../regions.js";
+import { getSettings } from "../settings.js";
 
 const router = Router();
 
@@ -23,6 +24,12 @@ router.get("/", async (req, res) => {
 router.get("/:name", async (req, res) => {
     const name = req.params.name;
     const zone = await zoneController.getZone(name);
+    // Nivel del gimnasio según el acto de la región para este jugador (ver regions.js)
+    if (zone?.gym && !zone.gym.error && req.user?.username) {
+        const user = await getUserOr404(req.user.username);
+        const gym = zone.gym.toObject ? zone.gym.toObject() : zone.gym;
+        zone.gym = { ...gym, ...gymLevels(user, gym, getSettings().gymLevelBonus) };
+    }
     res.json(zone);
 });
 export default router;

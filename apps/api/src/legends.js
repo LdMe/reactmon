@@ -5,7 +5,7 @@
  */
 import { LEGENDARIES } from '../content/legendaries.js';
 import { chapterById, chapterDone } from './villains.js';
-import { regionOfZoneName, userRegion } from './regions.js';
+import { regionOfZoneName, userRegion, regionLevel } from './regions.js';
 
 /** Número de especie de cada legendario (capturedPokemons guarda números). */
 const SPECIES_IDS = Object.fromEntries(LEGENDARIES.map((l) => [l.species, l.speciesId]));
@@ -23,12 +23,14 @@ export const availableLegends = (user) => LEGENDARIES.filter((l) => !has(user, l
 /** La que espera en la zona del jugador, o null. */
 export const legendHere = (user) => availableLegends(user).find((l) => l.zone === user.zone) || null;
 export const legendById = (id) => LEGENDARIES.find((l) => l.id === id) || null;
+/** Nivel de una leyenda para este jugador (trasladado al acto de su región). */
+export const legendLevel = (user, legend) => regionLevel(user, regionOfZoneName(legend.zone), legend.level);
 
 /** Lo que ve el cliente: la de su zona (sin decir cuál es) y las pistas de las demás. */
 export const legendsView = (user) => {
     const here = legendHere(user);
     return {
-        here: here ? { id: here.id, clue: here.clue, level: here.level } : null,
+        here: here ? { id: here.id, clue: here.clue, level: legendLevel(user, here) } : null,
         // Pistas de las de su región
         clues: availableLegends(user).filter((l) => l !== here && regionOfZoneName(l.zone) === userRegion(user)).map((l) => ({ zone: l.zone, clue: l.clue })),
         caught: LEGENDARIES.filter((l) => has(user, l.species)).length,

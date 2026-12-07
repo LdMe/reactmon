@@ -3,7 +3,9 @@ import { api, userWithSession } from './helpers/factories.js';
 import User from '../src/models/user.js';
 import Zone, { zoneLockReason } from '../src/models/templates/zone.js';
 import Gym from '../src/models/gym.js';
-import { regionOfZone, regionBadges, championRegions, availableRegions, regionBoost } from '../src/regions.js';
+import { regionOfZone, regionBadges, championRegions, availableRegions, regionAct, actLevel, actRange, actRewards, gymLevels } from '../src/regions.js';
+import { rivalTeam, encounterLevel } from '../src/rival.js';
+import { stepTeam } from '../src/villains.js';
 import { leagueOf, leagueRequirement } from '../src/battle/service.js';
 import { REGION_CONTENT } from '../content/index.js';
 import { REGIONS } from '../content/regions.js';
@@ -31,9 +33,70 @@ describe('regiones', () => {
         expect(availableRegions({ startRegion: 'coralia', champions: [] })).toEqual(['coralia']);
     });
 
-    test('fuera de la región de inicio, los rivales se adaptan al nivel', () => {
-        expect(regionBoost({ startRegion: 'auria', maxLevel: 75 }, 'auria')).toBe(0);
-        expect(regionBoost({ startRegion: 'auria', maxLevel: 75 }, 'brumaria')).toBe(15);
+    test('cada región es un acto según las Ligas ganadas antes, empieces donde empieces', () => {
+        const nuevo = { startRegion: 'coralia', champions: [] };
+        expect(regionAct(nuevo, 'coralia')).toBe(0);
+        // Campeón de Coralia: las demás son su acto II
+        const uno = { startRegion: 'coralia', champions: ['coralia'] };
+        expect(regionAct(uno, 'coralia')).toBe(0);
+        expect(regionAct(uno, 'auria')).toBe(1);
+        expect(regionAct(uno, 'brumaria')).toBe(1);
+        // Gana después Auria: Auria queda en el acto II y Brumaria pasa al III
+        const dos = { startRegion: 'coralia', champions: ['coralia', 'auria'] };
+        expect(regionAct(dos, 'auria')).toBe(1);
+        expect(regionAct(dos, 'brumaria')).toBe(2);
+        expect(regionAct({ champions: ['coralia', 'auria', 'brumaria'] }, 'brumaria')).toBe(2);
+        // Cuentas de antes de las regiones con la Liga ganada: Auria es su acto I
+        expect(regionAct({ championships: 1, champions: [] }, 'brumaria')).toBe(1);
+    });
+
+    test('los niveles se trasladan a la franja del acto conservando la curva', () => {
+        expect(actLevel(14, 0)).toBe(14);
+        expect([5, 10, 45, 60].map((l) => actLevel(l, 1))).toEqual([60, 62, 75, 80]);
+        expect([5, 10, 45, 60].map((l) => actLevel(l, 2))).toEqual([80, 82, 95, 100]);
+        // Lo de después de la Liga sigue la curva, sin pasar de 100
+        expect(actLevel(65, 1)).toBe(82);
+        expect(actLevel(70, 2)).toBe(100);
+        expect(actRange({ min: 12, max: 18 }, 1)).toEqual({ min: 63, max: 65 });
+        expect(actRange({ min: null, max: 20 }, 1)).toEqual({ min: null, max: 65 });
+        expect(actRange({ min: 12, max: 18 }, 0)).toEqual({ min: 12, max: 18 });
+    });
+
+    test('premios de historia por acto: más dinero y objetos mejores', () => {
+        const rewards = { money: 800, items: [{ item: 'great-ball', quantity: 3 }, { item: 'quick-claw', quantity: 1 }] };
+        expect(actRewards(rewards, 0)).toEqual(rewards);
+        expect(actRewards(rewards, 1)).toEqual({ money: 1600, items: [{ item: 'ultra-ball', quantity: 3 }, { item: 'quick-claw', quantity: 1 }] });
+        expect(actRewards({ money: 300, items: [{ item: 'poke-ball', quantity: 5 }] }, 2).items).toEqual([{ item: 'ultra-ball', quantity: 5 }]);
+    });
+
+    test('gimnasios: nivel al que luchan y nivel máximo que dan, según el acto', () => {
+        const user = { startRegion: 'auria', champions: ['auria'] };
+        expect(gymLevels(user, { region: 'auria', maxLevel: 10 }, 10)).toEqual({ level: 10, levelCap: 20 });
+        expect(gymLevels(user, { region: 'brumaria', maxLevel: 10 }, 10)).toEqual({ level: 62, levelCap: 65 });
+        expect(gymLevels(user, { region: 'brumaria', maxLevel: 60, league: true, rewards: { levelBonus: 10 } }, 10)).toEqual({ level: 80, levelCap: 84 });
+        expect(gymLevels(user, { region: 'brumaria', maxLevel: 60, league: true }, 10).levelCap).toBeNull();
+    });
+
+    test('el rival lucha al nivel del acto y viaja con veteranos de las regiones anteriores', () => {
+        const encounter = RIVAL_ENCOUNTERS.find((e) => e.id === 'gen2-2');
+        const rival = { key: 'alex', starter: 'charmander' };
+        // Acto I (empezó en Brumaria): su nivel escrito y solo compañeros de Brumaria
+        const local = rivalTeam(rival, encounter, { startRegion: 'brumaria', champions: [] });
+        expect(local.map((p) => p.level)).toEqual([24, 23, 26]);
+        expect(local.map((p) => p.name)).toEqual(['noctowl', 'natu', 'charmeleon']);
+        // Acto II (ganó Auria): nivel de su franja, y un compañero de Auria entre los nuevos
+        const user = { startRegion: 'auria', champions: ['auria'] };
+        expect(encounterLevel(encounter, user)).toBe(67);
+        const team = rivalTeam(rival, encounter, user);
+        expect(team.map((p) => p.name)).toEqual(['noctowl', 'pidgeot', 'charizard']);
+        expect(team.map((p) => p.level)).toEqual([67, 66, 69]);
+    });
+
+    test('el Equipo Ocaso lucha al nivel del acto de su región', () => {
+        const chapter = VILLAIN_CHAPTERS.find((c) => c.id === 'gen3-volcan');
+        const step = chapter.steps[0];
+        expect(stepTeam({ startRegion: 'coralia', champions: [] }, chapter, step)).toEqual(step.team);
+        expect(stepTeam({ startRegion: 'auria', champions: ['auria', 'brumaria'] }, chapter, step).map(([, l]) => l)).toEqual([86, 86]);
     });
 
     test('los requisitos de las zonas son los de su región', () => {

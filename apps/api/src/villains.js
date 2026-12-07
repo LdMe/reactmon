@@ -5,13 +5,15 @@
  * terminado, el gimnasio de la zona está cerrado (blocksGym).
  */
 import { VILLAIN_TEAM, VILLAIN_CHAPTERS } from '../content/villains.js';
-import { regionOfZoneName, regionBadges, regionBoost } from './regions.js';
+import { regionOfZoneName, regionBadges, regionAct, actLevel } from './regions.js';
 
 const progressOf = (user, chapter) => user.villain?.progress?.[chapter.id] || 0;
 /** Medallas que cuentan para un capítulo: las de su región. */
 const chapterBadges = (user, chapter) => regionBadges(user, regionOfZoneName(chapter.zone));
-/** Niveles que suben sus combates en una región que no es la de inicio (ver regionBoost). */
-export const chapterBoost = (user, chapter) => regionBoost(user, regionOfZoneName(chapter.zone));
+/** Acto de la región del capítulo (sus niveles se trasladan a esa franja, ver regionAct). */
+export const chapterAct = (user, chapter) => regionAct(user, regionOfZoneName(chapter.zone));
+/** Equipo de un paso del capítulo para este jugador: [[especie, nivel]]. */
+export const stepTeam = (user, chapter, step) => step.team.map(([name, level]) => [name, actLevel(level, chapterAct(user, chapter))]);
 export const chapterDone = (user, chapter) => progressOf(user, chapter) >= chapter.steps.length;
 export const chapterById = (id) => VILLAIN_CHAPTERS.find((c) => c.id === id) || null;
 
@@ -59,7 +61,7 @@ export const villainView = (user) => {
             steps: next.chapter.steps.length,
             trainer: next.step.trainer,
             size: next.step.team.length,
-            level: Math.min(100, Math.max(...next.step.team.map(([, level]) => level)) + chapterBoost(user, next.chapter)),
+            level: Math.max(...stepTeam(user, next.chapter, next.step).map(([, level]) => level)),
         } : null,
     };
 };

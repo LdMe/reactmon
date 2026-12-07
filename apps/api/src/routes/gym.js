@@ -1,4 +1,6 @@
 import { gymBlockedReason } from '../villains.js';
+import { gymLevels } from '../regions.js';
+import { getSettings } from '../settings.js';
 import gymController from "../controllers/gymController.js";
 import { Router } from "express";
 import userController from "../controllers/userController.js";
@@ -20,7 +22,8 @@ router.get("/zone", async(req, res) => {
     const gym = await zoneController.getGymByZone(user.zone);
     // Cerrado mientras el Equipo Ocaso siga en la zona (ver villains.js)
     if (gym && !gym.error) {
-        res.json({ ...(gym.toObject ? gym.toObject() : gym), blocked: gymBlockedReason(user) });
+        // Nivel al que lucha y nivel máximo que da, según el acto de la región (ver regions.js)
+        res.json({ ...(gym.toObject ? gym.toObject() : gym), ...gymLevels(user, gym, getSettings().gymLevelBonus), blocked: gymBlockedReason(user) });
         return;
     }
     res.json(gym);

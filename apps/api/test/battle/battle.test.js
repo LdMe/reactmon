@@ -603,6 +603,30 @@ describe('objetos, dinero y medallas', () => {
         expect(user.items.get('tm-dig')).toBe(1);
     });
 
+    test('acto II: el gimnasio lucha en la franja del acto, da su nivel máximo y premios mejores', async () => {
+        await team({ level: 60 });
+        await User.updateOne({ _id: ash._id }, { maxLevel: 60, champions: ['auria'], startRegion: 'auria', region: 'brumaria' });
+        enemySpec = [{ hp: 1 }];
+        const gym = await Gym.create({
+            name: 'Brisa', region: 'brumaria', maxLevel: 10, trainers: [{ name: 'Céfiro', pokemons: [{ id: '16', level: 8 }] }],
+            rewards: { levelBonus: 5, items: [{ item: 'potion', quantity: 3 }] },
+        });
+        await Zone.create({ name: 'Arrozales', habitat: 'grassland', region: 'brumaria', gym: gym._id });
+        await User.updateOne({ _id: ash._id }, { zone: 'Arrozales' });
+
+        const { body } = await post(`/api/battle/gym/${gym._id}`);
+        expect(body.battle.gym.rematch).toBe(false);
+        const battle = await Battle.findById(body.battle._id);
+        // Nivel 10 escrito → 62 en el acto II: sus pokemon suben 52 niveles
+        expect(battle.levelBoost).toBe(52);
+        expect((await Pokemon.findById(battle.enemyTeam[0])).level).toBe(60);
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level', from: 60, to: 64 }));
+        expect(res.body.events.filter((e) => e.type === 'reward-item').map((e) => e.item)).toEqual(['super-potion']);
+        const user = await User.findById(ash._id);
+        expect(user.badges[0]).toMatchObject({ name: 'Brisa', region: 'brumaria' });
+    });
+
     test('Liga: hacen falta las medallas; al ganarla, campeón y salón de la fama', async () => {
         await team({ level: 20 });
         enemySpec = [{ hp: 1, level: 5 }];
