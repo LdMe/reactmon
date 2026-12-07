@@ -62,7 +62,7 @@ const DockButton = ({ icon: Icon, children, className = "", ...props }) => (
  * La capacidad del PC la da el servidor (crece con las medallas y comprando cajas).
  */
 const TeamView = ({ onFinish }) => {
-    const { misPokemons: team, swapPokemons, getMisPokemons } = useContext(PokemonContext);
+    const { misPokemons: team, swapPokemons, getMisPokemons, setPokemons } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
     const wide = useMediaQuery("(min-width: 960px)");
     const canDrag = useMediaQuery("(hover: hover) and (pointer: fine)");
@@ -146,6 +146,32 @@ const TeamView = ({ onFinish }) => {
     };
     /** Tras mover pokemon: el servidor devuelve los documentos sin precio ni calidad, así que se vuelven a pedir. */
     const refreshBoth = () => Promise.all([getMisPokemons(), loadPc()]);
+    /**
+     * Enseña ya el resultado de mover (equipo y PC a la vez, en el mismo render) y luego hace la petición;
+     * si falla, vuelve a pedir las dos listas. Sin esto, el equipo y el PC se actualizaban por separado y,
+     * durante un momento, el que se movía salía en los dos sitios.
+     */
+    const moveNow = async (nextTeam, nextPc, request) => {
+        const previous = { team, pc };
+        setPokemons(nextTeam);
+        setPc(nextPc);
+        // Bloqueada hasta tener las listas buenas: un segundo movimiento antes podría mezclarse con estas
+        setBusy(true);
+        try {
+            const res = await request();
+            if (!res || res.error) {
+                say("error", res?.error || "No se ha podido mover");
+                setPokemons(previous.team);
+                setPc(previous.pc);
+                await refreshBoth();
+                return null;
+            }
+            await refreshBoth();
+            return res;
+        } finally {
+            setBusy(false);
+        }
+    };
 
     // --- Mover ------------------------------------------------------------------------------
     const swapOrder = async (a, b) => {
@@ -160,18 +186,16 @@ const TeamView = ({ onFinish }) => {
     const toPc = async (pokemon) => {
         if (team.length <= 1) return say("error", "Tiene que quedarte al menos un pokemon en el equipo.");
         if (pcFull) return say("error", "El PC está lleno.");
-        const res = await run(() => saveToPc(pokemon));
-        if (!res || res.error) return false;
-        await refreshBoth();
+        const res = await moveNow(team.filter((p) => p._id !== pokemon._id), [...pc, pokemon], () => saveToPc(pokemon));
+        if (!res) return false;
         say("ok", `${cap(pokemon.name)} está ahora en el PC.`);
         return true;
     };
     const toTeam = async (pokemon) => {
         if (pokemon.listed) return say("error", "Está a la venta en el mercado: retira la oferta antes.");
         if (!teamHasRoom) return say("error", "El equipo está lleno: toca uno del equipo para intercambiarlos.");
-        const res = await run(() => removeFromPc(pokemon));
-        if (!res || res.error) return false;
-        await refreshBoth();
+        const res = await moveNow([...team, pokemon], pc.filter((p) => p._id !== pokemon._id), () => removeFromPc(pokemon));
+        if (!res) return false;
         say("ok", `${cap(pokemon.name)} se une a tu equipo.`);
         return true;
     };
@@ -180,9 +204,13 @@ const TeamView = ({ onFinish }) => {
         if (team[0]?._id === teamPokemon._id && pcPokemon.hp === 0) {
             return say("error", "Un pokemon debilitado no puede ir el primero: es el que sale a combatir.");
         }
-        const res = await run(() => swapPokemons(pcPokemon._id, teamPokemon._id));
-        if (!res || res.error) return false;
-        await refreshBoth();
+        // Cada uno ocupa el sitio del otro (igual que hace el servidor)
+        const res = await moveNow(
+            team.map((p) => (p._id === teamPokemon._id ? pcPokemon : p)),
+            pc.map((p) => (p._id === pcPokemon._id ? teamPokemon : p)),
+            () => swapPokemons(pcPokemon._id, teamPokemon._id),
+        );
+        if (!res) return false;
         say("ok", `${cap(pcPokemon.name)} entra en el equipo y ${cap(teamPokemon.name)} va al PC.`);
         return true;
     };

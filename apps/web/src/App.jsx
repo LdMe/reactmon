@@ -171,8 +171,9 @@ function App() {
       return null;
     }
     const data = await swapPokemons(id1, id2);
-    if (!data) {
-      return null;
+    // Con error (o sin respuesta) no llega el equipo: se deja el que había
+    if (!data || !Array.isArray(data.pokemons)) {
+      return data || null;
     }
     dispatch({ type: "set", payload: data.pokemons });
     return data;
