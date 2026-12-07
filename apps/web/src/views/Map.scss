@@ -433,14 +433,7 @@
   min-height: 96px;
   padding: var(--space-3);
   border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  color: var(--text);
   font-weight: 800;
-
-  svg {
-    color: var(--accent, var(--red));
-  }
 
   .tab-badge {
     position: absolute;
@@ -597,11 +590,12 @@
   min-height: 64px;
   border: none;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, #22c55e, #15803d);
+  --edge: #166534;
+  background: linear-gradient(180deg, #34d470 0%, #22c55e 50%, #16a34a 100%);
   color: #fff;
   font-size: 1.3rem;
   font-weight: 900;
-  box-shadow: 0 6px 18px rgba(21, 128, 61, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 0 var(--edge), 0 10px 18px -6px rgba(21, 128, 61, 0.6);
 }
 
 .zone-hero__actions {
@@ -616,15 +610,15 @@
     gap: 2px;
     min-height: 64px;
     padding: var(--space-2) var(--space-1);
-    border: none;
     border-radius: var(--radius);
-    background: rgba(255, 255, 255, 0.92);
-    color: var(--text);
     font-weight: 800;
     font-size: 0.85rem;
-    box-shadow: var(--shadow-sm);
 
-    svg { color: var(--red); }
+    .game-tile__icon {
+      width: 34px;
+      height: 34px;
+      margin-bottom: 2px;
+    }
 
     small {
       font-size: 0.7rem;
@@ -632,8 +626,12 @@
       color: var(--text-muted);
     }
 
-    &.done svg { color: #16a34a; }
-    &.closed svg { color: var(--text-muted); }
+    /* Cada una con su color: entrenador rojo, gimnasio azul (verde si ya tienes la medalla), centro rosa */
+    &.trainer { --tone: var(--red); --tone-soft: var(--danger-bg); }
+    &.gym { --tone: var(--blue); --tone-soft: var(--info-bg); }
+    &.gym.done { --tone: #16a34a; --tone-soft: var(--success-bg); }
+    &.gym.closed { --tone: #64748b; --tone-soft: #e2e8f0; }
+    &.heal { --tone: #db2777; --tone-soft: #fce7f3; }
     &.urgent { outline: 3px solid var(--yellow); }
   }
 }

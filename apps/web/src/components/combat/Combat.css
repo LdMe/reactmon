@@ -286,11 +286,14 @@
   font-size: 0.92rem;
   padding: 10px var(--space-4);
   border-radius: var(--radius);
-  background: var(--navy);
-  color: var(--text-inverse);
-  font-weight: 600;
-  box-shadow: var(--shadow);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  /* Como el bocadillo de los personajes y las tarjetas de vida: claro, con canto inferior */
+  background: linear-gradient(180deg, #ffffff 0%, #f1f4f9 100%);
+  color: var(--text);
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-left: 5px solid var(--red);
+  border-bottom: 3px solid #b4bfcf;
+  box-shadow: 0 8px 14px -8px rgba(10, 18, 36, 0.6);
 }
 
 /* --- Acciones ---------------------------------------------------------------- */
@@ -312,16 +315,31 @@
   min-height: 0;
 }
 
-/* Luchar ocupa la fila de arriba; el resto, en una fila de fichas (como las del mapa) */
+/*
+ * Acciones: Luchar grande a la izquierda (dos filas) y el resto en fichas a la derecha (2×2 con cuatro).
+ * Mismo relieve que las tarjetas de vida de la arena: blanco con degradado y canto inferior.
+ */
 .battle-actions {
   display: grid;
-  grid-template-columns: repeat(var(--extra, 1), minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: var(--space-2);
+
+  &.solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.battle-actions .battle-action.fight {
-  grid-column: 1 / -1;
+.battle-actions__more {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-height: 0;
+
+  /* Con tres, la última ocupa la fila entera */
+  > .battle-action:last-child:nth-child(odd):not(:first-child) {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Paneles (movimientos, objetos, equipo) en el mismo hueco que las acciones */
@@ -378,52 +396,123 @@
 }
 
 .battle-action {
+  position: relative;
+  display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 0;
-  padding: var(--space-1);
-  border: none;
+  padding: var(--space-2);
   border-radius: var(--radius);
-  background: var(--surface-solid);
-  color: var(--text);
-  font-size: 0.85rem;
-  font-weight: 800;
-  box-shadow: var(--shadow-sm);
 
-  svg { color: var(--tone, var(--blue)); }
+  &.items { --tone: var(--blue); --tone-soft: var(--info-bg); }
+  &.capture { --tone: var(--red); --tone-soft: var(--danger-bg); }
+  &.team { --tone: var(--amber); --tone-soft: var(--warning-bg); }
+  &.run { --tone: #64748b; --tone-soft: #e2e8f0; }
+}
+
+.battle-action__icon {
+  width: 38px;
+  height: 38px;
 
   img {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
+  }
+}
+
+.battle-action__text {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  line-height: 1.15;
+
+  strong {
+    font-size: 0.9rem;
+    font-weight: 800;
   }
 
-  /* Luchar: la acción principal, como los botones principales del juego */
-  &.fight {
-    flex-direction: row;
-    gap: var(--space-2);
-    background: linear-gradient(135deg, var(--red), var(--red-dark));
-    color: var(--text-inverse);
-    font-size: 1.15rem;
+  small {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+}
+
+/* Luchar: rojo como los botones principales, con el mismo relieve */
+.battle-action.fight {
+  --edge: #8f1f07;
+  gap: var(--space-2);
+  border-color: rgba(255, 255, 255, 0.25);
+  background: linear-gradient(180deg, #f2552f 0%, var(--red) 55%, #c42d0b 100%);
+  color: var(--text-inverse);
+
+  .battle-action__icon {
+    width: 52px;
+    height: 52px;
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+  }
+
+  strong {
+    font-size: 1.25rem;
     font-weight: 900;
-    box-shadow: 0 6px 18px rgba(184, 41, 10, 0.4);
-
-    svg { color: currentColor; }
+    letter-spacing: 0.01em;
   }
 
-  &.items { --tone: var(--blue); }
-  &.capture { --tone: var(--red); }
-  &.team { --tone: var(--amber); }
-  &.run { --tone: var(--text-muted); color: var(--text-muted); }
+  small {
+    color: rgba(255, 255, 255, 0.85);
+  }
 }
 
 .battle-actions.waiting .battle-action {
   opacity: 0.55;
 }
 
+/* Móvil: en las fichas pequeñas no cabe la pista; solo icono y nombre */
+@media (max-width: 639px) {
+  .battle-actions__more .battle-action {
+    gap: 4px;
+    padding: 6px 4px;
+
+    .battle-action__icon {
+      width: 34px;
+      height: 34px;
+    }
+
+    small {
+      display: none;
+    }
+  }
+
+  .battle-actions__more .battle-action:only-child small,
+  .battle-actions:not(:has(.battle-actions__more > :nth-child(3))) .battle-actions__more small {
+    display: block;
+  }
+}
+
+/* Ordenador: las fichas con el icono a la izquierda y el texto al lado */
 @media (min-width: 640px) {
-  .battle-action {
+  .battle-actions__more .battle-action {
     flex-direction: row;
-    font-size: 1rem;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+
+    .battle-action__text {
+      justify-items: start;
+    }
+  }
+
+  .battle-action.fight .battle-action__icon {
+    width: 60px;
+    height: 60px;
   }
 }
 

@@ -106,9 +106,9 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
     // Los legendarios de la historia son salvajes: se capturan y se puede huir
     const wildLike = kind === "wild" || kind === "legendary";
     const buttons = [
-        { name: "Objetos", onClick: () => setPanel("items"), icon: Backpack, tone: "items" },
-        ...(wildLike ? [{ name: "Capturar", onClick: () => setPanel("balls"), image: "/pokeball.svg", tone: "capture" }] : []),
-        ...(state.team?.length > 1 ? [{ name: "Cambiar", onClick: () => setPanel("team"), icon: ArrowLeftRight, tone: "team" }] : []),
+        { name: "Objetos", hint: "Curar o revivir", onClick: () => setPanel("items"), icon: Backpack, tone: "items" },
+        ...(wildLike ? [{ name: "Capturar", hint: "Lanzar una ball", onClick: () => setPanel("balls"), image: "/pokeball.svg", tone: "capture" }] : []),
+        ...(state.team?.length > 1 ? [{ name: "Cambiar", hint: "Sacar a otro", onClick: () => setPanel("team"), icon: ArrowLeftRight, tone: "team" }] : []),
     ];
     const closeAnd = (fn) => (...args) => { setPanel(null); fn(...args); };
     // Mientras habla alguien (bocadillo sobre la arena) o se anima el turno no se puede hacer nada

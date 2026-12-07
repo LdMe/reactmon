@@ -96,7 +96,7 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
                 onRun={handleSurrender}
                 runLabel="Rendirse"
                 onAttack={() => (pvp.locked ? pvp.attack(0) : setPanel("moves"))}
-                buttons={canSwap ? [{ name: "Cambiar", onClick: () => setPanel("team"), icon: ArrowLeftRight, tone: "team" }] : []}
+                buttons={canSwap ? [{ name: "Cambiar", hint: "Sacar a otro", onClick: () => setPanel("team"), icon: ArrowLeftRight, tone: "team" }] : []}
                 panel={panelNode}
                 onSkip={skipWait}
                 fx={pvp.fx}

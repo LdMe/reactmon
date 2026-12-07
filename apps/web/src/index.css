@@ -180,18 +180,22 @@ button,
   color: var(--text);
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
-  box-shadow: var(--shadow-sm);
+  transition: transform 0.08s ease, box-shadow 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+  /* Todos los botones del juego se pueden "pulsar": un canto abajo (con sombra, sin cambiar su tamaño)
+     que desaparece al hundirse. --edge: el color del canto. */
+  --edge: rgba(20, 33, 61, 0.16);
+  box-shadow: 0 2px 0 var(--edge), var(--shadow-sm);
 }
 
 button:hover:not(:disabled),
 .btn:hover {
   transform: translateY(-1px);
-  box-shadow: var(--shadow);
+  box-shadow: 0 3px 0 var(--edge), var(--shadow);
 }
 
 button:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--edge), var(--shadow-sm);
 }
 
 button:disabled {
@@ -201,15 +205,53 @@ button:disabled {
 }
 
 .btn-primary {
-  background: var(--red);
+  --edge: var(--red-dark);
+  background: linear-gradient(180deg, #f2552f 0%, var(--red) 60%, #cf300b 100%);
   border-color: var(--red-dark);
   color: var(--text-inverse);
 }
 
 .btn-accent {
-  background: var(--yellow);
+  --edge: #b38c00;
+  background: linear-gradient(180deg, #ffd83d 0%, var(--yellow) 60%, #f0bb00 100%);
   border-color: var(--yellow-dark);
   color: var(--navy);
+}
+
+/*
+ * Ficha de acción (mapa, retos, combate): blanca con degradado, icono en un círculo de su color y
+ * canto inferior de ese color. --tone: el color (por defecto, el de la sección); --tone-soft: su fondo claro.
+ */
+.game-tile {
+  --tone: var(--accent, var(--red));
+  --tone-soft: var(--accent-soft, var(--danger-bg));
+  --edge: var(--tone);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: linear-gradient(180deg, #ffffff 0%, #f1f4f9 60%, #e6ebf2 100%);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 #ffffff, 0 3px 0 var(--edge), 0 8px 14px -8px rgba(10, 18, 36, 0.55);
+}
+
+.game-tile:hover:not(:disabled) {
+  box-shadow: inset 0 1px 0 #ffffff, 0 4px 0 var(--edge), 0 10px 16px -8px rgba(10, 18, 36, 0.55);
+}
+
+.game-tile:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: inset 0 1px 0 #ffffff, 0 0 0 var(--edge), 0 4px 8px -6px rgba(10, 18, 36, 0.55);
+}
+
+.game-tile__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--tone-soft);
+  color: var(--tone);
+
+  svg { color: inherit; }
 }
 
 .btn-ghost {

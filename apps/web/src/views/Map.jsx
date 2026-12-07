@@ -37,8 +37,8 @@ const CHALLENGE_ACTIONS = [
 const TileGrid = ({ actions, onFinish, label, badges = {} }) => (
     <nav className="tile-grid" aria-label={label}>
         {actions.map(({ state, label: text, icon: Icon }) => (
-            <button key={state} className="tile" onClick={() => onFinish(state)}>
-                <Icon size={24} aria-hidden="true" />
+            <button key={state} className="tile game-tile" onClick={() => onFinish(state)}>
+                <span className="game-tile__icon"><Icon size={22} aria-hidden="true" /></span>
                 <span>{text}</span>
                 {badges[state] > 0 && <span className="tab-badge" aria-label={`${badges[state]} pendientes`}>{badges[state]}</span>}
             </button>
@@ -285,12 +285,16 @@ const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
                         <Trees size={28} aria-hidden="true" /> Explorar
                     </button>
                     <nav className="zone-hero__actions" aria-label="Qué hacer aquí">
-                        <button type="button" onClick={() => onFinish("trainer")} disabled={fainted}><Swords size={20} aria-hidden="true" /><span>Entrenador</span></button>
-                        <button type="button" onClick={() => onFinish("gym")} disabled={!gym || fainted} className={gymClosed ? "closed" : hasBadge ? "done" : ""}>
-                            {gymClosed ? <Lock size={20} aria-hidden="true" /> : hasBadge ? <Check size={20} aria-hidden="true" /> : <Shield size={20} aria-hidden="true" />}
+                        <button type="button" className="game-tile trainer" onClick={() => onFinish("trainer")} disabled={fainted}>
+                            <span className="game-tile__icon"><Swords size={20} aria-hidden="true" /></span><span>Entrenador</span>
+                        </button>
+                        <button type="button" onClick={() => onFinish("gym")} disabled={!gym || fainted} className={"game-tile gym " + (gymClosed ? "closed" : hasBadge ? "done" : "")}>
+                            <span className="game-tile__icon">{gymClosed ? <Lock size={20} aria-hidden="true" /> : hasBadge ? <Check size={20} aria-hidden="true" /> : <Shield size={20} aria-hidden="true" />}</span>
                             <span>Gimnasio</span><small>{gymStatus}</small>
                         </button>
-                        <button type="button" onClick={() => onFinish("heal")} className={fainted ? "urgent" : ""}><HeartPulse size={20} aria-hidden="true" /><span>Centro</span></button>
+                        <button type="button" onClick={() => onFinish("heal")} className={"game-tile heal " + (fainted ? "urgent" : "")}>
+                            <span className="game-tile__icon"><HeartPulse size={20} aria-hidden="true" /></span><span>Centro</span>
+                        </button>
                     </nav>
                     {fainted && <p className="zone-hero__warning">Tu equipo está debilitado: pasa por el Centro Pokémon.</p>}
                 </article>

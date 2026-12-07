@@ -27,6 +27,7 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
         onAttack();
     }
     const RunIcon = runLabel === "Huir" ? Footprints : Flag;
+    const extraCount = buttons.length + (canExit ? 1 : 0);
     // Clases de cada lado según la animación: quien ataca embiste, quien recibe tiembla, quien esquiva se aparta
     const sideClass = (side, pokemon) => {
         const classes = [];
@@ -84,26 +85,40 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
             <div className="battle-message-wrap" onClick={onSkip || undefined}>{children}</div>
             <div className="battle-controls">
             {panel ||
-            <nav className={"battle-actions" + (isPlayerTurn ? "" : " waiting")} aria-label="Acciones de combate"
-                style={{ "--extra": buttons.length + (canExit ? 1 : 0) }}>
-                <button className="battle-action fight" onClick={handleAttack} disabled={!isPlayerTurn} aria-label="attack">
-                    <Swords size={22} aria-hidden="true" /> <span>{locked ? "Continuar" : "Luchar"}</span>
+            <nav className={"battle-actions" + (extraCount ? "" : " solo") + (isPlayerTurn ? "" : " waiting")} aria-label="Acciones de combate"
+                style={{ "--cols": extraCount > 2 ? 2 : 1 }}>
+                {/* Luchar, la acción principal: grande a la izquierda; el resto, fichas a la derecha */}
+                <button className="battle-action game-tile fight" onClick={handleAttack} disabled={!isPlayerTurn} aria-label="attack">
+                    <span className="battle-action__icon game-tile__icon"><Swords size={26} aria-hidden="true" /></span>
+                    <span className="battle-action__text">
+                        <strong>{locked ? "Continuar" : "Luchar"}</strong>
+                        <small>{locked ? "Sigue con su movimiento" : "Elige un movimiento"}</small>
+                    </span>
                 </button>
-                {buttons.map((button) => {
-                    const Icon = button.icon;
-                    return (
-                        <button key={button.name} className={"battle-action " + (button.tone || "")} disabled={!isPlayerTurn}
-                            onClick={() => isPlayerTurn && button.onClick(playerPokemon, enemyPokemon)} aria-label={button.name}>
-                            {Icon ? <Icon size={22} aria-hidden="true" /> : <img src={button.image} alt="" />}
-                            <span>{button.name}</span>
-                        </button>
-                    );
-                })}
-                {canExit &&
-                    <button className="battle-action run" onClick={() => isPlayerTurn && onRun?.()} disabled={!isPlayerTurn} aria-label={runLabel === "Huir" ? "run" : runLabel}>
-                        <RunIcon size={22} aria-hidden="true" /> <span>{runLabel}</span>
-                    </button>
-                }
+                {extraCount > 0 &&
+                    <div className="battle-actions__more">
+                        {buttons.map((button) => {
+                            const Icon = button.icon;
+                            return (
+                                <button key={button.name} className={"battle-action game-tile " + (button.tone || "")} disabled={!isPlayerTurn}
+                                    onClick={() => isPlayerTurn && button.onClick(playerPokemon, enemyPokemon)} aria-label={button.name}>
+                                    <span className="battle-action__icon game-tile__icon">{Icon ? <Icon size={20} aria-hidden="true" /> : <img src={button.image} alt="" />}</span>
+                                    <span className="battle-action__text">
+                                        <strong>{button.name}</strong>
+                                        {button.hint && <small>{button.hint}</small>}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                        {canExit &&
+                            <button className="battle-action game-tile run" onClick={() => isPlayerTurn && onRun?.()} disabled={!isPlayerTurn} aria-label={runLabel === "Huir" ? "run" : runLabel}>
+                                <span className="battle-action__icon game-tile__icon"><RunIcon size={20} aria-hidden="true" /></span>
+                                <span className="battle-action__text">
+                                    <strong>{runLabel}</strong>
+                                    <small>{runLabel === "Huir" ? "Escapar del combate" : "Darlo por perdido"}</small>
+                                </span>
+                            </button>}
+                    </div>}
             </nav>
             }
             </div>
