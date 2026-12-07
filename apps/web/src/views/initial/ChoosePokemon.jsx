@@ -3,7 +3,6 @@ import PokemonContext from "../../context/pokemonContext";
 import { addPokemon as addPokemonToUser } from "../../utils/fetchPokemons";
 import { getRegions, getRegionStarters } from "../../utils/api/regions";
 import "./ChoosePokemon.scss";
-import PokemonCarousel from "../../components/pokemon/carousel/PokemonCarousel";
 import loggedInContext from "../../context/loggedInContext";
 import { getWardrobe, wearStyle } from "../../utils/api/style";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
@@ -13,10 +12,23 @@ import Type from "../../components/types/Type";
 import { typeNames } from "../../utils/pokemonStats";
 import { cap } from "../../utils/battleEvents";
 import { useToast } from "../../components/feedback/Feedback";
+import { ArrowLeft, Check, Map as MapIcon, Lock } from "lucide-react";
 import Loading from "../../components/feedback/Loading";
 
 /** Protagonistas de cada región: salen los primeros al elegir aspecto. */
 const REGION_HEROES = { auria: ["red", "green"], brumaria: ["ethan", "lyra"], coralia: ["brendan", "may"] };
+
+/** Pasos de la primera partida, para enseñar arriba en cuál se está. */
+const Steps = ({ steps, current }) => (
+    <ol className="onboard-steps" aria-label="Pasos">
+        {steps.map((label, i) => (
+            <li key={label} className={i < current ? "done" : i === current ? "active" : ""} aria-current={i === current ? "step" : undefined}>
+                <span className="onboard-steps__num">{i < current ? <Check size={14} aria-hidden="true" /> : i + 1}</span>
+                <span className="onboard-steps__label">{label}</span>
+            </li>
+        ))}
+    </ol>
+);
 
 const ChoosePokemon = ({ onFinish }) => {
     const notify = useToast();
@@ -109,8 +121,14 @@ const ChoosePokemon = ({ onFinish }) => {
     }
 
 
+    // Pasos: región (si hay varias), aspecto y compañero
+    const multiRegion = regions?.length > 1;
+    const steps = [...(multiRegion ? ["Región"] : []), "Aspecto", "Compañero"];
+    const stepIndex = (multiRegion ? (region ? 1 : 0) : 0) + (region && skinDone ? 1 : 0);
+
     return (
         <section className="page choose-pokemon">
+            {regions && <Steps steps={steps} current={stepIndex} />}
             <div className="panel choose-pokemon__intro">
                 <img className="choose-pokemon__oak" src="/oak.png" alt="Profesor Oak" />
                 <div className="speech-bubble">
@@ -125,22 +143,27 @@ const ChoosePokemon = ({ onFinish }) => {
             {!region && regions?.length > 1 &&
                 <div className="choose-region">
                     {regions.map((r) => (
-                        <button key={r.key} type="button" className={"panel choose-region__card" + (r.ready ? "" : " locked")}
+                        <button key={r.key} type="button" className={"game-tile choose-region__card region-" + r.key + (r.ready ? "" : " locked")}
                             disabled={!r.ready} onClick={() => chooseRegion(r)}>
-                            <strong>{r.name}</strong>
-                            <span className="muted">{r.description}</span>
-                            {!r.ready && <small className="chip">Próximamente</small>}
+                            <span className="game-tile__icon">{r.ready ? <MapIcon size={20} aria-hidden="true" /> : <Lock size={20} aria-hidden="true" />}</span>
+                            <span className="choose-region__text">
+                                <strong>{r.name}</strong>
+                                <span className="muted">{r.description}</span>
+                                {!r.ready && <small className="chip">Próximamente</small>}
+                            </span>
                         </button>
                     ))}
                 </div>}
-            {region && regions?.length > 1 &&
-                <button type="button" className="btn-ghost choose-region__back" onClick={() => { setRegion(null); setPokemonList([]); setSkinDone(false); }}>‹ Elegir otra región</button>}
+            {region && multiRegion &&
+                <button type="button" className="btn-ghost choose-region__back" onClick={() => { setRegion(null); setPokemonList([]); setSkinDone(false); }}>
+                    <ArrowLeft size={16} aria-hidden="true" /> Cambiar de región <span className="muted">({region.name})</span>
+                </button>}
             {region && !skinDone &&
                 <div className="panel choose-skin">
                     <ul className="choose-skin__grid">
                         {orderedSkins.map((s) => (
                             <li key={s.key}>
-                                <button type="button" className={"choose-skin__card" + (skin === s.key ? " selected" : "")}
+                                <button type="button" className={"game-tile choose-skin__card" + (skin === s.key ? " selected" : "")}
                                     onClick={() => setSkin(s.key)} aria-pressed={skin === s.key}>
                                     <TrainerSprite sprite={s.key} size={80} alt={s.name} />
                                     <span>{s.name}</span>
@@ -152,23 +175,25 @@ const ChoosePokemon = ({ onFinish }) => {
                         {skin ? "Este soy yo" : "Elige uno"}
                     </button>
                 </div>}
-            {region && skinDone && <div className="panel">
-                {pokemonList.length === 0
-                    ? <Loading inline />
-                    : <PokemonCarousel
-                        pokemons={pokemonList}
-                        onSelect={handleSelectPokemon}
-                        selected={selectedPokemon}
-                        disabled={false}
-                        isView={false}
-                        fullInfo={false}
-                        isCombat={false}
-                        showHp={false}
-                        className="pokemon-container starters"
-                        pokemonClassName="starter-card"
-                    />
-                }
-            </div>}
+            {region && skinDone && (pokemonList.length === 0
+                ? <div className="panel"><Loading inline /></div>
+                : <ul className="starter-grid">
+                    {/* Cada inicial en su peana, con sus tipos y el canto del color de su tipo */}
+                    {pokemonList.map((p) => {
+                        const types = typeNames(p);
+                        return (
+                            <li key={p._id || p.id}>
+                                <button type="button" className="game-tile starter-tile" data-type={types[0]}
+                                    disabled={Boolean(selectedPokemon)} onClick={() => handleSelectPokemon(p)}>
+                                    <ArenaSprite pokemon={p} boxClass="starter-tile__sprite" alt="" />
+                                    <strong>{cap(p.name)}</strong>
+                                    {p.genus && <small className="muted">{p.genus}</small>}
+                                    <span className="starter-tile__types">{types.map((t) => <Type key={t} type={t} />)}</span>
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>)}
             {confirming &&
                 <Modal onClose={() => setConfirming(null)} title={<h2>¿Eliges a {cap(confirming.name)}?</h2>}
                     footer={<>

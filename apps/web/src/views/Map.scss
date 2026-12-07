@@ -25,7 +25,35 @@
 
 .welcome__cta {
   min-width: 240px;
-  font-size: 1.05rem;
+  min-height: 52px;
+  font-size: 1.1rem;
+}
+
+.welcome__features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 440px;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: var(--space-3) var(--space-1);
+    border-radius: var(--radius);
+    font-size: 0.8rem;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  .capture { --tone: #16a34a; --tone-soft: var(--success-bg); }
+  .gyms { --tone: var(--blue); --tone-soft: var(--info-bg); }
+  .pvp { --tone: var(--red); --tone-soft: var(--danger-bg); }
 }
 
 /* Tarjeta del entrenador */

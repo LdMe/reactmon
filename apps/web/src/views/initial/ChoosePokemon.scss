@@ -4,7 +4,7 @@
 
 .choose-pokemon__intro {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-4);
 }
 
@@ -34,29 +34,130 @@
     content: "";
     position: absolute;
     left: -10px;
-    bottom: 22px;
+    top: 50%;
+    margin-top: -10px;
     border: 10px solid transparent;
     border-right-color: var(--surface-muted);
     border-left: 0;
   }
 }
 
-.pokemon-container.starters {
+/* Pasos de la primera partida: región, aspecto, compañero */
+.onboard-steps {
+  list-style: none;
+  margin: 0 auto;
+  padding: 4px;
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--radius-pill);
+  background: rgba(20, 33, 61, 0.72);
+  box-shadow: var(--shadow);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px 4px 4px;
+    border-radius: var(--radius-pill);
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.85rem;
+    font-weight: 800;
+    white-space: nowrap;
+
+    &.active {
+      background: var(--surface-solid);
+      color: var(--navy);
+    }
+
+    &.done {
+      color: #fff;
+    }
+  }
+}
+
+.onboard-steps__num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 0.78rem;
+
+  .active & {
+    background: var(--red);
+    color: #fff;
+  }
+
+  .done & {
+    background: #16a34a;
+    color: #fff;
+  }
+}
+
+/* Los iniciales: fichas grandes, cada una con el color de su tipo */
+.starter-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
 }
 
-.starter-card {
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+.starter-tile {
+  --tone-soft: color-mix(in srgb, var(--tone) 18%, #ffffff);
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-3) var(--space-1) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--tone-soft) 0%, #ffffff 55%, #eef2f8 100%);
 
-  &:hover {
-    transform: translateY(-4px);
+  strong {
+    font-size: 1rem;
+    font-weight: 900;
   }
 
-  .pokemon-card__sprite {
-    --sprite-scale: 2 !important;
-    height: 120px !important;
+  small {
+    font-size: 0.72rem;
+    text-align: center;
   }
 }
+
+.starter-tile__sprite {
+  --sprite-scale: 1.8;
+  width: 100%;
+  height: 96px;
+}
+
+.starter-tile__types {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+
+  .type__name {
+    padding: 1px 7px;
+    font-size: 0.66rem;
+  }
+}
+
+.starter-tile[data-type="grass"] { --tone: #4caf50; }
+.starter-tile[data-type="fire"] { --tone: #f08030; }
+.starter-tile[data-type="water"] { --tone: #6890f0; }
+.starter-tile[data-type="electric"] { --tone: #e0b800; }
+.starter-tile[data-type="normal"] { --tone: #a8a878; }
+.starter-tile[data-type="bug"] { --tone: #a8b820; }
+.starter-tile[data-type="poison"] { --tone: #a040a0; }
+.starter-tile[data-type="rock"] { --tone: #b8a038; }
+.starter-tile[data-type="ground"] { --tone: #e0c068; }
+.starter-tile[data-type="ice"] { --tone: #73c6c6; }
+.starter-tile[data-type="psychic"] { --tone: #f85888; }
+.starter-tile[data-type="dragon"] { --tone: #7038f8; }
 
 @media (min-width: 640px) {
   .choose-pokemon__oak {
@@ -67,40 +168,76 @@
     font-size: 1.5rem;
   }
 
-  .starter-card .pokemon-card__sprite {
-    --sprite-scale: 2.6 !important;
-    height: 170px !important;
+  .starter-grid {
+    gap: var(--space-3);
+  }
+
+  .starter-tile__sprite {
+    --sprite-scale: 2.4;
+    height: 150px;
+  }
+
+  .starter-tile strong {
+    font-size: 1.2rem;
   }
 }
 
-/* Elegir región (antes que el inicial) */
+/* Elegir región (antes que el inicial): fichas del juego, cada región con su color */
 .choose-region {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: var(--space-2);
 }
 
 .choose-region__card {
-  display: flex;
-  flex-direction: column;
+  justify-content: flex-start;
   align-items: flex-start;
-  gap: var(--space-1);
-  min-height: 120px;
+  gap: var(--space-3);
+  min-height: 96px;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
   text-align: left;
-  cursor: pointer;
+
+  &.region-auria { --tone: #16a34a; --tone-soft: var(--success-bg); }
+  &.region-brumaria { --tone: #4f46e5; --tone-soft: #e0e7ff; }
+  &.region-coralia { --tone: var(--blue); --tone-soft: var(--info-bg); }
+  &.locked { --tone: #64748b; --tone-soft: #e2e8f0; }
+}
+
+.choose-region__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 
   strong {
-    font-size: 1.3rem;
+    font-size: 1.2rem;
+    font-weight: 900;
+  }
+
+  .muted {
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .chip {
+    justify-self: start;
+    margin-top: 4px;
   }
 }
 
 .choose-region__back {
   justify-self: start;
-}
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(20, 33, 61, 0.72);
+  color: #fff;
 
-.choose-region__card.locked {
-  opacity: 0.55;
-  cursor: not-allowed;
+  .muted {
+    color: rgba(255, 255, 255, 0.7);
+  }
 }
 
 /* Elegir aspecto (entre la región y el inicial) */
@@ -126,14 +263,16 @@
   width: 100%;
   padding: var(--space-2) var(--space-1);
   border-radius: var(--radius);
-  background: var(--surface-muted);
-  box-shadow: none;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 0.85rem;
+  --tone: #94a3b8;
 
+  /* El elegido, marcado como lo elegido en el resto del juego */
   &.selected {
-    outline: 3px solid var(--yellow);
-    background: var(--highlight-bg);
+    --tone: var(--red);
+    outline: 3px solid var(--red);
+    outline-offset: 1px;
+    background: linear-gradient(180deg, #fff 0%, var(--danger-bg) 100%);
   }
 }
 

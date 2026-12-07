@@ -3,6 +3,7 @@ import loggedInContext from "../context/loggedInContext";
 import { useContext } from "react";
 import '../styles/Login.css';
 import { useToast } from "../components/feedback/Feedback";
+import { ArrowLeft, KeyRound, LogIn, Skull, User, UserPlus } from "lucide-react";
 const VITE_BACKEND_HOST = import.meta.env.VITE_BACKEND_HOST;
 const Login = ({ onFinish }) => {
     const notify = useToast();
@@ -91,35 +92,53 @@ const Login = ({ onFinish }) => {
         <section className="page login-page">
             <form className="panel login-card" onSubmit={handleSubmit}>
                 <img className="login-card__logo" src="/reactmon.png" alt="Reactmon" />
-                <h1>{isRegister ? "Crea tu cuenta" : "Bienvenido, entrenador"}</h1>
-                <p className="muted">{isRegister ? "Elige un nombre y una contraseña de al menos 8 caracteres." : "Entra para seguir tu aventura."}</p>
+                {/* Entrar o crear cuenta: pestañas como las del resto del juego */}
+                <div className="segmented full login-card__tabs" role="tablist" aria-label="Cuenta">
+                    <button type="button" role="tab" aria-selected={!isRegister} className={!isRegister ? "active" : ""} onClick={() => setIsRegister(false)}>
+                        <LogIn size={16} aria-hidden="true" /> Entrar
+                    </button>
+                    <button type="button" role="tab" aria-selected={isRegister} className={isRegister ? "active" : ""} onClick={() => setIsRegister(true)}>
+                        <UserPlus size={16} aria-hidden="true" /> Crear cuenta
+                    </button>
+                </div>
+                <p className="muted login-card__intro">{isRegister ? "Elige un nombre y una contraseña de al menos 8 caracteres." : "Bienvenido de nuevo, entrenador. Entra para seguir tu aventura."}</p>
 
-                <div className="field">
-                    <label htmlFor="username">Nombre de usuario</label>
-                    <input type="text" id="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
-                </div>
-                <div className="field">
-                    <label htmlFor="password">Contraseña</label>
-                    <input type="password" id="password" autoComplete={isRegister ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
-                </div>
+                <label className="login-field">
+                    <span>Nombre de usuario</span>
+                    <span className="login-field__input">
+                        <User size={18} aria-hidden="true" />
+                        <input type="text" id="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+                    </span>
+                </label>
+                <label className="login-field">
+                    <span>Contraseña</span>
+                    <span className="login-field__input">
+                        <KeyRound size={18} aria-hidden="true" />
+                        <input type="password" id="password" autoComplete={isRegister ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
+                    </span>
+                </label>
                 {isRegister &&
                     <>
-                        <div className="field">
-                            <label htmlFor="passwordConfirm">Confirmar contraseña</label>
-                            <input type="password" id="passwordConfirm" autoComplete="new-password" value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} />
-                        </div>
-                        <label className="check" htmlFor="ironMan" title="Si tus pokemons se debilitan, empiezas de 0">
-                            <input type="checkbox" id="ironMan" checked={ironMan} onChange={(e) => setIronMan(e.target.checked)} />
-                            <span>
-                                Modo Iron Man
+                        <label className="login-field">
+                            <span>Repite la contraseña</span>
+                            <span className="login-field__input">
+                                <KeyRound size={18} aria-hidden="true" />
+                                <input type="password" id="passwordConfirm" autoComplete="new-password" value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} />
+                            </span>
+                        </label>
+                        {/* Iron Man: una opción con su explicación, como un interruptor */}
+                        <label className={"login-ironman" + (ironMan ? " on" : "")} htmlFor="ironMan">
+                            <span className="game-tile__icon"><Skull size={18} aria-hidden="true" /></span>
+                            <span className="login-ironman__text">
+                                <strong>Modo Iron Man</strong>
                                 <small className="muted">Si todo tu equipo se debilita, empiezas de cero.</small>
                             </span>
+                            <input type="checkbox" role="switch" id="ironMan" className="switch" checked={ironMan} onChange={(e) => setIronMan(e.target.checked)} />
                         </label>
                     </>
                 }
-                <button type="submit" className="btn-primary">{isRegister ? "Registrarse" : "Entrar"}</button>
-                <button type="button" onClick={() => setIsRegister(!isRegister)}>{isRegister ? "Ya tengo cuenta" : "Crear cuenta"}</button>
-                <button type="button" className="btn-ghost" onClick={() => onFinish("map")}>Volver</button>
+                <button type="submit" className="btn-primary login-card__submit">{isRegister ? <><UserPlus size={20} aria-hidden="true" /> Crear cuenta</> : <><LogIn size={20} aria-hidden="true" /> Entrar</>}</button>
+                <button type="button" className="btn-ghost login-card__back" onClick={() => onFinish("map")}><ArrowLeft size={16} aria-hidden="true" /> Volver a la portada</button>
             </form>
         </section>
     )

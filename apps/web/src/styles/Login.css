@@ -15,38 +15,132 @@
   filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.2));
 }
 
-.login-card h1 {
-  margin: 0;
+.login-card__tabs {
+  margin-bottom: var(--space-1);
+}
+
+.login-card__intro {
+  margin: 0 0 var(--space-1);
   text-align: center;
 }
 
-.login-card > p {
-  text-align: center;
-  margin: 0 0 var(--space-2);
-}
-
-.field {
+/* Campos con su icono dentro */
+.login-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
 }
 
-.check {
+.login-field__input {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--surface-muted);
-  cursor: pointer;
+  align-items: center;
+
+  svg {
+    position: absolute;
+    left: 12px;
+    color: var(--text-muted);
+    pointer-events: none;
+  }
 
   input {
-    margin-top: 2px;
-    flex-shrink: 0;
+    width: 100%;
+    padding-left: 40px;
   }
 
-  small {
-    display: block;
-    font-weight: 500;
+  &:focus-within svg {
+    color: var(--red);
   }
+}
+
+/* Modo Iron Man: tarjeta con su interruptor */
+.login-ironman {
+  --tone: #64748b;
+  --tone-soft: #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+
+  &.on {
+    --tone: var(--red);
+    --tone-soft: var(--danger-bg);
+    border-color: var(--red);
+    background: var(--danger-bg);
+  }
+}
+
+.login-ironman__text {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+
+  small {
+    font-weight: 600;
+  }
+}
+
+/* Interruptor (una casilla con forma de interruptor) */
+.login-ironman .switch {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  position: relative;
+  width: 46px;
+  min-width: 46px;
+  height: 26px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  accent-color: auto;
+  border-radius: var(--radius-pill);
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: transform 0.15s ease;
+  }
+
+  &:checked {
+    background: var(--red);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--yellow);
+    outline-offset: 2px;
+  }
+
+  &:checked::after {
+    transform: translateX(20px);
+  }
+}
+
+.login-card__submit {
+  min-height: 50px;
+  margin-top: var(--space-1);
+  font-size: 1.05rem;
+}
+
+.login-card__back {
+  align-self: center;
+  font-size: 0.9rem;
 }

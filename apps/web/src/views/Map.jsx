@@ -259,6 +259,12 @@ const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
                 <div className="panel welcome">
                     <img className="welcome__logo" src="/reactmon.png" alt="Reactmon" />
                     <p className="welcome__text">Captura, entrena y combate. Consigue todas las medallas y reta a otros entrenadores en el estadio.</p>
+                    {/* Lo que se hace en el juego, con las mismas fichas que dentro */}
+                    <ul className="welcome__features">
+                        <li className="game-tile capture"><span className="game-tile__icon"><Trees size={20} aria-hidden="true" /></span>Explora y captura</li>
+                        <li className="game-tile gyms"><span className="game-tile__icon"><Shield size={20} aria-hidden="true" /></span>Gana medallas</li>
+                        <li className="game-tile pvp"><span className="game-tile__icon"><Swords size={20} aria-hidden="true" /></span>Reta a otros</li>
+                    </ul>
                     <button className="btn-primary welcome__cta" onClick={() => onFinish("login")}>
                         <LogIn size={20} aria-hidden="true" /> Entrar o crear cuenta
                     </button>
