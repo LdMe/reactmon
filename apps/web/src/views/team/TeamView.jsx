@@ -3,8 +3,8 @@ import { X, Heart, PackagePlus, Coins, Search, SlidersHorizontal, Scale, FileTex
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import { getPcInfo, buyPcBox, setFavorite, sellPokemon, sellMany } from "../../utils/api/pc";
-import PcFilters from "./PcFilters";
-import { EMPTY_FILTERS, filterPc, hasFilters, countFilters } from "../../utils/pcFilters";
+import PcFilters from "../../components/pokemon/PcFilters";
+import { EMPTY_FILTERS, filterPc, hasFilters, countFilters, PC_SORTS, sortPc } from "../../utils/pcFilters";
 import { getPc, saveToPc, removeFromPc, reorderMoves } from "../../utils/fetchPokemons";
 import fetchData from "../../utils/api/fetch";
 import PendingMoves from "../../components/pokemon/PendingMoves";
@@ -12,32 +12,12 @@ import PokeSlot from "../../components/pokemon/PokeSlot";
 import PokemonSheet from "../../components/pokemon/PokemonSheet";
 import CompareSheet from "../../components/pokemon/CompareSheet";
 import useMediaQuery from "../../hooks/useMediaQuery";
+import { useToast, useConfirm } from "../../components/feedback/Feedback";
 import { cap } from "../../utils/battleEvents";
-import { STAT_LABELS, statValues, statTotal } from "../../utils/pokemonStats";
 import "./TeamView.css";
 
 const MAX_TEAM = 6;
 const WHERE = { team: "Equipo", pc: "PC" };
-/** Lo que dura a la vista un aviso ("X está ahora en el PC"). */
-const TOAST_MS = 4000;
-
-/** Cómo ordenar el PC: [clave, texto, valor (más alto primero)]. */
-const PC_SORTS = [
-    ["arrival", "Llegada", null],
-    ["level", "Nivel", (p) => p.level],
-    ["dex", "Nº Pokédex", (p) => -Number(p.id)],
-    ["name", "Nombre", null],
-    ["quality", "Calidad", (p) => p.quality || 0],
-    ["value", "Precio de venta", (p) => p.sellPrice || 0],
-    ["total", "Total de stats", statTotal],
-    ...STAT_LABELS.map((label, i) => [`stat-${i}`, label, (p) => statValues(p)[i] || 0]),
-];
-const sortPc = (list, key) => {
-    if (key === "arrival") return list;
-    if (key === "name") return [...list].sort((a, b) => a.name.localeCompare(b.name));
-    const value = PC_SORTS.find(([k]) => k === key)?.[2];
-    return value ? [...list].sort((a, b) => value(b) - value(a)) : list;
-};
 
 /** Botón de la barra de acciones: icono con el texto debajo (como la barra de pestañas). */
 const DockButton = ({ icon: Icon, children, className = "", ...props }) => (
@@ -82,7 +62,8 @@ const TeamView = ({ onFinish }) => {
     const [dragging, setDragging] = useState(null); // id
     const [over, setOver] = useState(null);
     const [busy, setBusy] = useState(false);
-    const [message, setMessage] = useState(null);
+    const notify = useToast();
+    const confirm = useConfirm();
 
     const loadPcInfo = () => getPcInfo().then((info) => info && !info.error && setPcInfo(info)).catch(() => { });
     const loadPc = () => {
@@ -94,12 +75,6 @@ const TeamView = ({ onFinish }) => {
         loadPc();
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    useEffect(() => {
-        if (!message) return undefined;
-        const timer = setTimeout(() => setMessage(null), TOAST_MS);
-        return () => clearTimeout(timer);
-    }, [message]);
-
     const shownPc = sortPc(filterPc(pc, filters), sort);
     const pcCapacity = pcInfo?.capacity ?? null;
     const pcFull = pcCapacity !== null && pc.length >= pcCapacity;
@@ -110,7 +85,7 @@ const TeamView = ({ onFinish }) => {
     const selectedWhere = selected ? whereOf(selectedId) : null;
     // Móvil: con uno elegido, el siguiente toque ya lo mueve. Pantalla ancha: solo tras pulsar "Mover".
     const armed = Boolean(selected) && (!wide || moving);
-    const say = (type, text) => setMessage({ type, text });
+    const say = (type, text) => notify(type, text);
 
     // Si el elegido desaparece (vendido...), se deja de elegir
     useEffect(() => {
@@ -243,7 +218,7 @@ const TeamView = ({ onFinish }) => {
         const where = whereOf(pokemon._id);
         if (where === "team" && team.length <= 1) return say("error", "No puedes vender a tu último pokemon.");
         if (pokemon.favorite) return say("error", "Es uno de tus favoritos: quítale la marca antes de venderlo.");
-        if (!confirm(`¿Vender a ${cap(pokemon.name)} por ${pokemon.sellPrice} monedas? No se puede deshacer.`)) return undefined;
+        if (!(await confirm({ title: `¿Vender a ${cap(pokemon.name)}?`, message: `Te dan ${pokemon.sellPrice} monedas.`, note: "No se puede deshacer.", confirmLabel: "Vender", danger: true }))) return undefined;
         const res = await run(() => sellPokemon(pokemon._id));
         if (!res || res.error) return undefined;
         if (where === "pc") await loadPc(); else await getMisPokemons();
@@ -253,7 +228,7 @@ const TeamView = ({ onFinish }) => {
     };
     const sellPicked = async (ids) => {
         const total = pc.filter((p) => ids.includes(p._id)).reduce((sum, p) => sum + (p.sellPrice || 0), 0);
-        if (!confirm(`¿Vender ${ids.length === 1 ? "1 pokemon" : `${ids.length} pokemon`} por ${total} monedas? No se puede deshacer.`)) return;
+        if (!(await confirm({ title: `¿Vender ${ids.length === 1 ? "1 pokemon" : `${ids.length} pokemon`}?`, message: `Te dan ${total} monedas.`, note: "No se puede deshacer.", confirmLabel: "Vender", danger: true }))) return;
         const res = await run(() => sellMany(ids));
         if (!res || res.error) return;
         await loadPc();
@@ -272,7 +247,7 @@ const TeamView = ({ onFinish }) => {
     const buyBox = async () => {
         const price = pcInfo?.nextBoxPrice;
         if (price == null) return;
-        if (!confirm(`¿Comprar una caja de ${pcInfo.boxSize} huecos más para el PC por ${price} monedas?`)) return;
+        if (!(await confirm({ title: "¿Ampliar el PC?", message: `Una caja de ${pcInfo.boxSize} huecos más por ${price} monedas.`, confirmLabel: "Comprar" }))) return;
         const res = await run(() => buyPcBox());
         if (!res || res.error) return;
         setPcInfo(res.pc);
@@ -652,11 +627,7 @@ const TeamView = ({ onFinish }) => {
                 </div>}
             {!wide && sheetOpen && sheet}
 
-            {(dock || message) &&
-                <div className="team-dock">
-                    {message && <p className={"toast " + message.type} role="status" onClick={() => setMessage(null)}>{message.text}</p>}
-                    {dock}
-                </div>}
+            {dock && <div className="team-dock">{dock}</div>}
 
             {showFilters &&
                 <PcFilters pc={pc} filters={filters} onChange={setFilters} sort={sort} sorts={PC_SORTS} onSort={setSort}

@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useState } from "react";
-import { Coins, Egg, Heart, Home, RefreshCw, Plus } from "lucide-react";
+import { Coins, Egg, Heart, RefreshCw, Plus } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import { getPc } from "../../utils/fetchPokemons";
@@ -11,6 +11,11 @@ import ArenaSprite from "../../components/combat/ArenaSprite";
 import GradeBadge from "../../components/pokemon/GradeBadge";
 import GenderIcon from "../../components/pokemon/GenderIcon";
 import ItemIcon from "./ItemIcon";
+import { Toast } from "../../components/feedback/Feedback";
+import { useConfirm } from "../../components/feedback/Feedback";
+import Loading from "../../components/feedback/Loading";
+import EmptyState from "../../components/feedback/EmptyState";
+import { ScreenInfo } from "../../context/shellContext";
 
 const duration = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);
 const BREEDING_ITEMS = ["destiny-knot", "everstone"];
@@ -20,6 +25,7 @@ const BREEDING_ITEMS = ["destiny-knot", "everstone"];
  * de la misma familia, o con un Ditto), cada pocas horas dejan un huevo que hereda sus stats.
  */
 const Daycare = ({ onFinish }) => {
+    const confirm = useConfirm();
     const { misPokemons, getMisPokemons } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
     const [data, setData] = useState(null);
@@ -48,9 +54,9 @@ const Daycare = ({ onFinish }) => {
         }
     };
     /** Dejar uno: si con el que ya está no tendrían huevos, se avisa antes (se puede dejar igual). */
-    const depositPokemon = (p) => {
+    const depositPokemon = async (p) => {
         const c = compat?.candidates?.[p._id];
-        if (c && !c.ok && !confirm(`${c.reason}. Si lo dejas, no tendrán huevos (aunque los dos ganarán experiencia). ¿Dejarlo igualmente?`)) return;
+        if (c && !c.ok && !(await confirm({ title: "No tendrán huevos", message: `${c.reason}.`, note: "Si lo dejas igualmente, los dos ganarán experiencia.", confirmLabel: "Dejarlo igualmente" }))) return;
         run(depositDaycare(p._id), `${cap(p.name)} se queda en la guardería.`);
     };
 
@@ -66,7 +72,7 @@ const Daycare = ({ onFinish }) => {
         return res;
     };
 
-    if (!data) return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>;
+    if (!data) return <Loading />;
     // Los que están a la venta en el mercado no pueden ir a la guardería
     const candidates = [...misPokemons, ...pc.map((p) => ({ ...p, inPc: true }))].filter((p) => !p.listed);
     const full = data.slots.length >= data.maxSlots;
@@ -77,16 +83,13 @@ const Daycare = ({ onFinish }) => {
 
     return (
         <section className="page game-page">
-            <header className="panel game-head">
-                <div>
-                    <p className="muted">
-                        Caben dos pokemon. Ganan {data.xpPerMinute} puntos de experiencia por minuto y al recogerlos pagas según lo que hayan subido.
-                        Un macho y una hembra de la misma familia (o cualquiera con un Ditto) dejan un huevo cada {data.eggHours} horas: el hijo hereda sus stats, con algo de azar.
-                    </p>
-                </div>
-                <Home size={34} className="game-head__icon" aria-hidden="true" />
-            </header>
-            {message && <p className={"toast " + message.type}>{message.text}</p>}
+            <ScreenInfo>
+                <p>
+                    Caben dos pokemon. Ganan {data.xpPerMinute} puntos de experiencia por minuto y al recogerlos pagas según lo que hayan subido.
+                    Un macho y una hembra de la misma familia (o cualquiera con un Ditto) dejan un huevo cada {data.eggHours} horas: el hijo hereda sus stats, con algo de azar.
+                </p>
+            </ScreenInfo>
+            <Toast message={message} onClose={() => setMessage(null)} />
 
             <section className="panel daycare">
                 <div className="daycare__slots">
@@ -158,7 +161,7 @@ const Daycare = ({ onFinish }) => {
                     ? <button className="btn-accent" onClick={() => run(collectEgg(), eggText)}><Egg size={16} aria-hidden="true" /> Recoger huevo</button>
                     : data.eggs.length < data.maxEggs && data.nextEggIn != null && <p className="muted">Próximo huevo en {duration(data.nextEggIn)}.</p>)}
                 {data.eggs.length === 0
-                    ? <p className="empty-state">No llevas ningún huevo.</p>
+                    ? <EmptyState bare icon={Egg} title="No llevas ningún huevo" />
                     : (
                         <ul className="egg-list">
                             {data.eggs.map((egg, i) => (

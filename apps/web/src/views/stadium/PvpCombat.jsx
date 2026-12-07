@@ -7,11 +7,13 @@ import MoveSelector from "../../components/combat/MoveSelector";
 import Pokemon from "../../components/pokemon/PokemonComponent";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
 import { useImmersive } from "../../context/shellContext";
+import { useConfirm } from "../../components/feedback/Feedback";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Combate PvP: los dos jugadores eligen a la vez y el servidor resuelve el turno. */
 const PvpCombat = ({ socket, initial, onFinish }) => {
+    const confirm = useConfirm();
     // En combate no se ve la barra de pestañas (aunque se haya entrado desde una pantalla que la tiene)
     useImmersive();
     // Panel abierto en la zona de acciones: "moves" | "team" | null
@@ -24,8 +26,8 @@ const PvpCombat = ({ socket, initial, onFinish }) => {
     });
     const { battle } = pvp;
 
-    const handleSurrender = () => {
-        if (confirm("¿Seguro que quieres rendirte?")) {
+    const handleSurrender = async () => {
+        if (await confirm({ title: "¿Rendirte?", message: "Perderás este combate.", confirmLabel: "Rendirme", danger: true })) {
             setPanel(null);
             pvp.surrender();
         }

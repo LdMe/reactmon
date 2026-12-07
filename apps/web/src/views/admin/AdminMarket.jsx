@@ -4,6 +4,7 @@ import adminApi from "../../utils/api/admin";
 import { useAction, useAdmin } from "./adminUtils";
 import { Field, NumberInput } from "./ui";
 import { cap } from "../../utils/battleEvents";
+import Loading from "../../components/feedback/Loading";
 
 /** Ajustes del mercado (ver market.js en la API): [clave, texto, ayuda, min, max, paso, en %]. */
 const FIELDS = [
@@ -33,7 +34,7 @@ const AdminMarket = () => {
     useEffect(() => { if (data.settings?.market) setForm({ ...data.settings.market }); }, [data.settings]);
     useEffect(() => { adminApi.market().then((res) => Array.isArray(res) && setHistory(res)); }, []);
 
-    if (!form) return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>;
+    if (!form) return <Loading />;
     const set = (key, percent) => (value) => setForm((f) => ({ ...f, [key]: percent ? (Number(value) || 0) / 100 : value }));
     const save = async () => {
         const saved = await run(adminApi.saveSettings({ market: form }), "Mercado guardado");

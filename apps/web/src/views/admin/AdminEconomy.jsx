@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Coins, TrendingUp, TrendingDown, Users, RefreshCw } from "lucide-react";
 import adminApi from "../../utils/api/admin";
+import Loading from "../../components/feedback/Loading";
 
 const RANGES = [[7, "7 días"], [30, "30 días"], [90, "90 días"]];
 const fmt = (n) => Math.round(n || 0).toLocaleString("es-ES");
@@ -59,7 +60,7 @@ const AdminEconomy = () => {
     useEffect(load, [days]);
 
     if (error) return <section className="panel admin-form"><p className="error">{error}</p></section>;
-    if (!data) return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>;
+    if (!data) return <Loading />;
     const { totals, supply, sources, players, richest, series } = data;
     const maxSource = Math.max(1, ...sources.map((s) => Math.max(s.earned, s.spent)));
 

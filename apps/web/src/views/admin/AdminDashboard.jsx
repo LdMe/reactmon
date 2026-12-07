@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CircleAlert, Info, Users, Swords, Award, Map as MapIcon, Trash2, RefreshCw, CheckCircle2, Sparkles, BookOpen } from "lucide-react";
 import adminApi from "../../utils/api/admin";
 import { useAction, useAdmin } from "./adminUtils";
+import Loading from "../../components/feedback/Loading";
 
 const WARNING_ICONS = { error: CircleAlert, warn: AlertTriangle, info: Info };
 const SECTION_LABELS = { zones: "Ir a zonas", gyms: "Ver gimnasio", settings: "Ir a ajustes" };
@@ -45,7 +46,7 @@ const AdminDashboard = () => {
     };
 
     if (!stats) {
-        return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>;
+        return <Loading />;
     }
 
     const errors = stats.warnings.filter((w) => w.level !== "info");

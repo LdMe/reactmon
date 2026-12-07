@@ -9,6 +9,8 @@ import Type from "../types/Type";
 import GymDomain from "./GymDomain";
 
 import './Gym.css';
+import Loading from "../feedback/Loading";
+import EmptyState from "../feedback/EmptyState";
 
 /** Gimnasio de la zona actual. */
 const Gyms = ({ onSelect, onChallenge }) => {
@@ -21,14 +23,11 @@ const Gyms = ({ onSelect, onChallenge }) => {
     }, []);
 
     if (gym === undefined) {
-        return <div className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></div>;
+        return <Loading />;
     }
     if (!gym) {
         return (
-            <div className="panel gym-card">
-                <h1>Gimnasio</h1>
-                <p className="empty-state">Esta zona no tiene gimnasio. Prueba en otra zona.</p>
-            </div>
+            <EmptyState icon={Shield} title="Esta zona no tiene gimnasio">Prueba en otra zona.</EmptyState>
         );
     }
     const hasBadge = user?.badges?.some((b) => String(b.gym) === String(gym._id));

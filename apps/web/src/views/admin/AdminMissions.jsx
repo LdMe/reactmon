@@ -3,6 +3,7 @@ import { PackageOpen, Save, Target } from "lucide-react";
 import adminApi from "../../utils/api/admin";
 import { useAction, useUnsaved } from "./adminUtils";
 import { Field, NumberInput } from "./ui";
+import Loading from "../../components/feedback/Loading";
 
 /**
  * Misiones diarias: cuántas hay, cuántas a la vez y cuántas se pueden cambiar; y cada tipo de
@@ -27,7 +28,7 @@ const AdminMissions = () => {
     const original = useMemo(() => (catalog ? toForm(catalog) : null), [catalog]);
     const dirty = useUnsaved(form, original);
 
-    if (!form) return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>;
+    if (!form) return <Loading />;
 
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
     const setKind = (key, changes) => setForm((f) => ({ ...f, kinds: { ...f.kinds, [key]: { ...f.kinds[key], ...changes } } }));

@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useState } from "react";
-import { Coins, Store, Tag, Clock, X } from "lucide-react";
+import { Coins, Store, Tag, Clock, X, Lock } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import { getPc } from "../../utils/fetchPokemons";
@@ -11,6 +11,11 @@ import { cap } from "../../utils/battleEvents";
 import { timeLeft } from "../../utils/timeLeft";
 import "./Game.css";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
+import { Toast } from "../../components/feedback/Feedback";
+import { useConfirm } from "../../components/feedback/Feedback";
+import Loading from "../../components/feedback/Loading";
+import EmptyState from "../../components/feedback/EmptyState";
+import { ScreenInfo } from "../../context/shellContext";
 
 const TABS = [
     { key: "buy", label: "Comprar" },
@@ -32,6 +37,7 @@ const pct = (n) => `${Math.round(n * 100)} %`;
  * (dentro de unos límites según su valor) y cobran el precio menos una comisión.
  */
 const Market = ({ onFinish }) => {
+    const confirm = useConfirm();
     const { getMisPokemons } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
     const [tab, setTab] = useState("buy");
@@ -67,7 +73,7 @@ const Market = ({ onFinish }) => {
         }
     };
 
-    if (!data) return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>;
+    if (!data) return <Loading />;
     const { rules } = data;
 
     const offers = data.offers
@@ -76,7 +82,7 @@ const Market = ({ onFinish }) => {
     const sheetOffer = sheet !== null ? offers[sheet] : null;
 
     const buy = async (offer) => {
-        if (!confirm(`¿Comprar a ${cap(offer.pokemon.name)} por ${offer.price} monedas?`)) return;
+        if (!(await confirm({ title: `¿Comprar a ${cap(offer.pokemon.name)}?`, message: `Cuesta ${offer.price} monedas.`, confirmLabel: "Comprar" }))) return;
         const res = await run(() => buyListing(offer._id), (r) => `¡${cap(r.bought.name)} es tuyo! Está en ${r.bought.where === "team" ? "tu equipo" : "el PC"}.`);
         if (!res) return;
         setSheet(null);
@@ -106,16 +112,13 @@ const Market = ({ onFinish }) => {
 
     return (
         <section className="page game-page market">
-            <header className="panel game-head">
-                <div>
-                    <p className="muted">
-                        Cada pocas horas llegan pokemon nuevos (los siguientes, en {timeLeft(rules.nextSystemOffers)}), y otros entrenadores venden los suyos.
-                        No puedes comprar pokemon por encima de tu nivel máximo ({data.maxLevel}).
-                    </p>
-                </div>
-                <span className="money-badge"><Coins size={18} aria-hidden="true" /> {data.money}</span>
-            </header>
-            {message && <p className={"toast " + message.type} role="status" onClick={() => setMessage(null)}>{message.text}</p>}
+            <ScreenInfo>
+                <p>
+                    Cada pocas horas llegan pokemon nuevos (los siguientes, en {timeLeft(rules.nextSystemOffers)}), y otros entrenadores venden los suyos.
+                    No puedes comprar pokemon por encima de tu nivel máximo ({data.maxLevel}).
+                </p>
+            </ScreenInfo>
+            <Toast message={message} onClose={() => setMessage(null)} />
 
             {/* Pestañas y filtros fijos arriba; solo baja la lista */}
             <div className="sticky-bar stack">
@@ -142,7 +145,7 @@ const Market = ({ onFinish }) => {
 
             {tab === "buy" && <>
                 {offers.length === 0
-                    ? <p className="panel empty-state">No hay ofertas ahora mismo. Vuelve en {timeLeft(rules.nextSystemOffers)}.</p>
+                    ? <EmptyState icon={Clock} title="No hay ofertas ahora mismo">Vuelve en {timeLeft(rules.nextSystemOffers)}.</EmptyState>
                     : <ul className="team-list">
                         {offers.map((offer, i) => (
                             <li key={offer._id}>
@@ -159,14 +162,14 @@ const Market = ({ onFinish }) => {
             </>}
 
             {tab === "sell" && (!rules.canSell
-                ? <p className="panel empty-state">Para vender en el mercado necesitas {rules.minBadges} medalla{rules.minBadges === 1 ? "" : "s"}.</p>
+                ? <EmptyState icon={Lock} title="Aún no puedes vender">Para vender en el mercado necesitas {rules.minBadges} medalla{rules.minBadges === 1 ? "" : "s"}.</EmptyState>
                 : <>
                     <p className="panel muted small">
                         Elige un pokemon de tu PC. Puedes pedir entre {rules.minPriceRate}× y {rules.maxPriceRate}× su valor; al venderse cobras el precio menos un {pct(rules.commission)} de comisión.
                         Mientras está a la venta sigue en tu PC, pero no puedes usarlo. Dura {rules.listingDays} días y puedes tener {rules.maxListings} a la venta a la vez.
                     </p>
                     {sellable.length === 0
-                        ? <p className="panel empty-state">No tienes pokemon en el PC que puedas vender (los favoritos no se venden).</p>
+                        ? <EmptyState icon={Store} title="Nada que vender">No tienes pokemon en el PC que puedas vender (los favoritos no se venden).</EmptyState>
                         : <ul className="team-list">
                             {sellable.map((p) => (
                                 <li key={p._id}><PokemonRow pokemon={p} showHp={false} onClick={() => openSell(p)} /></li>
@@ -175,7 +178,7 @@ const Market = ({ onFinish }) => {
                 </>)}
 
             {tab === "mine" && (data.mine.length === 0
-                ? <p className="panel empty-state">Todavía no has puesto nada a la venta.</p>
+                ? <EmptyState icon={Tag} title="Todavía no has puesto nada a la venta" action={rules.canSell ? { label: "Vender un pokemon", onClick: () => setTab("sell") } : null} />
                 : <ul className="team-list">
                     {data.mine.map((l) => (
                         <li key={l._id} className="market-mine">

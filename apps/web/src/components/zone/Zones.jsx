@@ -4,7 +4,9 @@ import loggedInContext from '../../context/loggedInContext';
 import ZoneCard from './ZoneCard';
 import { getRegions, travelToRegion } from '../../utils/api/regions';
 import './Zone.scss';
+import { useConfirm, Toast } from "../feedback/Feedback";
 const Zones = ({ onFinish }) => {
+    const confirm = useConfirm();
     const [zones, setZones] = useState([]);
     const [notice, setNotice] = useState(null);
     const [regions, setRegions] = useState(null);
@@ -22,7 +24,7 @@ const Zones = ({ onFinish }) => {
     const others = (regions?.regions || []).filter((r) => r.key !== regions?.current && r.ready);
     const travel = async (region) => {
         if (!region.available) return setNotice(`Para viajar a ${region.name}, primero gana la Liga de ${current?.name || "tu región"}.`);
-        if (!confirm(`¿Viajar a ${region.name}? Llegarás a su primera zona.`)) return;
+        if (!(await confirm({ title: `¿Viajar a ${region.name}?`, message: "Llegarás a su primera zona.", confirmLabel: "Viajar" }))) return;
         const data = await travelToRegion(region.key);
         if (data?.error) return setNotice(data.error);
         setRegions((r) => ({ ...r, ...data, regions: r.regions.map((x) => ({ ...x, ...(data.regions.find((y) => y.key === x.key) || {}) })) }));
@@ -50,7 +52,7 @@ const Zones = ({ onFinish }) => {
                 <h1>{current ? `Zonas de ${current.name}` : "Zonas"}</h1>
                 <p className="muted">Cada zona tiene sus propios pokemon salvajes y su gimnasio. Algunas piden un nivel máximo o medallas de la región para entrar.</p>
             </header>
-            {notice && <p className="toast error" role="alert">{notice}</p>}
+            <Toast message={notice ? { type: "error", text: notice } : null} onClose={() => setNotice(null)} />
             <section className="zone-list">
                 {zones.map((zone) => (
                     <ZoneCard key={zone.name} zone={zone} onClick={handleSelect} />

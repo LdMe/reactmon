@@ -4,6 +4,10 @@ import loggedInContext from "../../context/loggedInContext";
 import { getWardrobe, buyStyle, wearStyle } from "../../utils/api/style";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
 import "./Game.css";
+import { Toast } from "../../components/feedback/Feedback";
+import { useConfirm } from "../../components/feedback/Feedback";
+import Loading from "../../components/feedback/Loading";
+import { ScreenInfo } from "../../context/shellContext";
 
 const SECTIONS = [
     { rarity: "starter", label: "Protagonistas", hint: "Gratis" },
@@ -18,6 +22,7 @@ const SECTIONS = [
  * Cambiarse es gratis; los premios (líderes, Campeona...) se ganan con el progreso.
  */
 const Wardrobe = ({ onFinish }) => {
+    const confirm = useConfirm();
     const { refreshUserData } = useContext(loggedInContext);
     const [data, setData] = useState(null);
     const [tab, setTab] = useState("appearances");
@@ -41,15 +46,15 @@ const Wardrobe = ({ onFinish }) => {
         }
     };
 
-    if (!data) return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>;
+    if (!data) return <Loading />;
     const current = data.appearances.find((a) => a.key === data.appearance);
     const currentTitle = data.titles.find((t) => t.key === data.title);
     const featured = data.featured && data.appearances.find((a) => a.key === data.featured.key);
 
     const wear = (a) => run(() => wearStyle({ appearance: a.key }), `Ahora vas de ${a.name}.`);
-    const buy = (a) => {
+    const buy = async (a) => {
         const price = a.featuredPrice ?? a.price;
-        if (!confirm(`¿Comprar el aspecto ${a.name} por ${price} monedas?`)) return;
+        if (!(await confirm({ title: `¿Comprar el aspecto ${a.name}?`, message: `Cuesta ${price} monedas.`, confirmLabel: "Comprar" }))) return;
         run(() => buyStyle("appearance", a.key), `¡${a.name} es tuyo! Ya puedes ponértelo.`);
     };
 
@@ -80,12 +85,11 @@ const Wardrobe = ({ onFinish }) => {
                 <div>
                     <p className="muted">
                         {current ? <>Vas de <strong>{current.name}</strong>{currentTitle ? <> · «{currentTitle.name}»</> : null}.</> : "Todavía no has elegido tu aspecto: empieza por uno de los protagonistas."}
-                        {" "}Cambiarte es gratis; los demás aspectos se compran o se ganan jugando.
                     </p>
                 </div>
-                <span className="money-badge"><Coins size={18} aria-hidden="true" /> {data.money}</span>
             </header>
-            {message && <p className={"toast " + message.type} role="status" onClick={() => setMessage(null)}>{message.text}</p>}
+            <ScreenInfo><p>Cambiarte es gratis; los demás aspectos y títulos se compran o se ganan jugando. Los destacados cambian cada cierto tiempo.</p></ScreenInfo>
+            <Toast message={message} onClose={() => setMessage(null)} />
 
             <nav className="segmented full sticky-bar" aria-label="Armario">
                 <button className={tab === "appearances" ? "active" : ""} aria-pressed={tab === "appearances"} onClick={() => setTab("appearances")}><Shirt size={16} aria-hidden="true" /> Aspectos</button>
@@ -131,7 +135,7 @@ const Wardrobe = ({ onFinish }) => {
                                     : t.owned
                                         ? <button className="btn-primary" disabled={busy} onClick={() => run(() => wearStyle({ title: t.key }), `Ahora eres «${t.name}».`)}>Ponérmelo</button>
                                         : t.price
-                                            ? <button disabled={busy || data.money < t.price} onClick={() => confirm(`¿Comprar el título «${t.name}» por ${t.price} monedas?`) && run(() => buyStyle("title", t.key), `¡Título «${t.name}» conseguido!`)}><Coins size={14} aria-hidden="true" /> {t.price}</button>
+                                            ? <button disabled={busy || data.money < t.price} onClick={async () => (await confirm({ title: `¿Comprar el título «${t.name}»?`, message: `Cuesta ${t.price} monedas.`, confirmLabel: "Comprar" })) && run(() => buyStyle("title", t.key), `¡Título «${t.name}» conseguido!`)}><Coins size={14} aria-hidden="true" /> {t.price}</button>
                                             : <small className="muted"><Lock size={12} aria-hidden="true" /> {t.unlock}</small>}
                             </li>
                         ))}

@@ -1,7 +1,8 @@
-import Modal from "../../components/modal/Modal";
-import { typeLabel } from "../../components/types/Type";
+import Modal from "../modal/Modal";
+import { typeLabel } from "../types/Type";
 import { typeNames } from "../../utils/pokemonStats";
 import { EMPTY_FILTERS, generationOf } from "../../utils/pcFilters";
+import "./PcFilters.css";
 
 /** Grupo de botones de los que se elige uno (o ninguno, volviendo a tocar el elegido). */
 const ChoiceGroup = ({ title, options, value, onChange }) => (

@@ -19,27 +19,6 @@
   }
 }
 
-.game-head__icon {
-  color: var(--yellow-dark);
-  flex-shrink: 0;
-}
-
-.money-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: var(--radius-pill);
-  background: var(--navy);
-  color: var(--text-inverse);
-  font-weight: 800;
-  white-space: nowrap;
-
-  svg {
-    color: var(--yellow);
-  }
-}
-
 /* --- Objetos ------------------------------------------------------------------ */
 .item-grid {
   list-style: none;
@@ -971,13 +950,6 @@
   .shop-offer .item-card__head .price {
     display: inline-flex;
   }
-}
-
-/* El aviso de compra queda a la vista aunque se haya bajado por la lista */
-.shop-toast {
-  position: sticky;
-  top: calc(var(--header-height) + var(--safe-top) + var(--space-2));
-  z-index: 5;
 }
 
 @media (max-width: 639px) {

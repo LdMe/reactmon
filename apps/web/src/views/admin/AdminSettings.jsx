@@ -4,6 +4,7 @@ import adminApi from "../../utils/api/admin";
 import ItemIcon from "../game/ItemIcon";
 import { useAction, useAdmin } from "./adminUtils";
 import { Field, NumberInput } from "./ui";
+import Loading from "../../components/feedback/Loading";
 
 /** Capacidad del PC (ver storage.js en la API) */
 const PC_FIELDS = [
@@ -45,7 +46,7 @@ const AdminSettings = ({ part = "players" }) => {
         if (data.settings) setForm(structuredClone(data.settings));
     }, [data.settings]);
 
-    if (!form) return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>;
+    if (!form) return <Loading />;
 
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
     const setMultiplier = (key) => (value) => setForm((f) => ({ ...f, multipliers: { ...f.multipliers, [key]: value } }));

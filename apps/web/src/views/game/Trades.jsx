@@ -9,6 +9,8 @@ import Sprite from "../../components/pokemon/Sprite";
 import ArenaSprite from "../../components/combat/ArenaSprite";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
 import usePlayerStyles from "../../hooks/usePlayerStyles";
+import { Toast } from "../../components/feedback/Feedback";
+import { ScreenInfo } from "../../context/shellContext";
 
 const STATUS = { offered: "Esperando respuesta", answered: "Esperando confirmación", done: "Hecho", rejected: "Rechazado", cancelled: "Cancelado" };
 
@@ -101,13 +103,11 @@ const Trades = ({ onFinish }) => {
 
     return (
         <section className="page game-page">
-            <header className="panel game-head">
-                <div>
-                    <p className="muted">Cambia pokemon con otros jugadores. Los que evolucionan por intercambio (Kadabra, Machoke, Graveler, Haunter...) evolucionan al llegar.</p>
-                </div>
-                <button className="btn-ghost" onClick={load} aria-label="Actualizar"><RefreshCw size={18} aria-hidden="true" /></button>
-            </header>
-            {message && <p className={"toast " + message.type}>{message.text}</p>}
+            <ScreenInfo><p>Cambia pokemon con otros jugadores. Los que evolucionan por intercambio (Kadabra, Machoke, Graveler, Haunter...) evolucionan al llegar.</p></ScreenInfo>
+            <div className="page-tools">
+                <button className="btn-ghost small" onClick={load}><RefreshCw size={16} aria-hidden="true" /> Actualizar</button>
+            </div>
+            <Toast message={message} onClose={() => setMessage(null)} />
 
             {incoming.length > 0 && (
                 <section className="panel">

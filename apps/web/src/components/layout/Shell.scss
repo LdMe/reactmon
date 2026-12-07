@@ -96,6 +96,82 @@
   }
 }
 
+/* Botón ⓘ: abre la explicación de la pantalla */
+.screen-head__info {
+  flex-shrink: 0;
+  margin-left: auto;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  box-shadow: none;
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.24);
+    box-shadow: none;
+  }
+
+  &.open {
+    background: #fff;
+    color: var(--accent-dark);
+  }
+}
+
+.screen-head__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Explicación de la pantalla, pegada bajo la cabecera */
+.screen-info {
+  position: relative;
+  width: 100%;
+  max-width: var(--page-width, var(--content-width));
+  margin: calc(var(--space-2) - var(--space-4)) auto var(--space-4);
+  padding: var(--space-3) 44px var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  border-left: 4px solid var(--accent);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  animation: info-open 0.18s ease;
+
+  &[hidden] {
+    display: none;
+  }
+
+  p {
+    margin: 0 0 var(--space-2);
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  strong {
+    color: var(--text);
+  }
+}
+
+.screen-info__close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+
+@keyframes info-open {
+  from { transform: translateY(-6px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
 /* Pokémon y Objetos: título arriba y sus pantallas en segmentos debajo */
 .screen-head.with-segments {
   flex-direction: column;
@@ -280,4 +356,12 @@
     transform: translateX(-50%);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
+}
+
+/* Herramientas pequeñas de la pantalla (p. ej. «Actualizar»), alineadas a la derecha bajo la cabecera */
+.page-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-bottom: calc(-1 * var(--space-2));
 }

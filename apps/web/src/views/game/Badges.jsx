@@ -2,6 +2,8 @@ import { useContext, useEffect } from "react";
 import { Award } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
 import "./Game.css";
+import EmptyState from "../../components/feedback/EmptyState";
+import { ScreenInfo } from "../../context/shellContext";
 
 /** Medallas de los gimnasios ganados. */
 const Badges = ({ onFinish }) => {
@@ -12,15 +14,11 @@ const Badges = ({ onFinish }) => {
     const badges = user?.badges || [];
     return (
         <section className="page game-page">
-            <header className="panel game-head">
-                <div>
-                    <p className="muted">Gana el gimnasio de cada zona para conseguir su medalla.</p>
-                </div>
-                <span className="money-badge"><Award size={18} aria-hidden="true" /> {badges.length}</span>
-            </header>
+            <ScreenInfo><p>Gana el gimnasio de cada zona para conseguir su medalla.</p></ScreenInfo>
             <section className="panel">
+                {badges.length > 0 && <h2>Tus medallas <span className="chip">{badges.length}</span></h2>}
                 {badges.length === 0
-                    ? <p className="empty-state">Todavía no tienes medallas. Gana el gimnasio de tu zona para conseguir la primera.</p>
+                    ? <EmptyState bare icon={Award} title="Todavía no tienes medallas" action={{ label: "Ir al gimnasio", onClick: () => onFinish("gym") }}>Gana el gimnasio de tu zona para conseguir la primera.</EmptyState>
                     : <ul className="badges">
                         {badges.map((badge) => (
                             <li key={badge.gym || badge.name} className="badge-card">

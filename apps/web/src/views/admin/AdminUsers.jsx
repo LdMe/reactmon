@@ -9,6 +9,7 @@ import { useAction, useAdmin, timeAgo, speciesLabel } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput, SearchBox } from "./ui";
 import SpeciesPicker from "./SpeciesPicker";
 import Sprite from "../../components/pokemon/Sprite";
+import Loading from "../../components/feedback/Loading";
 
 const FILTERS = [
     { key: "all", label: "Todos" },
@@ -68,7 +69,7 @@ const UserDetail = ({ id, me, onChanged, onDeleted }) => {
         return detail;
     };
 
-    if (!user || !form) return <div className="panel admin-empty"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></div>;
+    if (!user || !form) return <Loading />;
 
     const isMe = user.username === me;
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));

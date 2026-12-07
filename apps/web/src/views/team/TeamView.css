@@ -95,60 +95,6 @@
   font-size: 0.85rem;
 }
 
-.pc-toolbar {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.pc-search {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 4px 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-solid);
-  color: var(--text-muted);
-
-  input {
-    flex: 1;
-    min-width: 0;
-    min-height: 42px;
-    border: none;
-    background: transparent;
-    padding: 0;
-    box-shadow: none;
-    outline: none;
-  }
-}
-
-.pc-search__clear {
-  min-height: 34px;
-  width: 34px;
-  padding: 0;
-}
-
-.pc-toolbar__filters {
-  flex-shrink: 0;
-  min-height: 44px;
-  padding: 8px 12px;
-
-  &.active {
-    border-color: var(--navy);
-    background: var(--navy);
-    color: var(--text-inverse);
-  }
-
-  .tab-badge {
-    margin-left: 2px;
-    background: var(--yellow);
-    color: var(--navy);
-    -webkit-text-fill-color: var(--navy);
-  }
-}
-
 .pc-box__status {
   margin: calc(var(--space-2) * -1) 0 0;
 }
@@ -185,35 +131,6 @@
   }
 }
 
-/* --- Orden y filtros (hoja) ---------------------------------------------------------------- */
-.pc-filters {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.filter-group {
-  margin: 0;
-  padding: 0;
-  border: none;
-  min-width: 0;
-
-  legend {
-    padding: 0;
-    margin-bottom: var(--space-2);
-    font-size: 0.8rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-muted);
-  }
-}
-
-.filter-group__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 /* --- Barra de abajo: acciones del elegido, elegir varios, comparar, avisos ------------------- */
 .team-dock {
   position: fixed;
@@ -229,12 +146,6 @@
 
   > * {
     pointer-events: auto;
-  }
-
-  .toast {
-    margin: 0 var(--space-1);
-    box-shadow: var(--shadow);
-    cursor: pointer;
   }
 }
 

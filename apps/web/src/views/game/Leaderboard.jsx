@@ -4,6 +4,9 @@ import loggedInContext from "../../context/loggedInContext";
 import { getLeaderboard, getGuardians } from "../../utils/api/game";
 import "./Game.css";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
+import Loading from "../../components/feedback/Loading";
+import EmptyState from "../../components/feedback/EmptyState";
+import { ScreenInfo } from "../../context/shellContext";
 
 const TAB_KEY = "reactmon.leaderboardTab";
 
@@ -18,7 +21,7 @@ const TrainerCell = ({ row, children }) => (
 
 /** Guardianes del dominio de gimnasios: quién defiende más gimnasios, más retos y más tiempo. */
 const GuardiansTable = ({ rows, me }) => (rows.length === 0
-    ? <p className="empty-state">Todavía nadie defiende un gimnasio. Con la medalla de un gimnasio puedes dejar a tus pokemon defendiéndolo desde su pantalla, en «Dominio».</p>
+    ? <EmptyState bare icon={Crown} title="Todavía nadie defiende un gimnasio">Con la medalla de un gimnasio puedes dejar a tus pokemon defendiéndolo desde su pantalla, en «Dominio».</EmptyState>
     : <table className="leaderboard">
         <thead>
             <tr>
@@ -61,17 +64,14 @@ const Leaderboard = ({ onFinish }) => {
         getGuardians().then((data) => setGuardians(Array.isArray(data) ? data : []));
     }, []);
     const me = getUserName();
-    const loading = <div className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></div>;
+    const loading = <Loading inline />;
     return (
         <section className="page game-page">
-            <header className="panel game-head">
-                <div>
-                    <p className="muted">{tab === "general"
-                        ? "Por Ligas ganadas, medallas, pokemon capturados y victorias en el estadio. También el récord de la Torre."
-                        : "Por gimnasios que defienden ahora, retos defendidos y días seguidos defendiendo uno."}</p>
-                </div>
-                <Trophy size={32} className="game-head__icon" aria-hidden="true" />
-            </header>
+            <ScreenInfo>
+                <p>{tab === "general"
+                    ? "Por Ligas ganadas, medallas, pokemon capturados y victorias en el estadio. También el récord de la Torre."
+                    : "Por gimnasios que defienden ahora, retos defendidos y días seguidos defendiendo uno."}</p>
+            </ScreenInfo>
             <div className="segmented full" role="tablist" aria-label="Clasificaciones">
                 <button type="button" role="tab" aria-selected={tab === "general"} className={tab === "general" ? "active" : ""} onClick={() => setTab("general")}>
                     <Trophy size={16} aria-hidden="true" /> General

@@ -8,6 +8,8 @@ import { ITEM_CATEGORIES as CATEGORIES, categoryOf } from "../../utils/itemCateg
 import { endsIn } from "../../utils/timeLeft";
 import { availableOffers, markOffersSeen } from "../../utils/shopSeen";
 import "./Game.css";
+import { Toast } from "../../components/feedback/Feedback";
+import { ScreenInfo } from "../../context/shellContext";
 
 /** Lo que aún se puede comprar de una oferta (Infinity si no tiene límite). */
 const remainingOf = (offer) => (offer.limit ? Math.max(0, offer.limit - offer.bought) : Infinity);
@@ -132,13 +134,8 @@ const Shop = ({ onFinish }) => {
 
     return (
         <section className="page game-page">
-            <header className="panel game-head">
-                <div>
-                    <p className="muted">Lo básico, siempre; los productos estrella, solo por un tiempo.</p>
-                </div>
-                {bag && <span className="money-badge"><Coins size={18} aria-hidden="true" /> {bag.money}</span>}
-            </header>
-            {message && <p className={"toast shop-toast " + message.type} role="status">{message.text}</p>}
+            <ScreenInfo><p>Lo básico, siempre; los productos estrella, solo por un tiempo.</p></ScreenInfo>
+            <Toast message={message} onClose={() => setMessage(null)} />
 
             {featured.length > 0 &&
                 <section className="shop-section" aria-labelledby="shop-featured">

@@ -8,6 +8,7 @@ import ItemIcon from "./ItemIcon";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
 import { typeLabel } from "../../components/types/Type";
 import "./Game.css";
+import Loading from "../../components/feedback/Loading";
 
 /** Texto e icono de cada evento de explorar (ver explore.js en la API). */
 const describe = (e) => {
@@ -55,7 +56,7 @@ const ExploreView = ({ onFinish }) => {
     }, [step]);
 
     if (!result) {
-        return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Explorando" /></section>;
+        return <Loading label="Explorando" />;
     }
     if (result.error) {
         return (

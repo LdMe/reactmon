@@ -14,6 +14,7 @@ import ArenaSprite from "../../components/combat/ArenaSprite";
 import { describeEvent, cap } from "../../utils/battleEvents";
 import "../game/Game.css";
 import { useImmersive } from "../../context/shellContext";
+import Loading from "../../components/feedback/Loading";
 
 /** Qué significa cada personalidad de entrenador (ver apps/api/src/battle/personalities.js). */
 const PERSONALITY_HINTS = {
@@ -97,9 +98,7 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
     }
     if (!battle.battle || !battle.player || !battle.enemy) {
         return (
-            <section className="loading-section">
-                <img className="pokeball-loading rotate" src="/pokeball.svg" />
-            </section>
+            <Loading label="Preparando el combate" />
         );
     }
 

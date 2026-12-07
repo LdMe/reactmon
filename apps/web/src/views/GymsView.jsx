@@ -4,7 +4,9 @@ import GymCombat from "../components/gym/GymCombat";
 import BattleView from "./combat/BattleView";
 import { useEffect, useState } from "react";
 import { getCurrentBattle } from "../utils/api/battle";
+import { useConfirm } from "../components/feedback/Feedback";
 const GymsView = ({onFinish}) => {
+    const confirm = useConfirm();
     const [selectedGym, setSelectedGym] = useState(null);
     // Reto a quien defiende el gimnasio: { gymId, stake }
     const [challenge, setChallenge] = useState(null);
@@ -20,8 +22,8 @@ const GymsView = ({onFinish}) => {
         });
     }, []);
 
-    const onSelect = (gym) => {
-        if (confirm("¿Quieres entrar al gimnasio?")) {
+    const onSelect = async (gym) => {
+        if (await confirm({ title: "¿Entrar al gimnasio?", message: `Vas a retar al ${gym?.name || "gimnasio"}.`, confirmLabel: "Entrar" })) {
             setSelectedGym(gym);
         }
     }

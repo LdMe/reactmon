@@ -15,6 +15,7 @@ import { cap } from '../../utils/battleEvents';
 import "./Pokedex.scss";
 import Sprite from '../pokemon/Sprite';
 import SeenLocations from './SeenLocations';
+import Loading from "../feedback/Loading";
 const pad = (n) => String(n).padStart(3, "0");
 
 /** Qué especies se ven: todas (con huecos para las que faltan), solo las vistas o solo las capturadas. */
@@ -141,7 +142,7 @@ const Pokedex = ({ onFinish }) => {
 
             <section className="panel">
                 {!loaded
-                    ? <div className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></div>
+                    ? <Loading inline />
                     : slots.length === 0
                         ? <p className="empty-state">
                             {search ? "No hay ningún pokemon visto que coincida." : "Ningún pokemon con esos filtros en esta generación."}

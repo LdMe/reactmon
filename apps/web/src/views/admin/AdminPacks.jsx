@@ -11,6 +11,7 @@ import { itemSprite, remoteItemSprite } from "../game/ItemIcon";
 import { remoteFallback } from "../../utils/sprites";
 import Sprite from "../../components/pokemon/Sprite";
 import "../../components/packs/Packs.css";
+import Loading from "../../components/feedback/Loading";
 
 const TIERS = [["common", "Común"], ["rare", "Raro"], ["epic", "Épico"]];
 const SOURCES = [
@@ -352,7 +353,7 @@ const AdminPacks = () => {
         adminApi.itemOptions().then((o) => !o?.error && setIcons(o.icons));
     }, [load]);
 
-    if (!state) return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>;
+    if (!state) return <Loading />;
     const selected = state.packs.find((p) => p.key === selectedKey) || null;
     const open = (key, isNew = false, sources = false) => {
         if (!confirmDiscard(draft)) return;

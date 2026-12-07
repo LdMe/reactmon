@@ -2,8 +2,10 @@ import { useState } from "react";
 import loggedInContext from "../context/loggedInContext";
 import { useContext } from "react";
 import '../styles/Login.css';
+import { useToast } from "../components/feedback/Feedback";
 const VITE_BACKEND_HOST = import.meta.env.VITE_BACKEND_HOST;
 const Login = ({ onFinish }) => {
+    const notify = useToast();
     const [isRegister, setIsRegister] = useState(false);
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
@@ -34,7 +36,7 @@ const Login = ({ onFinish }) => {
             }
             const data = await response.json();
             if (data.error) {
-                alert(data.error);
+                notify("error", data.error);
             }
             else {
 
@@ -43,14 +45,14 @@ const Login = ({ onFinish }) => {
             }
         }
         catch (e) {
-            alert(e.message || "Error al conectar con el servidor");
+            notify("error", e.message || "Error al conectar con el servidor");
 
         }
     }
     const handleRegister = async () => {
         try {
             if (password !== passwordConfirm) {
-                alert("Las contraseñas no coinciden");
+                notify("error", "Las contraseñas no coinciden");
                 return;
             }
             const response = await fetch(VITE_BACKEND_HOST + "/api/user/register", {
@@ -78,7 +80,7 @@ const Login = ({ onFinish }) => {
             setIsRegister(false);
         }
         catch (e) {
-            alert(e.message || "Error al conectar con el servidor");
+            notify("error", e.message || "Error al conectar con el servidor");
         }
     }
     const handleSubmit = (e) => {

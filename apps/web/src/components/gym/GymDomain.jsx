@@ -7,6 +7,7 @@ import Type from "../types/Type";
 import { cap } from "../../utils/battleEvents";
 import { getDomain, placeDefenders, withdrawDefenders } from "../../utils/api/domain";
 import "./GymDomain.css";
+import { useConfirm } from "../feedback/Feedback";
 
 const WHERE = { team: "Equipo", pc: "PC", gym: "Defendiendo" };
 const hhmm = (date) => new Date(date).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
@@ -124,6 +125,7 @@ const PlaceForm = ({ data, onDone, onCancel }) => {
 
 /** Elegir la apuesta: uno de los que apuesta el defensor y uno de tu equipo que valga al menos el 80 %. */
 const StakeForm = ({ data, onChallenge, onCancel }) => {
+    const confirm = useConfirm();
     const offered = data.defenders.filter((p) => p.staked);
     const [theirs, setTheirs] = useState(offered[0] ? String(offered[0]._id) : null);
     const [mine, setMine] = useState(null);
@@ -161,7 +163,7 @@ const StakeForm = ({ data, onChallenge, onCancel }) => {
             <div className="domain-actions">
                 <button onClick={onCancel}><X size={16} aria-hidden="true" /> Cancelar</button>
                 <button className="btn-primary" disabled={!valid}
-                    onClick={() => confirm(`¿Te juegas a ${cap(mineMon.name)} por ${cap(target.name)}? Quien gane se queda el pokemon del otro.`) && onChallenge({ mine, theirs })}>
+                    onClick={async () => (await confirm({ title: "¿Retar apostando?", message: `Te juegas a ${cap(mineMon.name)} por ${cap(target.name)}.`, note: "Quien gane se queda el pokemon del otro.", confirmLabel: "Retar", danger: true })) && onChallenge({ mine, theirs })}>
                     <Dices size={16} aria-hidden="true" /> Retar apostando
                 </button>
             </div>
@@ -175,6 +177,7 @@ const StakeForm = ({ data, onChallenge, onCancel }) => {
  * onChallenge(stake | null): empieza el reto (combate "domain").
  */
 const GymDomain = ({ gymId, onChallenge }) => {
+    const confirm = useConfirm();
     const { refreshUserData } = useContext(loggedInContext);
     const { getMisPokemons } = useContext(PokemonContext);
     const [data, setData] = useState(null);
@@ -194,7 +197,7 @@ const GymDomain = ({ gymId, onChallenge }) => {
         await Promise.all([refreshUserData(), getMisPokemons()]);
     };
     const withdraw = async () => {
-        if (!confirm("¿Retirar a tus defensores? Vuelven a tu equipo (o al PC) y el gimnasio queda libre.")) return;
+        if (!(await confirm({ title: "¿Retirar a tus defensores?", message: "Vuelven a tu equipo (o al PC) y el gimnasio queda libre.", confirmLabel: "Retirar" }))) return;
         const res = await withdrawDefenders(gymId);
         if (res.error) setError(res.error);
         else changed(res);

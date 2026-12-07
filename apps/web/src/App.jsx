@@ -15,6 +15,7 @@ import AppHeader from './components/layout/AppHeader';
 import TabBar from './components/layout/TabBar';
 import ScreenHeader from './components/layout/ScreenHeader';
 import ShellContext from './context/shellContext';
+import { FeedbackProvider } from './components/feedback/Feedback';
 import { SECTIONS, SCREENS, MAP_TABS, sectionOf, sectionHome } from './utils/screens';
 
 /** Pestaña del mapa abierta (Aventura o Entrenador): se recuerda al recargar. */
@@ -41,6 +42,7 @@ const getBackground = (state, zoneName, zone, night) => {
   return { src: "/forest2.jpg", filter: false };
 };
 import SocketContext from './context/socketContext';
+import Loading from "./components/feedback/Loading";
 
 /** Lo que se ignoran los toques al llegar a una pantalla nueva. */
 const INPUT_GUARD_MS = 700;
@@ -56,7 +58,17 @@ function App() {
   };
   // Un combate (dentro de cualquier pantalla) esconde la barra de pestañas y la cabecera de sección
   const [immersive, setImmersive] = useState(false);
-  const shellValue = useMemo(() => ({ setImmersive }), []);
+  // Explicación de la pantalla (ScreenInfo): el hueco bajo la cabecera y si la pantalla tiene una
+  const [infoTarget, setInfoTarget] = useState(null);
+  // Pantalla que ha puesto explicación (ScreenInfo). Se guarda la pantalla y no un sí/no para que, al
+  // cambiar de pantalla, la de la anterior no cuente como de la nueva mientras se desmonta.
+  const [infoOwner, setInfoOwner] = useState(null);
+  const stateRef = useRef(currentGameState);
+  stateRef.current = currentGameState;
+  const shellValue = useMemo(() => ({
+    setImmersive, infoTarget,
+    setHasInfo: (on) => setInfoOwner(on ? stateRef.current : null),
+  }), [infoTarget]);
   // Avisos que calcula el mapa al cargar (novedades, productos nuevos, ventas): { adventure, shop, market }
   const [mapBadges, setMapBadges] = useState({});
   const [isLoaded, setIsLoaded] = useState(false);
@@ -313,17 +325,20 @@ function App() {
         <SocketContext.Provider value={socket}>
           <PokemonContext.Provider value={pokemonContextValue}>
           <ShellContext.Provider value={shellValue}>
+          <FeedbackProvider>
             <div ref={scrollRef} />
             {inputGuard && <div className="input-guard" aria-hidden="true" />}
             <AppHeader user={user} isLogged={isLogged} onHome={() => handleSelectSection("adventure")} />
             <main className="app-main">
-              {withTabs && <ScreenHeader state={currentGameState} onNavigate={handleStateChange} onBack={() => handleStateChange("map")} badges={screenBadges} />}
-              <Suspense fallback={<section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>}>
+              {withTabs && <ScreenHeader state={currentGameState} onNavigate={handleStateChange} onBack={() => handleStateChange("map")} badges={screenBadges}
+                hasInfo={infoOwner === currentGameState} onInfoTarget={setInfoTarget} />}
+              <Suspense fallback={<Loading />}>
                 <GameStateComponent onFinish={handleStateChange} mapTab={mapTab} onBadges={setMapBadges} />
               </Suspense>
             </main>
             {withTabs && <TabBar current={section} onSelect={handleSelectSection} badges={tabBadges} />}
             {isLogged && isAdmin && <Suspense fallback={null}><TestingDock /></Suspense>}
+          </FeedbackProvider>
           </ShellContext.Provider>
           </ PokemonContext.Provider>
         </SocketContext.Provider>

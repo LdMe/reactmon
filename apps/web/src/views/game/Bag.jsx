@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { Coins } from "lucide-react";
+import { Coins, Backpack, ShoppingBag } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import { getPc } from "../../utils/fetchPokemons";
@@ -16,6 +16,10 @@ import LearnMoveModal from "../../components/pokemon/LearnMoveModal";
 import EvolutionModal from "../../components/pokemon/EvolutionModal";
 import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
 import { MoveCard } from "../../components/moves/MoveInfo";
+import { Toast } from "../../components/feedback/Feedback";
+import { useConfirm } from "../../components/feedback/Feedback";
+import EmptyState from "../../components/feedback/EmptyState";
+import { ScreenInfo } from "../../context/shellContext";
 
 const LEARN_KINDS = ["tm", "hm", "reminder"];
 /** Se usan en la zona, no sobre un pokemon */
@@ -52,6 +56,7 @@ const usageOf = (item) => {
 
 /** Mochila: usar objetos fuera de combate (curar, piedras evolutivas...) o dárselos a un pokemon. */
 const Bag = ({ onFinish }) => {
+    const confirm = useConfirm();
     const { misPokemons, getMisPokemons, getMaxLevel } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
     const [bag, setBag] = useState(null);
@@ -109,7 +114,7 @@ const Bag = ({ onFinish }) => {
     /** Vende `quantity` (o todos) al sistema. */
     const handleSell = async (key, quantity) => {
         const item = catalog[key];
-        if (quantity > 1 && !confirm(`¿Vender ${quantity} × ${item.name} por ${item.sellPrice * quantity} monedas?`)) return;
+        if (quantity > 1 && !(await confirm({ title: `¿Vender ${quantity} × ${item.name}?`, message: `Te dan ${item.sellPrice * quantity} monedas.`, confirmLabel: "Vender", danger: true }))) return;
         const data = await sellItem(key, quantity);
         if (data.error) return setMessage({ type: "error", text: data.error });
         setBag(data.bag);
@@ -216,12 +221,7 @@ const Bag = ({ onFinish }) => {
 
     return (
         <section className="page game-page">
-            <header className="panel game-head">
-                <div>
-                    <p className="muted">Usa objetos sobre los pokemon de tu equipo o dáselos para que los lleven.</p>
-                </div>
-                {bag && <span className="money-badge"><Coins size={18} aria-hidden="true" /> {bag.money}</span>}
-            </header>
+            <ScreenInfo><p>Usa objetos sobre los pokemon de tu equipo o dáselos para que los lleven. Los sobres se abren aquí mismo.</p></ScreenInfo>
             <PackShelf packs={packs} onChanged={async (next) => {
                 setPacks(next);
                 // Lo que traía: dinero y objetos a la mochila, el pokemon al equipo
@@ -229,9 +229,9 @@ const Bag = ({ onFinish }) => {
                 await getMisPokemons();
                 refreshUserData();
             }} />
-            {message && <p className={"toast " + message.type} role="status">{message.text}</p>}
+            <Toast message={message} onClose={() => setMessage(null)} />
             {gains && <StatGains {...gains} className="bag-gains" />}
-            {bag && owned.length === 0 && packs.length === 0 && <p className="panel empty-state">La mochila está vacía. Puedes comprar objetos en la tienda.</p>}
+            {bag && owned.length === 0 && packs.length === 0 && <EmptyState icon={Backpack} title="La mochila está vacía" action={{ label: "Ir a la tienda", icon: ShoppingBag, onClick: () => onFinish("shop") }}>Puedes comprar objetos en la tienda.</EmptyState>}
             {categories.length > 1 &&
                 <nav className="segmented full scroll bag-filter" aria-label="Filtrar la mochila">
                     <button type="button" className={activeFilter === "all" ? "active" : ""} aria-pressed={activeFilter === "all"} onClick={() => setFilter("all")}>

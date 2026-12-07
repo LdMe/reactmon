@@ -4,6 +4,7 @@ import adminApi from "../../utils/api/admin";
 import { useAction, useAdmin } from "./adminUtils";
 import { Field, NumberInput } from "./ui";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
+import Loading from "../../components/feedback/Loading";
 
 const RARITIES = [["common", "Comunes"], ["rare", "Raros"], ["epic", "Épicos"]];
 
@@ -19,7 +20,7 @@ const AdminStyle = () => {
 
     useEffect(() => { if (data.settings?.style) setForm(structuredClone(data.settings.style)); }, [data.settings]);
     useEffect(() => { adminApi.appearances().then((list) => Array.isArray(list) && setAppearances(list)); }, []);
-    if (!form) return <section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>;
+    if (!form) return <Loading />;
 
     const setPrice = (rarity) => (value) => setForm((f) => ({ ...f, prices: { ...f.prices, [rarity]: value } }));
     const setItem = (key, changes) => setForm((f) => ({ ...f, items: { ...f.items, [key]: { ...(f.items[key] || {}), ...changes } } }));

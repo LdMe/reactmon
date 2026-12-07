@@ -12,11 +12,14 @@ import ArenaSprite from "../../components/combat/ArenaSprite";
 import Type from "../../components/types/Type";
 import { typeNames } from "../../utils/pokemonStats";
 import { cap } from "../../utils/battleEvents";
+import { useToast } from "../../components/feedback/Feedback";
+import Loading from "../../components/feedback/Loading";
 
 /** Protagonistas de cada región: salen los primeros al elegir aspecto. */
 const REGION_HEROES = { auria: ["red", "green"], brumaria: ["ethan", "lyra"], coralia: ["brendan", "may"] };
 
 const ChoosePokemon = ({ onFinish }) => {
+    const notify = useToast();
     const [pokemonList, setPokemonList] = useState([]);
     // Primero se elige región (cada una con sus iniciales); si solo hay una preparada, se salta
     const [regions, setRegions] = useState(null);
@@ -46,7 +49,7 @@ const ChoosePokemon = ({ onFinish }) => {
     const confirmSkin = async () => {
         if (!skin) return;
         const res = await wearStyle({ appearance: skin });
-        if (res?.error) return alert(res.error);
+        if (res?.error) return notify("error", res.error);
         refreshUserData();
         setSkinDone(true);
     };
@@ -77,14 +80,14 @@ const ChoosePokemon = ({ onFinish }) => {
         setSelectedPokemon(pokemon);
         const data = await addPokemonToUser(pokemon);
         if (!data) {
-            alert("No se ha podido añadir el pokemon");
+            notify("error", "No se ha podido añadir el pokemon");
             return;
         }
 
         // Ya se ha confirmado en la ventana: sin más avisos
         const result = await addPokemon(pokemon);
         if (!result) {
-            alert("No se ha podido añadir el pokemon");
+            notify("error", "No se ha podido añadir el pokemon");
             setSelectedPokemon(null);
         }
         return Boolean(result);
@@ -151,7 +154,7 @@ const ChoosePokemon = ({ onFinish }) => {
                 </div>}
             {region && skinDone && <div className="panel">
                 {pokemonList.length === 0
-                    ? <div className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></div>
+                    ? <Loading inline />
                     : <PokemonCarousel
                         pokemons={pokemonList}
                         onSelect={handleSelectPokemon}

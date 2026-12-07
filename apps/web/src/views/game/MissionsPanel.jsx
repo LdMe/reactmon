@@ -5,6 +5,7 @@ import { claimMission, getMissions, rerollMission, openPack } from "../../utils/
 import PackArt from "../../components/packs/PackArt";
 import PackOpener from "../../components/packs/PackOpener";
 import "./Game.css";
+import { Toast } from "../../components/feedback/Feedback";
 
 /**
  * Misiones del día en el mapa. Hay unas pocas a la vez: al cobrar una sale otra (hasta el máximo
@@ -74,7 +75,7 @@ const MissionsPanel = ({ onClaimable = null }) => {
                         : "Ya no te quedan cambios hoy."}
                 </p>
             )}
-            {message && <p className={"toast " + message.type} role="status">{message.text}</p>}
+            <Toast message={message} onClose={() => setMessage(null)} />
             {justWon && (
                 <div className="mission__won" role="status">
                     <PackArt pack={justWon} size="sm" />

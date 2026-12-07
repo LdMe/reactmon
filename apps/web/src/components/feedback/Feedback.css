@@ -1,0 +1,158 @@
+/* Avisos flotantes y ventana de confirmar (ver Feedback.jsx) */
+
+/* Arriba, bajo la barra superior: se ven aunque se haya bajado, y no chocan con las barras de abajo */
+.toast-stack {
+  position: fixed;
+  top: calc(var(--header-height) + var(--safe-top) + var(--space-2));
+  left: 50%;
+  z-index: 1100;
+  display: grid;
+  gap: var(--space-2);
+  width: min(520px, calc(100% - 2 * var(--space-3)));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast-float {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  font-weight: 700;
+  text-align: left;
+  line-height: 1.35;
+  animation: toast-in 0.22s ease;
+
+  > span {
+    flex: 1;
+  }
+
+  > svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  &:hover:not(:disabled) {
+    transform: none;
+  }
+
+  &.ok {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #166534;
+  }
+
+  &.error {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+  }
+
+  &.info {
+    background: var(--surface-solid);
+    border-color: var(--border);
+    color: var(--text);
+  }
+}
+
+.toast-float__close {
+  opacity: 0.5;
+}
+
+@keyframes toast-in {
+  from { transform: translateY(-10px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-float { animation: none; }
+}
+
+/* Ventana de confirmar: corta, sin el alto fijo de las fichas */
+.modal-body.confirm-dialog {
+  max-width: 440px;
+  height: auto;
+
+  .modal-title h2 {
+    margin: 0;
+  }
+
+  .modal-footer > button {
+    flex: 1;
+  }
+}
+
+.confirm-dialog__text {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+/* Botón de una acción que no se deshace (vender, retirar...) */
+.btn-danger-solid {
+  background: var(--danger);
+  border-color: #b91c1c;
+  color: #fff;
+}
+
+/* --- Cargando ----------------------------------------------------------------------------- */
+.loading-block {
+  display: grid;
+  place-items: center;
+  gap: var(--space-2);
+  min-height: 40vh;
+  padding: var(--space-6) var(--space-3);
+  color: var(--text-muted);
+  font-weight: 700;
+
+  &.inline {
+    min-height: 0;
+    padding: var(--space-4) var(--space-3);
+  }
+
+  img {
+    width: 56px;
+    height: 56px;
+  }
+
+  &.inline img {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* --- Vacío ---------------------------------------------------------------------------------- */
+.empty-block {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+  color: var(--text-muted);
+
+  > svg {
+    color: var(--accent, var(--text-muted));
+    opacity: 0.8;
+  }
+
+  strong {
+    color: var(--text);
+    font-size: 1.05rem;
+  }
+
+  p {
+    margin: 0;
+    max-width: 38ch;
+  }
+
+  > button {
+    margin-top: var(--space-2);
+  }
+}
