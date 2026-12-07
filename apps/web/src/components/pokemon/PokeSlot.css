@@ -1,0 +1,220 @@
+/* Hueco de un pokemon: equipo, PC y tira del mapa (ver PokeSlot.jsx) */
+.poke-slot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 6px 4px 10px;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  box-shadow: none;
+  color: var(--text);
+  touch-action: manipulation;
+  overflow: hidden;
+
+  &:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+
+  &:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
+  }
+
+  &[draggable="true"] {
+    cursor: grab;
+  }
+}
+
+.poke-slot__img {
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.poke-slot.fainted .poke-slot__img {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.poke-slot__level {
+  position: absolute;
+  left: 5px;
+  bottom: 9px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-muted);
+}
+
+.poke-slot__marks {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.poke-slot__lead {
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--red);
+  color: var(--text-inverse);
+  font-size: 0.6rem;
+}
+
+.poke-slot__shiny { color: #d97706; }
+.poke-slot__fav { color: #e11d48; }
+
+.poke-slot__listed {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #fff;
+}
+
+.poke-slot__grade.grade-badge {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 0.6rem;
+}
+
+.poke-slot__name {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.poke-slot__hp {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 5px;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(20, 33, 61, 0.12);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--green);
+  }
+
+  &.warn span { background: var(--amber); }
+  &.low span { background: var(--danger); }
+}
+
+/* Equipo: el nivel arriba (abajo va la vida) */
+.poke-slot.team {
+  background: linear-gradient(180deg, #ffffff 0%, var(--surface-muted) 100%);
+  border-color: var(--border);
+
+  .poke-slot__level {
+    top: 4px;
+    bottom: auto;
+    left: 6px;
+  }
+}
+
+/* Con nombre, el sprite sube un poco para dejarle sitio */
+.poke-slot:has(.poke-slot__name) .poke-slot__img {
+  height: 66%;
+  margin-bottom: 14px;
+}
+
+/* Hueco libre */
+.poke-slot.empty {
+  border: 2px dashed rgba(20, 33, 61, 0.2);
+  background: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted);
+}
+
+/* --- Estados ------------------------------------------------------------------------------- */
+.poke-slot.selected {
+  border-color: var(--yellow-dark);
+  border-style: solid;
+  background: #fff7d1;
+  box-shadow: 0 0 0 3px rgba(255, 203, 5, 0.45), var(--shadow);
+  transform: translateY(-3px);
+  animation: poke-slot-pick 1s ease-in-out infinite alternate;
+}
+
+/* Aquí se puede mover el elegido */
+.poke-slot.target {
+  border-style: dashed;
+  border-color: rgba(42, 117, 187, 0.55);
+}
+
+.poke-slot.empty.target {
+  border-color: var(--blue);
+  background: #eff6ff;
+  color: var(--blue);
+}
+
+.poke-slot.drop {
+  border-color: var(--blue);
+  border-style: dashed;
+  background: #eff6ff;
+}
+
+/* Elegido entre varios (vender): marca en la esquina */
+.poke-slot.picked {
+  border-color: var(--navy);
+  background: #e0e7ff;
+
+  &::after {
+    content: "✓";
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--navy);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 800;
+  }
+}
+
+.poke-slot.dim {
+  opacity: 0.4;
+}
+
+@keyframes poke-slot-pick {
+  from { transform: translateY(-2px); }
+  to { transform: translateY(-5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poke-slot.selected { animation: none; }
+}

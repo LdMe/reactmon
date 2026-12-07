@@ -283,6 +283,50 @@ label {
   white-space: nowrap;
 }
 
+/* Botón de alternar en forma de píldora (filtros, opciones) */
+.chip-toggle {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  border: 1px solid transparent;
+  box-shadow: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.chip-toggle.active {
+  background: var(--navy);
+  color: var(--text-inverse);
+}
+
+/* Acción que no se deshace */
+.btn-danger {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fecaca;
+}
+
+/* Lista de filas de pokemon (ver PokemonRow.jsx): mercado, etc. */
+.team-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.team-list.busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+@media (min-width: 960px) {
+  .team-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .empty-state {
   text-align: center;
   color: var(--text-muted);

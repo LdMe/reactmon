@@ -1,223 +1,77 @@
-/* Equipo y PC (ver TeamView.jsx) */
+/* Equipo y PC (ver TeamView.jsx). Móvil: equipo en una fila fija arriba y el PC debajo.
+   Pantalla ancha: tres columnas (equipo, PC y ficha). */
 .team-view {
   max-width: 640px;
 }
 
-/* Pestañas y herramientas: se quedan arriba al hacer scroll */
-.team-bar {
+.team-view.has-dock {
+  padding-bottom: 150px;
+}
+
+.team-view.busy :is(.team-box__slots, .pc-grid) {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Cabecera de cada caja: título con el recuento y lo que haga falta a la derecha */
+.box-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+
+  h2 {
+    margin: 0;
+    font-size: 1.05rem;
+
+    small {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+  }
+
+  > .muted {
+    margin-left: auto;
+  }
+}
+
+/* --- Equipo -------------------------------------------------------------------------------- */
+.team-box {
   position: sticky;
   top: calc(var(--header-height) + var(--safe-top) + var(--space-2));
   z-index: 10;
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--space-2);
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
   background: var(--surface-solid);
-  box-shadow: var(--shadow);
 }
 
-.team-bar .segmented > button {
-  min-height: 44px;
-}
-
-.team-tools {
-  display: flex;
-  gap: var(--space-2);
-
-  > button,
-  > label {
-    flex: 1 1 0;
-    min-height: 44px;
-  }
-}
-
-.team-sort {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-
-  span {
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--text-muted);
-    white-space: nowrap;
-  }
-
-  select {
-    flex: 1;
-    min-width: 0;
-    min-height: 44px;
-  }
-}
-
-/* Modo activo (ordenar, comparar, cambiar): qué hacer y cómo salir */
-.team-mode {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
-  background: #fff7d1;
-  font-size: 0.88rem;
-  font-weight: 600;
-
-  > span {
-    flex: 1;
-  }
-
-  > button {
-    flex-shrink: 0;
-    min-height: 44px;
-  }
-}
-
-.team-list {
+.team-box__slots {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-2);
-
-  &.busy {
-    opacity: 0.6;
-    pointer-events: none;
-  }
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
 }
 
-.row-lead,
-.row-pick {
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
-  background: var(--red);
-  color: var(--text-inverse);
-  font-size: 0.68rem;
-  font-weight: 800;
-  line-height: 1.6;
-}
-
-.row-pick {
-  min-width: 22px;
-  text-align: center;
-  background: var(--navy);
-}
-
-.team-view__hint {
-  margin: 0;
-  text-align: center;
-  font-size: 0.85rem;
-}
-
-/* Soltar: acción que no se deshace */
-.btn-danger {
-  background: #fee2e2;
-  color: #991b1b;
-  border-color: #fecaca;
-}
-
-/* Soltar varios: las acciones van debajo del texto (no caben al lado en el móvil) */
-.team-mode.sell {
-  flex-direction: column;
-  align-items: stretch;
-  background: #fee2e2;
-}
-
-.team-mode__actions {
-  display: flex;
-  gap: var(--space-2);
-
-  > button {
-    min-height: 44px;
-  }
-
-  > .btn-danger {
-    flex: 1;
-  }
-}
-
-/* Buscador y filtros del PC (ver PcFilters.jsx) */
-.pc-filters {
+/* --- PC ------------------------------------------------------------------------------------ */
+.pc-box {
   display: grid;
-  gap: var(--space-2);
-}
-
-.pc-search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-solid);
-  color: var(--text-muted);
-
-  input {
-    flex: 1;
-    min-width: 0;
-    min-height: 40px;
-    border: none;
-    background: transparent;
-    padding: 0;
-    box-shadow: none;
-    outline: none;
-  }
-}
-
-.pc-filters__row {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-
-  > select {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 40px;
-  }
-}
-
-.chip-toggle {
-  min-height: 36px;
-  padding: 4px 12px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-muted);
-  border: 1px solid transparent;
-  box-shadow: none;
-  font-size: 0.85rem;
-  font-weight: 700;
-
-  &.active {
-    background: var(--navy);
-    color: var(--text-inverse);
-  }
-}
-
-.pc-filters__clear {
-  margin-left: auto;
-  min-height: 36px;
-  font-size: 0.85rem;
-}
-
-/* Capacidad del PC y comprar cajas */
-.pc-capacity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-3);
   padding: var(--space-3);
+  transition: box-shadow 0.15s ease;
 
-  p {
-    margin: 0;
-    flex: 1 1 auto;
-  }
-
-  > button {
-    min-height: 40px;
+  &.drop {
+    box-shadow: 0 0 0 3px var(--blue), var(--shadow);
   }
 }
 
-.pc-capacity__meter {
-  flex: 1 1 100%;
-  height: 8px;
+.pc-box__meter {
+  flex: 1;
+  max-width: 160px;
+  height: 6px;
   border-radius: var(--radius-pill);
   background: var(--surface-muted);
   overflow: hidden;
@@ -234,7 +88,247 @@
   }
 }
 
-/* Favorito: corazón relleno en rojo */
+.pc-box__multi {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+}
+
+.pc-toolbar {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pc-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 4px 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-solid);
+  color: var(--text-muted);
+
+  input {
+    flex: 1;
+    min-width: 0;
+    min-height: 42px;
+    border: none;
+    background: transparent;
+    padding: 0;
+    box-shadow: none;
+    outline: none;
+  }
+}
+
+.pc-search__clear {
+  min-height: 34px;
+  width: 34px;
+  padding: 0;
+}
+
+.pc-toolbar__filters {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+
+  &.active {
+    border-color: var(--navy);
+    background: var(--navy);
+    color: var(--text-inverse);
+  }
+
+  .tab-badge {
+    margin-left: 2px;
+    background: var(--yellow);
+    color: var(--navy);
+    -webkit-text-fill-color: var(--navy);
+  }
+}
+
+.pc-box__status {
+  margin: calc(var(--space-2) * -1) 0 0;
+}
+
+.pc-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* 5 por fila en un móvil normal; más cuanto más ancho */
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 6px;
+}
+
+.pc-box__empty {
+  margin: var(--space-4) 0;
+}
+
+.pc-box__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+
+  p {
+    flex: 1 1 auto;
+    margin: 0;
+  }
+
+  > button {
+    min-height: 40px;
+  }
+}
+
+/* --- Orden y filtros (hoja) ---------------------------------------------------------------- */
+.pc-filters {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.filter-group {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+
+  legend {
+    padding: 0;
+    margin-bottom: var(--space-2);
+    font-size: 0.8rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+}
+
+.filter-group__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* --- Barra de abajo: acciones del elegido, elegir varios, comparar, avisos ------------------- */
+.team-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  /* Justo encima de la barra de "Volver" */
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  z-index: 19;
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+
+  .toast {
+    margin: 0 var(--space-1);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+}
+
+.team-dock__panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface-solid);
+  box-shadow: 0 -6px 24px rgba(20, 33, 61, 0.25);
+  animation: dock-up 0.18s ease;
+}
+
+@keyframes dock-up {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.team-dock__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  > button {
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  > .btn-primary {
+    flex: 1;
+  }
+}
+
+.team-dock__hint {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.35;
+
+  &.grow {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.team-dock__close {
+  flex-shrink: 0;
+  width: 40px;
+  min-height: 40px !important;
+  padding: 0;
+}
+
+.team-dock__actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.dock-btn {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: 4px 2px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  box-shadow: none;
+  font-size: 0.72rem;
+  font-weight: 800;
+
+  svg {
+    color: var(--red);
+  }
+
+  &.fav svg {
+    color: #e11d48;
+    fill: currentColor;
+  }
+
+  &:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+    background: #e6ebf3;
+  }
+
+  > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Favorito en la ficha: corazón relleno en rojo */
 .favorite-toggle {
   flex: 0 0 auto;
 
@@ -243,10 +337,84 @@
   }
 }
 
+/* --- Tablet: más sitio para todo ------------------------------------------------------------ */
+@media (min-width: 640px) {
+  .team-view {
+    max-width: 760px;
+  }
 
-/* PC y pantallas anchas: las filas en dos columnas (una sola fila de 1000px se lee mal) */
+  .team-box__slots {
+    gap: var(--space-2);
+  }
+
+  .pc-grid {
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  }
+
+  .team-dock {
+    left: 50%;
+    right: auto;
+    width: min(760px, 100%);
+    transform: translateX(-50%);
+  }
+}
+
+/* --- Pantalla ancha: equipo | PC | ficha ---------------------------------------------------- */
 @media (min-width: 960px) {
-  .team-list {
+  .team-view {
+    max-width: 1320px;
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr) minmax(340px, 400px);
+    align-items: start;
+    gap: var(--space-4);
+  }
+
+  .team-view.has-dock {
+    padding-bottom: 110px;
+  }
+
+  .team-box {
+    top: calc(var(--header-height) + var(--safe-top) + var(--space-4));
+  }
+
+  /* Sin sitio al lado del título: el "1º" del primer hueco ya lo dice */
+  .team-box .box-head > .muted {
+    display: none;
+  }
+
+  /* El equipo en dos columnas, con nombre */
+  .team-box__slots {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pc-grid {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  }
+
+  .team-side {
+    position: sticky;
+    top: calc(var(--header-height) + var(--safe-top) + var(--space-4));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    max-height: calc(100dvh - var(--header-height) - var(--safe-top) - var(--footer-height) - var(--space-6));
+
+    > .pokemon-sheet.inline {
+      flex: 1;
+      min-height: 0;
+    }
+  }
+
+  .team-side__empty {
+    ul {
+      margin: var(--space-3) 0 0;
+      padding-left: 1.1em;
+      display: grid;
+      gap: var(--space-2);
+    }
+  }
+
+  .team-dock {
+    width: min(640px, 100%);
   }
 }

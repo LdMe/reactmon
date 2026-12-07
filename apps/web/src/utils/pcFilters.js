@@ -8,6 +8,9 @@ export const generationOf = (id) => {
 };
 
 export const EMPTY_FILTERS = { text: "", type: "", generation: "", grade: "", shiny: false, favorite: false, legendary: false, canEvolve: false };
+/** Cuántos filtros hay puestos (sin contar el texto, que va en el buscador). */
+export const countFilters = (f) =>
+    [f.type, f.generation, f.grade, f.shiny, f.favorite, f.legendary, f.canEvolve].filter(Boolean).length;
 export const hasFilters = (f) => Boolean(f.text || f.type || f.generation || f.grade || f.shiny || f.favorite || f.legendary || f.canEvolve);
 
 /** Aplica los filtros del PC (nombre, tipo, generación, shiny, favoritos). */

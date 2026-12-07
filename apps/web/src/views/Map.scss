@@ -102,130 +102,13 @@
     width: 100%;
   }
 
-  li.fainted img {
-    filter: grayscale(1);
-    opacity: 0.5;
-  }
-
-  img {
-    width: 78%;
-    height: auto;
-    max-height: 78%;
-    object-fit: contain;
-    image-rendering: pixelated;
-    pointer-events: none;
-  }
-
   &.busy {
     opacity: 0.7;
   }
 }
 
-/* Cada hueco es un botón: se toca para elegirlo y otro para cambiarlos */
-.team-strip__slot {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1;
-  min-height: 0;
-  display: grid;
-  place-items: center;
-  padding: 6px 4px 10px;
-  border: 2px solid transparent;
-  border-radius: var(--radius);
-  background: var(--surface-muted);
-  box-shadow: none;
-  cursor: grab;
-  touch-action: manipulation;
-
-  &:disabled {
-    opacity: 1;
-    cursor: default;
-  }
-
-  &:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-sm);
-  }
-
-  &:active:not(:disabled) {
-    cursor: grabbing;
-  }
-}
-
-.team-strip li.selected .team-strip__slot {
-  border-color: var(--yellow-dark);
-  background: #fff7d1;
-  transform: translateY(-3px);
-  box-shadow: var(--shadow);
-  animation: team-pick 1s ease-in-out infinite alternate;
-}
-
-/* Con uno elegido, los demás invitan a tocarlos */
-.team-strip.picking li:not(.selected) .team-strip__slot {
-  border-style: dashed;
-  border-color: rgba(20, 33, 61, 0.25);
-}
-
-.team-strip li.drop .team-strip__slot {
-  border-color: var(--blue);
-  border-style: dashed;
-  background: #eff6ff;
-}
-
-@keyframes team-pick {
-  from { transform: translateY(-3px); }
-  to { transform: translateY(-6px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .team-strip li.selected .team-strip__slot { animation: none; }
-}
-
-.team-strip__lead {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  padding: 0 5px;
-  border-radius: var(--radius-pill);
-  background: var(--red);
-  color: var(--text-inverse);
-  font-size: 0.62rem;
-  font-weight: 800;
-  line-height: 1.5;
-}
-
 .team-strip__hint {
   margin: var(--space-2) 0 0;
-}
-
-.team-strip__level {
-  position: absolute;
-  top: 4px;
-  left: 6px;
-  font-size: 0.7rem;
-  font-weight: 800;
-  color: var(--text-muted);
-}
-
-.team-strip__hp {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 6px;
-  height: 4px;
-  border-radius: 4px;
-  background: rgba(20, 33, 61, 0.12);
-  overflow: hidden;
-
-  span {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--green);
-  }
-
-  &.warn span { background: var(--amber); }
-  &.low span { background: var(--danger); }
 }
 
 /* Acciones principales */

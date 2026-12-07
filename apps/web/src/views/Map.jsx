@@ -18,7 +18,7 @@ import Logout from "../components/Logout";
 import loggedInContext from "../context/loggedInContext";
 import pokemonContext from "../context/pokemonContext";
 import "./Map.scss";
-import Sprite from "../components/pokemon/Sprite";
+import PokeSlot from "../components/pokemon/PokeSlot";
 import { useNight } from "../utils/zoneArt";
 import { cap } from "../utils/battleEvents";
 import { swapPokemons as swapRequest } from "../utils/fetchPokemons";
@@ -116,27 +116,23 @@ const TeamStrip = ({ team, onSwap }) => {
         <>
             <ul className={"team-strip" + (selected ? " picking" : "") + (busy ? " busy" : "")}>
                 {team.map((pokemon, index) => {
-                    const ratio = pokemon.maxHp ? pokemon.hp / pokemon.maxHp : 0;
-                    const tone = ratio > 0.5 ? "ok" : ratio > 0.2 ? "warn" : "low";
-                    const classes = [pokemon.hp === 0 && "fainted", selected === pokemon._id && "selected", over === pokemon._id && dragging !== pokemon._id && "drop"].filter(Boolean).join(" ");
+                    const state = [selected === pokemon._id ? "selected" : selected ? "target" : "", over === pokemon._id && dragging !== pokemon._id && "drop"].filter(Boolean).join(" ");
                     return (
-                        <li key={pokemon._id} className={classes}>
-                            <button type="button" className="team-strip__slot" disabled={!canReorder}
-                                draggable={canReorder && !busy}
+                        <li key={pokemon._id}>
+                            <PokeSlot pokemon={pokemon} variant="team" lead={index === 0} state={state}
+                                disabled={!canReorder}
                                 onClick={() => tap(pokemon._id)}
-                                onDragStart={(e) => { setDragging(pokemon._id); setSelected(null); e.dataTransfer.effectAllowed = "move"; }}
-                                onDragOver={(e) => { if (dragging) { e.preventDefault(); setOver(pokemon._id); } }}
-                                onDragLeave={() => setOver((o) => (o === pokemon._id ? null : o))}
-                                onDrop={(e) => { e.preventDefault(); swap(dragging, pokemon._id); setDragging(null); setOver(null); }}
-                                onDragEnd={() => { setDragging(null); setOver(null); }}
-                                aria-pressed={selected === pokemon._id}
+                                drag={{
+                                    draggable: canReorder && !busy,
+                                    onDragStart: (e) => { setDragging(pokemon._id); setSelected(null); e.dataTransfer.effectAllowed = "move"; },
+                                    onDragOver: (e) => { if (dragging) { e.preventDefault(); setOver(pokemon._id); } },
+                                    onDragLeave: () => setOver((o) => (o === pokemon._id ? null : o)),
+                                    onDrop: (e) => { e.preventDefault(); swap(dragging, pokemon._id); setDragging(null); setOver(null); },
+                                    onDragEnd: () => { setDragging(null); setOver(null); },
+                                    "aria-pressed": selected === pokemon._id,
+                                }}
                                 title={`${cap(pokemon.name)} · nivel ${pokemon.level} · ${pokemon.hp}/${pokemon.maxHp} PS`}
-                                aria-label={`${cap(pokemon.name)}, nivel ${pokemon.level}, ${pokemon.hp} de ${pokemon.maxHp} PS${index === 0 ? ", sale a combatir" : ""}`}>
-                                <Sprite pokemon={pokemon} alt="" loading="lazy" draggable={false} />
-                                <span className="team-strip__level">{pokemon.level}</span>
-                                {index === 0 && <span className="team-strip__lead" aria-hidden="true">1º</span>}
-                                <span className={`team-strip__hp ${tone}`}><span style={{ width: `${ratio * 100}%` }} /></span>
-                            </button>
+                                label={`${cap(pokemon.name)}, nivel ${pokemon.level}, ${pokemon.hp} de ${pokemon.maxHp} PS${index === 0 ? ", sale a combatir" : ""}`} />
                         </li>
                     );
                 })}

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Modal from "../modal/Modal";
 import Pokemon from "./PokemonComponent";
 import { cap } from "../../utils/battleEvents";
@@ -15,8 +15,9 @@ const SWIPE = 60;
  * se pasa al anterior o al siguiente de `list` sin cerrarla: las estadísticas quedan siempre en el
  * mismo sitio y es fácil compararlas. footer(pokemon): botones fijos abajo.
  * pokemonProps: lo que se pasa a la ficha (reordenar movimientos, quitar objeto, mostrar PS...).
+ * inline: en un panel de la página (columna lateral en pantallas anchas) en vez de en una ventana.
  */
-const PokemonSheet = ({ list, index, onIndex, onClose, footer = null, pokemonProps = {}, where = null, showSellPrice = true }) => {
+const PokemonSheet = ({ list, index, onIndex, onClose, footer = null, pokemonProps = {}, where = null, showSellPrice = true, inline = false }) => {
     const pokemon = list[index];
     const touch = useRef(null);
     const direction = useRef("");
@@ -27,6 +28,8 @@ const PokemonSheet = ({ list, index, onIndex, onClose, footer = null, pokemonPro
         onIndex(next);
     };
     useEffect(() => {
+        // En un panel, las flechas del teclado son para la página (no para pasar de pokemon)
+        if (inline) return undefined;
         const onKey = (e) => {
             if (e.key === "ArrowRight") go(1);
             if (e.key === "ArrowLeft") go(-1);
@@ -64,8 +67,7 @@ const PokemonSheet = ({ list, index, onIndex, onClose, footer = null, pokemonPro
         </div>
     );
 
-    return (
-        <Modal onClose={onClose} title={title} footer={footer?.(pokemon)} className="pokemon-sheet">
+    const page = (
             <div className={"pokemon-sheet__page " + direction.current} key={pokemon._id} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
                 <Pokemon data={pokemon} fullInfo={true} defaultClassName="sheet-detail" {...pokemonProps} />
                 {pokemon.grade &&
@@ -74,8 +76,30 @@ const PokemonSheet = ({ list, index, onIndex, onClose, footer = null, pokemonPro
                         {pokemon.quality ? ` · stats ×${pokemon.quality.toFixed(2).replace(".", ",")} de media` : ""}
                         {showSellPrice && pokemon.sellPrice ? ` · se vende por ${pokemon.sellPrice} monedas` : ""}
                     </p>}
-                {list.length > 1 && <p className="pokemon-sheet__hint muted">Desliza a los lados para ver el anterior o el siguiente.</p>}
+                {list.length > 1 && !inline && <p className="pokemon-sheet__hint muted">Desliza a los lados para ver el anterior o el siguiente.</p>}
             </div>
+    );
+
+    if (inline) {
+        const actions = footer?.(pokemon);
+        return (
+            <aside className="panel pokemon-sheet inline" aria-label={`Ficha de ${cap(pokemon.name)}`}>
+                <header className="pokemon-sheet__head">
+                    {title}
+                    {onClose &&
+                        <button type="button" className="btn-ghost pokemon-sheet__close" onClick={onClose} aria-label="Cerrar la ficha">
+                            <X size={18} aria-hidden="true" />
+                        </button>}
+                </header>
+                <div className="pokemon-sheet__scroll">{page}</div>
+                {actions && <footer className="pokemon-sheet__actions">{actions}</footer>}
+            </aside>
+        );
+    }
+
+    return (
+        <Modal onClose={onClose} title={title} footer={footer?.(pokemon)} className="pokemon-sheet">
+            {page}
         </Modal>
     );
 };
