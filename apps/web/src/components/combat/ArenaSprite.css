@@ -84,17 +84,14 @@
     object-position: bottom center;
     /* Gira desde los pies del dibujo (no desde el borde de la imagen) */
     transform-origin: calc(50% - var(--dx, 0px)) calc(100% - var(--dy, 0px));
-    transform: scaleY(0.26) skewX(-32deg);
-    /* Negro → gris uniforme, sin detalles del pokemon */
-    filter: brightness(0) invert(0.12) blur(1.5px);
+    /* Siempre hacia el mismo lado (la luz viene de la derecha), y corta: no se mete bajo los carteles
+       ni se sale de la arena */
+    transform: scaleY(0.26) skewX(22deg);
+    /* Casi negra y uniforme, sin detalles del pokemon: se ve igual sobre fondos claros y oscuros */
+    filter: brightness(0) invert(0.04) blur(1.5px);
     /* Sin mix-blend-mode: dentro del hueco aislado lo dejaba casi transparente sobre el fondo */
-    opacity: 0.72;
+    opacity: 0.85;
   }
-}
-
-/* La de tu pokemon cae hacia el otro lado (hacia la derecha quedaba bajo su cartel), más corta para no salirse de la arena */
-.battle-side.player .arena-sprite__shadow img {
-  transform: scaleY(0.26) skewX(20deg);
 }
 
 /* Al caer o ser capturado, sin sombra */
@@ -111,7 +108,7 @@
   --sprite-max: 0.95;
 
   .arena-sprite__shadow img {
-    filter: brightness(0) invert(0.25) blur(1px);
-    opacity: 0.45;
+    filter: brightness(0) invert(0.15) blur(1px);
+    opacity: 0.6;
   }
 }
