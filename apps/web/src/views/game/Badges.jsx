@@ -14,7 +14,6 @@ const Badges = ({ onFinish }) => {
         <section className="page game-page">
             <header className="panel game-head">
                 <div>
-                    <h1>Medallas</h1>
                     <p className="muted">Gana el gimnasio de cada zona para conseguir su medalla.</p>
                 </div>
                 <span className="money-badge"><Award size={18} aria-hidden="true" /> {badges.length}</span>
@@ -33,9 +32,6 @@ const Badges = ({ onFinish }) => {
                         ))}
                     </ul>
                 }
-            </section>
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
             </section>
         </section>
     );

@@ -7,9 +7,6 @@ const MissionsView = ({ onFinish }) => (
     <section className="page game-page">
         <EventsBanner />
         <MissionsPanel />
-        <section className="pokemon-buttons button-footer">
-            <button onClick={() => onFinish("map")}>Volver</button>
-        </section>
     </section>
 );
 

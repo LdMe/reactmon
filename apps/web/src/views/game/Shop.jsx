@@ -134,7 +134,6 @@ const Shop = ({ onFinish }) => {
         <section className="page game-page">
             <header className="panel game-head">
                 <div>
-                    <h1>Tienda</h1>
                     <p className="muted">Lo básico, siempre; los productos estrella, solo por un tiempo.</p>
                 </div>
                 {bag && <span className="money-badge"><Coins size={18} aria-hidden="true" /> {bag.money}</span>}
@@ -178,10 +177,6 @@ const Shop = ({ onFinish }) => {
             </section>
 
             {moveInfo && <MoveInfoModal name={moveInfo.move} label={moveInfo.name.replace(/^M[TO] /, "")} onClose={() => setMoveInfo(null)} />}
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("bag")}>Mochila</button>
-                <button onClick={() => onFinish("map")}>Volver</button>
-            </section>
         </section>
     );
 };

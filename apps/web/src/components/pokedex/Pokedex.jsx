@@ -206,9 +206,6 @@ const Pokedex = ({ onFinish }) => {
                     <SeenLocations id={selectedPokemon.id} />
                 </Modal>
             }
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
-            </section>
         </div>
     )
 }

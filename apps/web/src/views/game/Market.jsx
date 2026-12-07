@@ -108,7 +108,6 @@ const Market = ({ onFinish }) => {
         <section className="page game-page market">
             <header className="panel game-head">
                 <div>
-                    <h1>Mercado</h1>
                     <p className="muted">
                         Cada pocas horas llegan pokemon nuevos (los siguientes, en {timeLeft(rules.nextSystemOffers)}), y otros entrenadores venden los suyos.
                         No puedes comprar pokemon por encima de tu nivel máximo ({data.maxLevel}).
@@ -235,9 +234,6 @@ const Market = ({ onFinish }) => {
                     </div>
                 </Modal>}
 
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
-            </section>
         </section>
     );
 };

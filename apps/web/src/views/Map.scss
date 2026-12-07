@@ -419,92 +419,7 @@
   }
 }
 
-/* Barra de pestañas fija abajo: se maneja con el pulgar */
-.map-tabs {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
-  display: grid;
-  /* Tantas columnas como pestañas, siempre en una fila */
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  padding: 6px max(var(--space-2), env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));
-  background: rgba(20, 33, 61, 0.96);
-  transform: translateZ(0);
-  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.2);
-}
-
-.map-tabs__tab {
-  flex-direction: column;
-  gap: 2px;
-  min-height: 56px;
-  padding: 4px 2px;
-  border: none;
-  border-radius: var(--radius);
-  background: transparent;
-  box-shadow: none;
-  color: rgba(255, 255, 255, 0.7);
-  -webkit-text-fill-color: currentColor;
-  font-size: 0.75rem;
-  font-weight: 700;
-  touch-action: manipulation;
-
-  &:hover:not(:disabled) {
-    transform: none;
-    box-shadow: none;
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  &.active {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.12);
-
-    .map-tabs__icon {
-      color: var(--yellow);
-    }
-  }
-}
-
-.map-tabs__icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-
-  .tab-badge {
-    position: absolute;
-    top: -6px;
-    right: -12px;
-  }
-}
-
-/* Numerito de cosas pendientes (misiones por cobrar, sobres...) */
-.tab-badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--radius-pill);
-  background: var(--red);
-  color: #fff;
-  -webkit-text-fill-color: #fff;
-  font-size: 0.7rem;
-  font-weight: 800;
-  line-height: 18px;
-  text-align: center;
-}
-
-@media (min-width: 640px) {
-  .map-tabs {
-    left: 50%;
-    right: auto;
-    width: min(760px, 100%);
-    transform: translateX(-50%);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  }
-}
-
-/* Botones grandes de las pestañas Pokémon y Retos: dos por fila en el móvil */
+/* Botones grandes de la pestaña Entrenador (retos): dos por fila en el móvil */
 .tile-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -524,7 +439,7 @@
   font-weight: 800;
 
   svg {
-    color: var(--red);
+    color: var(--accent, var(--red));
   }
 
   .tab-badge {
@@ -829,58 +744,6 @@
   }
 }
 
-/* --- Pestañas Pokémon y Objetos: resumen arriba, botones abajo (junto al pulgar) ---------- */
-.map-tab.thumb-tab {
-  /* Toda la altura disponible entre la cabecera y la barra de pestañas: los botones se van al fondo */
-  min-height: calc(100dvh - var(--header-height) - var(--safe-top) - var(--footer-height) - var(--space-4) - var(--space-5));
-
-  .tile-grid.thumb {
-    margin-top: auto;
-  }
-}
-
-.tile-grid.thumb {
-  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
-
-  .tile {
-    min-height: 110px;
-  }
-}
-
-.tab-summary {
-  display: grid;
-  gap: var(--space-2);
-
-  h2 {
-    margin: 0;
-  }
-}
-
-.summary-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-2);
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-
-    svg { color: var(--red); flex-shrink: 0; }
-  }
-}
-
-.summary-list__alert {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: #fff4c2;
-  font-weight: 700;
-}
-
-
 /* --- Pantallas anchas (PC): se aprovecha el ancho en vez de apilar todo en una columna ------- */
 @media (min-width: 960px) {
   /* Aventura: la zona a todo lo ancho; debajo, el equipo a la izquierda y la historia y novedades a la derecha */
@@ -900,18 +763,6 @@
 
     > .team-panel {
       grid-column: 1;
-    }
-  }
-
-  /* Pokémon y Objetos: con ratón no hace falta bajar los botones al pulgar; resumen y botones lado a lado */
-  .map-tab.thumb-tab:not([hidden]) {
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start;
-
-    .tile-grid.thumb {
-      margin-top: 0;
     }
   }
 

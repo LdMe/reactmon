@@ -63,9 +63,6 @@ const ChallengeView = ({ kind, onFinish }) => {
                 </button>
             </article>
             {league && info?.gymId && <GymDomain gymId={info.gymId} onChallenge={(stake) => setChallenge({ gymId: info.gymId, stake })} />}
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
-            </section>
         </section>
     );
 };

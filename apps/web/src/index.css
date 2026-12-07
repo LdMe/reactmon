@@ -283,6 +283,21 @@ label {
   white-space: nowrap;
 }
 
+/* Numerito de cosas pendientes (misiones por cobrar, sobres...) */
+.tab-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--red);
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
 /* Botón de alternar en forma de píldora (filtros, opciones) */
 .chip-toggle {
   min-height: 36px;

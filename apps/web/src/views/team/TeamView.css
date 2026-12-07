@@ -362,7 +362,7 @@
 /* --- Pantalla ancha: equipo | PC | ficha ---------------------------------------------------- */
 @media (min-width: 960px) {
   .team-view {
-    max-width: 1320px;
+    max-width: var(--page-width, 1320px);
     display: grid;
     grid-template-columns: 236px minmax(0, 1fr) minmax(340px, 400px);
     align-items: start;

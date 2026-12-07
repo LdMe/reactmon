@@ -69,9 +69,6 @@ const Zones = ({ onFinish }) => {
                         ))}
                     </div>
                 </section>}
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
-            </section>
         </section>
     )
 }

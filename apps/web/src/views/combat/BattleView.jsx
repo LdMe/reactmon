@@ -13,6 +13,7 @@ import TrainerSprite from "../../components/trainer/TrainerSprite";
 import ArenaSprite from "../../components/combat/ArenaSprite";
 import { describeEvent, cap } from "../../utils/battleEvents";
 import "../game/Game.css";
+import { useImmersive } from "../../context/shellContext";
 
 /** Qué significa cada personalidad de entrenador (ver apps/api/src/battle/personalities.js). */
 const PERSONALITY_HINTS = {
@@ -45,6 +46,8 @@ const endTitle = (status, enemy) => {
  * "Mapa" y "Seguir explorando" (llama a onContinue) en el sitio de las acciones.
  */
 const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = null }) => {
+    // En combate no se ve la barra de pestañas (aunque se haya entrado desde una pantalla que la tiene)
+    useImmersive();
     const { getMisPokemons } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
     // Panel abierto en la zona de acciones: "moves" | "items" | "balls" | "team" | null

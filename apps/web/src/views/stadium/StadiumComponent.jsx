@@ -77,7 +77,6 @@ const Stadium = ({ onFinish }) => {
     return (
         <section className="page stadium">
             <section className="panel stadium__intro">
-                <h1>Estadio</h1>
                 <p className="muted">Reta a otros entrenadores conectados. Se lucha con la vida llena y tus pokemon no pierden vida ni se debilitan.</p>
                 <div className="segmented full" role="radiogroup" aria-label="Modo de los combates que propongas">
                     {Object.entries(MODES).map(([value, label]) => (
@@ -118,9 +117,6 @@ const Stadium = ({ onFinish }) => {
                         />
                     ))}
                 </section>
-            </section>
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
             </section>
         </section>
     );

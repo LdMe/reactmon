@@ -674,9 +674,6 @@ const TeamView = ({ onFinish }) => {
                     </>}
                 />}
 
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
-            </section>
         </div>
     );
 };

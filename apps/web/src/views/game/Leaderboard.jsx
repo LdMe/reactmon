@@ -66,7 +66,6 @@ const Leaderboard = ({ onFinish }) => {
         <section className="page game-page">
             <header className="panel game-head">
                 <div>
-                    <h1>Clasificación</h1>
                     <p className="muted">{tab === "general"
                         ? "Por Ligas ganadas, medallas, pokemon capturados y victorias en el estadio. También el récord de la Torre."
                         : "Por gimnasios que defienden ahora, retos defendidos y días seguidos defendiendo uno."}</p>
@@ -113,9 +112,6 @@ const Leaderboard = ({ onFinish }) => {
                         </tbody>
                     </table>
                 }
-            </section>
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
             </section>
         </section>
     );

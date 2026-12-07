@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState, useEffect, useReducer, useRef } from 'react'
+import { Suspense, lazy, useState, useEffect, useReducer, useRef, useMemo } from 'react'
 import './App.scss'
 import gameStates from './utils/gameStates';
 import PokemonContext from './context/pokemonContext';
@@ -12,6 +12,16 @@ const TestingDock = lazy(() => import('./components/testing/TestingDock'));
 import socket from './utils/socket';
 import { getCurrentBattle } from './utils/api/battle';
 import AppHeader from './components/layout/AppHeader';
+import TabBar from './components/layout/TabBar';
+import ScreenHeader from './components/layout/ScreenHeader';
+import ShellContext from './context/shellContext';
+import { SECTIONS, SCREENS, MAP_TABS, sectionOf, sectionHome } from './utils/screens';
+
+/** Pestaña del mapa abierta (Aventura o Entrenador): se recuerda al recargar. */
+const MAP_TAB_KEY = "reactmon.mapTab";
+const savedMapTab = () => (MAP_TABS.includes(sessionStorage.getItem(MAP_TAB_KEY)) ? sessionStorage.getItem(MAP_TAB_KEY) : "adventure");
+/** Última pantalla abierta de cada sección con segmentos (al volver a su pestaña se abre esa). */
+const lastScreenKey = (section) => `reactmon.screen.${section}`;
 
 /** Fondo de cada pantalla: algunas tienen el suyo; el resto, el de la zona actual. */
 const SCREEN_BACKGROUNDS = {
@@ -39,6 +49,16 @@ function App() {
 
   const [, setError] = useState("");
   const [currentGameState, setCurrentGameState] = useState("map");
+  const [mapTab, setMapTabState] = useState(savedMapTab);
+  const setMapTab = (tab) => {
+    setMapTabState(tab);
+    sessionStorage.setItem(MAP_TAB_KEY, tab);
+  };
+  // Un combate (dentro de cualquier pantalla) esconde la barra de pestañas y la cabecera de sección
+  const [immersive, setImmersive] = useState(false);
+  const shellValue = useMemo(() => ({ setImmersive }), []);
+  // Avisos que calcula el mapa al cargar (novedades, productos nuevos, ventas): { adventure, shop, market }
+  const [mapBadges, setMapBadges] = useState({});
   const [isLoaded, setIsLoaded] = useState(false);
   const [isLogged, setIsLogged] = useState(false);
   const [user, setUser] = useState(null);
@@ -147,7 +167,35 @@ function App() {
 
   }
   const handleStateChange = (newState) => {
+    // Al volver al mapa desde una pantalla de Aventura o Entrenador, se abre esa pestaña; desde un
+    // combate o una pantalla completa, Aventura. Desde Pokémon u Objetos, la que estuviera.
+    if (newState === "map") {
+      const from = SCREENS[currentGameState]?.section;
+      if (MAP_TABS.includes(from)) setMapTab(from);
+      else if (!from && currentGameState !== "map") setMapTab("adventure");
+    }
+    const section = SCREENS[newState]?.section;
+    if (SECTIONS[section]?.segments) sessionStorage.setItem(lastScreenKey(section), newState);
     setCurrentGameState(newState);
+  }
+  /** Tocar una pestaña: Aventura y Entrenador son el mapa; Pokémon y Objetos abren su última pantalla
+   * (o la primera, si ya se estaba en esa sección). */
+  const handleSelectSection = (section) => {
+    const current = sectionOf(currentGameState, mapTab);
+    if (MAP_TABS.includes(section)) {
+      setMapTab(section);
+      setCurrentGameState("map");
+      if (currentGameState === "map") scrollRef.current?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    const last = sessionStorage.getItem(lastScreenKey(section));
+    const valid = SECTIONS[section].segments.some(([key]) => key === last);
+    const target = current === section || !valid ? sectionHome(section) : last;
+    if (target === currentGameState) {
+      scrollRef.current?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    handleStateChange(target);
   }
   const handleAddPokemon = async (newPokemon) => {
     dispatch({ type: "add", payload: newPokemon });
@@ -239,24 +287,44 @@ function App() {
   }
 
   const GameStateComponent = gameStates[currentGameState].component;
+  // Barra de pestañas: con sesión, en el mapa y en las pantallas de una sección, y nunca en combate
+  const section = sectionOf(currentGameState, mapTab);
+  const withTabs = isLogged && Boolean(section) && !immersive;
+  const pendingMoves = misPokemons.filter((p) => p.pendingMoves?.length > 0).length;
+  const unopened = Object.values(user?.packs || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
+  const noAppearance = user && !user.appearance ? 1 : 0;
+  const screenBadges = {
+    list: pendingMoves, bag: unopened, wardrobe: noAppearance,
+    shop: mapBadges.shop || 0, market: mapBadges.market || 0,
+  };
+  const tabBadges = {
+    adventure: mapBadges.adventure || 0,
+    pokemon: pendingMoves,
+    items: unopened + noAppearance + (mapBadges.shop || 0) + (mapBadges.market || 0),
+  };
   const background = getBackground(currentGameState, user?.zone, zoneDocs[user?.zone], night);
   const nightScreen = night && !SCREEN_BACKGROUNDS[currentGameState];
   return (
-    <div className={`App screen-${currentGameState}` + (nightScreen ? " is-night" : "") + (background.filter ? " night-filter-bg" : "")}
+    <div className={`App screen-${currentGameState}` + (nightScreen ? " is-night" : "") + (background.filter ? " night-filter-bg" : "")
+      + (section ? ` section-${section}` : "") + (withTabs ? " has-tabs" : "")}
       style={{ "--app-bg": `url("${background.src}")` }}>
       {nightScreen && <div className={"night-sky app-night-sky" + (background.filter ? " strong" : "")} aria-hidden="true" />}
       <loggedInContext.Provider value={loggedInContextValue}>
         <SocketContext.Provider value={socket}>
           <PokemonContext.Provider value={pokemonContextValue}>
+          <ShellContext.Provider value={shellValue}>
             <div ref={scrollRef} />
             {inputGuard && <div className="input-guard" aria-hidden="true" />}
-            <AppHeader user={user} isLogged={isLogged} onHome={() => handleStateChange("map")} />
+            <AppHeader user={user} isLogged={isLogged} onHome={() => handleSelectSection("adventure")} />
             <main className="app-main">
+              {withTabs && <ScreenHeader state={currentGameState} onNavigate={handleStateChange} onBack={() => handleStateChange("map")} badges={screenBadges} />}
               <Suspense fallback={<section className="loading-section"><img className="pokeball-loading rotate" src="/pokeball.svg" alt="Cargando" /></section>}>
-                <GameStateComponent onFinish={handleStateChange} />
+                <GameStateComponent onFinish={handleStateChange} mapTab={mapTab} onBadges={setMapBadges} />
               </Suspense>
             </main>
+            {withTabs && <TabBar current={section} onSelect={handleSelectSection} badges={tabBadges} />}
             {isLogged && isAdmin && <Suspense fallback={null}><TestingDock /></Suspense>}
+          </ShellContext.Provider>
           </ PokemonContext.Provider>
         </SocketContext.Provider>
       </loggedInContext.Provider>

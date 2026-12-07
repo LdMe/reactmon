@@ -1,8 +1,8 @@
 import { useContext, useEffect, useState } from "react";
-import { Shirt, Tag, Compass, UserRound, Bell, Lock, Check,
-    Trees, Swords, Shield, HeartPulse, Users, Backpack, Store, BookOpen,
-    Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Home, Moon, PackageOpen,
-    PawPrint, Target, ChevronRight, Sparkles, Coins,
+import { Shirt, Bell, Lock, Check,
+    Trees, Swords, Shield, HeartPulse, Store, BookOpen,
+    Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Moon, PackageOpen,
+    Target, ChevronRight, Sparkles, Coins,
 } from "lucide-react";
 import RestartGame from "./game/RestartGame";
 import StoryCard from "./game/StoryCard";
@@ -23,21 +23,6 @@ import { useNight } from "../utils/zoneArt";
 import { cap } from "../utils/battleEvents";
 import { swapPokemons as swapRequest } from "../utils/fetchPokemons";
 
-/** Pestaña "Pokémon": todo lo que es de tus pokemon. */
-const POKEMON_ACTIONS = [
-    { state: "list", label: "Equipo y PC", icon: Users },
-    { state: "pokedex", label: "Pokédex", icon: BookOpen },
-    { state: "daycare", label: "Guardería", icon: Home },
-];
-
-/** Pestaña "Objetos": la mochila y todo lo que se compra y se vende. */
-const ITEM_ACTIONS = [
-    { state: "bag", label: "Mochila", icon: Backpack },
-    { state: "shop", label: "Tienda", icon: Store },
-    { state: "market", label: "Mercado", icon: Tag },
-    { state: "wardrobe", label: "Armario", icon: Shirt },
-];
-
 /** Retos (en la pestaña "Entrenador"): medirte con otros, relacionarte y ver cómo vas. */
 const CHALLENGE_ACTIONS = [
     { state: "league", label: "Liga", icon: Crown },
@@ -48,28 +33,9 @@ const CHALLENGE_ACTIONS = [
     { state: "badges", label: "Medallas", icon: Award },
 ];
 
-/**
- * Pestañas de la pantalla principal (barra fija abajo, al alcance del pulgar). Las tres primeras son lo
- * de cada día; "Entrenador" junta el perfil, los retos y la cuenta, que se usan menos.
- */
-const TABS = [
-    { key: "adventure", label: "Aventura", icon: Compass },
-    { key: "pokemon", label: "Pokémon", icon: PawPrint },
-    { key: "items", label: "Objetos", icon: Backpack },
-    { key: "trainer", label: "Entrenador", icon: UserRound },
-];
-const TAB_KEY = "reactmon.mapTab";
-const savedTab = () => {
-    const tab = sessionStorage.getItem(TAB_KEY);
-    return TABS.some((t) => t.key === tab) ? tab : "adventure";
-};
-
-/**
- * Rejilla de botones grandes (dos columnas en el móvil). `thumb`: abajo del todo, junto a la barra de
- * pestañas (donde llega el pulgar), con tres columnas si son tres.
- */
-const TileGrid = ({ actions, onFinish, label, badges = {}, thumb = false }) => (
-    <nav className={"tile-grid" + (thumb ? " thumb" : "")} aria-label={label} style={thumb ? { "--cols": actions.length === 3 ? 3 : 2 } : undefined}>
+/** Rejilla de botones grandes (dos columnas en el móvil, tres en pantallas anchas). */
+const TileGrid = ({ actions, onFinish, label, badges = {} }) => (
+    <nav className="tile-grid" aria-label={label}>
         {actions.map(({ state, label: text, icon: Icon }) => (
             <button key={state} className="tile" onClick={() => onFinish(state)}>
                 <Icon size={24} aria-hidden="true" />
@@ -159,16 +125,15 @@ const NewsRow = ({ icon: Icon, children, onClick }) => (
     </li>
 );
 
-const Map = ({ onFinish }) => {
+/**
+ * Pantalla principal: las pestañas Aventura y Entrenador de la barra de abajo (la elige App: `mapTab`).
+ * onBadges: avisa a App de lo pendiente que solo se sabe aquí (novedades, productos nuevos, ventas).
+ */
+const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
     const { isLogged, getUserRole, refreshUserData, user } = useContext(loggedInContext);
     const { misPokemons, setPokemons, getMisPokemons } = useContext(pokemonContext);
     const [swapError, setSwapError] = useState(null);
-    const [tab, setTabState] = useState(savedTab);
-    const setTab = (key) => {
-        setTabState(key);
-        sessionStorage.setItem(TAB_KEY, key);
-        window.scrollTo({ top: 0 });
-    };
+    const tab = mapTab === "trainer" ? "trainer" : "adventure";
     const night = useNight();
     const unopened = Object.values(user?.packs || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
 
@@ -250,26 +215,9 @@ const Map = ({ onFinish }) => {
     }, [isLogged, user?.zone]);
     const [story, setStory] = useState(null);
 
-    if (!isLogged) {
-        return (
-            <section className="page map-page">
-                <div className="panel welcome">
-                    <img className="welcome__logo" src="/reactmon.png" alt="Reactmon" />
-                    <p className="welcome__text">Captura, entrena y combate. Consigue todas las medallas y reta a otros entrenadores en el estadio.</p>
-                    <button className="btn-primary welcome__cta" onClick={() => onFinish("login")}>
-                        <LogIn size={20} aria-hidden="true" /> Entrar o crear cuenta
-                    </button>
-                </div>
-            </section>
-        );
-    }
-
     const fainted = misPokemons.length > 0 && misPokemons.every((p) => p.hp === 0);
     const pendingMoves = misPokemons.filter((p) => p.pendingMoves?.length > 0).length;
     const claimable = (missions || []).filter((m) => m.done).length;
-    // Guardería (formato nuevo con huecos o el antiguo de uno solo) y huevos
-    const daycareCount = Array.isArray(user?.daycare?.slots) ? user.daycare.slots.length : user?.daycare?.pokemon ? 1 : 0;
-    const eggs = user?.eggs?.length || 0;
 
     // Estado del gimnasio de la zona, para verlo sin entrar
     const gym = zone?.gym || null;
@@ -299,13 +247,28 @@ const Map = ({ onFinish }) => {
         freshOffers > 0 && { key: "offers", icon: Store, text: freshOffers === 1 ? "Hay un producto estrella nuevo en la tienda" : `Hay ${freshOffers} productos estrella nuevos en la tienda`, to: () => onFinish("shop") },
     ].filter(Boolean);
 
-    const tabBadges = {
-        adventure: news.length + claimable,
-        items: unopened + freshOffers + sales.length,
-        trainer: user?.appearance ? 0 : 1,
-    };
+    // Lo pendiente que solo se sabe aquí, para las pestañas y los segmentos (lo demás lo calcula App)
+    const adventureBadge = news.length + claimable;
+    useEffect(() => {
+        onBadges?.({ adventure: adventureBadge, shop: freshOffers, market: sales.length });
+    }, [adventureBadge, freshOffers, sales.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    if (!isLogged) {
+        return (
+            <section className="page map-page">
+                <div className="panel welcome">
+                    <img className="welcome__logo" src="/reactmon.png" alt="Reactmon" />
+                    <p className="welcome__text">Captura, entrena y combate. Consigue todas las medallas y reta a otros entrenadores en el estadio.</p>
+                    <button className="btn-primary welcome__cta" onClick={() => onFinish("login")}>
+                        <LogIn size={20} aria-hidden="true" /> Entrar o crear cuenta
+                    </button>
+                </div>
+            </section>
+        );
+    }
+
     // Las pestañas no se desmontan al cambiar (se ocultan): así no se pierde lo que estaban mostrando
-    const panel = (key) => ({ id: `map-tab-${key}`, role: "tabpanel", "aria-labelledby": `map-tab-btn-${key}`, hidden: tab !== key, className: "map-tab" });
+    const panel = (key) => ({ id: `map-tab-${key}`, hidden: tab !== key, className: "map-tab" });
     return (
         <section className="page map-page">
             <div {...panel("adventure")} className="map-tab adventure-tab">
@@ -355,34 +318,6 @@ const Map = ({ onFinish }) => {
                 </section>
             </div>
 
-            <div {...panel("pokemon")} className="map-tab thumb-tab">
-                {/* Resumen arriba; los botones, abajo (al alcance del pulgar) */}
-                <section className="panel tab-summary">
-                    <h2>Tus pokemon</h2>
-                    <ul className="summary-list">
-                        <li><BookOpen size={18} aria-hidden="true" /> Pokédex <strong>{user?.capturedPokemons?.length ?? 0}</strong> capturados · {user?.seenPokemons?.length ?? 0} vistos</li>
-                        <li><Users size={18} aria-hidden="true" /> Equipo <strong>{misPokemons.length}/6</strong>{user?.pc ? <> · PC <strong>{user.pc.used}/{user.pc.capacity}</strong></> : null}</li>
-                        <li><Home size={18} aria-hidden="true" /> Guardería <strong>{daycareCount}</strong> pokemon · {eggs} {eggs === 1 ? "huevo" : "huevos"}</li>
-                        {pendingMoves > 0 && <li className="summary-list__alert"><Sparkles size={18} aria-hidden="true" /> {pendingMoves === 1 ? "Un pokemon quiere aprender un movimiento" : `${pendingMoves} pokemon quieren aprender movimientos`}</li>}
-                    </ul>
-                </section>
-                <TileGrid thumb actions={POKEMON_ACTIONS} onFinish={onFinish} label="Tus pokemon" badges={{ list: pendingMoves }} />
-            </div>
-
-            <div {...panel("items")} className="map-tab thumb-tab">
-                <section className="panel tab-summary">
-                    <h2>Objetos</h2>
-                    <ul className="summary-list">
-                        <li><Coins size={18} aria-hidden="true" /> Dinero <strong>{(user?.money ?? 0).toLocaleString("es-ES")}</strong></li>
-                        {unopened > 0 && <li className="summary-list__alert"><PackageOpen size={18} aria-hidden="true" /> {unopened === 1 ? "Un sobre sin abrir" : `${unopened} sobres sin abrir`}</li>}
-                        {freshOffers > 0 && <li className="summary-list__alert"><Store size={18} aria-hidden="true" /> {freshOffers === 1 ? "Un producto estrella nuevo" : `${freshOffers} productos estrella nuevos`}</li>}
-                        {sales.length > 0 && <li className="summary-list__alert"><Tag size={18} aria-hidden="true" /> {sales.length === 1 ? "Has vendido un pokemon en el mercado" : `Has vendido ${sales.length} pokemon en el mercado`}</li>}
-                        {!user?.appearance && <li className="summary-list__alert"><Shirt size={18} aria-hidden="true" /> Elige tu aspecto en el Armario</li>}
-                    </ul>
-                </section>
-                <TileGrid thumb actions={ITEM_ACTIONS} onFinish={onFinish} label="Objetos" badges={{ bag: unopened, shop: freshOffers, market: sales.length, wardrobe: user?.appearance ? 0 : 1 }} />
-            </div>
-
             <div {...panel("trainer")} className="map-tab trainer-tab">
                 <article className="panel trainer-card">
                     <div className="trainer-card__head">
@@ -418,18 +353,6 @@ const Map = ({ onFinish }) => {
                 </section>
             </div>
 
-            <nav className="map-tabs" role="tablist" aria-label="Secciones">
-                {TABS.map(({ key, label, icon: Icon }) => (
-                    <button key={key} id={`map-tab-btn-${key}`} role="tab" aria-selected={tab === key} aria-controls={`map-tab-${key}`}
-                        className={"map-tabs__tab" + (tab === key ? " active" : "")} onClick={() => setTab(key)}>
-                        <span className="map-tabs__icon">
-                            <Icon size={22} aria-hidden="true" />
-                            {tabBadges[key] > 0 && <span className="tab-badge">{tabBadges[key]}</span>}
-                        </span>
-                        <span>{label}</span>
-                    </button>
-                ))}
-            </nav>
         </section>
     );
 };

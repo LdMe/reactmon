@@ -103,7 +103,6 @@ const Trades = ({ onFinish }) => {
         <section className="page game-page">
             <header className="panel game-head">
                 <div>
-                    <h1>Intercambios</h1>
                     <p className="muted">Cambia pokemon con otros jugadores. Los que evolucionan por intercambio (Kadabra, Machoke, Graveler, Haunter...) evolucionan al llegar.</p>
                 </div>
                 <button className="btn-ghost" onClick={load} aria-label="Actualizar"><RefreshCw size={18} aria-hidden="true" /></button>
@@ -188,9 +187,6 @@ const Trades = ({ onFinish }) => {
                 </section>
             )}
 
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
-            </section>
         </section>
     );
 };

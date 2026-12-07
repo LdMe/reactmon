@@ -78,7 +78,6 @@ const Wardrobe = ({ onFinish }) => {
             <header className="panel game-head wardrobe-head">
                 <TrainerSprite sprite={data.appearance} size={96} alt={current?.name || "Sin aspecto"} />
                 <div>
-                    <h1>Armario</h1>
                     <p className="muted">
                         {current ? <>Vas de <strong>{current.name}</strong>{currentTitle ? <> · «{currentTitle.name}»</> : null}.</> : "Todavía no has elegido tu aspecto: empieza por uno de los protagonistas."}
                         {" "}Cambiarte es gratis; los demás aspectos se compran o se ganan jugando.
@@ -141,9 +140,6 @@ const Wardrobe = ({ onFinish }) => {
 
             <p className="muted small wardrobe-credits">Sprites de entrenadores © Nintendo / Game Freak, recopilados por Pokémon Showdown.</p>
 
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
-            </section>
         </section>
     );
 };

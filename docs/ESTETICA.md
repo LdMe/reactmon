@@ -57,7 +57,7 @@ Idea (a partir de lo que propuso un alumno): que cada jugador elija el aspecto d
 - **Panel, pestaña Frases:** cambiar las frases, títulos y aspecto de cualquier tipo (los predefinidos se pueden devolver a sus frases de siempre), crear tipos nuevos vacíos o copiando otro como plantilla. Se guardan en `settings.trainerTypes`.
 - **Nombres al azar:** cada título tiene su lista de nombres (10 por defecto, de chica en los títulos femeninos; editables en Mundo › Entrenadores). En una zona, el nombre del entrenador puede quedar vacío (sale uno de su título) o llevar varios separados por comas (sale uno de esos). Los entrenadores genéricos y los de la Torre también los usan (`trainerFullName` en `trainerLines.js`).
 - En Mundo › Zonas el título de cada entrenador se elige de los tipos (con su sprite), y cada tipo dice qué entrenadores lo usan.
-- El aspecto del jugador se quitó de la cabecera (salía aplastado): ahora está en la tarjeta de entrenador del mapa. Pendiente de un retoque general de la interfaz (sobre todo el menú principal y sus pestañas).
+- El aspecto del jugador se quitó de la cabecera (salía aplastado): ahora está en la tarjeta de entrenador del mapa. El retoque general de la interfaz se hizo el 2026-12-07: barra de pestañas común en todas las pantallas (menos combates), cabecera con el color de cada sección y segmentos en Pokémon y Objetos (`apps/web/src/utils/screens.js`).
 
 ## Fases
 

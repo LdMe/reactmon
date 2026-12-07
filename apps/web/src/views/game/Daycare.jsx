@@ -79,7 +79,6 @@ const Daycare = ({ onFinish }) => {
         <section className="page game-page">
             <header className="panel game-head">
                 <div>
-                    <h1>Guardería</h1>
                     <p className="muted">
                         Caben dos pokemon. Ganan {data.xpPerMinute} puntos de experiencia por minuto y al recogerlos pagas según lo que hayan subido.
                         Un macho y una hembra de la misma familia (o cualquiera con un Ditto) dejan un huevo cada {data.eggHours} horas: el hijo hereda sus stats, con algo de azar.
@@ -178,9 +177,6 @@ const Daycare = ({ onFinish }) => {
                     )}
             </section>
 
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
-            </section>
         </section>
     );
 };

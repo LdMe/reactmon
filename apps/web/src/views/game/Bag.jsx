@@ -218,7 +218,6 @@ const Bag = ({ onFinish }) => {
         <section className="page game-page">
             <header className="panel game-head">
                 <div>
-                    <h1>Mochila</h1>
                     <p className="muted">Usa objetos sobre los pokemon de tu equipo o dáselos para que los lleven.</p>
                 </div>
                 {bag && <span className="money-badge"><Coins size={18} aria-hidden="true" /> {bag.money}</span>}
@@ -334,10 +333,6 @@ const Bag = ({ onFinish }) => {
                         setLearnQueue((q) => q.slice(1));
                     }}
                 />}
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("shop")}>Tienda</button>
-                <button onClick={() => onFinish("map")}>Volver</button>
-            </section>
         </section>
     );
 };

@@ -36,9 +36,6 @@ const GymsView = ({onFinish}) => {
     return (
         <section className="page gyms-page">
             <Gyms onSelect={onSelect} onChallenge={(gymId, stake) => setChallenge({ gymId, stake })} />
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}>Volver</button>
-            </section>
         </section>
     )
 }

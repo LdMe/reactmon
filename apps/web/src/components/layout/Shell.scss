@@ -1,0 +1,283 @@
+/*
+ * Marco común de las pantallas (ver App.jsx, TabBar.jsx y ScreenHeader.jsx): un color por sección,
+ * la cabecera de cada pantalla y la barra de pestañas de abajo.
+ */
+
+/* --- Color de cada sección: --accent (botones, iconos), --accent-dark (degradados) y --accent-soft (fondos).
+   Va en .App (toda la pantalla) y en la cabecera. --accent-on-dark: el mismo color, legible sobre azul marino. */
+.section-adventure {
+  --accent: #16a34a;
+  --accent-dark: #166534;
+  --accent-soft: #dcfce7;
+  --accent-on-dark: #4ade80;
+}
+
+.section-pokemon {
+  --accent: #e3350d;
+  --accent-dark: #9f2408;
+  --accent-soft: #fee2e2;
+  --accent-on-dark: #ff7a5c;
+}
+
+.section-items {
+  --accent: #2a75bb;
+  --accent-dark: #1b4f86;
+  --accent-soft: #dbeafe;
+  --accent-on-dark: #60a5fa;
+}
+
+.section-trainer {
+  --accent: #d97706;
+  --accent-dark: #92400e;
+  --accent-soft: #fef3c7;
+  --accent-on-dark: #fbbf24;
+}
+
+/* --- Cabecera de pantalla ------------------------------------------------------------------- */
+.screen-head {
+  position: relative;
+  width: 100%;
+  max-width: var(--page-width, var(--content-width));
+  margin: 0 auto var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  color: #fff;
+  background:
+    /* Una pokeball grande y tenue asomando por la derecha */
+    radial-gradient(circle at calc(100% + 30px) -30px, transparent 0 46px, rgba(255, 255, 255, 0.14) 47px 58px, transparent 59px),
+    radial-gradient(circle at calc(100% + 30px) -30px, rgba(255, 255, 255, 0.1) 0 110px, transparent 111px),
+    linear-gradient(135deg, var(--accent), var(--accent-dark));
+  box-shadow: var(--shadow);
+
+  h1 {
+    margin: 0;
+  }
+}
+
+.screen-head__title {
+  font-size: 1.35rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.screen-head__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  small {
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.8;
+  }
+}
+
+.screen-head__back {
+  flex-shrink: 0;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  box-shadow: none;
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.26);
+    box-shadow: none;
+  }
+}
+
+/* Pokémon y Objetos: título arriba y sus pantallas en segmentos debajo */
+.screen-head.with-segments {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+}
+
+.screen-head__segments {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.18);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > button {
+    position: relative;
+    flex: 1 0 auto;
+    min-height: 40px;
+    padding: 6px 10px;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    box-shadow: none;
+    color: rgba(255, 255, 255, 0.88);
+    -webkit-text-fill-color: currentColor;
+    font-size: 0.9rem;
+    font-weight: 800;
+    white-space: nowrap;
+
+    &:hover:not(:disabled) {
+      transform: none;
+      box-shadow: none;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    &.active {
+      background: #fff;
+      color: var(--accent-dark);
+      box-shadow: var(--shadow-sm);
+    }
+
+  }
+}
+
+/* Algo pendiente en esa pantalla (sobres sin abrir, ventas...) */
+.screen-head__dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+}
+
+/* Pantallas medianas y anchas: el título a la izquierda y los segmentos a su lado, sin estirarse */
+@media (min-width: 640px) {
+  .screen-head.with-segments {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-bottom: var(--space-3);
+  }
+
+  .screen-head__segments > button {
+    flex: 0 0 auto;
+    padding: 6px 18px;
+  }
+}
+
+/* La cabecera mide lo mismo que la pantalla que va debajo (cada una tiene su ancho máximo) */
+.App:is(.screen-bag, .screen-shop, .screen-market, .screen-wardrobe, .screen-daycare, .screen-badges,
+  .screen-leaderboard, .screen-trades, .screen-missions, .screen-league, .screen-tower) {
+  --page-width: 900px;
+}
+
+.App.screen-gym { --page-width: 560px; }
+.App.screen-zone { --page-width: 980px; }
+.App.screen-stadium { --page-width: 860px; }
+
+/* Equipo y PC: igual que TeamView.css (más ancho en PC, con tres columnas) */
+@media (min-width: 640px) {
+  .App.screen-list { --page-width: 760px; }
+}
+
+@media (min-width: 960px) {
+  .App.screen-list { --page-width: 1320px; }
+}
+
+/* --- Barra de pestañas ------------------------------------------------------------------------ */
+.tab-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 6px max(var(--space-2), env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));
+  /* Sin backdrop-filter: en móvil una barra fija con desenfoque a veces no pinta el texto (ver .button-footer) */
+  background: rgba(20, 33, 61, 0.96);
+  transform: translateZ(0);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.tab-bar__tab {
+  position: relative;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: 4px 2px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.68);
+  -webkit-text-fill-color: currentColor;
+  font-size: 0.75rem;
+  font-weight: 700;
+  touch-action: manipulation;
+
+  &:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  /* La activa: su color y una raya arriba */
+  &.active {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.1);
+
+    .tab-bar__icon {
+      color: var(--accent-on-dark);
+    }
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: -6px;
+      left: 28%;
+      right: 28%;
+      height: 3px;
+      border-radius: 0 0 3px 3px;
+      background: var(--accent-on-dark);
+    }
+  }
+
+  &.tab-adventure { @extend .section-adventure; }
+  &.tab-pokemon { @extend .section-pokemon; }
+  &.tab-items { @extend .section-items; }
+  &.tab-trainer { @extend .section-trainer; }
+}
+
+.tab-bar__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+
+  .tab-badge {
+    position: absolute;
+    top: -6px;
+    right: -12px;
+  }
+}
+
+@media (min-width: 640px) {
+  .tab-bar {
+    left: 50%;
+    right: auto;
+    width: min(760px, 100%);
+    transform: translateX(-50%);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
