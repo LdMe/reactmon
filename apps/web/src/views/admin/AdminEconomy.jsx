@@ -71,9 +71,9 @@ const AdminEconomy = () => {
                     <h2><Coins size={20} aria-hidden="true" /> Resumen económico</h2>
                     <div className="eco-range" role="group" aria-label="Periodo">
                         {RANGES.map(([n, label]) => (
-                            <button key={n} type="button" className={days === n ? "active" : ""} aria-pressed={days === n} onClick={() => setDays(n)}>{label}</button>
+                            <button key={n} type="button" className={"chip-toggle" + (days === n ? " active" : "")} aria-pressed={days === n} onClick={() => setDays(n)}>{label}</button>
                         ))}
-                        <button type="button" onClick={load} aria-label="Actualizar"><RefreshCw size={16} aria-hidden="true" /></button>
+                        <button type="button" className="chip-toggle" onClick={load} aria-label="Actualizar"><RefreshCw size={16} aria-hidden="true" /></button>
                     </div>
                 </div>
                 <div className="eco-stats">

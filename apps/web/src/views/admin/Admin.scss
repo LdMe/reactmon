@@ -33,14 +33,6 @@
   }
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-}
-
 /* --- Cabecera y pestañas ------------------------------------------------------ */
 /* Pestañas de la sección, fijas arriba al bajar (en móvil; en PC está la barra lateral) */
 .admin-bar {
@@ -53,10 +45,8 @@
 }
 
 /* --- Botones extra ------------------------------------------------------------ */
+/* Variantes de .btn-danger (el botón está en index.css, igual que en el juego) */
 .btn-danger {
-  color: var(--danger);
-  border-color: rgba(239, 68, 68, 0.35);
-
   &.btn-ghost {
     border-color: transparent;
   }
@@ -89,25 +79,11 @@
   color: var(--warning-text);
 }
 
-.chip-row,
+
 .filter-chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-.chip-button {
-  min-height: 32px;
-  padding: 4px 12px;
-  border-radius: var(--radius-pill);
-  font-size: 0.82rem;
-  box-shadow: none;
-
-  &.active {
-    background: var(--navy);
-    border-color: var(--navy);
-    color: var(--text-inverse);
-  }
 }
 
 /* --- Lista + detalle ---------------------------------------------------------- */
@@ -858,7 +834,7 @@ span.admin-row__main {
   gap: var(--space-3);
 }
 
-.trainer-card {
+.admin-trainer-card {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-solid);
@@ -883,7 +859,7 @@ span.admin-row__main {
   }
 }
 
-.trainer-card__step {
+.admin-trainer-card__step {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -899,7 +875,7 @@ span.admin-row__main {
   }
 }
 
-.trainer-card__tools {
+.admin-trainer-card__tools {
   display: flex;
 
   button {
@@ -1244,15 +1220,6 @@ span.admin-row__main {
   input[type="number"] {
     width: 100px;
   }
-}
-
-.switch {
-  grid-area: switch;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 0.85rem;
-  white-space: nowrap;
 }
 
 /* --- Generaciones, tabla de aparición y entrenadores de zona ------------------ */
@@ -2067,11 +2034,6 @@ span.admin-row__main {
 }
 .eco-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .eco-range { display: flex; gap: var(--space-1); }
-.eco-range button {
-  padding: 4px 12px; border: 1px solid var(--border); border-radius: var(--radius-pill);
-  background: var(--surface-solid); color: var(--text); cursor: pointer;
-  &.active { background: var(--navy); color: var(--text-inverse); }
-}
 .eco-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-2); margin: var(--space-3) 0 var(--space-2); }
 .eco-stat {
   display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3);

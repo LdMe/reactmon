@@ -7,8 +7,7 @@ import SpeciesPicker from "./SpeciesPicker";
 import Modal from "../../components/modal/Modal";
 import PackArt from "../../components/packs/PackArt";
 import { PackCardFace } from "../../components/packs/PackCard";
-import { itemSprite, remoteItemSprite } from "../game/ItemIcon";
-import { remoteFallback } from "../../utils/sprites";
+import { itemSprite, remoteItemSprite, remoteFallback } from "../../utils/sprites";
 import Sprite from "../../components/pokemon/Sprite";
 import "../../components/packs/Packs.css";
 import Loading from "../../components/feedback/Loading";
@@ -245,7 +244,7 @@ const PackForm = ({ pack, icons, onSaved, onDeleted, onDraft }) => {
                                     <button type="button" className="btn-ghost" onClick={() => setPokemon({ species: form.pokemon.species.filter((n) => n !== name) })} aria-label={`Quitar ${name}`}>×</button>
                                 </span>
                             ))}
-                            <button type="button" className="chip-button" onClick={() => setPicking(true)}><Plus size={14} aria-hidden="true" /> Especies</button>
+                            <button type="button" className="chip-toggle" onClick={() => setPicking(true)}><Plus size={14} aria-hidden="true" /> Especies</button>
                         </div>
                         {picking && (
                             <Modal onClose={() => setPicking(false)}>

@@ -4,7 +4,8 @@ import loggedInContext from '../../context/loggedInContext';
 import ZoneCard from './ZoneCard';
 import { getRegions, travelToRegion } from '../../utils/api/regions';
 import './Zone.scss';
-import { useConfirm, Toast } from "../feedback/Feedback";
+import { Toast } from "../feedback/Feedback";
+import { useConfirm } from "../feedback/useFeedback";
 import { ScreenInfo, useScreenTitle } from "../../context/shellContext";
 const Zones = ({ onFinish }) => {
     const confirm = useConfirm();

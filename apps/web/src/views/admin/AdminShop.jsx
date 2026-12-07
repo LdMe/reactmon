@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Coins, Plus, Save, Store, Trash2, Lock } from "lucide-react";
 import adminApi from "../../utils/api/admin";
-import ItemIcon, { itemSprite, remoteItemSprite } from "../game/ItemIcon";
-import { remoteFallback } from "../../utils/sprites";
+import ItemIcon from "../game/ItemIcon";
+import { itemSprite, remoteItemSprite, remoteFallback } from "../../utils/sprites";
 import { useAction, useAdmin, useUnsaved, confirmDiscard } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
 import "../game/Game.css";

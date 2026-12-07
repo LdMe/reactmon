@@ -20,11 +20,6 @@
   }
 }
 
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
 
 .chip.gold {
   background: var(--gold);

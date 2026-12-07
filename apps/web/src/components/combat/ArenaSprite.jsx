@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import Sprite, { spriteOf } from "../pokemon/Sprite";
+import Sprite from "../pokemon/Sprite";
+import { spriteOf } from "../../utils/sprites";
 import { contentBox, isAnimated } from "../../utils/spriteBox";
 import "./ArenaSprite.css";
 

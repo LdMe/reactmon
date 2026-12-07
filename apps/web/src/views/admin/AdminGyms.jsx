@@ -17,12 +17,12 @@ const TrainerCard = ({ trainer, index, total, isLeader, speciesById, onChange, o
     const setPokemon = (i, changes) => onChange({ ...trainer, pokemons: trainer.pokemons.map((p, j) => (j === i ? { ...p, ...changes } : p)) });
     const removePokemon = (i) => onChange({ ...trainer, pokemons: trainer.pokemons.filter((_, j) => j !== i) });
     return (
-        <article className={"trainer-card" + (isLeader ? " leader" : "")}>
+        <article className={"admin-trainer-card" + (isLeader ? " leader" : "")}>
             <header>
-                <span className="trainer-card__step">{isLeader ? <><Crown size={14} aria-hidden="true" /> Líder</> : `Combate ${index + 1}`}</span>
+                <span className="admin-trainer-card__step">{isLeader ? <><Crown size={14} aria-hidden="true" /> Líder</> : `Combate ${index + 1}`}</span>
                 <input type="text" value={trainer.name} placeholder={isLeader ? "Nombre del líder" : "Nombre del entrenador"}
                     onChange={(e) => onChange({ ...trainer, name: e.target.value })} aria-label="Nombre del entrenador" maxLength={60} />
-                <span className="trainer-card__tools">
+                <span className="admin-trainer-card__tools">
                     <button type="button" className="btn-ghost" disabled={index === 0} onClick={() => onMove(-1)} aria-label="Antes"><ArrowUp size={16} /></button>
                     <button type="button" className="btn-ghost" disabled={index === total - 1} onClick={() => onMove(1)} aria-label="Después"><ArrowDown size={16} /></button>
                     <button type="button" className="btn-ghost danger" onClick={onRemove} aria-label="Quitar entrenador"><Trash2 size={16} /></button>

@@ -6,7 +6,7 @@ import { explore } from "../../utils/api/battle";
 import BattleView from "../combat/BattleView";
 import ItemIcon from "./ItemIcon";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
-import { typeLabel } from "../../components/types/Type";
+import { typeLabel } from "../../utils/types";
 import "./Game.css";
 import Loading from "../../components/feedback/Loading";
 import EmptyState from "../../components/feedback/EmptyState";
@@ -54,7 +54,7 @@ const ExploreView = ({ onFinish }) => {
             }
         });
         return () => { cancelled = true; };
-    }, [step]);
+    }, [step, getMisPokemons, refreshUserData]);
 
     if (!result) {
         return <Loading label="Explorando" showLabel />;

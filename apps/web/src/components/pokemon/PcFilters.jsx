@@ -1,5 +1,5 @@
 import Modal from "../modal/Modal";
-import { typeLabel } from "../types/Type";
+import { typeLabel } from "../../utils/types";
 import { typeNames } from "../../utils/pokemonStats";
 import { EMPTY_FILTERS, generationOf } from "../../utils/pcFilters";
 import "./PcFilters.css";

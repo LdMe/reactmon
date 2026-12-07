@@ -4,7 +4,7 @@ import pokemonContext from '../../context/pokemonContext';
 import './HealPokemons.css';
 import Sprite from '../../components/pokemon/Sprite';
 import { cap, STATUS_NAMES } from '../../utils/battleEvents';
-import { useToast } from '../../components/feedback/Feedback';
+import { useToast } from "../../components/feedback/useFeedback";
 
 /** Centro Pokémon: cura la vida, los estados y los PP de todo el equipo. */
 const HealPokemons = ({ onFinish }) => {

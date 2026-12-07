@@ -4,7 +4,7 @@ import GymCombat from "../components/gym/GymCombat";
 import BattleView from "./combat/BattleView";
 import { useEffect, useState } from "react";
 import { getCurrentBattle } from "../utils/api/battle";
-import { useConfirm } from "../components/feedback/Feedback";
+import { useConfirm } from "../components/feedback/useFeedback";
 const GymsView = ({onFinish}) => {
     const confirm = useConfirm();
     const [selectedGym, setSelectedGym] = useState(null);

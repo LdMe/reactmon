@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, CalendarDays, PartyPopper, Plus, Repeat, Save, Store, Trash2, X } from "lucide-react";
-import { typeLabel } from "../../components/types/Type";
+import { typeLabel } from "../../utils/types";
 import adminApi from "../../utils/api/admin";
 import { useAction, useAdmin, speciesLabel } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";

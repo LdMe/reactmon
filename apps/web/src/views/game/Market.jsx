@@ -13,7 +13,7 @@ import { timeLeft } from "../../utils/timeLeft";
 import "./Game.css";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
 import { Toast } from "../../components/feedback/Feedback";
-import { useConfirm } from "../../components/feedback/Feedback";
+import { useConfirm } from "../../components/feedback/useFeedback";
 import Loading from "../../components/feedback/Loading";
 import EmptyState from "../../components/feedback/EmptyState";
 import { ScreenInfo } from "../../context/shellContext";

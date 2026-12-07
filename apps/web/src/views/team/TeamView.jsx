@@ -12,7 +12,7 @@ import PokeSlot from "../../components/pokemon/PokeSlot";
 import PokemonSheet from "../../components/pokemon/PokemonSheet";
 import CompareSheet from "../../components/pokemon/CompareSheet";
 import useMediaQuery from "../../hooks/useMediaQuery";
-import { useToast, useConfirm } from "../../components/feedback/Feedback";
+import { useToast, useConfirm } from "../../components/feedback/useFeedback";
 import { cap } from "../../utils/battleEvents";
 import "./TeamView.css";
 

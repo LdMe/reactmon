@@ -1,5 +1,4 @@
-import { itemSprite, remoteItemSprite } from "../../views/game/ItemIcon";
-import { remoteFallback } from "../../utils/sprites";
+import { itemSprite, remoteItemSprite, remoteFallback } from "../../utils/sprites";
 import "./Packs.css";
 
 const TIER_LABEL = { common: "Común", rare: "Raro", epic: "Épico" };

@@ -4,7 +4,7 @@ import adminApi from "../../utils/api/admin";
 import { useAction } from "./adminUtils";
 import { Field } from "./ui";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
-import { useConfirm } from "../../components/feedback/Feedback";
+import { useConfirm } from "../../components/feedback/useFeedback";
 
 const KINDS = [
     ["intro", "Al empezar el combate"],

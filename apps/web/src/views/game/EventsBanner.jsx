@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CalendarClock, PartyPopper } from "lucide-react";
 import { getEvents } from "../../utils/api/game";
-import { typeLabel } from "../../components/types/Type";
+import { typeLabel } from "../../utils/types";
 import "./Game.css";
 
 const MULTIPLIER_LABELS = { xp: "experiencia", money: "dinero", capture: "captura", shiny: "shiny" };

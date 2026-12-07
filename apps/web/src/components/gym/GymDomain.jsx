@@ -7,7 +7,7 @@ import Type from "../types/Type";
 import { cap } from "../../utils/battleEvents";
 import { getDomain, placeDefenders, withdrawDefenders } from "../../utils/api/domain";
 import "./GymDomain.css";
-import { useConfirm } from "../feedback/Feedback";
+import { useConfirm } from "../feedback/useFeedback";
 import PokemonPicker from "../pokemon/PokemonPicker";
 
 const WHERE = { team: "Equipo", pc: "PC", gym: "Defendiendo" };

@@ -1,4 +1,5 @@
 import { Suspense, lazy, useState, useEffect, useReducer, useRef, useMemo } from 'react'
+import useStableCallbacks from './hooks/useStableCallbacks';
 import './App.scss'
 import gameStates from './utils/gameStates';
 import PokemonContext from './context/pokemonContext';
@@ -112,7 +113,8 @@ function App() {
       socket.connect();
       socket.emit("login", { username: getUserName() });
     }
-  }, [isLogged]);
+    // Solo al entrar o salir: las funciones de arriba leen el estado de este render
+  }, [isLogged]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Imágenes de las zonas (día y noche): al entrar y al volver al mapa o a la lista de zonas,
   // por si el panel las ha cambiado
@@ -133,8 +135,9 @@ function App() {
       setCurrentGameState("choose");
     }
     scrollRef.current.scrollIntoView({ behavior: "smooth" });
-
-  }, [currentGameState, isLoaded]);
+    // Solo al cambiar de pantalla (o al acabar de cargar): con el equipo como dependencia se repetiría
+    // cada vez que getMisPokemons lo actualiza
+  }, [currentGameState, isLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
   /**
@@ -261,20 +264,6 @@ function App() {
   const setMaxLevel = (level) => {
     user.maxLevel = level;
   }
-  const pokemonContextValue = {
-    misPokemons: misPokemons,
-    addPokemon: handleAddPokemon,
-    removePokemon: handleRemovePokemon,
-    swapPokemons: handleSwapPokemons,
-    healPokemons: handleHealPokemons,
-    getMisPokemons,
-    getMaxLevel,
-    setMaxLevel,
-    setPokemons: handleSetPokemons,
-    seenPokemons: user?.seenPokemons,
-    capturedPokemons: user?.capturedPokemons,
-    zone: user?.zone
-  }
   const login = (user) => {
     setIsLogged(true);
     setUser(user);
@@ -293,15 +282,36 @@ function App() {
     return user?.role || localStorage.getItem("role");
   }
 
-  const loggedInContextValue = {
+  // Las funciones que se reparten son siempre las mismas (llaman a la versión más reciente): las
+  // pantallas pueden ponerlas en las dependencias de sus efectos sin repetirlos en bucle
+  const actions = useStableCallbacks({
+    addPokemon: handleAddPokemon, removePokemon: handleRemovePokemon, swapPokemons: handleSwapPokemons,
+    healPokemons: handleHealPokemons, getMisPokemons, getMaxLevel, setMaxLevel, setPokemons: handleSetPokemons,
+    login, logout, getUserName, getUserRole, refreshUserData: handleGetUserData,
+  });
+  const pokemonContextValue = useMemo(() => ({
+    misPokemons,
+    addPokemon: actions.addPokemon,
+    removePokemon: actions.removePokemon,
+    swapPokemons: actions.swapPokemons,
+    healPokemons: actions.healPokemons,
+    getMisPokemons: actions.getMisPokemons,
+    getMaxLevel: actions.getMaxLevel,
+    setMaxLevel: actions.setMaxLevel,
+    setPokemons: actions.setPokemons,
+    seenPokemons: user?.seenPokemons,
+    capturedPokemons: user?.capturedPokemons,
+    zone: user?.zone,
+  }), [actions, misPokemons, user?.seenPokemons, user?.capturedPokemons, user?.zone]);
+  const loggedInContextValue = useMemo(() => ({
     user,
     isLogged,
-    login,
-    logout,
-    getUserName,
-    getUserRole,
-    refreshUserData: handleGetUserData,
-  }
+    login: actions.login,
+    logout: actions.logout,
+    getUserName: actions.getUserName,
+    getUserRole: actions.getUserRole,
+    refreshUserData: actions.refreshUserData,
+  }), [actions, user, isLogged]);
 
   const GameStateComponent = gameStates[currentGameState].component;
   // Barra de pestañas: con sesión, en el mapa y en las pantallas de una sección, y nunca en combate

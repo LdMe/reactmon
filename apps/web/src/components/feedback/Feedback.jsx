@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FeedbackContext, useToast } from "./useFeedback";
 import { createPortal } from "react-dom";
 import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
 import Modal from "../modal/Modal";
@@ -9,10 +10,6 @@ const TOAST_MS = 4000;
 const ERROR_MS = 6000;
 const ICONS = { ok: CheckCircle2, error: AlertTriangle, info: Info };
 
-const FeedbackContext = createContext({
-    notify: () => { },
-    confirm: async () => false,
-});
 
 /**
  * Avisos y confirmaciones del juego, iguales en todas las pantallas (en lugar de `alert()` y `confirm()`
@@ -77,15 +74,6 @@ export const FeedbackProvider = ({ children }) => {
         </FeedbackContext.Provider>
     );
 };
-
-/** notify(type, text): aviso flotante. */
-export const useToast = () => useContext(FeedbackContext).notify;
-
-/**
- * confirm({ title, message, note, confirmLabel, cancelLabel, danger }) o confirm("texto"):
- * promesa con true si se acepta.
- */
-export const useConfirm = () => useContext(FeedbackContext).confirm;
 
 /**
  * Para las pantallas que guardan su aviso en un estado ({ type, text }): lo saca como aviso flotante

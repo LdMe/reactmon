@@ -11,7 +11,7 @@ import ArenaSprite from "../../components/combat/ArenaSprite";
 import Type from "../../components/types/Type";
 import { typeNames } from "../../utils/pokemonStats";
 import { cap } from "../../utils/battleEvents";
-import { useToast } from "../../components/feedback/Feedback";
+import { useToast } from "../../components/feedback/useFeedback";
 import { ArrowLeft, Check, Map as MapIcon, Lock } from "lucide-react";
 import Loading from "../../components/feedback/Loading";
 

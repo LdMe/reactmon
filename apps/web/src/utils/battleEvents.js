@@ -1,4 +1,4 @@
-import { typeLabel } from "../components/types/Type";
+import { typeLabel } from "./types";
 /**
  * Eventos de combate que devuelve el servidor (contra la máquina y PvP):
  * texto para el jugador, animaciones y reproducción paso a paso.

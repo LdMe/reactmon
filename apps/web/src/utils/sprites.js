@@ -16,3 +16,20 @@ export const remoteFallback = (remote) => (event) => {
     const img = event.currentTarget;
     if (remote && img.src !== remote) img.src = remote;
 };
+
+// --- Pokemon ---
+const STATIC_BASE = `${POKEAPI_SPRITES}pokemon`;
+
+/** Sprite guardado del pokemon (animado de PokeAPI): de frente o de espaldas, normal o shiny. */
+export const spriteOf = (pokemon, { back = false } = {}) =>
+    pokemon?.sprites?.[`${back ? "back" : "front"}_${pokemon?.shiny ? "shiny" : "default"}`] || null;
+
+/** Imagen fija de PokeAPI por número: existe para todas las especies. */
+export const staticSprite = (id, { back = false, shiny = false } = {}) =>
+    (Number(id) > 0 ? `${STATIC_BASE}/${back ? "back/" : ""}${shiny ? "shiny/" : ""}${Number(id)}.png` : null);
+
+// --- Objetos ---
+/** Imagen de un objeto de PokeAPI por nombre, en GitHub (los iconos que se pueden elegir en el panel). */
+export const remoteItemSprite = (icon) => `${POKEAPI_SPRITES}items/${icon}.png`;
+/** La misma, en la copia local. Para <img> sueltos: onError={remoteFallback(remoteItemSprite(icon))}. */
+export const itemSprite = (icon) => localSprite(remoteItemSprite(icon));

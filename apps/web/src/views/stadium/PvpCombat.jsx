@@ -7,7 +7,7 @@ import MoveSelector from "../../components/combat/MoveSelector";
 import MisPokemons from "../MisPokemons";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
 import { useImmersive } from "../../context/shellContext";
-import { useConfirm } from "../../components/feedback/Feedback";
+import { useConfirm } from "../../components/feedback/useFeedback";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

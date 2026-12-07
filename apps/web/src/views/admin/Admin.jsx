@@ -17,7 +17,7 @@ import AdminEconomy from "./AdminEconomy";
 import AdminStyle from "./AdminStyle";
 import AdminTrainerTypes from "./AdminTrainerTypes";
 import "./Admin.scss";
-import { useToast } from "../../components/feedback/Feedback";
+import { useToast } from "../../components/feedback/useFeedback";
 import { ScreenInfo, useScreenBack, useScreenTitle } from "../../context/shellContext";
 
 /**

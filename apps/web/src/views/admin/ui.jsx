@@ -1,6 +1,6 @@
 /** Componentes comunes del panel de administración (lógica compartida en adminUtils.js). */
 import { ArrowLeft, Search } from "lucide-react";
-import { useConfirm } from "../../components/feedback/Feedback";
+import { useConfirm } from "../../components/feedback/useFeedback";
 
 /** Campo con etiqueta y ayuda opcional. */
 export const Field = ({ label, hint, children, wide = false }) => (

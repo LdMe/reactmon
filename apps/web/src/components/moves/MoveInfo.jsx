@@ -8,7 +8,7 @@ import "./MoveInfo.css";
 const cache = new Map();
 
 /** Ficha de un movimiento desde el servidor (se guarda en memoria). */
-export const useMoveInfo = (name) => {
+const useMoveInfo = (name) => {
     const [info, setInfo] = useState(() => cache.get(name) || null);
     useEffect(() => {
         if (!name) return undefined;

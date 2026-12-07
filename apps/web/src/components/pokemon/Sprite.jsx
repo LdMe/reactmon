@@ -1,15 +1,5 @@
 import { useEffect, useState } from "react";
-import { localSprite, POKEAPI_SPRITES } from "../../utils/sprites";
-
-const STATIC_BASE = `${POKEAPI_SPRITES}pokemon`;
-
-/** Sprite guardado del pokemon (animado de PokeAPI): de frente o de espaldas, normal o shiny. */
-export const spriteOf = (pokemon, { back = false } = {}) =>
-    pokemon?.sprites?.[`${back ? "back" : "front"}_${pokemon?.shiny ? "shiny" : "default"}`] || null;
-
-/** Imagen fija de PokeAPI por número: existe para todas las especies. */
-export const staticSprite = (id, { back = false, shiny = false } = {}) =>
-    (Number(id) > 0 ? `${STATIC_BASE}/${back ? "back/" : ""}${shiny ? "shiny/" : ""}${Number(id)}.png` : null);
+import { localSprite, spriteOf, staticSprite } from "../../utils/sprites";
 
 /**
  * Imagen de un pokemon. Prueba, por orden: su sprite guardado en la copia local, el mismo en GitHub,

@@ -399,7 +399,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
                                         </span>
                                     );
                                 })}
-                                <button type="button" className="chip-button" onClick={() => setTrainerPicking(i)}><Plus size={14} aria-hidden="true" /> Especies</button>
+                                <button type="button" className="chip-toggle" onClick={() => setTrainerPicking(i)}><Plus size={14} aria-hidden="true" /> Especies</button>
                             </div>
                         </article>
                     ))}

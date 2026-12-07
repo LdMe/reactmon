@@ -2,7 +2,7 @@ import { useState } from "react";
 import loggedInContext from "../context/loggedInContext";
 import { useContext } from "react";
 import '../styles/Login.css';
-import { useToast } from "../components/feedback/Feedback";
+import { useToast } from "../components/feedback/useFeedback";
 import { ArrowLeft, KeyRound, LogIn, Skull, User, UserPlus } from "lucide-react";
 const VITE_BACKEND_HOST = import.meta.env.VITE_BACKEND_HOST;
 const Login = ({ onFinish }) => {

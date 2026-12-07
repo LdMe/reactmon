@@ -10,7 +10,7 @@ const Badges = ({ onFinish }) => {
     const { user, refreshUserData } = useContext(loggedInContext);
     useEffect(() => {
         refreshUserData();
-    }, []);
+    }, [refreshUserData]);
     const badges = user?.badges || [];
     return (
         <section className="page game-page">

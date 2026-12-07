@@ -8,7 +8,7 @@ import PokemonSheet from "../../components/pokemon/PokemonSheet";
 import StadiumUserComponent from "./StadiumUserComponent";
 import PvpCombat from "./PvpCombat";
 import "./Stadium.css";
-import { useConfirm, useToast } from "../../components/feedback/Feedback";
+import { useConfirm, useToast } from "../../components/feedback/useFeedback";
 import EmptyState from "../../components/feedback/EmptyState";
 import { ScreenInfo } from "../../context/shellContext";
 

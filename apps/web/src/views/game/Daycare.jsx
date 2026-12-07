@@ -12,7 +12,7 @@ import GradeBadge from "../../components/pokemon/GradeBadge";
 import GenderIcon from "../../components/pokemon/GenderIcon";
 import ItemIcon from "./ItemIcon";
 import { Toast } from "../../components/feedback/Feedback";
-import { useConfirm } from "../../components/feedback/Feedback";
+import { useConfirm } from "../../components/feedback/useFeedback";
 import Loading from "../../components/feedback/Loading";
 import EmptyState from "../../components/feedback/EmptyState";
 import { ScreenInfo } from "../../context/shellContext";

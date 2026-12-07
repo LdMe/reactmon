@@ -247,7 +247,7 @@ const AdminUsers = ({ focusId }) => {
             <SearchBox value={search} onChange={setSearch} placeholder="Buscar jugador" />
             <div className="filter-chips" role="group" aria-label="Filtro">
                 {FILTERS.map((f) => (
-                    <button key={f.key} type="button" className={"chip-button" + (filter === f.key ? " active" : "")} onClick={() => setFilter(f.key)} aria-pressed={filter === f.key}>
+                    <button key={f.key} type="button" className={"chip-toggle" + (filter === f.key ? " active" : "")} onClick={() => setFilter(f.key)} aria-pressed={filter === f.key}>
                         {f.label}
                     </button>
                 ))}

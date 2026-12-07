@@ -1,13 +1,8 @@
 import { useEffect, useState } from "react";
-import { POKEAPI_SPRITES, localSprite } from "../../utils/sprites";
+import { itemSprite, remoteItemSprite } from "../../utils/sprites";
 import { FlaskConical, Sparkles, Star, Gem, Package, ArrowUpCircle, BatteryCharging } from "lucide-react";
 
 const ICONS = { heal: FlaskConical, cure: Sparkles, revive: Star, evolve: Gem, level: ArrowUpCircle, pp: BatteryCharging };
-/** Imagen de un objeto de PokeAPI por nombre, en GitHub (los iconos que se pueden elegir en el panel). */
-export const remoteItemSprite = (icon) => `${POKEAPI_SPRITES}items/${icon}.png`;
-/** La misma, en la copia local (ver utils/sprites.js). Para <img> sueltos: onError={remoteFallback(remoteItemSprite(icon))}. */
-export const itemSprite = (icon) => localSprite(remoteItemSprite(icon));
-
 /**
  * Icono de un objeto: su sprite de PokeAPI (`item.icon`, o la clave; primero la copia local, luego GitHub)
  * y, si no hay o no carga, un icono según su tipo. Admite `kind` suelto para los usos antiguos.

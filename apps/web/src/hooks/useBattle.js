@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import PokemonContext from "../context/pokemonContext";
 import { startBattle, sendAction, getCurrentBattle } from "../utils/api/battle";
 import { replayEvents, cap, skipWait } from "../utils/battleEvents";
-import { spriteOf } from "../components/pokemon/Sprite";
+import { spriteOf } from "../utils/sprites";
 
 /** Descarga de antemano los sprites del equipo: al cambiar de pokemon se ve el nuevo al momento. */
 const preloadSprites = (team = []) => {

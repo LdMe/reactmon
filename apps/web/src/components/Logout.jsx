@@ -5,11 +5,12 @@ import { LogOut } from "lucide-react";
 const Logout = ({onFinish,auto=true}) => {
     const { logout } = useContext(loggedInContext);
     
+    // Con `auto`, cierra la sesión al llegar a esta pantalla (una vez)
     useEffect(() => {
         if(auto){
             handleLogout();
         }
-    }, []);
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
     const handleLogout = async() => {
         const VITE_BACKEND_HOST = import.meta.env.VITE_BACKEND_HOST;
         await fetch(VITE_BACKEND_HOST+"/api/user/logout",{

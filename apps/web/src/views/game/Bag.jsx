@@ -17,7 +17,7 @@ import EvolutionModal from "../../components/pokemon/EvolutionModal";
 import ForgetMoveModal from "../../components/pokemon/ForgetMoveModal";
 import { MoveCard } from "../../components/moves/MoveInfo";
 import { Toast } from "../../components/feedback/Feedback";
-import { useConfirm } from "../../components/feedback/Feedback";
+import { useConfirm } from "../../components/feedback/useFeedback";
 import EmptyState from "../../components/feedback/EmptyState";
 import { ScreenInfo } from "../../context/shellContext";
 

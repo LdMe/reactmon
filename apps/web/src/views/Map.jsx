@@ -164,7 +164,7 @@ const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
 
     useEffect(() => {
         refreshUserData();
-    }, []);
+    }, [refreshUserData]);
 
     // Productos estrella de la tienda: se avisan en Novedades y los no vistos se marcan en la Tienda
     const [offers, setOffers] = useState([]);
