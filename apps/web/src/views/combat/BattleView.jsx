@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import { Backpack, ArrowLeftRight, ArrowLeft, Compass, Footprints } from "lucide-react";
+import { Backpack, ArrowLeftRight, Compass, Footprints, AlertTriangle, Map as MapIcon } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import useBattle from "../../hooks/useBattle";
@@ -15,6 +15,7 @@ import { describeEvent, cap } from "../../utils/battleEvents";
 import "../game/Game.css";
 import { useImmersive } from "../../context/shellContext";
 import Loading from "../../components/feedback/Loading";
+import EmptyState from "../../components/feedback/EmptyState";
 
 /** Qué significa cada personalidad de entrenador (ver apps/api/src/battle/personalities.js). */
 const PERSONALITY_HINTS = {
@@ -47,8 +48,6 @@ const endTitle = (status, enemy) => {
  * "Mapa" y "Seguir explorando" (llama a onContinue) en el sitio de las acciones.
  */
 const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = null }) => {
-    // En combate no se ve la barra de pestañas (aunque se haya entrado desde una pantalla que la tiene)
-    useImmersive();
     const { getMisPokemons } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
     // Panel abierto en la zona de acciones: "moves" | "items" | "balls" | "team" | null
@@ -85,14 +84,15 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
     };
 
     const battle = useBattle(kind, { gymId, stake, onEnd: handleEnd });
+    // En combate no se ve la barra de pestañas; al acabar (resumen) o si falla, sí
+    useImmersive(!ended && !battle.error);
 
     if (battle.error) {
         return (
-            <section className="loading-section">
-                <p className="panel">{battle.error}</p>
-                <section className="pokemon-buttons button-footer">
-                    <button onClick={() => onFinish("map")}>Volver al mapa</button>
-                </section>
+            <section className="page game-page">
+                <EmptyState icon={AlertTriangle} title="No se ha podido empezar el combate" action={{ label: "Volver al mapa", icon: MapIcon, onClick: () => onFinish("map") }}>
+                    {battle.error}
+                </EmptyState>
             </section>
         );
     }
@@ -198,11 +198,11 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
                         <ul className="battle-summary__list">
                             {summary.map((text, i) => <li key={i}>{text}</li>)}
                         </ul>}
+                    <div className="explore-card__actions">
+                        <button className="btn-primary" disabled={!endReady} onClick={onContinue}><Compass size={20} aria-hidden="true" /> Seguir explorando</button>
+                        <button className="btn-ghost" disabled={!endReady} onClick={() => onFinish("map")}><MapIcon size={18} aria-hidden="true" /> Volver al mapa</button>
+                    </div>
                 </article>
-                <section className="pokemon-buttons button-footer">
-                    <button disabled={!endReady} onClick={() => onFinish("map")}><ArrowLeft size={18} aria-hidden="true" /> Mapa</button>
-                    <button className="btn-primary" disabled={!endReady} onClick={onContinue}><Compass size={18} aria-hidden="true" /> Seguir explorando</button>
-                </section>
             </section>
         );
     }

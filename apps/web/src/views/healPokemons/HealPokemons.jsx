@@ -1,5 +1,5 @@
 import { useState, useContext } from 'react'
-import { HeartPulse, ArrowLeft, Check } from 'lucide-react';
+import { HeartPulse, Check } from 'lucide-react';
 import pokemonContext from '../../context/pokemonContext';
 import './HealPokemons.css';
 import Sprite from '../../components/pokemon/Sprite';
@@ -38,7 +38,6 @@ const HealPokemons = ({ onFinish }) => {
         <section className="page heal-page">
             <div className="panel heal-card">
                 <span className="heal-card__icon"><HeartPulse size={28} aria-hidden="true" /></span>
-                <h1>Centro Pokémon</h1>
                 <p className="muted">
                     {phase === "done"
                         ? "¡Tus pokemon están como nuevos! Esperamos volver a verte."
@@ -76,11 +75,6 @@ const HealPokemons = ({ onFinish }) => {
                     </button>
                 }
             </div>
-            {phase === "idle" &&
-                <section className="pokemon-buttons button-footer">
-                    <button onClick={() => onFinish("map")}><ArrowLeft size={18} aria-hidden="true" /> Volver</button>
-                </section>
-            }
         </section>
     )
 }

@@ -42,26 +42,7 @@
 }
 
 /* --- Cabecera y pestañas ------------------------------------------------------ */
-.admin-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-
-  h1 {
-    margin: 0;
-  }
-
-  p {
-    margin: 0;
-  }
-}
-
-.admin-head__icon {
-  flex-shrink: 0;
-  color: var(--red);
-}
-
-/* Migas + pestañas de la sección, fijas arriba al bajar (en móvil; en PC está la barra lateral) */
+/* Pestañas de la sección, fijas arriba al bajar (en móvil; en PC está la barra lateral) */
 .admin-bar {
   position: sticky;
   top: calc(var(--header-height) + var(--safe-top) + var(--space-2));
@@ -71,94 +52,10 @@
   gap: var(--space-2);
 }
 
-.admin-tabs {
-  display: flex;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-radius: var(--radius-pill);
-  background: rgba(20, 33, 61, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: var(--shadow);
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-.admin-tab {
-  /* Pocas pestañas por sección: se reparten el ancho, sin deslizar */
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 40px;
-  padding: 8px 10px;
-  line-height: 1.15;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  box-shadow: none;
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 0.9rem;
-
-  &:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.1);
-    box-shadow: none;
-  }
-
-  /* También con el ratón encima (o en móvil, donde el hover se queda tras tocar) */
-  &.active,
-  &.active:hover:not(:disabled) {
-    background: var(--yellow);
-    color: var(--navy);
-  }
-}
-
-/* --- Aviso flotante ----------------------------------------------------------- */
-.admin-toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--footer-height) + var(--space-3) + env(safe-area-inset-bottom));
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: min(92vw, 520px);
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-lg);
-  font-weight: 700;
-  transform: translateX(-50%);
-  animation: toast-in 0.25s ease-out;
-
-  &.ok {
-    background: var(--success-bg);
-    color: var(--success-text);
-  }
-
-  &.error {
-    background: var(--danger-bg);
-    color: var(--danger-text);
-  }
-}
-
-@keyframes toast-in {
-  from { opacity: 0; transform: translate(-50%, 12px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
-}
-
 /* --- Botones extra ------------------------------------------------------------ */
 .btn-danger {
   color: var(--danger);
   border-color: rgba(239, 68, 68, 0.35);
-
-  &.armed {
-    background: var(--danger);
-    border-color: var(--danger);
-    color: var(--text-inverse);
-  }
 
   &.btn-ghost {
     border-color: transparent;
@@ -240,13 +137,13 @@
    */
   .master-detail:not(.has-selection) .master-detail__list {
     position: sticky;
-    top: calc(var(--header-height) + var(--safe-top) + var(--admin-bar-h, 96px) + var(--space-3));
+    top: calc(var(--header-height) + var(--safe-top) + var(--admin-bar-h, 0px) + var(--space-3));
   }
 
   .master-detail__list .admin-list {
     display: flex;
     flex-direction: column;
-    max-height: calc(100dvh - var(--header-height) - var(--safe-top) - var(--admin-bar-h, 96px) - var(--footer-height) - var(--space-6));
+    max-height: calc(100dvh - var(--header-height) - var(--safe-top) - var(--admin-bar-h, 0px) - var(--footer-height) - var(--space-6));
     min-height: 320px;
   }
 
@@ -2028,6 +1925,7 @@ span.admin-row__main {
 .admin-section-card__head {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--space-3);
   min-height: 56px;
   padding: 0;
@@ -2039,7 +1937,7 @@ span.admin-row__main {
 
   > svg {
     flex-shrink: 0;
-    color: var(--red);
+    color: var(--accent, var(--red));
   }
 
   span {
@@ -2064,28 +1962,6 @@ span.admin-row__main {
   }
 }
 
-/* Dónde estás: volver a la portada y nombre de la sección */
-.admin-crumbs {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-
-  .admin-crumbs__back {
-    min-height: 40px;
-    background: var(--surface-solid);
-  }
-}
-
-.admin-crumbs__section {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-solid);
-  font-weight: 800;
-}
-
 /* Ordenador: barra lateral con todo; la portada y las pestañas de arriba sobran */
 .admin-sidebar {
   display: none;
@@ -2104,7 +1980,8 @@ span.admin-row__main {
     flex-direction: column;
     gap: var(--space-2);
     padding: var(--space-2);
-    max-height: calc(100vh - var(--header-height) - var(--space-4));
+    /* Entre la cabecera y la barra de pestañas */
+    max-height: calc(100dvh - var(--header-height) - var(--safe-top) - var(--footer-height) - var(--space-5));
     overflow-y: auto;
   }
 
@@ -2125,12 +2002,22 @@ span.admin-row__main {
   border-radius: var(--radius-sm);
   background: transparent;
   box-shadow: none;
+  justify-content: flex-start;
   text-align: left;
   font-size: 0.9rem;
+  font-weight: 700;
 
-  &.active {
-    background: var(--yellow);
-    color: var(--navy);
+  &:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+    background: var(--surface-muted);
+  }
+
+  /* La abierta, con el color del panel (como las pestañas del juego) */
+  &.active,
+  &.active:hover:not(:disabled) {
+    background: var(--accent-soft);
+    color: var(--accent-dark);
     font-weight: 800;
   }
 }

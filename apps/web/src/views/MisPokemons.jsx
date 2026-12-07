@@ -1,9 +1,9 @@
 import { useContext, useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
 import PokemonContext from "../context/pokemonContext";
 import ArenaSprite from "../components/combat/ArenaSprite";
 import { cap, STATUS_NAMES } from "../utils/battleEvents";
 import "./MisPokemons.css";
+import BattlePanelHead from "../components/combat/BattlePanelHead";
 
 const MAX_TEAM = 6;
 const hpTone = (ratio) => (ratio > 0.5 ? "high" : ratio > 0.2 ? "mid" : "low");
@@ -40,10 +40,7 @@ const MisPokemons = ({ onCombatSwap, disabled = false, hint = null, title = null
     const slots = Array.from({ length: MAX_TEAM }, (_, i) => list[i] || null);
     return (
         <div className="mis-pokemons">
-            <header className="team-grid__head">
-                <p>{title && <strong>{title} </strong>}{hint && <span className="muted">{hint}</span>}</p>
-                {onBack && <button type="button" className="team-grid__back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Volver</button>}
-            </header>
+            <BattlePanelHead title={title} hint={hint} onBack={onBack} />
             <ul className="team-grid" aria-label="Tu equipo">
                 {slots.map((pokemon, i) => {
                     if (!pokemon) return <li key={`empty-${i}`} className="team-slot empty" aria-hidden="true" />;

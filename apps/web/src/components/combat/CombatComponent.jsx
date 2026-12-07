@@ -84,7 +84,8 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
             <div className="battle-message-wrap" onClick={onSkip || undefined}>{children}</div>
             <div className="battle-controls">
             {panel ||
-            <nav className={"battle-actions" + (isPlayerTurn ? "" : " waiting")} aria-label="Acciones de combate">
+            <nav className={"battle-actions" + (isPlayerTurn ? "" : " waiting")} aria-label="Acciones de combate"
+                style={{ "--extra": buttons.length + (canExit ? 1 : 0) }}>
                 <button className="battle-action fight" onClick={handleAttack} disabled={!isPlayerTurn} aria-label="attack">
                     <Swords size={22} aria-hidden="true" /> <span>{locked ? "Continuar" : "Luchar"}</span>
                 </button>

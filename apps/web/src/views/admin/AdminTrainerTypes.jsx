@@ -4,6 +4,7 @@ import adminApi from "../../utils/api/admin";
 import { useAction } from "./adminUtils";
 import { Field } from "./ui";
 import TrainerSprite from "../../components/trainer/TrainerSprite";
+import { useConfirm } from "../../components/feedback/Feedback";
 
 const KINDS = [
     ["intro", "Al empezar el combate"],
@@ -27,6 +28,7 @@ const count = (text) => text.split("\n").filter((l) => l.trim()).length;
  * vacíos o copiando otro como plantilla.
  */
 const AdminTrainerTypes = () => {
+    const confirm = useConfirm();
     const [types, setTypes] = useState([]);
     const [appearances, setAppearances] = useState([]);
     const [selected, setSelected] = useState(null); // clave, o "new"
@@ -57,7 +59,7 @@ const AdminTrainerTypes = () => {
     };
     const remove = async () => {
         const text = current?.custom ? `¿Borrar el tipo ${current.name}?` : `¿Volver a las frases predefinidas de ${current?.name}? Se perderán los cambios.`;
-        if (!confirm(text)) return;
+        if (!(await confirm({ title: text, confirmLabel: current?.custom ? "Borrar" : "Volver a las predefinidas", danger: true }))) return;
         const res = await run(adminApi.deleteTrainerType(selected), current?.custom ? "Tipo borrado" : "Vuelve a las predefinidas");
         if (res) { setTypes(res); if (current?.custom) { setSelected(null); setForm(null); } }
     };

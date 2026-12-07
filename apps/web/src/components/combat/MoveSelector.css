@@ -113,7 +113,7 @@
   }
 }
 
-.move-selector .move.back {
+.move-selector p.move.back {
   grid-column: 1 / -1;
   min-height: 36px;
   align-items: center;
@@ -131,7 +131,11 @@
   > .move {
     flex: 1 1 auto;
     min-width: 0;
-    padding-right: 44px;
+  }
+
+  /* Hueco para el botón ⓘ de la esquina solo junto al nombre: el pie (tipo y PP) usa todo el ancho */
+  .move__name {
+    padding-right: 30px;
   }
 }
 
@@ -196,9 +200,6 @@
     }
   }
 
-  .move-slot > .move {
-    padding-right: 36px;
-  }
 
   .move-info {
     min-height: 30px;

@@ -312,16 +312,15 @@
   min-height: 0;
 }
 
-/* Luchar ocupa la fila de arriba; el resto, de dos en dos (si sobra uno, ocupa la fila entera) */
+/* Luchar ocupa la fila de arriba; el resto, en una fila de fichas (como las del mapa) */
 .battle-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(var(--extra, 1), minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: var(--space-2);
 }
 
-.battle-actions .battle-action.fight,
-.battle-actions .battle-action:last-child:nth-child(even) {
+.battle-actions .battle-action.fight {
   grid-column: 1 / -1;
 }
 
@@ -382,23 +381,39 @@
   flex-direction: column;
   gap: 4px;
   min-height: 0;
+  padding: var(--space-1);
   border: none;
   border-radius: var(--radius);
-  color: var(--text-inverse);
+  background: var(--surface-solid);
+  color: var(--text);
   font-size: 0.85rem;
-  box-shadow: var(--shadow);
-  background: linear-gradient(135deg, #3b82d6, #1e5aa0);
+  font-weight: 800;
+  box-shadow: var(--shadow-sm);
+
+  svg { color: var(--tone, var(--blue)); }
 
   img {
     width: 22px;
     height: 22px;
   }
 
-  &.fight { background: linear-gradient(135deg, #ef4b2a, #b8290a); }
-  &.capture { background: linear-gradient(135deg, #f4f4f4, #d9dde6); color: var(--navy); }
-  &.items { background: linear-gradient(135deg, #22a356, #15803d); }
-  &.team { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
-  &.run { background: linear-gradient(135deg, #64748b, #334155); }
+  /* Luchar: la acción principal, como los botones principales del juego */
+  &.fight {
+    flex-direction: row;
+    gap: var(--space-2);
+    background: linear-gradient(135deg, var(--red), var(--red-dark));
+    color: var(--text-inverse);
+    font-size: 1.15rem;
+    font-weight: 900;
+    box-shadow: 0 6px 18px rgba(184, 41, 10, 0.4);
+
+    svg { color: currentColor; }
+  }
+
+  &.items { --tone: var(--blue); }
+  &.capture { --tone: var(--red); }
+  &.team { --tone: var(--amber); }
+  &.run { --tone: var(--text-muted); color: var(--text-muted); }
 }
 
 .battle-actions.waiting .battle-action {
@@ -775,4 +790,30 @@
 .personality-chip {
   cursor: help;
   font-size: 0.75rem;
+}
+
+/* Cabecera de los paneles del combate (BattlePanelHead.jsx): qué se elige y «Volver» */
+.battle-panel__head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+
+  p {
+    margin: 0;
+    min-width: 0;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+}
+
+.battle-panel__back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.85rem;
 }

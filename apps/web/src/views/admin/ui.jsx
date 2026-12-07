@@ -1,15 +1,6 @@
 /** Componentes comunes del panel de administración (lógica compartida en adminUtils.js). */
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Search } from "lucide-react";
-
-export const Toast = ({ toast }) => {
-    if (!toast) return null;
-    return (
-        <p key={toast.id} className={"admin-toast " + toast.type} role="status">
-            {toast.type === "ok" && <Check size={18} aria-hidden="true" />} {toast.text}
-        </p>
-    );
-};
+import { ArrowLeft, Search } from "lucide-react";
+import { useConfirm } from "../../components/feedback/Feedback";
 
 /** Campo con etiqueta y ayuda opcional. */
 export const Field = ({ label, hint, children, wide = false }) => (
@@ -60,24 +51,24 @@ export const NumberInput = ({ value, onChange, min, max, step = 1, placeholder, 
     );
 };
 
-/** Botón para acciones peligrosas: el primer toque pide confirmación. */
-export const ConfirmButton = ({ onConfirm, children, confirmText = "¿Seguro? Toca otra vez", className = "", disabled, icon: Icon }) => {
-    const [armed, setArmed] = useState(false);
-    const timer = useRef(null);
-    useEffect(() => () => clearTimeout(timer.current), []);
-    const handleClick = () => {
-        if (!armed) {
-            setArmed(true);
-            timer.current = setTimeout(() => setArmed(false), 3500);
-            return;
-        }
-        clearTimeout(timer.current);
-        setArmed(false);
-        onConfirm();
+/**
+ * Botón para acciones peligrosas: pide confirmación con la ventana del juego.
+ * confirmText: la pregunta; si lleva una explicación delante («Se borra X para siempre. ¿Seguro?»),
+ * esa parte sale como texto de la ventana.
+ */
+export const ConfirmButton = ({ onConfirm, children, confirmText = "¿Seguro?", className = "", disabled, icon: Icon }) => {
+    const confirm = useConfirm();
+    const label = typeof children === "string" ? children : null;
+    const handleClick = async () => {
+        const parts = confirmText.match(/[^.?!]+[.?!]*/g)?.map((p) => p.trim()).filter(Boolean) || [confirmText];
+        const question = parts.at(-1);
+        const title = question === "¿Seguro?" && label ? `¿${label}?` : question;
+        const message = parts.slice(0, -1).join(" ") || null;
+        if (await confirm({ title, message, confirmLabel: label || "Sí", danger: true })) onConfirm();
     };
     return (
-        <button type="button" className={"btn-danger " + className + (armed ? " armed" : "")} onClick={handleClick} disabled={disabled}>
-            {Icon && <Icon size={16} aria-hidden="true" />} {armed ? confirmText : children}
+        <button type="button" className={"btn-danger " + className} onClick={handleClick} disabled={disabled}>
+            {Icon && <Icon size={16} aria-hidden="true" />} {children}
         </button>
     );
 };

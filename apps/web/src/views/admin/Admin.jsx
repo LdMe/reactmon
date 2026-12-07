@@ -1,9 +1,8 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutDashboard, Users, Map as MapIcon, Settings, ShieldCheck, Target, Coins, ChevronLeft } from "lucide-react";
+import { LayoutDashboard, Users, Map as MapIcon, Settings, ShieldCheck, Target, Coins } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
 import adminApi from "../../utils/api/admin";
 import { AdminContext } from "./adminUtils";
-import { Toast } from "./ui";
 import AdminDashboard from "./AdminDashboard";
 import AdminUsers from "./AdminUsers";
 import AdminZones from "./AdminZones";
@@ -18,6 +17,8 @@ import AdminEconomy from "./AdminEconomy";
 import AdminStyle from "./AdminStyle";
 import AdminTrainerTypes from "./AdminTrainerTypes";
 import "./Admin.scss";
+import { useToast } from "../../components/feedback/Feedback";
+import { ScreenInfo, useScreenBack, useScreenTitle } from "../../context/shellContext";
 
 /**
  * Secciones del panel, cada una con sus pestañas (2-4: caben sin deslizar). En el móvil se entra por la
@@ -74,16 +75,12 @@ const AdminView = ({ onFinish }) => {
     // Elemento a abrir al cambiar de pestaña (p. ej. desde un aviso del resumen)
     const [focus, setFocus] = useState(null);
     const [data, setData] = useState({});
-    const [toast, setToast] = useState(null);
-    const toastTimer = useRef(null);
+    const gameNotify = useToast();
     const onFinishRef = useRef(onFinish);
     onFinishRef.current = onFinish;
 
-    const notify = useCallback((text, type = "ok") => {
-        clearTimeout(toastTimer.current);
-        setToast({ text, type, id: Date.now() });
-        toastTimer.current = setTimeout(() => setToast(null), type === "error" ? 6000 : 3000);
-    }, []);
+    // Los avisos del panel son los del juego (arriba, flotantes); aquí se llaman notify(texto, tipo)
+    const notify = useCallback((text, type = "ok") => gameNotify(type, text), [gameNotify]);
 
     const reload = useCallback(async (...keys) => {
         const entries = await Promise.all(keys.map(async (key) => [key, await LOADERS[key]()]));
@@ -105,8 +102,6 @@ const AdminView = ({ onFinish }) => {
         reload(...Object.keys(LOADERS));
     }, [reload]);
 
-    useEffect(() => () => clearTimeout(toastTimer.current), []);
-
     const goTo = useCallback((nextTab, id = null) => {
         setFocus(id ? { tab: nextTab, id } : null);
         setTab(nextTab);
@@ -116,6 +111,10 @@ const AdminView = ({ onFinish }) => {
     const context = useMemo(() => ({ notify, data, reload, goTo }), [notify, data, reload, goTo]);
     const focusId = focus?.tab === tab ? focus.id : null;
     const section = sectionOf(tab);
+    // Cabecera del juego: el título es la sección abierta y la flecha vuelve a la portada del panel
+    useScreenTitle(section?.label || null);
+    const backToHome = useCallback(() => setTab(null), [setTab]);
+    useScreenBack(tab ? backToHome : null);
 
     return (
         <AdminContext.Provider value={context}>
@@ -140,13 +139,7 @@ const AdminView = ({ onFinish }) => {
                     <div className="admin-main">
                         {!tab
                             ? <>
-                                <header className="panel admin-head">
-                                    <ShieldCheck size={32} className="admin-head__icon" aria-hidden="true" />
-                                    <div>
-                                        <h1>Panel de administración</h1>
-                                        <p className="muted">Elige una sección. Cada una tiene sus pestañas a un toque.</p>
-                                    </div>
-                                </header>
+                                <ScreenInfo><p>Elige una sección. Cada una tiene sus pestañas a un toque; en el ordenador están todas en la barra de la izquierda.</p></ScreenInfo>
                                 {/* Portada: una tarjeta por sección con sus pestañas directamente */}
                                 <ul className="admin-sections">
                                     {SECTIONS.map((s) => (
@@ -157,29 +150,23 @@ const AdminView = ({ onFinish }) => {
                                             </button>
                                             {s.tabs.length > 1 &&
                                                 <div className="admin-section-card__tabs">
-                                                    {s.tabs.map(([key, label]) => <button key={key} type="button" className="btn-ghost" onClick={() => goTo(key)}>{label}</button>)}
+                                                    {s.tabs.map(([key, label]) => <button key={key} type="button" className="chip-toggle" onClick={() => goTo(key)}>{label}</button>)}
                                                 </div>}
                                         </li>
                                     ))}
                                 </ul>
                             </>
                             : <>
-                                {/* Dónde estás y las pestañas de la sección (caben sin deslizar), fijos arriba */}
-                                <div className="admin-bar" ref={barRef}>
-                                <div className="admin-crumbs">
-                                    <button type="button" className="btn-ghost admin-crumbs__back" onClick={() => setTab(null)} aria-label="Volver a las secciones">
-                                        <ChevronLeft size={18} aria-hidden="true" /> Panel
-                                    </button>
-                                    <span className="admin-crumbs__section">{section && <section.icon size={16} aria-hidden="true" />} {section?.label}</span>
-                                </div>
+                                {/* Pestañas de la sección (como las del juego), fijas arriba en el móvil; en el ordenador, la barra lateral */}
                                 {section?.tabs.length > 1 &&
-                                    <nav className="admin-tabs" aria-label={section.label}>
-                                        {section.tabs.map(([key, label]) => (
-                                            <button key={key} type="button" className={"admin-tab" + (tab === key ? " active" : "")}
-                                                onClick={() => goTo(key)} aria-current={tab === key ? "page" : undefined}>{label}</button>
-                                        ))}
-                                    </nav>}
-                                </div>
+                                    <div className="admin-bar" ref={barRef}>
+                                        <nav className="segmented full scroll sticky-bar" aria-label={section.label}>
+                                            {section.tabs.map(([key, label]) => (
+                                                <button key={key} type="button" className={tab === key ? "active" : ""}
+                                                    onClick={() => goTo(key)} aria-current={tab === key ? "page" : undefined}>{label}</button>
+                                            ))}
+                                        </nav>
+                                    </div>}
 
                                 {tab === "dashboard" && <AdminDashboard />}
                                 {tab === "users" && <AdminUsers focusId={focusId} />}
@@ -200,10 +187,6 @@ const AdminView = ({ onFinish }) => {
                     </div>
                 </div>
 
-                <Toast toast={toast} />
-                <section className="pokemon-buttons button-footer">
-                    <button onClick={() => onFinish("map")}>Volver al mapa</button>
-                </section>
             </section>
         </AdminContext.Provider>
     );

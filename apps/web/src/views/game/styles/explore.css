@@ -169,3 +169,21 @@
   from { transform: scale(0.4); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
+
+/* Qué hacer ahora: dentro de la tarjeta, seguir (principal) y volver al mapa (discreto) */
+.explore-card__actions {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 360px;
+  margin-top: var(--space-2);
+
+  > button {
+    min-height: 48px;
+  }
+
+  > .btn-primary {
+    min-height: 56px;
+    font-size: 1.1rem;
+  }
+}

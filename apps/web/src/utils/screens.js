@@ -1,4 +1,4 @@
-import { Compass, PawPrint, Backpack, UserRound } from "lucide-react";
+import { Compass, PawPrint, Backpack, UserRound, ShieldCheck } from "lucide-react";
 
 /**
  * Secciones del juego (las pestañas de la barra de abajo). Aventura y Entrenador son pestañas del mapa;
@@ -16,19 +16,24 @@ export const SECTIONS = {
         segments: [["bag", "Mochila"], ["shop", "Tienda"], ["wardrobe", "Armario"]],
     },
     trainer: { label: "Entrenador", icon: UserRound },
+    // Panel de administración: con cabecera y barra de pestañas, pero sin pestaña propia
+    admin: { label: "Administración", icon: ShieldCheck },
 };
 export const SECTION_ORDER = ["adventure", "pokemon", "items", "trainer"];
 /** Pestañas que son el propio mapa. */
 export const MAP_TABS = ["adventure", "trainer"];
 
 /**
- * Pantallas con la barra de pestañas: su sección y su título. Las que no están (combates, explorar,
- * Centro Pokémon, elegir inicial, login, panel de administración) van a pantalla completa.
+ * Pantallas con la barra de pestañas: su sección y su título. Las que no están (combates, elegir inicial,
+ * login, panel de administración) van a pantalla completa; los combates (también al explorar) esconden
+ * el marco mientras se lucha (useImmersive).
  */
 export const SCREENS = {
     zone: { section: "adventure", title: "Viajar" },
     missions: { section: "adventure", title: "Misiones y eventos" },
     gym: { section: "adventure", title: "Gimnasio" },
+    explore: { section: "adventure", title: "Explorar" },
+    heal: { section: "adventure", title: "Centro Pokémon" },
     list: { section: "pokemon", title: "Equipo y PC" },
     pokedex: { section: "pokemon", title: "Pokédex" },
     daycare: { section: "pokemon", title: "Guardería" },
@@ -42,6 +47,7 @@ export const SCREENS = {
     trades: { section: "trainer", title: "Intercambios" },
     leaderboard: { section: "trainer", title: "Clasificación" },
     badges: { section: "trainer", title: "Medallas" },
+    admin: { section: "admin", title: "Panel" },
 };
 
 /** Sección de una pantalla (en el mapa, la pestaña que tenga abierta); null si va a pantalla completa. */

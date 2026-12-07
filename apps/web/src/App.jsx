@@ -64,12 +64,14 @@ function App() {
   // cambiar de pantalla, la de la anterior no cuente como de la nueva mientras se desmonta.
   const [infoOwner, setInfoOwner] = useState(null);
   const [titleOwner, setTitleOwner] = useState(null); // { state, title }: título propio de la pantalla
+  const [backOwner, setBackOwner] = useState(null); // { state, fn }: qué hace la flecha de volver
   const stateRef = useRef(currentGameState);
   stateRef.current = currentGameState;
   const shellValue = useMemo(() => ({
     setImmersive, infoTarget,
     setHasInfo: (on) => setInfoOwner(on ? stateRef.current : null),
     setTitle: (title) => setTitleOwner(title ? { state: stateRef.current, title } : null),
+    setBack: (fn) => setBackOwner(fn ? { state: stateRef.current, fn } : null),
   }), [infoTarget]);
   // Avisos que calcula el mapa al cargar (novedades, productos nuevos, ventas): { adventure, shop, market }
   const [mapBadges, setMapBadges] = useState({});
@@ -186,6 +188,7 @@ function App() {
     if (newState === "map") {
       const from = SCREENS[currentGameState]?.section;
       if (MAP_TABS.includes(from)) setMapTab(from);
+      else if (from === "admin") setMapTab("trainer"); // al panel se entra desde Entrenador
       else if (!from && currentGameState !== "map") setMapTab("adventure");
     }
     const section = SCREENS[newState]?.section;
@@ -332,7 +335,7 @@ function App() {
             {inputGuard && <div className="input-guard" aria-hidden="true" />}
             <AppHeader user={user} isLogged={isLogged} onHome={() => handleSelectSection("adventure")} />
             <main className="app-main">
-              {withTabs && <ScreenHeader state={currentGameState} onNavigate={handleStateChange} onBack={() => handleStateChange("map")} badges={screenBadges}
+              {withTabs && <ScreenHeader state={currentGameState} onNavigate={handleStateChange} onBack={backOwner?.state === currentGameState ? backOwner.fn : () => handleStateChange("map")} badges={screenBadges}
                 hasInfo={infoOwner === currentGameState} title={titleOwner?.state === currentGameState ? titleOwner.title : null} onInfoTarget={setInfoTarget} />}
               <Suspense fallback={<Loading />}>
                 <GameStateComponent onFinish={handleStateChange} mapTab={mapTab} onBadges={setMapBadges} />

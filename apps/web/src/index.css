@@ -463,52 +463,6 @@ label {
 }
 
 /* ------------------------------------------------------------------ */
-/* Barras de botones heredadas (se usan en muchas vistas)             */
-/* ------------------------------------------------------------------ */
-
-.pokemon-buttons,
-.action-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  justify-content: center;
-}
-
-.pokemon-buttons button {
-  flex: 1 1 auto;
-}
-
-/* Barra inferior fija con las acciones de la pantalla (Volver, etc.) */
-.button-footer {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
-  padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
-  /* Sin backdrop-filter: en móvil (Safari/Chrome) una barra fija con desenfoque a veces no pinta el
-     texto de sus botones hasta tocarlos. Fondo casi opaco y capa propia en su lugar. */
-  background: rgba(20, 33, 61, 0.94);
-  transform: translateZ(0);
-  justify-content: center;
-}
-
-.button-footer button {
-  flex: 1 1 0;
-  max-width: 320px;
-  color: var(--text);
-  background: var(--surface-solid);
-  -webkit-text-fill-color: currentColor;
-}
-
-/* La acción principal de la barra (p. ej. "Seguir explorando") mantiene su color */
-.button-footer button.btn-primary {
-  color: var(--text-inverse);
-  background: var(--red);
-  border-color: var(--red-dark);
-}
-
-/* ------------------------------------------------------------------ */
 /* Utilidades heredadas                                               */
 /* ------------------------------------------------------------------ */
 
@@ -552,16 +506,6 @@ label {
 
 .pokeball-button:hover {
   transform: scale(1.08);
-}
-
-/* Carga */
-.loading-section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  min-height: 50vh;
 }
 
 .pokeball-loading {

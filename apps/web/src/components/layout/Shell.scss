@@ -33,6 +33,13 @@
   --accent-on-dark: #fbbf24;
 }
 
+.section-admin {
+  --accent: #4f46e5;
+  --accent-dark: #3730a3;
+  --accent-soft: #e0e7ff;
+  --accent-on-dark: #a5b4fc;
+}
+
 /* --- Cabecera de pantalla ------------------------------------------------------------------- */
 .screen-head {
   position: relative;
@@ -277,6 +284,12 @@
 }
 
 .App.screen-gym { --page-width: 560px; }
+.App:is(.screen-explore, .screen-heal) { --page-width: 640px; }
+.App.screen-admin { --page-width: 1200px; }
+
+@media (min-width: 1400px) {
+  .App.screen-admin { --page-width: 1480px; }
+}
 .App.screen-zone { --page-width: 980px; }
 .App.screen-stadium { --page-width: 860px; }
 
@@ -300,7 +313,7 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   padding: 6px max(var(--space-2), env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));
-  /* Sin backdrop-filter: en móvil una barra fija con desenfoque a veces no pinta el texto (ver .button-footer) */
+  /* Sin backdrop-filter: en móvil una barra fija con desenfoque a veces no pinta el texto de sus botones */
   background: rgba(20, 33, 61, 0.96);
   transform: translateZ(0);
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.2);

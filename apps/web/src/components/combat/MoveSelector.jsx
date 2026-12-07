@@ -3,6 +3,7 @@ import { Info } from "lucide-react";
 import Type from "../types/Type";
 import { MoveInfoModal } from "../moves/MoveInfo";
 import "./MoveSelector.css";
+import BattlePanelHead from "./BattlePanelHead";
 
 /**
  * Los movimientos del pokemon activo con su tipo y PP; ⓘ abre la ficha (potencia, clase...).
@@ -23,6 +24,7 @@ const MoveSelector = ({ moves, disabled, onSelect, onClose, choiceLock = null, r
     const noPp = moves.every((m) => m.ppLeft <= 0 || restrictions?.[m.name]);
     return (
         <section className="move-selector move-selector--moves">
+            <BattlePanelHead title="¿Qué movimiento?" onBack={onClose} />
             <div className="move-selector__list">
             {noPp ?
                 <button className="move" disabled={disabled} onClick={() => onSelect(0)}>
@@ -57,7 +59,6 @@ const MoveSelector = ({ moves, disabled, onSelect, onClose, choiceLock = null, r
                 })
             }
             </div>
-            <button className="move back" onClick={onClose}>Volver</button>
             {info && <MoveInfoModal name={info.name} label={info.label} ppLeft={info.ppLeft} onClose={() => setInfo(null)} />}
         </section>
     );

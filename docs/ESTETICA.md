@@ -64,6 +64,9 @@ Idea (a partir de lo que propuso un alumno): que cada jugador elija el aspecto d
   - Elegir pokemon: `PokemonPicker` / `PokemonPickerSheet` (`components/pokemon/PokemonPicker.jsx`), con equipo, PC, buscador y el motivo de los que no se pueden elegir.
   - Colores con nombre en `apps/web/src/index.css` (`--success-*`, `--warning-*`, `--danger-*`, `--info-*`, `--highlight-bg`, `--gold/silver/bronze`, `--hp-*`, `--status-*`): usarlos en vez de escribir el color. Los de tipo pokemon siguen aparte.
   - Los estilos de las pantallas de juego están en `views/game/styles/`, uno por pantalla; `Game.css` solo los importa.
+  - Combate: los paneles (movimientos, objetos, equipo) llevan la misma cabecera, `BattlePanelHead`, con «Volver» arriba. Las acciones son Luchar (principal) y fichas blancas, como en el mapa.
+  - Explorar, el resumen de fin de combate y el Centro Pokémon van dentro del marco (sección Aventura); el combate lo esconde solo mientras se lucha (`useImmersive(on)`).
+  - Panel de administración: sección propia (índigo, sin pestaña en la barra), con la cabecera del juego. La flecha vuelve a la portada del panel (`useScreenBack`). Avisos y confirmaciones, los del juego.
 
 ## Fases
 

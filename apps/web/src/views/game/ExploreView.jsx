@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { Compass, Footprints, Gift, HeartPulse, Coins, ArrowLeft } from "lucide-react";
+import { Compass, Footprints, Gift, HeartPulse, Coins, AlertTriangle, Map as MapIcon } from "lucide-react";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import { explore } from "../../utils/api/battle";
@@ -9,6 +9,7 @@ import TrainerSprite from "../../components/trainer/TrainerSprite";
 import { typeLabel } from "../../components/types/Type";
 import "./Game.css";
 import Loading from "../../components/feedback/Loading";
+import EmptyState from "../../components/feedback/EmptyState";
 
 /** Texto e icono de cada evento de explorar (ver explore.js en la API). */
 const describe = (e) => {
@@ -29,7 +30,7 @@ const describe = (e) => {
  * "Seguir explorando" vuelve a tirar sin pasar por el mapa.
  */
 const ExploreView = ({ onFinish }) => {
-    const { getMisPokemons } = useContext(PokemonContext);
+    const { misPokemons, getMisPokemons } = useContext(PokemonContext);
     const { refreshUserData } = useContext(loggedInContext);
     const [step, setStep] = useState(0);
     const [result, setResult] = useState(null);
@@ -56,15 +57,19 @@ const ExploreView = ({ onFinish }) => {
     }, [step]);
 
     if (!result) {
-        return <Loading label="Explorando" />;
+        return <Loading label="Explorando" showLabel />;
     }
+    // Sin ningún pokemon en pie, lo útil es ir a curarlos
+    const fainted = misPokemons.length > 0 && misPokemons.every((p) => p.hp <= 0);
     if (result.error) {
         return (
-            <section className="loading-section">
-                <p className="panel">{result.error}</p>
-                <section className="pokemon-buttons button-footer">
-                    <button onClick={() => onFinish("map")}>Volver al mapa</button>
-                </section>
+            <section className="page game-page">
+                <EmptyState icon={AlertTriangle} title="No se puede explorar ahora"
+                    action={fainted
+                        ? { label: "Ir al Centro Pokémon", icon: HeartPulse, onClick: () => onFinish("heal") }
+                        : { label: "Volver al mapa", icon: MapIcon, onClick: () => onFinish("map") }}>
+                    {result.error}
+                </EmptyState>
             </section>
         );
     }
@@ -96,11 +101,11 @@ const ExploreView = ({ onFinish }) => {
                 </p>
                 {result.trail > 0 && event.type !== "trail" && <p className="muted small"><Footprints size={14} aria-hidden="true" /> Sigues un rastro: {result.trail} encuentro{result.trail === 1 ? "" : "s"} más.</p>}
                 {result.lure && <p className="muted small">Cebo de tipo {typeLabel(result.lure.type)}: {result.lure.left} encuentro{result.lure.left === 1 ? "" : "s"} más.</p>}
+                <div className="explore-card__actions">
+                    <button className="btn-primary" onClick={next}><Compass size={20} aria-hidden="true" /> Seguir explorando</button>
+                    <button className="btn-ghost" onClick={() => onFinish("map")}><MapIcon size={18} aria-hidden="true" /> Volver al mapa</button>
+                </div>
             </article>
-            <section className="pokemon-buttons button-footer">
-                <button onClick={() => onFinish("map")}><ArrowLeft size={18} aria-hidden="true" /> Mapa</button>
-                <button className="btn-primary" onClick={next}><Compass size={18} aria-hidden="true" /> Seguir explorando</button>
-            </section>
         </section>
     );
 };

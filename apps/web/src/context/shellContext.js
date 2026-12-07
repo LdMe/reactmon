@@ -7,16 +7,21 @@ import { createPortal } from "react-dom";
  *   infoTarget          dónde va la explicación de la pantalla (bajo la cabecera, se abre con ⓘ)
  *   setHasInfo          la pantalla tiene explicación (la cabecera enseña el botón ⓘ)
  *   setTitle            título propio de la pantalla en la cabecera (p. ej. el nombre del gimnasio)
+ *   setBack             qué hace la flecha de volver de la cabecera (si no, vuelve al mapa)
  */
-const ShellContext = createContext({ setImmersive: () => { }, infoTarget: null, setHasInfo: () => { }, setTitle: () => { } });
+const ShellContext = createContext({ setImmersive: () => { }, infoTarget: null, setHasInfo: () => { }, setTitle: () => { }, setBack: () => { } });
 
-/** Mientras esté montado el componente que lo llama, la pantalla va sin barra de pestañas (p. ej. un combate). */
-export const useImmersive = () => {
+/**
+ * Mientras esté montado el componente que lo llama (y `on` sea true), la pantalla va sin barra de pestañas
+ * ni cabecera (p. ej. un combate; al acabar, el resumen ya se ve dentro del marco).
+ */
+export const useImmersive = (on = true) => {
     const { setImmersive } = useContext(ShellContext);
     useEffect(() => {
+        if (!on) return undefined;
         setImmersive(true);
         return () => setImmersive(false);
-    }, [setImmersive]);
+    }, [on, setImmersive]);
 };
 
 /**
@@ -44,6 +49,19 @@ export const useScreenTitle = (title) => {
         setTitle(title);
         return () => setTitle(null);
     }, [title, setTitle]);
+};
+
+/**
+ * La flecha de volver de la cabecera hace `onBack` en vez de ir al mapa (p. ej. dentro de una sección
+ * del panel de administración, vuelve a su portada). Con `null`, la de siempre. Pasar una función estable.
+ */
+export const useScreenBack = (onBack) => {
+    const { setBack } = useContext(ShellContext);
+    useEffect(() => {
+        if (!onBack) return undefined;
+        setBack(onBack);
+        return () => setBack(null);
+    }, [onBack, setBack]);
 };
 
 export default ShellContext;
