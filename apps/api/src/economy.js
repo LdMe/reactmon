@@ -16,6 +16,7 @@ export const SOURCES = {
     gym: 'Gimnasios y Liga',
     rival: 'Rival',
     villain: 'Equipo Ocaso',
+    story: 'Encargos y secretos de las zonas',
     tower: 'Torre de combate',
     domain: 'Dominio de gimnasios',
     payDay: 'Día de pago',

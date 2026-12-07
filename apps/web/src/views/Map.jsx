@@ -7,6 +7,7 @@ import { Shirt, Bell, Lock, Check,
 import RestartGame from "./game/RestartGame";
 import StoryCard from "./game/StoryCard";
 import CompanionCard from "../components/companion/CompanionCard";
+import ZoneHappenings from "../components/zone/ZoneHappenings";
 import { getMissions } from "../utils/api/game";
 import { getJournal } from "../utils/api/journal";
 import { getZones } from "../utils/fetchPokemons";
@@ -320,6 +321,9 @@ const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
                     <CompanionCard refresh={`${user?.zone}|${user?.companion}|${night}|${misPokemons.map((p) => p.hp).join(",")}`} onChoose={() => onFinish("list")} />}
 
                 {!fainted && <StoryCard zone={user?.zone} onFight={onFinish} onStory={setStory} />}
+
+                {/* Encargos y secreto de la zona (sin combates) */}
+                {misPokemons.length > 0 && <ZoneHappenings refresh={`${user?.zone}|${misPokemons.map((p) => p._id).join(",")}|${user?.badges?.length}`} />}
 
                 <article className="panel team-panel">
                     <header className="team-panel__head">

@@ -384,6 +384,7 @@ const getUser = async (username) => {
     // El Diario va aparte (GET /api/game/journal)
     delete userData.rumors;
     delete userData.mail;
+    delete userData.errands;
     userData.pc = pcInfo(user);
     return userData;
 }
@@ -446,6 +447,8 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.companion = null;
     user.rumors = [];
     user.mail = [];
+    user.errands = {};
+    user.secrets = [];
     user.daycare = null;
     user.eggs = [];
     user.pokedexRewards = [];

@@ -1,0 +1,108 @@
+/* Lo que pasa en la zona: encargos y secretos (ver ZoneHappenings.jsx) */
+.zone-happenings {
+  padding: var(--space-2);
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+  }
+}
+
+.happening {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+
+  /* El botón, debajo del texto (en pantallas anchas, al lado) */
+  > button {
+    grid-column: 2;
+    justify-self: end;
+    white-space: normal;
+    line-height: 1.2;
+  }
+}
+
+@media (min-width: 640px) {
+  .happening {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+
+    > button {
+      grid-column: 3;
+      max-width: 220px;
+    }
+  }
+}
+
+
+.happening__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--surface-solid);
+  color: var(--text-muted);
+}
+
+.happening__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.92rem;
+  line-height: 1.35;
+
+  small {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 700;
+  }
+}
+
+.happening-sheet__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.happening-sheet__quote {
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.happening-sheet__done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success-text);
+  font-weight: 700;
+}
+
+.happening-rewards {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}

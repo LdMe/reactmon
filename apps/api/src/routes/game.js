@@ -8,6 +8,8 @@ import { allItems } from '../items.js';
 import { seenLocations } from '../pokedex.js';
 import { syncMail, openMail, journalView } from '../journal.js';
 import { companionView } from '../companion.js';
+import { errandsHere, acceptErrand, advanceErrand } from '../errands.js';
+import { secretView, solveSecret } from '../secrets.js';
 import { placeOf } from '../explore.js';
 import { loadPokemons } from '../battle/snapshot.js';
 import { timeFor } from '../testMode.js';
@@ -51,6 +53,37 @@ router.get('/companion', async (req, res) => {
     const team = await loadPokemons(user.pokemons);
     const zone = user.zone ? await Zone.findOne({ name: user.zone }, { name: 1, habitat: 1 }).lean() : null;
     res.json(companionView(user, team, { place: placeOf(zone), time: timeFor(user) }));
+});
+
+/** Lo que pasa en la zona fuera de los combates: encargos que te ofrecen, pasos que puedes hacer y su secreto. */
+router.get('/here', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const team = await loadPokemons(user.pokemons);
+    res.json({ ...errandsHere(user, team), secret: secretView(user, team) });
+});
+
+router.post('/errands/:id/accept', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const errand = acceptErrand(user, req.params.id);
+    await user.save();
+    const team = await loadPokemons(user.pokemons);
+    res.json({ accepted: errand.id, ...errandsHere(user, team), secret: secretView(user, team) });
+});
+
+router.post('/errands/:id/advance', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const team = await loadPokemons(user.pokemons);
+    const result = advanceErrand(user, req.params.id, team);
+    await user.save();
+    res.json({ result, ...errandsHere(user, team), secret: secretView(user, team), money: user.money });
+});
+
+router.post('/secrets/:id', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const team = await loadPokemons(user.pokemons);
+    const result = solveSecret(user, req.params.id, team);
+    await user.save();
+    res.json({ result, ...errandsHere(user, team), secret: secretView(user, team), money: user.money });
 });
 
 /** Diario: rumores y correo. Antes, llegan las cartas que ya tocan (ver journal.js). */

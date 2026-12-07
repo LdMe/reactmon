@@ -21,6 +21,7 @@ import { LEGENDARIES } from '../content/legendaries.js';
 import { REGIONS } from '../content/regions.js';
 import { RIVAL_SPRITES } from '../content/appearances.js';
 import { startRegion, regionBadges, isChampionOf, championRegions } from './regions.js';
+import { errandsView } from './errands.js';
 
 // ---------------------------------------------------------------------------
 // Rumores
@@ -224,10 +225,10 @@ export const openMail = (user, id) => {
     return { letter: { ...letter, read: true, claimed: true }, received };
 };
 
-/** Lo que ve el cliente: rumores (los pendientes primero) y cartas (las nuevas primero), y las sin leer. */
+/** Lo que ve el cliente: rumores (los pendientes primero), cartas (las nuevas primero), las sin leer y los encargos. */
 export const journalView = (user) => {
     const byDate = (a, b) => new Date(b.date) - new Date(a.date);
     const rumors = [...(user.rumors || [])].sort((a, b) => Boolean(a.found) - Boolean(b.found) || byDate(a, b));
     const mail = [...(user.mail || [])].sort(byDate);
-    return { rumors, mail, unread: mail.filter((m) => !m.read).length, pendingRumors: rumors.filter((r) => !r.found).length };
+    return { rumors, mail, errands: errandsView(user), unread: mail.filter((m) => !m.read).length, pendingRumors: rumors.filter((r) => !r.found).length };
 };

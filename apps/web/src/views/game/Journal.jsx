@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { Mail, MailOpen, Binoculars, Paperclip, Check } from "lucide-react";
+import { Mail, MailOpen, Binoculars, Paperclip, Check, ScrollText, MapPin } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
 import { getJournal, openLetter } from "../../utils/api/journal";
 import Modal from "../../components/modal/Modal";
@@ -66,10 +66,14 @@ const Journal = () => {
 
     return (
         <section className="page game-page journal">
-            <nav className="segmented full" aria-label="Secciones del Diario">
+            <nav className="segmented full journal-tabs" aria-label="Secciones del Diario">
                 <button type="button" className={tab === "mail" ? "active" : ""} aria-pressed={tab === "mail"} onClick={() => setTab("mail")}>
                     <Mail size={16} aria-hidden="true" /> Correo
                     {data.unread > 0 && <span className="tab-badge inline">{data.unread}</span>}
+                </button>
+                <button type="button" className={tab === "errands" ? "active" : ""} aria-pressed={tab === "errands"} onClick={() => setTab("errands")}>
+                    <ScrollText size={16} aria-hidden="true" /> Encargos
+                    {data.errands?.active.length > 0 && <small>{data.errands.active.length}</small>}
                 </button>
                 <button type="button" className={tab === "rumors" ? "active" : ""} aria-pressed={tab === "rumors"} onClick={() => setTab("rumors")}>
                     <Binoculars size={16} aria-hidden="true" /> Rumores
@@ -100,6 +104,46 @@ const Journal = () => {
                             </li>
                         ))}
                     </ul>
+            )}
+
+            {tab === "errands" && (
+                !data.errands || (data.errands.active.length === 0 && data.errands.done.length === 0)
+                    ? <EmptyState icon={ScrollText} title="Sin encargos">
+                        Por las zonas hay gente que necesita ayuda. Cuando alguien quiera pedirte algo, lo verás en el mapa.
+                    </EmptyState>
+                    : <>
+                        {data.errands.active.length > 0 && (
+                            <section className="panel journal-rumors">
+                                <h2><ScrollText size={18} aria-hidden="true" /> En marcha</h2>
+                                <ul>
+                                    {data.errands.active.map((e) => (
+                                        <li key={e.id} className="rumor errand">
+                                            <TrainerSprite sprite={e.sprite} size={56} />
+                                            <div className="rumor__text">
+                                                <strong>{e.title}</strong>
+                                                <span className="rumor__place"><MapPin size={13} aria-hidden="true" /> {e.zone}{e.steps > 1 && ` · paso ${e.step} de ${e.steps}`}</span>
+                                                <span>{e.hint}</span>
+                                                <small className="muted">— {e.from}</small>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        )}
+                        {data.errands.done.length > 0 && (
+                            <section className="panel journal-rumors">
+                                <h2><Check size={18} aria-hidden="true" /> Terminados</h2>
+                                <ul>
+                                    {data.errands.done.map((e) => (
+                                        <li key={e.id} className="rumor found errand">
+                                            <TrainerSprite sprite={e.sprite} size={56} />
+                                            <div className="rumor__text"><strong>{e.title}</strong><small className="muted">— {e.from}, {shortDate(e.date)}</small></div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        )}
+                    </>
             )}
 
             {tab === "rumors" && (

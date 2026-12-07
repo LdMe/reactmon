@@ -1,9 +1,16 @@
-/* Diario: correo y rumores */
+/* Diario: correo, encargos y rumores */
 
 .journal {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+/* Pestañas: tres caben en el móvil */
+.journal-tabs > button {
+  flex: 1 1 0;
+  padding: 6px 8px;
+  gap: 4px;
 }
 
 /* Correo */

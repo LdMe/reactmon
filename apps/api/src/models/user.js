@@ -106,6 +106,9 @@ const userSchema = new Schema({
     /** Diario: rumores que te han contado al explorar y cartas recibidas (ver journal.js) */
     rumors: { type: [Schema.Types.Mixed], default: [] },
     mail: { type: [Schema.Types.Mixed], default: [] },
+    /** Encargos { id: { step, since, done } } y secretos de las zonas ya hechos (ver errands.js y secrets.js) */
+    errands: { type: Schema.Types.Mixed, default: {} },
+    secrets: { type: [String], default: [] },
     /** Cebo activo: { zone, type, left } (ver items.js y useLure en explore.js) */
     lure: { type: Schema.Types.Mixed, default: null },
     hallOfFame: { type: [Schema.Types.Mixed], default: [] },
