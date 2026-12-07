@@ -3,6 +3,7 @@ import { Gift, SlidersHorizontal, Search, X } from 'lucide-react';
 
 import { getTemplatePokemons } from '../../utils/fetchPokemons';
 import pokemonContext from '../../context/pokemonContext';
+import loggedInContext from '../../context/loggedInContext';
 import TypeSelector from '../types/TypeSelector';
 import Type from '../types/Type';
 import Pokemon from '../pokemon/PokemonComponent';
@@ -37,10 +38,12 @@ const Pokedex = ({ onFinish }) => {
     const [query, setQuery] = useState("");
     const [loaded, setLoaded] = useState(false);
     const [config, setConfig] = useState(null);
-    const [generation, setGeneration] = useState(1);
+    // null: la de la región en la que juegas (hasta que elijas otra)
+    const [generation, setGeneration] = useState(null);
     const [sheet, setSheet] = useState(null); // "filters" | "rewards" | null
     const [claimable, setClaimable] = useState(0);
     const { seenPokemons, capturedPokemons } = useContext(pokemonContext);
+    const { user } = useContext(loggedInContext);
 
     const loadRewards = useCallback(() => getPokedexRewards().then((res) => {
         if (!res?.error) setClaimable(res.milestones.filter((m) => m.reached && !m.claimed).length);
@@ -58,7 +61,8 @@ const Pokedex = ({ onFinish }) => {
     }, [seenPokemons]);
 
     const generations = config?.generations || [{ number: 1, label: "Auria", first: 1, last: 151 }];
-    const current = generations.find((g) => g.number === generation) || generations[0];
+    const home = generations.find((g) => user?.region && g.region === user.region);
+    const current = generations.find((g) => g.number === generation) || home || generations[0];
     const seen = new Set((seenPokemons || []).map(Number));
     const captured = new Set((capturedPokemons || []).map(Number));
     const byId = new Map(templatePokemons.map((p) => [Number(p.id), p]));

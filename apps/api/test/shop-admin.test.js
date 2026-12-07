@@ -129,6 +129,8 @@ describe('fichas de movimientos y especies', () => {
         const { body } = await as(ashCookie).get('/game/config');
         expect(body.maxPokemon).toBe(386);
         expect(body.generations.map((g) => [g.first, g.last])).toEqual([[1, 151], [152, 251], [252, 386]]);
+        // Para abrir la Pokédex por la región en la que se juega
+        expect(body.generations.map((g) => g.region)).toEqual(['auria', 'brumaria', 'coralia']);
     });
 
     test('el resumen del panel cuenta las especies por generación y avisa si faltan', async () => {

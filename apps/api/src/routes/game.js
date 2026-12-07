@@ -7,15 +7,17 @@ import { moveInfo } from '../battle/moveInfo.js';
 import { allItems } from '../items.js';
 import { seenLocations } from '../pokedex.js';
 import Zone from '../models/templates/zone.js';
-import { regionsView, regionOfZone } from '../regions.js';
+import { regionsView, regionOfZone, REGIONS } from '../regions.js';
 
 /** /api/game: configuración, fichas de movimientos, premios de la Pokédex y eventos para los jugadores */
 const router = Router();
 
-/** Especies del juego y sus generaciones (para la Pokédex) */
+/** Especies del juego y sus generaciones (para la Pokédex; region: la región de esa generación, si tiene) */
 router.get('/config', (req, res) => {
+    const regionOf = (number) => Object.entries(REGIONS).find(([, r]) => r.generations.includes(number))?.[0] || null;
     const generations = availableGenerations().map((g, i, all) => ({
         number: g.number, label: g.label, first: i === 0 ? 1 : all[i - 1].last + 1, last: Math.min(g.last, MAX_POKEMON),
+        region: regionOf(g.number),
     }));
     res.json({ maxPokemon: MAX_POKEMON, generations, timeZone: TIME_ZONE, night: { start: NIGHT_START, end: NIGHT_END }, timeOfDay: timeOfDay() });
 });
