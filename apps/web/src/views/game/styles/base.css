@@ -5,6 +5,14 @@
   max-width: 900px;
 }
 
+/* PC: las pantallas de cuadrícula (tienda, mochila, armario, medallas, guardería) usan más ancho y
+   ganan columnas; las de lista (misiones, retos, clasificación...) siguen estrechas, que se leen mejor */
+@media (min-width: 1200px) {
+  .game-page:has(.item-grid, .wardrobe-grid, .badges, .daycare__slots) {
+    max-width: 1200px;
+  }
+}
+
 .game-head {
   display: flex;
   align-items: center;

@@ -2,6 +2,13 @@
   max-width: 860px;
 }
 
+/* PC: más ancho para que la cuadrícula de pokemon gane columnas */
+@media (min-width: 1200px) {
+  .stadium {
+    max-width: 1140px;
+  }
+}
+
 .stadium__intro {
   display: flex;
   flex-direction: column;

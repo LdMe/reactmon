@@ -772,23 +772,31 @@
 
 /* --- Pantallas anchas (PC): se aprovecha el ancho en vez de apilar todo en una columna ------- */
 @media (min-width: 960px) {
-  /* Aventura: la zona a todo lo ancho; debajo, el equipo a la izquierda y la historia y novedades a la derecha */
+  .map-page {
+    max-width: 1240px;
+  }
+
+  /*
+   * Aventura: la zona grande a la izquierda (se ve su imagen, con Explorar y lo demás abajo) y a la
+   * derecha, en columna, la historia, el equipo y las novedades.
+   */
   .map-tab.adventure-tab:not([hidden]) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
     grid-auto-flow: row dense;
     align-items: start;
+    gap: var(--space-4);
 
     > * {
       grid-column: 2;
     }
 
     > .zone-hero {
-      grid-column: 1 / -1;
-    }
-
-    > .team-panel {
       grid-column: 1;
+      grid-row: 1 / span 6;
+      align-self: stretch;
+      min-height: min(560px, calc(100dvh - var(--header-height) - var(--footer-height) - 2 * var(--space-5)));
+      padding: var(--space-4);
     }
   }
 

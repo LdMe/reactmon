@@ -906,3 +906,103 @@
   padding: 4px 10px;
   font-size: 0.85rem;
 }
+
+/*
+ * PC (desde 1024 px): la arena grande a la izquierda, con todo el alto de la pantalla, y a la derecha
+ * una columna con el entrenador arriba y, abajo, el mensaje y los botones (o el panel abierto).
+ * En una sola columna, como en el móvil, el combate se quedaba pequeño.
+ */
+@media (min-width: 1024px) {
+  .combat-section {
+    --controls-height: auto;
+    max-width: 1680px;
+    height: calc(100dvh - var(--header-height) - var(--safe-top) - 2 * var(--space-3));
+    min-height: 560px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 27vw, 400px);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "arena head"
+      "arena ."
+      "arena message"
+      "arena controls";
+    gap: var(--space-3) var(--space-4);
+  }
+
+  .combat-section > .pokeballs-section {
+    grid-area: head;
+    justify-self: stretch;
+  }
+
+  .combat-section > .battle-arena {
+    grid-area: arena;
+    min-height: 0;
+    padding: var(--space-5) var(--space-6) var(--space-6);
+  }
+
+  .combat-section > .battle-message-wrap {
+    grid-area: message;
+  }
+
+  /* Del alto de lo que lleven (los paneles, como mucho hasta arriba de la columna, y se desplazan) */
+  .combat-section > .battle-controls {
+    grid-area: controls;
+    height: auto;
+    min-height: 0;
+    max-height: calc(100dvh - var(--header-height) - var(--safe-top) - 2 * var(--space-3) - 160px);
+  }
+
+  .combat-section > .battle-controls > .battle-panel {
+    flex: 0 1 auto;
+  }
+
+  /* Botones en la columna: Luchar arriba, ancho, y el resto debajo de dos en dos */
+  .combat-section .battle-actions {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 112px auto;
+  }
+
+  .combat-section .battle-actions__more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 68px;
+  }
+
+  /* Pokemon y carteles más grandes, a la escala de la arena; el tuyo, algo separado del borde */
+  .battle-side .pokemon-card__sprite {
+    width: 220px;
+    height: 220px;
+  }
+
+  .combat-section .battle-side .arena-sprite {
+    --sprite-scale: 2.3;
+  }
+
+  .combat-section .battle-side.player .arena-sprite {
+    --sprite-scale: 3;
+    --sprite-max: 1.2;
+  }
+
+  .combat-section .battle-side.player {
+    padding-left: var(--space-5);
+  }
+
+  .battle-side .pokemon-card__body {
+    max-width: 340px;
+  }
+}
+
+/* Pantallas grandes (1080p o más): pokemon más grandes, para que no se pierdan en la arena */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .battle-side .pokemon-card__sprite {
+    width: 270px;
+    height: 270px;
+  }
+
+  .combat-section .battle-side .arena-sprite {
+    --sprite-scale: 2.8;
+  }
+
+  .combat-section .battle-side.player .arena-sprite {
+    --sprite-scale: 3.6;
+  }
+}
