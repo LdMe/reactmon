@@ -1,0 +1,36 @@
+/* Liga y Torre */
+
+.challenge-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+
+  h1 {
+    margin: 0;
+  }
+
+  .chip-row {
+    justify-content: center;
+  }
+}
+
+.challenge-card__icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, var(--yellow-dark), #b45309);
+  box-shadow: var(--shadow);
+
+  .tower & {
+    background: linear-gradient(135deg, #475569, var(--navy));
+  }
+}
+
+.challenge-card__enter {
+  min-width: 220px;
+}

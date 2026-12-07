@@ -1,0 +1,71 @@
+/* Premios de la Pokédex */
+
+.dex-rewards__list {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-2);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    background: var(--surface-muted);
+
+    > strong {
+      display: grid;
+      place-items: center;
+      min-width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: #fff;
+    }
+
+    small {
+      flex: 1;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    &.ready {
+      background: var(--highlight-bg);
+    }
+
+    &.claimed {
+      opacity: 0.6;
+    }
+
+    &.locked > strong {
+      background: #94a3b8;
+    }
+  }
+}
+
+.dex-rewards__next {
+  display: grid;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+}
+
+.dex-rewards__bar {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--surface-muted);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--yellow-dark);
+  }
+}
+
+.dex-rewards__toggle {
+  margin-top: var(--space-2);
+  align-self: flex-start;
+}

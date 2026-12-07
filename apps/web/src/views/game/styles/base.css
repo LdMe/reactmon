@@ -1,0 +1,36 @@
+/* Común a las pantallas de juego */
+
+/* Tienda, mochila, medallas y clasificación */
+.game-page {
+  max-width: 900px;
+}
+
+.game-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  h1 {
+    margin-bottom: 4px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip.gold {
+  background: var(--gold);
+  color: #7a5a00;
+}
+
+.small {
+  font-size: 0.85rem;
+}

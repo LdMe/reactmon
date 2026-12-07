@@ -46,13 +46,13 @@
   &.ok {
     background: #f0fdf4;
     border-color: #bbf7d0;
-    color: #166534;
+    color: var(--success-text);
   }
 
   &.error {
     background: #fef2f2;
-    border-color: #fecaca;
-    color: #991b1b;
+    border-color: var(--danger-border);
+    color: var(--danger-text);
   }
 
   &.info {
@@ -98,7 +98,7 @@
 /* Botón de una acción que no se deshace (vender, retirar...) */
 .btn-danger-solid {
   background: var(--danger);
-  border-color: #b91c1c;
+  border-color: var(--danger-strong);
   color: #fff;
 }
 

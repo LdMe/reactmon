@@ -40,7 +40,7 @@
   font-weight: 700;
 
   &.up {
-    color: #15803d;
+    color: var(--success);
   }
 }
 

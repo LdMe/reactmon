@@ -1,0 +1,177 @@
+/* Objetos (tarjetas de la mochila y la tienda) */
+
+.item-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+
+.item-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+
+  &.open {
+    box-shadow: var(--shadow);
+  }
+}
+
+.item-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  > div {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  small {
+    font-weight: 500;
+  }
+}
+
+.item-card__desc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.item-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text);
+
+  &.kind-heal { background: #fce7f3; color: #be185d; }
+  &.kind-cure { background: #ede9fe; color: #6d28d9; }
+  &.kind-revive { background: var(--warning-bg); color: #b45309; }
+  &.kind-evolve { background: var(--info-bg); color: var(--info-text); }
+  &.kind-level { background: var(--success-bg); color: var(--success); }
+  &.kind-pp { background: #e0f2fe; color: #0369a1; }
+}
+
+/* Sprites de objetos de PokeAPI: pequeños y pixelados */
+.item-icon__sprite {
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+
+.price,
+.count {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  svg {
+    color: var(--yellow-dark);
+  }
+}
+
+.item-card__buy {
+  display: flex;
+  gap: var(--space-2);
+
+  .btn-primary {
+    flex: 1;
+  }
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-solid);
+  overflow: hidden;
+
+  button {
+    min-height: 40px;
+    width: 36px;
+    padding: 0;
+    border-radius: 0;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-muted);
+      transform: none;
+      box-shadow: none;
+    }
+  }
+
+  input {
+    width: 44px;
+    min-height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    text-align: center;
+    -moz-appearance: textfield;
+    appearance: textfield;
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    &:focus {
+      box-shadow: none;
+    }
+  }
+}
+
+@media (max-width: 639px) {
+  .item-card {
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  /* El precio ya sale en el botón de comprar */
+  .item-card__head .price {
+    display: none;
+  }
+
+  .item-card__desc {
+    font-size: 0.82rem;
+  }
+}
+
+/* Tienda: ver la ficha del movimiento de una MT/MO antes de comprarla */
+.item-card__move {
+  align-self: flex-start;
+  min-height: 40px;
+  gap: 6px;
+  font-size: 0.88rem;
+}
+
+/* Mochila: vender al sistema */
+.item-card__sell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  > button {
+    flex: 1 1 auto;
+    min-height: 36px;
+    font-size: 0.85rem;
+  }
+}

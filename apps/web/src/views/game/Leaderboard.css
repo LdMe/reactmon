@@ -1,0 +1,123 @@
+/* --- Clasificación: una tarjeta por entrenador ------------------------------------ */
+.rank-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rank-card {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "pos sprite who main"
+    "pos sprite stats stats";
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(20, 33, 61, 0.12));
+
+  > .position { grid-area: pos; }
+  > .rank-card__sprite { grid-area: sprite; }
+
+  &.me {
+    outline: 2px solid var(--yellow-dark, #c79a00);
+    background: var(--highlight-bg);
+  }
+}
+
+.rank-card__who {
+  grid-area: who;
+  display: grid;
+  min-width: 0;
+
+  strong,
+  small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    font-size: 0.75rem;
+  }
+}
+
+.rank-card__you {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--navy);
+  color: var(--text-inverse);
+  font-size: 0.68rem;
+  vertical-align: middle;
+}
+
+.rank-card__main {
+  grid-area: main;
+  display: grid;
+  justify-items: end;
+  line-height: 1.1;
+
+  strong {
+    font-size: 1.4rem;
+    font-weight: 900;
+  }
+
+  small {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  &.zero strong {
+    color: var(--text-muted);
+  }
+}
+
+.rank-card__stats {
+  grid-area: stats;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+  }
+
+  strong {
+    color: var(--text);
+  }
+
+  .chip {
+    font-size: 0.68rem;
+  }
+}
+
+/* Puesto: oro, plata y bronce para los tres primeros */
+.position {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  font-weight: 800;
+  font-size: 0.85rem;
+
+  &.p1 { background: var(--gold); }
+  &.p2 { background: var(--silver); }
+  &.p3 { background: var(--bronze); }
+}

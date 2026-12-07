@@ -5,6 +5,7 @@ import ZoneCard from './ZoneCard';
 import { getRegions, travelToRegion } from '../../utils/api/regions';
 import './Zone.scss';
 import { useConfirm, Toast } from "../feedback/Feedback";
+import { ScreenInfo, useScreenTitle } from "../../context/shellContext";
 const Zones = ({ onFinish }) => {
     const confirm = useConfirm();
     const [zones, setZones] = useState([]);
@@ -20,6 +21,7 @@ const Zones = ({ onFinish }) => {
         getRegions().then((data) => !data?.error && setRegions(data));
     }, [])
     const current = regions?.regions.find((r) => r.key === regions.current);
+    useScreenTitle(current ? `Zonas de ${current.name}` : null);
     // Otras regiones a las que se puede viajar (tras ganar una Liga)
     const others = (regions?.regions || []).filter((r) => r.key !== regions?.current && r.ready);
     const travel = async (region) => {
@@ -48,10 +50,7 @@ const Zones = ({ onFinish }) => {
     
     return (
         <section className="page zones">
-            <header className="panel zones__head">
-                <h1>{current ? `Zonas de ${current.name}` : "Zonas"}</h1>
-                <p className="muted">Cada zona tiene sus propios pokemon salvajes y su gimnasio. Algunas piden un nivel máximo o medallas de la región para entrar.</p>
-            </header>
+            <ScreenInfo><p>Cada zona tiene sus propios pokemon salvajes y su gimnasio. Algunas piden un nivel máximo o medallas de la región para entrar.</p></ScreenInfo>
             <Toast message={notice ? { type: "error", text: notice } : null} onClose={() => setNotice(null)} />
             <section className="zone-list">
                 {zones.map((zone) => (

@@ -21,7 +21,7 @@ const seenInfo = () => {
  * Debajo, el hueco de la explicación de la pantalla (ScreenInfo): onInfoTarget recibe ese elemento y
  * hasInfo dice si la pantalla tiene explicación (entonces sale el botón ⓘ).
  */
-const ScreenHeader = ({ state, onNavigate, onBack, badges = {}, hasInfo = false, onInfoTarget }) => {
+const ScreenHeader = ({ state, onNavigate, onBack, badges = {}, hasInfo = false, title = null, onInfoTarget }) => {
     const [infoOpen, setInfoOpen] = useState(false);
     const decided = useRef(null); // pantalla para la que ya se ha decidido si sale abierta
     useEffect(() => { setInfoOpen(false); }, [state]);
@@ -94,7 +94,7 @@ const ScreenHeader = ({ state, onNavigate, onBack, badges = {}, hasInfo = false,
                 </button>
                 <div className="screen-head__text">
                     <small>{section.label}</small>
-                    <h1 className="screen-head__title">{screen.title}</h1>
+                    <h1 className="screen-head__title">{title || screen.title}</h1>
                 </div>
                 {infoButton}
             </header>

@@ -225,7 +225,7 @@ span.pokedex-slot__sprite {
   border-radius: 50%;
 
   &.active {
-    background: #fff7d1;
+    background: var(--highlight-bg);
     border-color: var(--yellow-dark, #d4a106);
   }
 

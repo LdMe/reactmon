@@ -129,8 +129,8 @@
   small {
     font-weight: 700;
 
-    &.ok { color: #15803d; }
-    &.no { color: #b91c1c; }
+    &.ok { color: var(--success); }
+    &.no { color: var(--danger-strong); }
   }
 }
 

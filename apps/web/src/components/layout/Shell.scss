@@ -7,29 +7,29 @@
    Va en .App (toda la pantalla) y en la cabecera. --accent-on-dark: el mismo color, legible sobre azul marino. */
 .section-adventure {
   --accent: #16a34a;
-  --accent-dark: #166534;
-  --accent-soft: #dcfce7;
+  --accent-dark: var(--success-text);
+  --accent-soft: var(--success-bg);
   --accent-on-dark: #4ade80;
 }
 
 .section-pokemon {
   --accent: #e3350d;
   --accent-dark: #9f2408;
-  --accent-soft: #fee2e2;
+  --accent-soft: var(--danger-bg);
   --accent-on-dark: #ff7a5c;
 }
 
 .section-items {
   --accent: #2a75bb;
   --accent-dark: #1b4f86;
-  --accent-soft: #dbeafe;
+  --accent-soft: var(--info-bg);
   --accent-on-dark: #60a5fa;
 }
 
 .section-trainer {
   --accent: #d97706;
-  --accent-dark: #92400e;
-  --accent-soft: #fef3c7;
+  --accent-dark: var(--warning-text);
+  --accent-soft: var(--warning-bg);
   --accent-on-dark: #fbbf24;
 }
 

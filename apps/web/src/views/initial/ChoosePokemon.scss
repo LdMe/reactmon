@@ -133,7 +133,7 @@
 
   &.selected {
     outline: 3px solid var(--yellow);
-    background: #fff4c2;
+    background: var(--highlight-bg);
   }
 }
 

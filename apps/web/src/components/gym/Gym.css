@@ -34,12 +34,6 @@
   box-shadow: var(--shadow);
 }
 
-.gym-card__label {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 700;
-}
 
 .gym-card__facts {
   display: flex;

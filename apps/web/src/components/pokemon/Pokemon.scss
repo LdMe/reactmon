@@ -112,11 +112,11 @@
   letter-spacing: 0.04em;
   color: #fff;
 
-  &.burn { background-color: #e25822; }
-  &.poison { background-color: #a040a0; }
-  &.paralysis { background-color: #c8a800; }
-  &.sleep { background-color: #7a7a7a; }
-  &.freeze { background-color: #3aa0c8; }
+  &.burn { background-color: var(--status-burn); }
+  &.poison { background-color: var(--status-poison); }
+  &.paralysis { background-color: var(--status-paralysis); }
+  &.sleep { background-color: var(--status-sleep); }
+  &.freeze { background-color: var(--status-freeze); }
 }
 
 .xp-bar {

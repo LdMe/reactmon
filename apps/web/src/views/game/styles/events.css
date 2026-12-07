@@ -1,0 +1,67 @@
+/* Eventos */
+
+.events-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.events-upcoming {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    background: rgba(20, 33, 61, 0.82);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  &[open] > summary {
+    margin-bottom: var(--space-2);
+  }
+
+  > .event-card + .event-card {
+    margin-top: var(--space-2);
+  }
+}
+
+.event-card {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: rgba(20, 33, 61, 0.82);
+  color: #fff;
+  box-shadow: var(--shadow);
+
+  &.active {
+    background: linear-gradient(135deg, #7c3aed, #db2777);
+  }
+
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  p {
+    margin: 2px 0;
+  }
+
+  small {
+    opacity: 0.85;
+  }
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+}

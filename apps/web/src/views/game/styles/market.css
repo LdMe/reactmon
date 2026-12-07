@@ -1,0 +1,85 @@
+/* Mercado */
+
+/* Origen y orden de las ofertas: dos filas de botones que se desplazan de lado si no caben */
+.market-tools {
+  display: grid;
+  gap: 6px;
+
+  > .chip-row {
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar { display: none; }
+  }
+
+  .chip-toggle {
+    flex-shrink: 0;
+    min-height: 32px;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 640px) {
+  .market-tools {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+  }
+}
+
+.market-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 800;
+  color: var(--yellow-dark);
+}
+
+.market-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--space-3) 0;
+}
+
+.market-mine__status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) 0;
+
+  > button {
+    margin-left: auto;
+    min-height: 36px;
+  }
+
+  .status-sold { background: var(--success-bg); color: var(--success-text); }
+  .status-open { background: var(--info-bg); color: #1e40af; }
+}
+
+.market-sell {
+  display: grid;
+  gap: var(--space-3);
+
+  p {
+    margin: 0;
+  }
+
+  input[type="range"] {
+    width: 100%;
+  }
+}
+
+.market-sell__price {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+
+  input {
+    flex: 1;
+    min-height: 44px;
+  }
+}

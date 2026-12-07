@@ -63,11 +63,13 @@ function App() {
   // Pantalla que ha puesto explicación (ScreenInfo). Se guarda la pantalla y no un sí/no para que, al
   // cambiar de pantalla, la de la anterior no cuente como de la nueva mientras se desmonta.
   const [infoOwner, setInfoOwner] = useState(null);
+  const [titleOwner, setTitleOwner] = useState(null); // { state, title }: título propio de la pantalla
   const stateRef = useRef(currentGameState);
   stateRef.current = currentGameState;
   const shellValue = useMemo(() => ({
     setImmersive, infoTarget,
     setHasInfo: (on) => setInfoOwner(on ? stateRef.current : null),
+    setTitle: (title) => setTitleOwner(title ? { state: stateRef.current, title } : null),
   }), [infoTarget]);
   // Avisos que calcula el mapa al cargar (novedades, productos nuevos, ventas): { adventure, shop, market }
   const [mapBadges, setMapBadges] = useState({});
@@ -223,7 +225,7 @@ function App() {
       getMisPokemons();
       return data;
     }
-    dispatch({ type: "set", payload: data.pokemons });
+    if (Array.isArray(data.pokemons)) dispatch({ type: "set", payload: data.pokemons });
     return data;
   }
   const handleSwapPokemons = async (id1, id2) => {
@@ -235,7 +237,7 @@ function App() {
     if (!data || !Array.isArray(data.pokemons)) {
       return data || null;
     }
-    dispatch({ type: "set", payload: data.pokemons });
+    if (Array.isArray(data.pokemons)) dispatch({ type: "set", payload: data.pokemons });
     return data;
   }
   const handleHealPokemons = async () => {
@@ -243,7 +245,7 @@ function App() {
     if (!data) {
       return null;
     }
-    dispatch({ type: "set", payload: data.pokemons });
+    if (Array.isArray(data.pokemons)) dispatch({ type: "set", payload: data.pokemons });
     return data.pokemons;
   }
 
@@ -331,7 +333,7 @@ function App() {
             <AppHeader user={user} isLogged={isLogged} onHome={() => handleSelectSection("adventure")} />
             <main className="app-main">
               {withTabs && <ScreenHeader state={currentGameState} onNavigate={handleStateChange} onBack={() => handleStateChange("map")} badges={screenBadges}
-                hasInfo={infoOwner === currentGameState} onInfoTarget={setInfoTarget} />}
+                hasInfo={infoOwner === currentGameState} title={titleOwner?.state === currentGameState ? titleOwner.title : null} onInfoTarget={setInfoTarget} />}
               <Suspense fallback={<Loading />}>
                 <GameStateComponent onFinish={handleStateChange} mapTab={mapTab} onBadges={setMapBadges} />
               </Suspense>

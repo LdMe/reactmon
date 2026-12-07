@@ -2,11 +2,15 @@ import { useState, useContext } from 'react'
 import { HeartPulse, ArrowLeft, Check } from 'lucide-react';
 import pokemonContext from '../../context/pokemonContext';
 import './HealPokemons.css';
+import Sprite from '../../components/pokemon/Sprite';
+import { cap, STATUS_NAMES } from '../../utils/battleEvents';
+import { useToast } from '../../components/feedback/Feedback';
 
 /** Centro Pokémon: cura la vida, los estados y los PP de todo el equipo. */
 const HealPokemons = ({ onFinish }) => {
     const { misPokemons, healPokemons } = useContext(pokemonContext);
     const [phase, setPhase] = useState("idle"); // idle | healing | done
+    const notify = useToast();
 
     const handleHeal = async () => {
         if (phase !== "idle") return;
@@ -19,7 +23,13 @@ const HealPokemons = ({ onFinish }) => {
             sound.play().catch(resolve);
             setTimeout(resolve, 6000);
         });
-        await Promise.all([healPokemons(), melody]);
+        const [healed] = await Promise.all([healPokemons(), melody]);
+        if (!Array.isArray(healed)) {
+            sound.pause();
+            notify("error", "No se ha podido curar a tu equipo. Inténtalo otra vez.");
+            setPhase("idle");
+            return;
+        }
         setPhase("done");
     };
 
@@ -35,15 +45,25 @@ const HealPokemons = ({ onFinish }) => {
                         : "Deja aquí a tus pokemon: recuperarán toda su vida y sus PP, y se curarán de cualquier estado alterado."}
                 </p>
 
+                {/* Cada pokemon con su vida: al curar, las barras se llenan una detrás de otra */}
                 <ul className={"heal-tray " + phase}>
-                    {misPokemons.map((pokemon) => {
-                        const ratio = pokemon.maxHp ? pokemon.hp / pokemon.maxHp : 0;
-                        const hp = phase === "done" ? pokemon.maxHp : pokemon.hp;
+                    {misPokemons.map((pokemon, i) => {
+                        const healed = phase !== "idle";
+                        const ratio = healed ? 1 : pokemon.maxHp ? Math.max(0, pokemon.hp) / pokemon.maxHp : 0;
+                        const tone = ratio > 0.5 ? "ok" : ratio > 0.2 ? "warn" : "low";
+                        const status = phase === "idle" ? STATUS_NAMES[pokemon.status] : null;
                         return (
-                            <li key={pokemon._id}>
-                                <img className="pokeball-heal" src="/pokeball.svg" alt="" />
-                                <span className="heal-tray__name">{pokemon.name}</span>
-                                <span className={"heal-tray__hp" + (phase !== "done" && ratio < 0.3 ? " low" : "")}>{hp}/{pokemon.maxHp} PS</span>
+                            <li key={pokemon._id} className={pokemon.hp <= 0 && !healed ? "fainted" : ""} style={{ "--i": i }}>
+                                <span className="heal-tray__sprite">
+                                    <img className="pokeball-heal" src="/pokeball.svg" alt="" />
+                                    <Sprite pokemon={pokemon} alt="" />
+                                </span>
+                                <span className="heal-tray__name">{cap(pokemon.name)}</span>
+                                <span className={"heal-tray__bar " + tone} aria-hidden="true"><span style={{ width: `${ratio * 100}%` }} /></span>
+                                <span className="heal-tray__hp">
+                                    {phase === "done" ? pokemon.maxHp : Math.max(0, pokemon.hp)}/{pokemon.maxHp} PS
+                                    {status && <span className={"heal-tray__status " + pokemon.status}>{status.short}</span>}
+                                </span>
                             </li>
                         );
                     })}
@@ -56,7 +76,7 @@ const HealPokemons = ({ onFinish }) => {
                     </button>
                 }
             </div>
-            {phase !== "healing" &&
+            {phase === "idle" &&
                 <section className="pokemon-buttons button-footer">
                     <button onClick={() => onFinish("map")}><ArrowLeft size={18} aria-hidden="true" /> Volver</button>
                 </section>

@@ -1,0 +1,45 @@
+/* Mochila */
+
+.stat-gains.bag-gains {
+  align-self: flex-start;
+}
+
+.item-usage {
+  align-self: flex-start;
+  font-size: 0.75rem;
+
+  &.held {
+    background: var(--info-bg);
+    color: var(--info-text);
+  }
+}
+
+/* Mochila: filtro por categoría, fijo arriba al bajar por la lista */
+.bag-filter {
+  position: sticky;
+  top: calc(var(--header-height) + var(--safe-top) + var(--space-2));
+  z-index: 10;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+
+  > button {
+    min-height: 44px;
+  }
+}
+
+/* Mochila: Incienso y Cebo (se usan en la zona) */
+.field-use {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.field-use__types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  > button {
+    min-height: 40px;
+    padding: 4px 8px;
+  }
+}

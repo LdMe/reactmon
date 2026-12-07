@@ -5,6 +5,7 @@ import { getCurrentBattle } from "../../utils/api/battle";
 import { getLeague } from "../../utils/api/game";
 import GymDomain from "../../components/gym/GymDomain";
 import "./Game.css";
+import { useScreenTitle } from "../../context/shellContext";
 
 /**
  * Liga Pokémon y Torre de combate: una pantalla de presentación y, al entrar, el combate.
@@ -15,6 +16,7 @@ const ChallengeView = ({ kind, onFinish }) => {
     const [info, setInfo] = useState(null);
     // Reto a quien defiende la Liga: { gymId, stake }
     const [challenge, setChallenge] = useState(null);
+    useScreenTitle(kind === "league" ? info?.name : null);
 
     useEffect(() => {
         getCurrentBattle().then((data) => {
@@ -36,7 +38,6 @@ const ChallengeView = ({ kind, onFinish }) => {
         <section className="page game-page">
             <article className={"panel challenge-card " + kind}>
                 <span className="challenge-card__icon">{league ? <Crown size={34} aria-hidden="true" /> : <Castle size={34} aria-hidden="true" />}</span>
-                <h1>{league ? info?.name || "Liga Pokémon" : "Torre de combate"}</h1>
                 {league ? (
                     <>
                         <p className="muted">Lucharás contra el Alto Mando y el campeón seguidos, sin pasar por el Centro Pokémon.</p>

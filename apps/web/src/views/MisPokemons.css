@@ -137,11 +137,11 @@
   font-size: 0.62rem;
   font-weight: 700;
 
-  &.burn { background: #c2410c; }
-  &.poison { background: #7e22ce; }
-  &.paralysis { background: #a16207; }
-  &.sleep { background: #475569; }
-  &.freeze { background: #0369a1; }
+  &.burn { background: var(--status-burn); }
+  &.poison { background: var(--status-poison); }
+  &.paralysis { background: var(--status-paralysis); }
+  &.sleep { background: var(--status-sleep); }
+  &.freeze { background: var(--status-freeze); }
 }
 
 .team-slot__hp {

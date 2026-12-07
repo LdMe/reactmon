@@ -73,7 +73,7 @@
 }
 
 .pack-art.tier-epic {
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28), 0 0 0 2px #fde68a, 0 0 22px rgba(250, 204, 21, 0.6);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28), 0 0 0 2px var(--warning-border), 0 0 22px rgba(250, 204, 21, 0.6);
 }
 
 .pack-art.tier-epic::after {

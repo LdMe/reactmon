@@ -1,0 +1,88 @@
+/* Tienda */
+
+.shop-tabs {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Tienda: productos estrella (por tiempo limitado) y lo de siempre, en secciones separadas */
+.shop-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.shop-section__head {
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: 1.15rem;
+  }
+
+  p {
+    margin: var(--space-1) 0 0;
+    font-size: 0.85rem;
+  }
+}
+
+.shop-offer {
+  --offer-color: var(--yellow-dark);
+  border: 2px solid var(--yellow);
+  background: linear-gradient(135deg, rgba(255, 203, 5, 0.16), var(--surface) 60%);
+
+  &.event {
+    --offer-color: #9333ea;
+    border-color: #c084fc;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.14), var(--surface) 60%);
+  }
+}
+
+.shop-offer__tag {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  font-weight: 700;
+  color: var(--offer-color);
+}
+
+.shop-offer__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--offer-color);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.shop-offer__price s {
+  margin-right: 4px;
+  font-weight: 400;
+}
+
+.shop-offer__rules {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.shop-offer__done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-weight: 600;
+}
+
+/* El precio de los productos estrella se ve siempre (con la rebaja, si la hay) */
+@media (max-width: 639px) {
+  .shop-offer .item-card__head .price {
+    display: inline-flex;
+  }
+}

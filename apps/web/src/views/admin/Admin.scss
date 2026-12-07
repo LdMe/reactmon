@@ -134,13 +134,13 @@
   animation: toast-in 0.25s ease-out;
 
   &.ok {
-    background: #dcfce7;
-    color: #166534;
+    background: var(--success-bg);
+    color: var(--success-text);
   }
 
   &.error {
-    background: #fee2e2;
-    color: #991b1b;
+    background: var(--danger-bg);
+    color: var(--danger-text);
   }
 }
 
@@ -178,18 +178,18 @@
 /* .link-button está en index.css */
 
 .chip.online {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-bg);
+  color: var(--success-text);
 }
 
 .admin-chip {
-  background: #fee2e2;
+  background: var(--danger-bg);
   color: var(--red-dark);
 }
 
 .warn-chip {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .chip-row,
@@ -328,7 +328,7 @@ span.admin-row__main {
   height: 8px;
   border-radius: 50%;
   background: var(--amber);
-  box-shadow: 0 0 0 3px #fef3c7;
+  box-shadow: 0 0 0 3px var(--warning-bg);
 }
 
 .admin-row {
@@ -342,7 +342,7 @@ span.admin-row__main {
   }
 
   &.active {
-    background: #fff4c2;
+    background: var(--highlight-bg);
     box-shadow: inset 3px 0 0 var(--yellow-dark);
   }
 
@@ -539,8 +539,8 @@ span.admin-row__main {
   font-size: 0.9rem;
 
   &.warn {
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--warning-bg);
+    color: var(--warning-text);
   }
 }
 
@@ -569,7 +569,7 @@ span.admin-row__main {
 .form-actions__note {
   flex: 1 1 auto;
   font-weight: 700;
-  color: #92400e;
+  color: var(--warning-text);
 }
 
 @media (max-width: 640px) {
@@ -601,8 +601,8 @@ span.admin-row__main {
 }
 
 .chip.unsaved {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .settings-save {
@@ -715,7 +715,7 @@ span.admin-row__main {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: #166534;
+  color: var(--success-text);
   font-weight: 700;
 }
 
@@ -751,13 +751,13 @@ span.admin-row__main {
   }
 
   &.error {
-    background: #fee2e2;
-    color: #991b1b;
+    background: var(--danger-bg);
+    color: var(--danger-text);
   }
 
   &.warn {
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--warning-bg);
+    color: var(--warning-text);
   }
 
   &.info {
@@ -911,7 +911,7 @@ span.admin-row__main {
   }
 
   &.selected {
-    background: #fff4c2;
+    background: var(--highlight-bg);
     border-color: var(--yellow-dark);
   }
 }
@@ -982,7 +982,7 @@ span.admin-row__main {
   }
 
   &.leader > header {
-    background: #fff4c2;
+    background: var(--highlight-bg);
   }
 }
 
@@ -998,7 +998,7 @@ span.admin-row__main {
   color: var(--text-muted);
 
   .leader & {
-    color: #92400e;
+    color: var(--warning-text);
   }
 }
 
@@ -1945,7 +1945,7 @@ span.admin-row__main {
 }
 
 .prize-table tr.warn td {
-  color: #991b1b;
+  color: var(--danger-text);
   font-weight: 700;
 }
 

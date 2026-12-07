@@ -2,14 +2,6 @@
   max-width: 980px;
 }
 
-.zones__head h1 {
-  margin-bottom: var(--space-2);
-}
-
-.zones__head p {
-  margin: 0;
-}
-
 .zone-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

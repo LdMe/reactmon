@@ -160,7 +160,7 @@
 .poke-slot.selected {
   border-color: var(--yellow-dark);
   border-style: solid;
-  background: #fff7d1;
+  background: var(--highlight-bg);
   box-shadow: 0 0 0 3px rgba(255, 203, 5, 0.45), var(--shadow);
   transform: translateY(-3px);
   animation: poke-slot-pick 1s ease-in-out infinite alternate;

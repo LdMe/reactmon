@@ -1,0 +1,125 @@
+/* Guardería y huevos */
+
+.daycare {
+  display: grid;
+  gap: var(--space-3);
+
+  h3 {
+    margin: 0;
+  }
+
+  > .btn-ghost {
+    justify-self: start;
+  }
+}
+
+.daycare__slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+
+.daycare__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 120px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.daycare__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+}
+
+.daycare__pair {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  font-weight: 700;
+
+  &.ok { background: #fce7f3; color: #9d174d; }
+  &.no { background: var(--surface-muted); color: var(--text-muted); }
+}
+
+.daycare__slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+
+  p {
+    margin: 0 0 var(--space-2);
+  }
+
+  .daycare__sprite {
+    --sprite-scale: 1.5;
+    --sprite-max: 0.95;
+    --sprite-max-h: 0.95;
+    flex: none;
+    width: 96px;
+    height: 96px;
+  }
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-1);
+    text-transform: capitalize;
+  }
+}
+
+.egg-list {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    background: var(--surface-muted);
+
+    > span:last-child {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+  }
+}
+
+.egg {
+  flex-shrink: 0;
+  width: 34px;
+  height: 44px;
+  border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+  background:
+    radial-gradient(circle at 30% 60%, #86efac 0 5px, transparent 6px),
+    radial-gradient(circle at 70% 40%, #86efac 0 4px, transparent 5px),
+    #fffbeb;
+  border: 2px solid #e7dcc1;
+  animation: wobble 2.4s ease-in-out infinite;
+}
+
+@keyframes wobble {
+  0%, 80%, 100% { transform: rotate(0); }
+  85% { transform: rotate(-8deg); }
+  90% { transform: rotate(8deg); }
+  95% { transform: rotate(-4deg); }
+}

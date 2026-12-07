@@ -11,6 +11,7 @@ import GymDomain from "./GymDomain";
 import './Gym.css';
 import Loading from "../feedback/Loading";
 import EmptyState from "../feedback/EmptyState";
+import { useScreenTitle } from "../../context/shellContext";
 
 /** Gimnasio de la zona actual. */
 const Gyms = ({ onSelect, onChallenge }) => {
@@ -21,6 +22,7 @@ const Gyms = ({ onSelect, onChallenge }) => {
         getGymByZone().then((data) => setGym(data && !data.error ? data : null));
         getItems().then((data) => Array.isArray(data) && setCatalog(Object.fromEntries(data.map((i) => [i.key, i]))));
     }, []);
+    useScreenTitle(gym?.name || null);
 
     if (gym === undefined) {
         return <Loading />;
@@ -43,8 +45,6 @@ const Gyms = ({ onSelect, onChallenge }) => {
         <>
         <article className="panel gym-card">
             <span className="gym-card__icon"><Shield size={30} aria-hidden="true" /></span>
-            <p className="muted gym-card__label">Gimnasio de la zona</p>
-            <h1>{gym.name}</h1>
             {gym.leader && <p className="gym-card__leader">Líder: <strong>{gym.leader}</strong></p>}
             <div className="gym-card__facts">
                 <span className="chip"><Users size={14} aria-hidden="true" /> {gym.trainers.length} entrenadores</span>

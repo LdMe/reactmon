@@ -1,0 +1,171 @@
+/* Explorar y resumen del combate */
+
+.explore-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+  padding: var(--space-6) var(--space-5);
+
+  h1 {
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+    max-width: 42ch;
+  }
+
+  .small {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+.explore-card__icon {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--blue);
+  animation: explore-pop 0.45s cubic-bezier(0.3, 1.5, 0.6, 1);
+
+  .item-icon__sprite {
+    width: 56px;
+    height: 56px;
+    image-rendering: pixelated;
+  }
+}
+
+.explore-card.healer .explore-card__icon { color: #db2777; background: #fce7f3; }
+
+.explore-card.trail .explore-card__icon { color: var(--warning-text); background: var(--warning-bg); }
+
+.explore-card.find-money .explore-card__icon { color: var(--yellow-dark); background: #fef9c3; }
+
+.explore-card.gift .explore-card__icon { color: #7c3aed; background: #ede9fe; }
+
+/* Alguien que te encuentras explorando: sprite y bocadillo */
+.explore-person {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 520px;
+  text-align: left;
+}
+
+.explore-person__sprite {
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  animation: explore-pop 0.45s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+
+.explore-person__bubble {
+  position: relative;
+  flex: 1;
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+  animation: explore-pop 0.45s 0.1s cubic-bezier(0.3, 1.5, 0.6, 1) both;
+
+  /* Piquito hacia el personaje */
+  &::before {
+    content: "";
+    position: absolute;
+    left: -10px;
+    bottom: 18px;
+    width: 16px;
+    height: 16px;
+    background: var(--surface-solid);
+    border-left: 2px solid var(--border);
+    border-bottom: 2px solid var(--border);
+    transform: rotate(45deg);
+  }
+
+  h1 {
+    font-size: 1.15rem;
+    margin: 0 0 4px;
+  }
+
+  p {
+    margin: 0;
+    font-style: italic;
+  }
+}
+
+.explore-person__result {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+
+  .item-icon__sprite {
+    image-rendering: pixelated;
+  }
+}
+
+.explore-card.healer .explore-person__result { color: #be185d; }
+
+.explore-card.gift .explore-person__result { color: #6d28d9; }
+
+@media (max-width: 480px) {
+  .explore-person {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .explore-person__bubble {
+    margin-bottom: 0;
+
+    &::before {
+      left: calc(50% - 8px);
+      top: -10px;
+      bottom: auto;
+      transform: rotate(135deg);
+    }
+  }
+}
+
+/* Resumen al acabar un combate salvaje explorando (ver BattleView) */
+.battle-summary .explore-card__icon {
+  width: 112px;
+  height: 112px;
+}
+
+.battle-summary.won .battle-summary__sprite { filter: grayscale(1); opacity: 0.7; }
+
+.battle-summary.captured .explore-card__icon { background: var(--success-bg); }
+
+.battle-summary.fled .explore-card__icon { color: var(--text-muted, #6b7280); }
+
+.battle-summary__sprite {
+  --sprite-scale: 1.5;
+  --sprite-max: 0.95;
+  --sprite-max-h: 0.95;
+  width: 96px;
+  height: 96px;
+}
+
+.battle-summary__list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-width: 42ch;
+  font-size: 0.92rem;
+}
+
+@keyframes explore-pop {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}

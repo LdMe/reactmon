@@ -27,7 +27,7 @@
   /* Elegido para cambiarlo de sitio o para comparar */
   &.selected {
     border-color: var(--yellow-dark, #d4a106);
-    background: #fff7d1;
+    background: var(--highlight-bg);
   }
 
   /* Modo de elegir: las demás filas invitan a tocarlas */
@@ -124,8 +124,8 @@
 .pokemon-row__listed {
   padding: 0 6px;
   font-size: 0.68rem;
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .pokemon-row.fainted .arena-sprite__shadow {

@@ -58,6 +58,12 @@ Idea (a partir de lo que propuso un alumno): que cada jugador elija el aspecto d
 - **Nombres al azar:** cada título tiene su lista de nombres (10 por defecto, de chica en los títulos femeninos; editables en Mundo › Entrenadores). En una zona, el nombre del entrenador puede quedar vacío (sale uno de su título) o llevar varios separados por comas (sale uno de esos). Los entrenadores genéricos y los de la Torre también los usan (`trainerFullName` en `trainerLines.js`).
 - En Mundo › Zonas el título de cada entrenador se elige de los tipos (con su sprite), y cada tipo dice qué entrenadores lo usan.
 - El aspecto del jugador se quitó de la cabecera (salía aplastado): ahora está en la tarjeta de entrenador del mapa. El retoque general de la interfaz se hizo el 2026-12-07: barra de pestañas común en todas las pantallas (menos combates), cabecera con el color de cada sección y segmentos en Pokémon y Objetos (`apps/web/src/utils/screens.js`).
+- Piezas comunes de la interfaz (2026-12-07), para no rehacerlas en cada pantalla:
+  - Avisos flotantes y ventana de confirmar: `useToast` y `useConfirm` en `components/feedback/Feedback.jsx` (nada de `alert()` ni `confirm()`). Cargando y vacío: `Loading` y `EmptyState`.
+  - Explicación de la pantalla: `<ScreenInfo>` (sale con el botón ⓘ de la cabecera). Título propio en la cabecera: `useScreenTitle` (`context/shellContext.js`).
+  - Elegir pokemon: `PokemonPicker` / `PokemonPickerSheet` (`components/pokemon/PokemonPicker.jsx`), con equipo, PC, buscador y el motivo de los que no se pueden elegir.
+  - Colores con nombre en `apps/web/src/index.css` (`--success-*`, `--warning-*`, `--danger-*`, `--info-*`, `--highlight-bg`, `--gold/silver/bronze`, `--hp-*`, `--status-*`): usarlos en vez de escribir el color. Los de tipo pokemon siguen aparte.
+  - Los estilos de las pantallas de juego están en `views/game/styles/`, uno por pantalla; `Game.css` solo los importa.
 
 ## Fases
 

@@ -1,0 +1,108 @@
+/* Armario */
+
+.wardrobe-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  > div {
+    flex: 1;
+  }
+}
+
+.wardrobe h2 small {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.wardrobe-grid {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: var(--space-2);
+}
+
+.wardrobe-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  text-align: center;
+
+  strong {
+    font-size: 0.88rem;
+  }
+
+  button {
+    width: 100%;
+    min-height: 36px;
+    font-size: 0.85rem;
+  }
+
+  &.worn {
+    outline: 3px solid var(--yellow);
+    background: var(--highlight-bg);
+  }
+
+  &.locked img {
+    filter: grayscale(0.7);
+    opacity: 0.75;
+  }
+}
+
+.wardrobe-card__worn {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.wardrobe-card__unlock {
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.wardrobe-featured {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border: 2px solid var(--yellow);
+
+  > div {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.wardrobe-titles {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--surface-muted);
+    font-weight: 700;
+
+    &.worn { outline: 2px solid var(--yellow); background: var(--highlight-bg); }
+    &.locked span { color: var(--text-muted); }
+
+    button { min-height: 36px; }
+  }
+}
+
+.wardrobe-credits {
+  margin: 0;
+  text-align: center;
+}
