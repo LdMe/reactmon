@@ -12,7 +12,8 @@ export const GEN2_ZONES = [
     {
         name: 'Senda de los Cerezos', order: 1, requiredBadges: 0,
         description: 'Un camino entre cerezos en flor. Los pétalos caen sin parar y los pokemon juegan entre ellos.',
-        spawn: ['sentret', 'hoothoot', 'ledyba', 'spinarak', 'hoppip', 'sunkern'],
+        // Mareep: un eléctrico para el gimnasio volador (con Chikorita, sin él, es muy difícil)
+        spawn: ['sentret', 'hoothoot', 'ledyba', 'spinarak', 'hoppip', 'sunkern', 'mareep'],
         trainers: [z('Joven', ['sentret', 'hoothoot', 'ledyba']), z('Ornitóloga', ['hoothoot', 'natu', 'hoppip'])],
         gym: {
             name: 'Gimnasio Brisa', leader: 'Céfiro', types: ['flying'], maxLevel: 10,

@@ -193,19 +193,21 @@ const markSeen = (user, pokemons) => {
 export const ZONE_FLOOR_MARGIN = 15;
 /** Lo que pueden pasar a la media de tus tres mejores (para que no te arrollen si vas por detrás). */
 export const TEAM_MARGIN = 5;
+/** Al empezar, menos: un tercio de tu nivel (1 a nivel 5, 3 a nivel 9) hasta llegar a TEAM_MARGIN (a nivel 15). */
+export const teamMargin = (level) => Math.min(TEAM_MARGIN, Math.max(1, Math.floor(level / 3)));
 
 /**
  * Rango de nivel de salvajes y entrenadores de una zona (sin rango fijo en el panel):
  * - mínimo: el nivel de su gimnasio (`story`, ver zoneStoryLevel) − ZONE_FLOOR_MARGIN (al menos 2);
  * - máximo: tu nivel máximo, y además
  *   · salvajes (`wild`): nunca por encima de tu pokemon de más nivel (así empezar no se hace cuesta arriba);
- *   · entrenadores: no más de TEAM_MARGIN por encima de tu equipo (ver teamLevel): son los fuertes.
+ *   · entrenadores: no más de teamMargin por encima de tu equipo (ver teamLevel): son los fuertes.
  * En el final del juego, con el equipo en el máximo, salen cerca de tu nivel máximo y entrenar es rápido
  * (con el repartir experiencia, los recién capturados suben muchos niveles de golpe).
  */
 const highestLevel = (team) => Math.max(1, ...team.map((p) => p.level || 1));
 export const zoneLevelRange = (team, { story = null, cap = 100, wild = false } = {}) => {
-    const top = wild ? highestLevel(team) : teamLevel(team) + TEAM_MARGIN;
+    const top = wild ? highestLevel(team) : teamLevel(team) + teamMargin(teamLevel(team));
     const max = Math.max(2, Math.min(cap || 100, top));
     const floor = story ? Math.max(2, story - ZONE_FLOOR_MARGIN) : 2;
     return { min: Math.min(floor, max), max };
@@ -319,7 +321,8 @@ const generateFishing = async (user, team) => {
  * o, si la zona no tiene, uno genérico con pokemon de la zona. Devuelve { name, pokemons }.
  */
 const generateTrainer = async (user, team) => {
-    const count = Math.min(MAX_TEAM, Math.floor(rng() * team.length) + 2);
+    // De 1 a uno más que tu equipo (con un solo pokemon, no siempre dos contra uno)
+    const count = Math.min(MAX_TEAM, Math.floor(rng() * (team.length + 1)) + 1);
     const zone = await Zone.findOne({ name: user.zone }, { trainers: 1, trainerLevel: 1, region: 1, generations: 1, requiredBadges: 1, requiredChampion: 1 }).lean();
     // Rango de la zona (panel; escrito, se traslada a su acto) o, si no tiene, el de zoneLevelRange
     const act = zone ? regionAct(user, regionOfZone(zone)) : 0;
