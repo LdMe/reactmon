@@ -1137,6 +1137,37 @@ describe('empezar de cero', () => {
     });
 });
 
+describe('orden del equipo', () => {
+    test('los cambios del combate son temporales: al acabar, el equipo vuelve a su orden (lo capturado, al final)', async () => {
+        const [first, second, third] = await team({}, { name: 'eevee', id: 133 }, { name: 'ditto', id: 132 });
+        const order = () => User.findById(ash._id).then((u) => u.pokemons.map(String));
+        const original = [first, second, third].map((p) => String(p._id));
+        // Huye tras cambiar dos veces
+        let { body } = await post('/api/battle/wild');
+        await act(body.battle._id, { type: 'swap', pokemonId: String(third._id) });
+        expect((await order())[0]).toBe(String(third._id));
+        const fled = await act(body.battle._id, { type: 'run' });
+        expect(fled.body.battle.status).toBe('fled');
+        expect(await order()).toEqual(original);
+        // Captura tras cambiar: el nuevo, al final
+        ({ body } = await post('/api/battle/wild'));
+        await act(body.battle._id, { type: 'swap', pokemonId: String(second._id) });
+        setRandom(() => 0);
+        const caught = await act(body.battle._id, { type: 'capture' });
+        expect(caught.body.battle.status).toBe('captured');
+        const after = await order();
+        expect(after.slice(0, 3)).toEqual(original);
+        expect(after).toHaveLength(4);
+        // Abandonar uno a medias (al empezar otro) también lo deja como estaba
+        setRandom(() => 0.5);
+        ({ body } = await post('/api/battle/wild'));
+        await act(body.battle._id, { type: 'swap', pokemonId: String(third._id) });
+        await Battle.updateOne({ _id: body.battle._id }, { expiresAt: new Date(Date.now() - 1000) });
+        await post('/api/battle/wild');
+        expect((await order()).slice(0, 3)).toEqual(original);
+    });
+});
+
 describe('experiencia de quien se retira', () => {
     const xpFor = (events, pokemon) => events.filter((e) => e.type === 'xp' && e.id === String(pokemon._id));
 

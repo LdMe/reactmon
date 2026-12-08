@@ -57,6 +57,8 @@ const battleSchema = new Schema({
     pending: { type: String, default: null },
     /** Pokemon del jugador que han salido contra el rival actual: se reparten su experiencia. */
     participants: { type: [Schema.Types.ObjectId], default: [] },
+    // Orden del equipo al empezar: los cambios del combate son solo para el combate (se vuelve a él al acabar)
+    teamOrder: { type: [Schema.Types.ObjectId], default: [] },
     /** `${pokemonId}:${movimiento}` -> PP restantes */
     pp: { type: Map, of: Number, default: {} },
     /** pokemonId -> estado temporal (confusión, Drenadoras, cargando...; ver engine.js) */

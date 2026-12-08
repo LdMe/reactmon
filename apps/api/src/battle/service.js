@@ -140,9 +140,28 @@ export const trainerLevels = (team, count, { range = null, style = null, random 
 const deleteEnemies = (battle) =>
     Pokemon.deleteMany({ _id: { $in: battle.enemyTeam }, owner: null });
 
-const finish = async (battle, status) => {
+/**
+ * El equipo vuelve al orden de antes del combate (los cambios del combate no se quedan). Lo que entró durante
+ * el combate (una captura), al final. Se guarda en la BD y, con `user`, también en memoria (para que al guardarlo
+ * quien llama no vuelva a dejar el orden del combate).
+ */
+export const restoreTeamOrder = async (battle, user = null) => {
+    if (!battle.teamOrder?.length || battle.kind === 'pvp') return;
+    const doc = user || await User.findById(battle.user, { pokemons: 1 });
+    if (!doc) return;
+    const current = doc.pokemons.map(String);
+    const before = battle.teamOrder.map(String).filter((id) => current.includes(id));
+    const order = [...before, ...current.filter((id) => !before.includes(id))];
+    if (order.every((id, i) => id === current[i])) return;
+    if (user) user.pokemons = order;
+    await User.updateOne({ _id: battle.user }, { $set: { pokemons: order } });
+};
+
+/** Termina el combate. `user`: el del combate en memoria, si quien llama lo tiene cargado. */
+const finish = async (battle, status, user = null) => {
     battle.status = status;
     await deleteEnemies(battle);
+    await restoreTeamOrder(battle, user);
 };
 
 /** Combate activo del usuario contra la máquina. Los caducados se cierran como abandonados. */
@@ -150,7 +169,7 @@ export const getActiveBattle = async (userId, user = null) => {
     const battle = await Battle.findOne({ user: userId, status: 'active', kind: { $ne: 'pvp' } });
     if (!battle) return null;
     if (battle.expiresAt < new Date()) {
-        await finish(battle, 'abandoned');
+        await finish(battle, 'abandoned', user);
         await battle.save();
         // Reto a un gimnasio dejado a medias: cuenta como perdido (ver domain.js)
         if (battle.kind === 'domain') await forfeitChallenge(battle, user);
@@ -168,7 +187,7 @@ export const leaveWildBattle = async (username) => {
     const battle = await getActiveBattle(user._id, user);
     if (!battle) return;
     if (battle.kind !== 'wild' || battle.legendary) throw new HttpError(409, 'Tienes un combate sin terminar');
-    await finish(battle, 'abandoned');
+    await finish(battle, 'abandoned', user);
     await battle.save();
 };
 
@@ -594,7 +613,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false, fi
         if (existing.kind !== 'wild') {
             throw new HttpError(409, 'Tienes un combate sin terminar');
         }
-        await finish(existing, 'abandoned');
+        await finish(existing, 'abandoned', user);
         await existing.save();
     }
 
@@ -711,6 +730,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false, fi
 
     battle.enemyTeam = await tagEnemies(enemies, kind === 'wild' ? 'wild' : 'trainer');
     if (kind !== 'wild' && kind !== 'domain') battle.lines = linesFor(battle, user, battle.gym ? await Gym.findById(battle.gym) : null);
+    battle.teamOrder = [...user.pokemons];
     // Si el primero del equipo está debilitado, sale el primero que pueda luchar
     const firstAlive = team.findIndex((p) => p.hp > 0);
     if (firstAlive > 0) swapTeam(user, 0, firstAlive);
@@ -1043,7 +1063,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         trainerSays(events, battle, 'lose');
         await resolveChallenge(battle, user, 'won', events);
     }
-    await finish(battle, 'won');
+    await finish(battle, 'won', user);
     events.push({ type: 'won', maxLevel: user.maxLevel });
 };
 
@@ -1058,7 +1078,7 @@ export const act = async (username, battleId, action = {}) => {
     if (!battle || !sameId(battle.user, user._id)) throw new HttpError(404, 'Combate no encontrado');
     if (battle.status !== 'active') throw new HttpError(409, 'El combate ya ha terminado');
     if (battle.expiresAt < new Date()) {
-        await finish(battle, 'abandoned');
+        await finish(battle, 'abandoned', user);
         await battle.save();
         if (battle.kind === 'domain') await forfeitChallenge(battle, user);
         throw new HttpError(409, 'El combate ha caducado');
@@ -1128,7 +1148,7 @@ export const act = async (username, battleId, action = {}) => {
             // Fuga: siempre puede huir
             const trapped = volatileOf(battle, active._id)?.trap || cantEscape(battle, active, enemy);
             if (trapped && !runAway({ ability: abilityOf(active) })) throw new HttpError(409, `${active.name} está atrapado y no puede huir`);
-            await finish(battle, 'fled');
+            await finish(battle, 'fled', user);
             events.push({ type: 'fled' });
             break;
         }
@@ -1158,6 +1178,7 @@ export const act = async (username, battleId, action = {}) => {
                 if (toPc) user.savedPokemons.push(enemy._id); else user.pokemons.push(enemy._id);
                 user.capturedPokemons = [...new Set([...user.capturedPokemons, enemy.id])];
                 battle.status = 'captured';
+                await restoreTeamOrder(battle, user);
                 events.push({ type: 'captured', pokemon: enemy.name, shakes: 3, ...(toPc ? { where: 'pc' } : {}) });
                 if (battle.legendary) events.push({ type: 'story', title: 'Leyenda', text: `${enemy.name.charAt(0).toUpperCase() + enemy.name.slice(1)} ha decidido acompañarte. Pocos entrenadores pueden decir lo mismo.` });
                 // La leyenda del final del diario: el final queda hecho
@@ -1278,7 +1299,7 @@ export const act = async (username, battleId, action = {}) => {
 
         // Teletransporte, Rugido, Remolino: el combate contra el salvaje termina
         if (result.fled && active.hp > 0 && enemy.hp > 0) {
-            await finish(battle, 'fled');
+            await finish(battle, 'fled', user);
             events.push(result.fled === 'player' ? { type: 'fled' } : { type: 'escaped', pokemon: enemy.name });
         }
 
@@ -1332,7 +1353,7 @@ export const act = async (username, battleId, action = {}) => {
                 addParticipant(battle, team[next]);
                 events.push({ type: 'swap', side: 'player', pokemon: team[next].name, forced: true, id: String(team[next]._id), hp: team[next].hp, maxHp: team[next].maxHp, status: team[next].status || null });
             } else {
-                await finish(battle, 'lost');
+                await finish(battle, 'lost', user);
                 if (battle.kind === 'tower') {
                     user.towerRecord = Math.max(user.towerRecord || 0, battle.towerStreak);
                     events.push({ type: 'tower-end', streak: battle.towerStreak, record: user.towerRecord });
