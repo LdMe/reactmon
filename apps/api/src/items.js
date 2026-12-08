@@ -363,6 +363,21 @@ export const moneyForGym = (gymMaxLevel) => withMoneyMultiplier((gymMaxLevel || 
 export const statusCaptureBonus = (status) =>
     (['sleep', 'freeze'].includes(status) ? 2 : ['paralysis', 'poison', 'burn'].includes(status) ? 1.5 : 1);
 
+/**
+ * Probabilidad de capturar (fórmula de los juegos, 3.ª y 4.ª generación):
+ *   a = (3·PS máx − 2·PS) / (3·PS máx) · ratio de captura de la especie · ball · estado · `boost`
+ *   probabilidad = (a / 255) ^ 0,75   (las cuatro sacudidas de la ball, de una vez)
+ * Con la vida llena, a es un tercio del ratio; con 1 PS, casi el ratio entero. El ratio va de 3 (legendarios)
+ * a 255 (Caterpie, Pidgey...): con la vida llena y una Poké Ball, un Pidgey cae el 44 % de las veces y un
+ * Dratini, el 12 %. `boost`: multiplicadores de los Ajustes y de los eventos.
+ */
+export const captureChance = ({ hp, maxHp, rate = 255, ball = 1, status = null, boost = 1 }) => {
+    const max = Math.max(1, maxHp || 1);
+    const left = Math.min(max, Math.max(0, hp ?? max));
+    const a = ((3 * max - 2 * left) / (3 * max)) * Math.max(1, rate) * ball * statusCaptureBonus(status) * boost;
+    return Math.min(1, (a / 255) ** 0.75);
+};
+
 export const getItem = (key) => {
     const item = allItems()[key];
     if (!item) throw new HttpError(400, 'Ese objeto no existe');

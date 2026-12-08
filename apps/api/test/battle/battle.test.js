@@ -1,6 +1,7 @@
 import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
 import { api, createPokemon, createUser, userWithSession } from '../helpers/factories.js';
 import { setGenerators, setRandom } from '../../src/battle/service.js';
+import { captureChance } from '../../src/items.js';
 import Pokemon from '../../src/models/pokemon.js';
 import User from '../../src/models/user.js';
 import Zone from '../../src/models/templates/zone.js';
@@ -556,6 +557,32 @@ describe('experiencia', () => {
     });
 });
 
+describe('captura', () => {
+    const full = { hp: 30, maxHp: 30 };
+    const low = { hp: 1, maxHp: 30 };
+    const pct = (o) => Math.round(captureChance(o) * 100);
+
+    test('cuenta la especie: con la vida llena, un Pidgey cae a menudo y un Dratini casi nunca', () => {
+        expect(pct({ ...full, rate: 255 })).toBe(44);
+        expect(pct({ ...full, rate: 45 })).toBe(12);
+        expect(pct({ ...full, rate: 3 })).toBe(2);
+    });
+
+    test('cuentan la vida que le queda, la ball y el estado', () => {
+        // Dratini (45): Poké / Super / Ultra con la vida llena y con 1 PS
+        expect([1, 1.5, 2].map((ball) => pct({ ...full, rate: 45, ball }))).toEqual([12, 16, 20]);
+        expect([1, 1.5, 2].map((ball) => pct({ ...low, rate: 45, ball }))).toEqual([27, 36, 45]);
+        // Dormido, el doble de a
+        expect(pct({ ...low, rate: 45, ball: 2, status: 'sleep' })).toBe(76);
+        // Legendario (3) con 1 PS, dormido y Ultra Ball: difícil, pero no imposible
+        expect(pct({ ...low, rate: 3, ball: 2, status: 'sleep' })).toBe(10);
+        // La Master Ball, siempre
+        expect(captureChance({ ...full, rate: 3, ball: 255 })).toBe(1);
+        // Los multiplicadores de los Ajustes y los eventos también
+        expect(captureChance({ ...full, rate: 45, boost: 2 })).toBeGreaterThan(captureChance({ ...full, rate: 45 }));
+    });
+});
+
 describe('objetos, dinero y medallas', () => {
     test('sin balls no se puede capturar; la Ultra Ball captura mejor', async () => {
         await team({});
@@ -563,8 +590,9 @@ describe('objetos, dinero y medallas', () => {
         const { body } = await post('/api/battle/wild');
         expect((await act(body.battle._id, { type: 'capture' })).status).toBe(409);
         expect((await act(body.battle._id, { type: 'capture', ball: 'potion' })).status).toBe(400);
-        // vida llena: 0,05 con Poké Ball; con Ultra Ball 0,1 -> 0,07 captura
-        setRandom(() => 0.07);
+        // Vida llena (sin especie en la BD: ratio 255): Poké Ball 0,44; Ultra Ball 0,74 -> 0,6 solo con la Ultra
+        expect(captureChance({ hp: 10, maxHp: 10, ball: 1 })).toBeLessThan(0.6);
+        setRandom(() => 0.6);
         const res = await act(body.battle._id, { type: 'capture', ball: 'ultra-ball' });
         expect(res.body.battle.status).toBe('captured');
     });

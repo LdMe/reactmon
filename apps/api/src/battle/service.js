@@ -33,7 +33,7 @@ import { resolveTurn, chooseEnemyMove, pickPlayerMove, isLocked, moveRestriction
 import { toCombatant, loadPokemons, ppKey, metronomePoolFor } from './snapshot.js';
 import { gainXp, xpReward } from './experience.js';
 import {
-    getItem, consume, applyHealingItem, moneyForKo, moneyForGym, statusCaptureBonus, addItems, countOf, MAX_ITEM_STACK, allItems,
+    getItem, consume, applyHealingItem, moneyForKo, moneyForGym, captureChance, addItems, countOf, MAX_ITEM_STACK, allItems,
 } from '../items.js';
 import { MAX_TEAM, storageFull } from '../storage.js';
 import { markSeenAt, registerCaught } from '../pokedex.js';
@@ -1142,11 +1142,12 @@ export const act = async (username, battleId, action = {}) => {
             const ball = getItem(ballKey);
             if (ball.kind !== 'ball') throw new HttpError(400, `${ball.name} no sirve para capturar`);
             consume(user, ballKey);
-            const probability = Math.min(1,
-                (1.05 - enemy.hp / enemy.maxHp) * ball.multiplier * statusCaptureBonus(enemy.status)
-                * getSettings().multipliers.capture * eventMultiplierSync('capture')
-                // Los legendarios cuestan bastante más (la Master Ball los captura igualmente)
-                * (battle.legendary ? 0.3 : 1));
+            // Según la especie (su ratio de captura: los legendarios, 3), la vida que le queda, la ball y su estado
+            const species = await SpeciesTemplate.findOne({ id: Number(enemy.id) }, { capture_rate: 1 }).lean();
+            const probability = captureChance({
+                hp: enemy.hp, maxHp: enemy.maxHp, rate: species?.capture_rate ?? 255, ball: ball.multiplier, status: enemy.status,
+                boost: getSettings().multipliers.capture * eventMultiplierSync('capture'),
+            });
             events.push({ type: 'throw', ball: ballKey, ballName: ball.name });
             if (rng() < probability) {
                 enemy.owner = user._id;
