@@ -13,6 +13,9 @@ const moveLabels = async (names) => {
     return Object.fromEntries(docs.map((d) => [d.name, moveLabel(d)]));
 };
 
+/** Ids de los movimientos que sabe (poblados o no). */
+const moveIds = (pokemon) => (pokemon?.activeMoves || []).map((m) => String(m?._id ?? m));
+
 /**
  * Experiencia.
  * - Para pasar del nivel L al L+1 hacen falta L² + 10·L puntos (75 a nivel 5, 3000 a nivel 50).
@@ -69,13 +72,19 @@ export const gainXp = async (pokemonId, amount, events, { share = false } = {}) 
 
     let updated = pokemon;
     for (let i = 0; i < levels; i++) {
-        const before = { name: updated.name, pending: updated.pendingMoves?.length || 0, stats: statsOf(updated) };
+        const before = { name: updated.name, pending: updated.pendingMoves?.length || 0, stats: statsOf(updated), moves: moveIds(updated) };
         updated = await pokemonController.addLevel(pokemon._id);
         if (!updated) break;
         // stats: [{ stat, value, gain }] para enseñar qué ha subido y cuánto
         events.push({ type: 'level-up', pokemon: before.name, level: updated.level, id: String(pokemon._id), stats: statChanges(before.stats, statsOf(updated)) });
         if (updated.name !== before.name) {
             events.push({ type: 'evolve', from: before.name, to: updated.name, id: String(pokemon._id), speciesId: Number(updated.id) });
+        }
+        // Con hueco, el movimiento se aprende sin preguntar: también se dice
+        const added = moveIds(updated).filter((id) => !before.moves.includes(id));
+        if (added.length > 0) {
+            const docs = await Move.find({ _id: { $in: added } }, { name: 1, names: 1 });
+            for (const doc of docs) events.push({ type: 'learn', pokemon: updated.name, id: String(pokemon._id), move: moveLabel(doc), auto: true });
         }
         const newMoves = (updated.pendingMoves || []).slice(before.pending);
         const labels = await moveLabels(newMoves);

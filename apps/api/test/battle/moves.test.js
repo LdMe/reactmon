@@ -53,6 +53,18 @@ describe('confusión y atrapar', () => {
         expect(types(r2.events)).toContain('confusion-hurt');
         expect(types(r2.events)).not.toContain('move');
     });
+    test('la confusión dura al menos un turno de verdad y se avisa en cada intento', () => {
+        // Con el número más bajo (rng 0), sigue confuso en su siguiente intento: se avisa y puede herirse
+        const r = turn(status('supersonic', { ailment: 'confusion' }), null, { rng: () => 0 });
+        expect(r.enemy.volatile.confusion).toBe(2);
+        const r2 = turn(null, move(), { enemy: r.enemy, rng: () => 0.9 });
+        expect(r2.events).toContainEqual(expect.objectContaining({ type: 'volatile', effect: 'confusion', tick: true, side: 'enemy' }));
+        expect(types(r2.events)).toContain('move');
+        // Y al siguiente se le pasa (y ataca con normalidad)
+        const r3 = turn(null, move(), { enemy: r2.enemy, rng: () => 0.9 });
+        expect(r3.events).toContainEqual(expect.objectContaining({ type: 'volatile', effect: 'confusion', end: true }));
+        expect(r3.enemy.volatile.confusion).toBeUndefined();
+    });
     test('Atadura hace daño y atrapa unos turnos con daño al final de cada uno', () => {
         const bind = move({ name: 'bind', label: 'Atadura', power: 15, accuracy: 85, ailment: 'trap', minTurns: 4, maxTurns: 5 });
         const r = turn(bind, null);

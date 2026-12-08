@@ -858,7 +858,9 @@ const applyVolatile = (target, ailment, side, move, rng, events) => {
     switch (ailment) {
         case 'confusion':
             if (v.confusion) return false;
-            v.confusion = 1 + Math.floor(rng() * 4); // 1-4 turnos tras este
+            // 2-5: se descuenta al intentar moverse, antes de mirar si se hiere. Así dura de 1 a 4 turnos de verdad
+            // (con 1 se le pasaba en el primer intento, incluso en el mismo turno en que le confundían)
+            v.confusion = 2 + Math.floor(rng() * 4);
             push('confusion');
             return true;
         case 'trap':
@@ -967,7 +969,11 @@ const canAct = (attacker, side, rng, events, move, defender = null, field = null
         if (v.confusion <= 0) {
             delete v.confusion;
             events.push({ type: 'volatile', side, pokemon: attacker.name, effect: 'confusion', end: true });
-        } else if (rng() < 1 / 3) {
+        } else {
+            // Se avisa en cada intento, como en los juegos (si no, parece que no hace nada)
+            events.push({ type: 'volatile', side, pokemon: attacker.name, effect: 'confusion', tick: true });
+        }
+        if (v.confusion && rng() < 1 / 3) {
             // Se golpea a sí mismo: 40 de potencia, físico y sin tipo
             const self = { name: 'confusion-hit', power: 40, accuracy: null, damageClass: 'physical', type: 'typeless', relations: { double: [], half: [], none: [] } };
             const { damage } = calcDamage({ ...attacker, volatile: {} }, { ...attacker, volatile: {}, types: [] }, self, () => 0.99);

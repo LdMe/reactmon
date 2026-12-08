@@ -498,6 +498,20 @@ describe('experiencia', () => {
         expect(after.xp).toBe(xpToNext(10));
     });
 
+    test('con hueco, el movimiento nuevo se aprende y se dice', async () => {
+        await createMove({ name: 'quick-attack', power: 40, es: 'Ataque Rápido' });
+        const [mine] = await team({});
+        await Pokemon.updateOne({ _id: mine._id }, { moves: [{ name: 'quick-attack', level: 6, method: 'level-up' }] });
+        enemySpec = [{ name: 'raticate', level: 8, hp: 1 }];
+        const { body } = await post('/api/battle/wild');
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'learn', pokemon: 'pikachu', move: 'Ataque Rápido', auto: true }));
+        expect(res.body.events.some((e) => e.type === 'learn-move')).toBe(false);
+        const after = await Pokemon.findById(mine._id);
+        expect(after.activeMoves).toHaveLength(2);
+        expect(after.pendingMoves).toEqual([]);
+    });
+
     test('con cuatro movimientos, el nuevo queda pendiente para elegir', async () => {
         const moves = [];
         for (const name of ['tackle', 'growl', 'tail-whip', 'scratch']) moves.push(await createMove({ name }));
@@ -1098,7 +1112,7 @@ describe('empezar de cero', () => {
 describe('experiencia de quien se retira', () => {
     const xpFor = (events, pokemon) => events.filter((e) => e.type === 'xp' && e.id === String(pokemon._id));
 
-    test('cambiar de pokemon nada más empezar: el que se retira no cuenta', async () => {
+    test('cambiar de pokemon nada más empezar: el que se retira también cuenta (estuvo frente al rival)', async () => {
         const [first, second] = await team({}, { name: 'bulbasaur', id: 1 });
         enemySpec = [{ name: 'rattata', level: 3, hp: 1 }];
         const { body } = await post('/api/battle/trainer');
@@ -1106,7 +1120,7 @@ describe('experiencia de quien se retira', () => {
         const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
         expect(res.body.events.some((e) => e.type === 'faint' && e.side === 'enemy')).toBe(true);
         expect(xpFor(res.body.events, second).length).toBe(1);
-        expect(xpFor(res.body.events, first)).toEqual([]);
+        expect(xpFor(res.body.events, first).length).toBe(1);
     });
 
     test('cambio gratis tras debilitar a uno: el que se retira no se lleva la experiencia del siguiente', async () => {

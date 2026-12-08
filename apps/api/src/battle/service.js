@@ -1111,8 +1111,9 @@ export const act = async (username, battleId, action = {}) => {
     // Cualquier otra acción: sigue con el que tiene (descarta el cambio ofrecido)
     battle.pending = null;
 
-    // Lucha este turno contra el rival (si se retira sin hacer nada, no cuenta: ver el caso 'swap')
-    if (action.type !== 'swap') addParticipant(battle, active);
+    // Ha estado frente al rival: cuenta para la experiencia aunque se retire sin atacar (como en los juegos).
+    // El cambio gratis tras debilitar a uno (caso 'switch') es antes de que salga el siguiente: ese no cuenta.
+    addParticipant(battle, active);
     // Cargando o recargando: este turno solo puede seguir atacando (o cambiar de pokemon)
     if (isLocked(combatantOf(battle, active)) && ['item', 'capture'].includes(action.type)) {
         throw new HttpError(409, `${active.name} no puede hacer otra cosa este turno`);
