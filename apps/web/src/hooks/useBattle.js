@@ -54,10 +54,17 @@ const useBattle = (kind, { gymId = null, stake = null, onEnd } = {}) => {
         // Al acabar (ganado, huido...) el servidor ya ha borrado al rival y el estado llega sin él:
         // se sigue viendo el que había (sin él, la vista se quedaba en "cargando")
         // Acabado contra un entrenador: se queda en la arena tras su última frase (no vuelve a verse su pokemon)
-        setView((v) => ({
-            player: state.team[0], enemy: state.enemy || v?.enemy || null, weather: state.field?.weather?.type || null,
-            ...(state.status !== "active" && v?.trainerShow ? { trainerShow: v.trainerShow } : {}),
-        }));
+        // Acabado: el servidor ya ha devuelto el equipo a su orden, así que team[0] puede ser otro.
+        // Se sigue viendo el que estaba en la arena (con sus datos al día); al huir, se va de la arena.
+        setView((v) => {
+            const ended = state.status !== "active";
+            const onField = ended && v?.player ? state.team.find((p) => String(p._id) === String(v.player._id)) || v.player : null;
+            return {
+                player: onField || state.team[0], enemy: state.enemy || v?.enemy || null, weather: state.field?.weather?.type || null,
+                ...(ended && v?.trainerShow ? { trainerShow: v.trainerShow } : {}),
+                ...(state.status === "fled" ? { gone: true } : {}),
+            };
+        });
         setPokemonsRef.current(state.team);
     }, []);
 
@@ -186,6 +193,8 @@ const useBattle = (kind, { gymId = null, stake = null, onEnd } = {}) => {
     return {
         battle,
         player: view?.player,
+        // Has huido: tu pokemon se retira de la arena
+        playerGone: Boolean(view?.gone),
         enemy: view?.enemy,
         captureFx: view?.capture || null,
         levelUp: view?.levelUp || null,

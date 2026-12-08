@@ -239,6 +239,7 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
             }
             <Combat
                 playerPokemon={battle.player}
+                playerGone={battle.playerGone}
                 enemyPokemon={battle.enemy}
                 capture={battle.captureFx}
                 levelUp={battle.levelUp}

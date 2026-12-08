@@ -476,6 +476,8 @@ export const replayEvents = async (events, { view, setView, setMessage, findPoke
         if (event.type === "heal-bell" || event.type === "status-cured") setSide(event.side, { status: null });
         if (event.type === "wake" || event.type === "thaw") setSide(event.side, { status: null });
         if (event.type === "weather") update({ weather: event.end ? null : event.weather });
+        // Huido: tu pokemon se retira de la arena mientras se lee el mensaje
+        if (event.type === "fled") update({ gone: true });
         if (event.type === "swap") {
             // El que entra, con la vida que tiene al entrar (el estado final ya incluye los golpes del turno)
             const next = findPokemon(event.side, event);

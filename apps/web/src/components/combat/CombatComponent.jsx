@@ -19,7 +19,7 @@ import './Combat.css';
  * locked: el pokemon está cargando o recargando: el botón de luchar sigue sin elegir movimiento.
  * markMaxLevel: marcar en rojo los niveles en el máximo del jugador (no tiene sentido en PvP, que es a nivel 50).
  */
-const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, fx = null, weather = null, effects = null, locked = false, levelUp = null, panel = null, speech = null, speechSprite = null, trainerShow = null, onSkip = null, children }) => {
+const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, isPlayerTurn = true, buttons = [], markMaxLevel = true, runLabel = "Huir", capture = null, fx = null, weather = null, effects = null, locked = false, levelUp = null, panel = null, speech = null, speechSprite = null, trainerShow = null, onSkip = null, playerGone = false, children }) => {
     const handleAttack = () => {
         if (!isPlayerTurn) {
             return;
@@ -75,7 +75,7 @@ const Combat = ({ playerPokemon, enemyPokemon, onAttack, onRun, canExit = true, 
                     <Pokemon data={enemyPokemon} isEnemy={true} isCombat={true} showPokeball={true} markMaxLevel={markMaxLevel} />
                     {effectChips(effects?.enemy)}
                 </div>
-                <div className={"battle-side player " + sideClass("player", playerPokemon)}>
+                <div className={"battle-side player " + sideClass("player", playerPokemon) + (playerGone ? " gone" : "")}>
                     {fxFor("player")}
                     <Pokemon data={playerPokemon} isFront={false} isCombat={true} markMaxLevel={markMaxLevel} />
                     {effectChips(effects?.player)}

@@ -302,6 +302,14 @@
   animation: dodge 420ms ease-out;
 }
 
+/* Huido: tu pokemon (y su ficha) se retira de la arena */
+.battle-side.gone > * {
+  opacity: 0;
+  transform: translateX(-28px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+  pointer-events: none;
+}
+
 /* Debilitado: el sprite cae y desaparece */
 .battle-side.down .pokemon-card__sprite > img {
   opacity: 0;
