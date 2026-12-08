@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import dotenv from "dotenv";
 import userController from "./userController.js";
 import { startSession, endSession } from "../utils/session.js";
+import { generateErrandPlan } from "../errands.js";
 
 dotenv.config();
 
@@ -23,7 +24,7 @@ const register = async (req, res) => {
         return res.status(409).json({ error: "User already exists" });
     }
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await User.create({ username, password: hashedPassword, ironMan: Boolean(ironMan) });
+    const user = await User.create({ username, password: hashedPassword, ironMan: Boolean(ironMan), errandPlan: generateErrandPlan() });
     res.json({ username: user.username, ironMan: user.ironMan });
 };
 

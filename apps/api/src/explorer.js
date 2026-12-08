@@ -11,7 +11,7 @@ import HttpError from './utils/httpError.js';
 import { PAGES, PAGE_COUNT, FINALE, EXPLORER } from '../content/explorer.js';
 import { chapterById, chapterDone } from './villains.js';
 import { championRegions, actLevel, actRewards, ACT_BANDS, REGIONS } from './regions.js';
-import { giveRewards } from './errands.js';
+import { giveRewards, giverOf } from './errands.js';
 
 export { EXPLORER, FINALE };
 
@@ -106,6 +106,14 @@ export const advanceFinale = (user, id) => {
     return events;
 };
 
+/** La pista de una página; las de encargos dicen quién te los pide en esta partida. */
+const clueText = (user, page) => {
+    if (page.source.kind !== 'errand') return page.clue;
+    const giver = giverOf(user, page.region);
+    const home = user.errandPlan?.[page.region]?.zones?.home || '';
+    return page.clue.replaceAll('{giver}', giver?.name || 'alguien').replaceAll('{home}', home);
+};
+
 /** Para el Diario: las páginas (las que tienes, con su texto; las demás, con su pista si ya la sabes) y el final. */
 export const diaryView = (user) => {
     const state = stateOf(user);
@@ -116,7 +124,7 @@ export const diaryView = (user) => {
         const have = found.get(p.id);
         const base = { id: p.id, order: p.order, region: p.region, regionName: p.region ? REGIONS[p.region]?.name : null };
         if (have) return { ...base, found: true, title: p.title, text: p.text, date: have.date, seen: Boolean(have.seen) };
-        return { ...base, found: false, clue: clues ? p.clue : null };
+        return { ...base, found: false, clue: clues ? clueText(user, p) : null };
     });
     const complete = diaryComplete(user);
     const step = finaleStep(user);

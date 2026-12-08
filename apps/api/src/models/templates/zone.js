@@ -20,7 +20,7 @@
  */
 import mongoose, { Schema } from "mongoose";
 import { zoneGenerations } from "../../config/zones.js";
-import { regionOfZone, regionBadges, isChampionOf, REGIONS } from "../../regions.js";
+import { regionOfZone, regionBadges, isChampionOf, REGIONS, actLevel } from "../../regions.js";
 
 const zoneSchema = new Schema({
     name: { type: String, required: true, trim: true },
@@ -54,9 +54,12 @@ const zoneSchema = new Schema({
 /** Generaciones que pueden aparecer en la zona (las zonas antiguas, solo la 1ª). */
 export { zoneGenerations };
 
-/** Requisitos efectivos para entrar en la zona (con el gimnasio poblado o su nivel). */
+/**
+ * Requisitos efectivos para entrar en la zona (con el gimnasio poblado o su nivel). Sin requiredLevel, el nivel
+ * del combate de su gimnasio en el acto I (su maxLevel está escrito, ver la curva en regions.js).
+ */
 export const zoneRequirements = (zone) => ({
-    level: zone.requiredLevel ?? zone.gym?.maxLevel ?? 0,
+    level: zone.requiredLevel ?? (zone.gym?.maxLevel ? actLevel(zone.gym.maxLevel) : 0),
     badges: zone.requiredBadges || 0,
     champion: Boolean(zone.requiredChampion),
 });

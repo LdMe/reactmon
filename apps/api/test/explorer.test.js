@@ -5,7 +5,7 @@ import Pokemon from '../src/models/pokemon.js';
 import { PAGES, FINALE, EXPLORER } from '../content/explorer.js';
 import { MAIL } from '../content/mail.js';
 import { SECRETS } from '../content/secrets.js';
-import { ERRANDS } from '../content/errands.js';
+import { errandsOf, generateErrandPlan } from '../src/errands.js';
 import { VILLAIN_CHAPTERS } from '../content/villains.js';
 import { CONTENT_ZONE_REGIONS } from '../content/index.js';
 import { APPEARANCES } from '../content/appearances.js';
@@ -33,14 +33,18 @@ describe('contenido', () => {
             if (page.region) expect(REGIONS[page.region]).toBeDefined();
             if (kind === 'mail') expect(MAIL.some((m) => m.id === id)).toBe(true);
             if (kind === 'secret') expect(SECRETS.find((s) => s.id === id)).toBeDefined();
-            if (kind === 'errand') expect(ERRANDS.find((e) => e.id === id)).toBeDefined();
             if (kind === 'explore') {
                 expect(CONTENT_ZONE_REGIONS[zone]).toBe(page.region);
                 expect(VILLAIN_CHAPTERS.find((c) => c.id === after.chapter)).toBeDefined();
             }
             // La página es de la región de lo que la da
             if (kind === 'secret') expect(CONTENT_ZONE_REGIONS[SECRETS.find((s) => s.id === id).zone]).toBe(page.region);
-            if (kind === 'errand') expect(CONTENT_ZONE_REGIONS[ERRANDS.find((e) => e.id === id).zone]).toBe(page.region);
+            // Las de encargos: el último capítulo de la historia de su región (sea cual sea la que te toque)
+            if (kind === 'errand') {
+                const errand = errandsOf({ errandPlan: generateErrandPlan() }).find((e) => e.id === id);
+                expect(errand).toMatchObject({ region: page.region, after: expect.any(String) });
+                expect(errandsOf({ errandPlan: generateErrandPlan() }).some((e) => e.after === id)).toBe(false);
+            }
         }
         for (const region of Object.keys(REGIONS)) expect(PAGES.filter((p) => p.region === region).length).toBe(3);
     });
@@ -61,7 +65,7 @@ describe('contenido', () => {
 
 describe('páginas', () => {
     test('las de cartas, secretos y encargos se apuntan solas, también si ya estaban hechos de antes', () => {
-        const user = player({ secrets: ['auria-pasadizo', 'auria-cala'], errands: { 'tino-3': { step: 1, done: new Date() }, 'saul-3': { step: 0, done: null } } });
+        const user = player({ secrets: ['auria-pasadizo', 'auria-cala'], errands: { 'auria-3': { step: 1, done: new Date() }, 'brumaria-3': { step: 0, done: null } } });
         expect(ids(syncPages(user))).toEqual(['auria-grabados', 'auria-cabana']);
         // Ya apuntadas: no se repiten
         expect(syncPages(user)).toEqual([]);
@@ -99,7 +103,10 @@ describe('páginas', () => {
         expect(found).toMatchObject({ found: true, regionName: 'Brumaria', title: 'La ofrenda', seen: false });
         const missing = view.pages.find((p) => p.id === 'coralia-mapa');
         expect(missing.text).toBeUndefined();
-        expect(missing.clue).toMatch(/Brisa/);
+        // La pista dice quién te pide los encargos allí en esta partida
+        const giver = errandsOf(user).find((e) => e.id === 'coralia-3').giver.name;
+        expect(missing.clue).toContain(giver);
+        expect(missing.clue).not.toMatch(/\{/);
         // Sin ninguna página ni la carta, no se sabe nada
         expect(diaryView(player()).pages.every((p) => p.clue === null)).toBe(true);
 
@@ -117,10 +124,10 @@ describe('el final', () => {
         user.explorer = allFound();
         expect(diaryComplete(user)).toBe(true);
         expect(diaryView(user)).toMatchObject({ explorer: EXPLORER.name, finale: { stage: 0, current: { id: 'umbra' } } });
-        // Con una Liga, acto II (60-80); con tres, acto III (80-100)
-        expect(finaleLevel(user, 60)).toBe(80);
-        expect(finaleLevel({ champions: ['auria', 'brumaria', 'coralia'] }, 60)).toBe(100);
-        expect(Math.max(...finaleBattle(user).team.map(([, l]) => l))).toBe(80);
+        // Con una Liga, acto II (50-75); con tres, acto III (75-100). Lo escrito como la Liga (60), como su Liga
+        expect(finaleLevel(user, 60)).toBe(71);
+        expect(finaleLevel({ champions: ['auria', 'brumaria', 'coralia'] }, 60)).toBe(96);
+        expect(finaleLevel({ champions: ['auria', 'brumaria', 'coralia'] }, 70)).toBe(100);
 
         // Solo avanza el paso que toca
         expect(advanceFinale(user, 'ariadna')).toEqual([]);
@@ -137,7 +144,7 @@ describe('el final', () => {
         expect(diaryView(user).finale).toMatchObject({ done: true, current: null });
     });
 
-    test('cartas: Brisa al completar el diario y Ariadna al terminar', () => {
+    test('cartas: el pescador Marlo al completar el diario y Ariadna al terminar', () => {
         const user = player({ explorer: allFound() });
         expect(ids(dueLetters(user))).toContain('explorer-boat');
         expect(ids(dueLetters(user))).not.toContain('explorer-thanks');

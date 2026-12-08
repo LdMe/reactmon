@@ -266,6 +266,7 @@ export const describeEvent = (raw) => {
         case "domain-stake-lost": return `Has perdido la apuesta: ${cap(e.pokemon)} se va con ${e.defender}.`;
         case "badge": return `¡Has conseguido la medalla del gimnasio ${e.gym}!`;
         case "max-level": return `¡Tu nivel máximo sube de ${e.from} a ${e.to}!`;
+        case "max-level-kept": return `Este gimnasio no sube tu nivel máximo: sigue en ${e.level}. ¡Pero la medalla es tuya!`;
         case "reward-item": return `¡Premio: ${e.quantity > 1 ? `${e.quantity} × ` : ""}${e.name}!`;
         case "reward-pokemon": return `¡Te regalan un ${cap(e.name)} de nivel ${e.level}!${e.where === "pc" ? " Lo tienes en el PC." : ""}`;
         case "leader-says": return `${e.leader}: «${e.text}»`;

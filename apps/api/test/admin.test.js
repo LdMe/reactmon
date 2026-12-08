@@ -117,14 +117,14 @@ describe('zonas', () => {
 
     test('requisitos de medallas y nivel: al cambiar de zona y en la lista del jugador', async () => {
         await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland' });
-        await Zone.create({ name: 'Cima', habitat: 'grassland', requiredBadges: 1, requiredLevel: 15 });
+        await Zone.create({ name: 'Cima', habitat: 'grassland', requiredBadges: 1, requiredLevel: 25 });
         const { cookie } = await userWithSession();
 
         const zones = (await api().get('/api/zone').set('Cookie', cookie)).body;
-        expect(zones.find((z) => z.name === 'Cima').lockedReason).toMatch(/nivel máximo 15/);
+        expect(zones.find((z) => z.name === 'Cima').lockedReason).toMatch(/nivel máximo 25/);
         expect(zones.find((z) => z.name === 'Llanuras Doradas').lockedReason).toBeNull();
 
-        await User.updateOne({ username: 'ash' }, { maxLevel: 20 });
+        await User.updateOne({ username: 'ash' }, { maxLevel: 25 });
         const noBadge = await api().put('/api/user/zone').set('Cookie', cookie).send({ zone: 'Cima' });
         expect(noBadge.status).toBe(403);
         expect(noBadge.body.error).toMatch(/medalla/);
@@ -137,9 +137,17 @@ describe('zonas', () => {
         setRandom(() => 0.999);
         expect(wildLevelFor({ wildLevel: { min: 12, max: 18 } }, [{ level: 5 }])).toBe(18);
         expect(wildLevelFor({ wildLevel: { min: 30, max: null } }, [{ level: 5 }])).toBe(30);
-        expect(wildLevelFor({ wildLevel: { min: null, max: null } }, [{ level: 7 }])).toBe(7);
+        // Sin rango: algo por debajo del equipo (de 7 niveles para abajo)
+        expect(wildLevelFor({ wildLevel: { min: null, max: null } }, [{ level: 7 }])).toBe(6);
+        expect(wildLevelFor(null, [{ level: 40 }])).toBe(39);
+        // Una zona del principio (se llega con 20) con un equipo de 40: un poco más tranquila
+        expect(wildLevelFor(null, [{ level: 40 }], 20)).toBe(34);
+        // En una zona más avanzada que tu equipo, no te pasan
+        expect(wildLevelFor(null, [{ level: 10 }], 40)).toBe(9);
         setRandom(() => 0);
         expect(wildLevelFor({ wildLevel: { min: 12, max: 18 } }, [{ level: 5 }])).toBe(12);
+        expect(wildLevelFor(null, [{ level: 40 }])).toBe(32);
+        expect(wildLevelFor(null, [{ level: 3 }])).toBe(2);
     });
 });
 

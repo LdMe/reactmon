@@ -17,6 +17,7 @@ import { Listing } from "../market.js";
 import { APPEARANCES } from "../../content/appearances.js";
 import { MAX_TEAM, pcCapacity, pcHasRoom, teamHasRoom, pcInfo } from "../storage.js";
 import { setMoney } from '../economy.js';
+import { generateErrandPlan } from '../errands.js';
 /** Región de un inicial (cada región tiene los suyos), o null si no lo es. */
 const starterRegion = (speciesId) => Object.entries(REGIONS).find(([, r]) => r.starters.includes(Number(speciesId)))?.[0] || null;
 
@@ -385,6 +386,7 @@ const getUser = async (username) => {
     delete userData.rumors;
     delete userData.mail;
     delete userData.errands;
+    delete userData.errandPlan;
     delete userData.explorer;
     delete userData.album;
     userData.pc = pcInfo(user);
@@ -450,6 +452,8 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.rumors = [];
     user.mail = [];
     user.errands = {};
+    // Historias nuevas: aunque pases por los mismos sitios, no te pedirán lo mismo
+    user.errandPlan = generateErrandPlan();
     user.secrets = [];
     user.explorer = { pages: [], stage: 0 };
     user.fishing = null;

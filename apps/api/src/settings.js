@@ -10,7 +10,8 @@ import HttpError from './utils/httpError.js';
 export const DEFAULT_SETTINGS = Object.freeze({
     startZone: 'Llanuras Doradas',
     startingMoney: 1000,
-    startingMaxLevel: 10,
+    // Nivel máximo al empezar: el del primer gimnasio (ver la curva en regions.js)
+    startingMaxLevel: 20,
     startingItems: { 'poke-ball': 5, 'potion': 3 },
     // Niveles que sube el nivel máximo del entrenador al ganar un gimnasio (sobre el nivel del gimnasio)
     gymLevelBonus: 10,

@@ -1,0 +1,211 @@
+/* --- Conversación (encargos, secretos, regalos): quien habla en grande y su bocadillo ---------- */
+.conversation__title {
+  margin: 0;
+}
+
+.conversation__scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.conversation__sprite {
+  animation: conversation-in 0.25s ease-out;
+  image-rendering: pixelated;
+}
+
+.conversation__narration-icon {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: #1e1b3a;
+  color: #c4b5fd;
+}
+
+.conversation__bubble {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-height: 7.5em;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--navy);
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+  color: var(--text);
+  text-align: left;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: pre-line;
+  box-shadow: var(--shadow-lg);
+  animation: conversation-in 0.25s ease-out;
+  cursor: pointer;
+
+  /* El pico, hacia quien habla */
+  &::before {
+    content: "";
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    width: 16px;
+    height: 16px;
+    border-top: 2px solid var(--navy);
+    border-left: 2px solid var(--navy);
+    background: var(--surface-solid);
+    transform: translateX(-50%) rotate(45deg);
+  }
+
+  strong {
+    color: var(--red);
+    font-weight: 800;
+  }
+
+  span {
+    flex: 1;
+  }
+
+  small {
+    align-self: flex-end;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    animation: conversation-hint 1.2s ease-in-out infinite;
+  }
+
+  &:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Lo que pasa (no lo dice nadie): tono de narración */
+.conversation__scene.narration .conversation__bubble {
+  background: #1e1b3a;
+  color: var(--text-inverse);
+  border-color: #a78bfa;
+
+  &::before {
+    background: #1e1b3a;
+    border-color: #a78bfa;
+  }
+
+  span {
+    font-style: italic;
+  }
+
+  small {
+    color: rgba(255, 255, 255, 0.6);
+  }
+}
+
+.conversation__end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  animation: conversation-in 0.25s ease-out;
+
+  p {
+    margin: 0;
+  }
+}
+
+.conversation__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+
+  &.done {
+    color: var(--success-text);
+  }
+}
+
+.conversation__next {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted, rgba(0, 0, 0, 0.04));
+
+  svg {
+    flex: 0 0 auto;
+    margin-top: 3px;
+  }
+}
+
+.conversation__received {
+  padding: var(--space-3);
+  border: 2px solid var(--yellow, #f5c542);
+  border-radius: var(--radius);
+  background: linear-gradient(#fffbea, #fff4cc);
+  color: #3b3226;
+
+  ul {
+    list-style: none;
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-weight: 700;
+  }
+}
+
+.conversation__received-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}
+
+.conversation__received-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+  color: #b7791f;
+}
+
+.conversation__lost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--red);
+  font-weight: 600;
+}
+
+@keyframes conversation-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes conversation-hint {
+  50% { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conversation__sprite,
+  .conversation__bubble,
+  .conversation__end,
+  .conversation__bubble small {
+    animation: none;
+  }
+}

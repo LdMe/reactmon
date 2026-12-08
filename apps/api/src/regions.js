@@ -43,16 +43,36 @@ export const regionBadges = (user, region = userRegion(user)) =>
     (user?.badges || []).filter((b) => (b.region || DEFAULT_REGION) === region).length;
 
 /**
- * Actos: el contenido de cada región está escrito con niveles de 5 a 60 (primer gimnasio → Liga). Según
- * cuántas Ligas hayas ganado antes, esa región es tu acto I, II o III y todo en ella (gimnasios, Liga, rival,
- * Equipo Ocaso, leyendas, salvajes y entrenadores con rango) se traslada a la franja de su acto conservando
- * la curva: el primer gimnasio sigue siendo más fácil que el octavo. Da igual por qué región se empiece.
+ * Niveles. El contenido (gimnasios, Liga, rival, Equipo Ocaso, leyendas, rangos de las zonas) está escrito en
+ * la escala de siempre, de 5 (primer gimnasio, 10) a 60 (Liga), y CURVE lo convierte a la progresión del
+ * juego. Cada región es un acto según las Ligas que ya hayas ganado:
+ *   acto I: hasta 50 · acto II: de 50 a 75 · acto III: de 75 a 100.
+ *
+ * En el acto I, el nivel máximo con el que se lucha en cada gimnasio → el que da al ganarlo
+ * (escrito: maxLevel → maxLevel + levelBonus):
+ *   inicio 20 · G1 20→20 · G2 20→25 · G3 25→30 · G4 30→30 · G5 30→35 · G6 35→40 · G7 40→40 · G8 40→45 · Liga 45→50
+ * Uno de cada tres gimnasios (1.º, 4.º y 7.º) no sube el máximo: hay que ganarlo con lo que se tiene.
+ * Los actos II y III trasladan esa curva a su franja conservando la forma (el primer gimnasio sigue siendo
+ * más fácil que el octavo). Da igual por qué región se empiece.
  *
  * Acto de una región: si ya eres su campeón, el número de Ligas que habías ganado antes (queda fijo); si
  * no, las que has ganado en otras regiones (sube si ganas otra Liga antes de terminarla). Como mucho, III.
  */
-export const ACT_BANDS = [null, [60, 80], [80, 100]];
-const WRITTEN = [5, 60];
+/** [escrito, acto I]: entre dos puntos, en línea recta; por encima del último, medio nivel por nivel. */
+export const CURVE = [[5, 5], [10, 20], [15, 20], [20, 25], [25, 30], [30, 30], [35, 35], [40, 40], [45, 40], [60, 45], [70, 50]];
+/** Franja de cada acto (el acto I es la curva tal cual: de 20 a 50). */
+export const ACT_BANDS = [[20, 50], [50, 75], [75, 100]];
+
+/** Nivel escrito → nivel en el acto I (sin redondear). */
+const curveLevel = (level) => {
+    if (level <= CURVE[0][0]) return level;
+    const last = CURVE.at(-1);
+    if (level >= last[0]) return last[1] + (level - last[0]) / 2;
+    const i = CURVE.findIndex(([w]) => w >= level);
+    const [w0, l0] = CURVE[i - 1];
+    const [w1, l1] = CURVE[i];
+    return l0 + (level - w0) * (l1 - l0) / (w1 - w0);
+};
 
 export const regionAct = (user, region) => {
     const champions = championRegions(user);
@@ -60,13 +80,14 @@ export const regionAct = (user, region) => {
     return Math.min(ACT_BANDS.length - 1, i >= 0 ? i : champions.length);
 };
 
-/** Nivel escrito en el contenido → nivel en ese acto (en el acto I, el mismo). */
-export const actLevel = (level, act) => {
-    const band = ACT_BANDS[act];
-    if (!band) return level;
-    const [from, to] = WRITTEN;
-    const [low, high] = band;
-    return Math.min(100, Math.max(1, Math.round(low + (Math.max(from, level) - from) * (high - low) / (to - from))));
+/** Nivel escrito en el contenido → nivel en ese acto. */
+export const actLevel = (level, act = 0) => {
+    const first = curveLevel(Number(level) || 0);
+    if (!act) return Math.min(100, Math.max(1, Math.round(first)));
+    // Lo de antes del primer gimnasio sale al principio de la franja (no por debajo)
+    const [from, to] = ACT_BANDS[0];
+    const [low, high] = ACT_BANDS[Math.min(act, ACT_BANDS.length - 1)];
+    return Math.min(100, Math.max(1, Math.round(low + (Math.max(from, first) - from) * (high - low) / (to - from))));
 };
 
 /** Nivel escrito → nivel para este jugador en esa región. */
@@ -74,18 +95,21 @@ export const regionLevel = (user, region, level) => actLevel(level, regionAct(us
 
 /** Rango { min, max } de una zona (salvajes, entrenadores) en un acto. */
 export const actRange = (range, act) => {
-    if (!range || !ACT_BANDS[act]) return range;
+    if (!range) return range;
     return { min: range.min ? actLevel(range.min, act) : range.min, max: range.max ? actLevel(range.max, act) : range.max };
 };
 
 /**
  * Niveles de un gimnasio (o la Liga) para este jugador: `level`, al que lucha la primera vez, y `levelCap`,
- * el nivel máximo que da al ganarlo (null si no sube). `defaultBonus`: niveles por gimnasio de Ajustes.
+ * el nivel máximo que da al ganarlo (null si no sube: sin levelBonus o en una meseta de la curva). `defaultBonus`: niveles por gimnasio de Ajustes.
  */
 export const gymLevels = (user, gym, defaultBonus = 0) => {
     const act = regionAct(user, gym.region || userRegion(user));
     const bonus = gym.rewards?.levelBonus ?? (gym.league ? 0 : defaultBonus);
-    return { level: actLevel(gym.maxLevel || 0, act), levelCap: bonus > 0 ? actLevel((gym.maxLevel || 0) + bonus, act) : null };
+    const level = actLevel(gym.maxLevel || 0, act);
+    const levelCap = bonus > 0 ? actLevel((gym.maxLevel || 0) + bonus, act) : null;
+    // En las mesetas de la curva no sube
+    return { level, levelCap: levelCap > level ? levelCap : null };
 };
 
 /** Mejor versión de cada objeto de premio en los actos II y III. */

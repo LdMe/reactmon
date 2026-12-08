@@ -8,7 +8,8 @@ import { allItems } from '../items.js';
 import { seenLocations } from '../pokedex.js';
 import { syncMail, openMail, journalView } from '../journal.js';
 import { companionView } from '../companion.js';
-import { errandsHere, acceptErrand, advanceErrand } from '../errands.js';
+import { errandsHere, acceptErrand, advanceErrand, ensureErrandPlan } from '../errands.js';
+import { PAGE_HANDOVER } from '../../content/errands.js';
 import { secretView, solveSecret } from '../secrets.js';
 import { syncPages, markPagesSeen, pageNotice } from '../explorer.js';
 import { fishingView, claimRod, cast, reel } from '../fishing.js';
@@ -20,7 +21,7 @@ import { placeOf } from '../explore.js';
 import { loadPokemons } from '../battle/snapshot.js';
 import { timeFor } from '../testMode.js';
 import Zone from '../models/templates/zone.js';
-import { regionsView, regionOfZone, REGIONS } from '../regions.js';
+import { regionsView, regionOfZone, regionOfZoneName, REGIONS } from '../regions.js';
 
 /** /api/game: configuración, fichas de movimientos, premios de la Pokédex y eventos para los jugadores */
 const router = Router();
@@ -64,6 +65,8 @@ router.get('/companion', async (req, res) => {
 /** Lo que pasa en la zona fuera de los combates: encargos que te ofrecen, pasos que puedes hacer y su secreto. */
 router.get('/here', async (req, res) => {
     const user = await getUserOr404(req.user.username);
+    // Cuentas de antes: se les reparten sus historias
+    if (ensureErrandPlan(user)) await user.save();
     const team = await loadPokemons(user.pokemons);
     res.json({ ...errandsHere(user, team), secret: secretView(user, team), fishing: fishingView(user) });
 });
@@ -73,15 +76,19 @@ router.post('/errands/:id/accept', async (req, res) => {
     const errand = acceptErrand(user, req.params.id);
     await user.save();
     const team = await loadPokemons(user.pokemons);
-    res.json({ accepted: errand.id, ...errandsHere(user, team), secret: secretView(user, team), fishing: fishingView(user) });
+    res.json({ accepted: errand.id, next: errand.next, ...errandsHere(user, team), secret: secretView(user, team), fishing: fishingView(user) });
 });
 
 router.post('/errands/:id/advance', async (req, res) => {
     const user = await getUserOr404(req.user.username);
     const team = await loadPokemons(user.pokemons);
     const result = advanceErrand(user, req.params.id, team);
-    // Algunos encargos dan una página del diario del explorador
+    // Algunos encargos dan una página del diario del explorador: te la da quien te lo pidió
     result.pages = syncPages(user).map(pageNotice);
+    if (result.pages.length > 0 && result.done) {
+        result.lines.push({ speaker: result.giver.name, sprite: result.giver.sprite,
+            text: PAGE_HANDOVER.replaceAll('{region}', REGIONS[regionOfZoneName(user.zone)]?.name || '') });
+    }
     await user.save();
     res.json({ result, ...errandsHere(user, team), secret: secretView(user, team), fishing: fishingView(user), money: user.money });
 });
@@ -166,7 +173,7 @@ router.post('/board/:id/note', async (req, res) => {
 router.get('/journal', async (req, res) => {
     const user = await getUserOr404(req.user.username);
     // Las páginas de lo que ya hubiera hecho (de antes de que existiera el diario) se apuntan aquí también
-    const changed = syncMail(user).length + syncPages(user).length;
+    const changed = Number(ensureErrandPlan(user)) + syncMail(user).length + syncPages(user).length;
     if (changed > 0) await user.save();
     res.json(journalView(user));
 });

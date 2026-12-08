@@ -81,9 +81,9 @@ export const MAIL = [
         when: (user, h) => h.championCount(user) >= 1,
     },
     {
-        id: 'explorer-boat', from: () => ({ name: 'Capitana Brisa', sprite: 'sailor' }),
+        id: 'explorer-boat', from: () => ({ name: 'Pescador Marlo', sprite: 'sailor' }),
         subject: 'Las corrientes están en calma',
-        body: () => '¡{player}!\n\nMe han dicho en el puerto que tienes todas las páginas de esa tal A. Y que las tres corrientes llevan días en calma, cosa que no había visto en mi vida.\n\nTe debía un viaje, ¿te acuerdas? Pues mi barco está listo. Cuando quieras zarpar a la Isla Meridiana, búscalo en tu Diario, en la pestaña Historia.\n\nBrisa',
+        body: () => '¡{player}!\n\nMe han dicho en el puerto que tienes todas las páginas de esa tal A. Y que las tres corrientes llevan días en calma, cosa que no había visto en mi vida.\n\nLlevo toda la vida pescando en Coralia y nunca he podido llegar a esa isla. Si tú vas, yo te llevo: mi barco está listo. Cuando quieras zarpar a la Isla Meridiana, búscalo en tu Diario, en la pestaña Historia.\n\nMarlo',
         items: () => [],
         when: (user, h) => h.diaryComplete(user),
     },

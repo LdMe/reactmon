@@ -108,6 +108,8 @@ const userSchema = new Schema({
     mail: { type: [Schema.Types.Mixed], default: [] },
     /** Encargos { id: { step, since, done } } y secretos de las zonas ya hechos (ver errands.js y secrets.js) */
     errands: { type: Schema.Types.Mixed, default: {} },
+    /** Las historias de los encargos que le han tocado en esta partida (ver errands.js) */
+    errandPlan: { type: Schema.Types.Mixed, default: null },
     secrets: { type: [String], default: [] },
     /** Diario del explorador: páginas encontradas [{ id, date, seen }] y paso del final (ver explorer.js) */
     explorer: { type: Schema.Types.Mixed, default: () => ({ pages: [], stage: 0 }) },

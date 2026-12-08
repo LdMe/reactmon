@@ -29,7 +29,7 @@ import { addMoney, recordMoney, dayKey } from './economy.js';
 import { moneyForGym } from './items.js';
 import { pokemonValue, speciesFor } from './valuation.js';
 import { MAX_TEAM } from './storage.js';
-import { DEFAULT_REGION, isChampionOf, userRegion } from './regions.js';
+import { DEFAULT_REGION, isChampionOf, userRegion, actLevel } from './regions.js';
 import { publicStyle, trainerSprite } from './style.js';
 import { PERSONALITIES } from './battle/engine.js';
 
@@ -69,7 +69,10 @@ const has = (list, id) => (list || []).some((x) => sameId(x, id));
 const typesOf = (p) => (p.types || []).map((t) => t?.type?.name ?? t?.name ?? t);
 const gymTypes = (gym) => (gym.types || []).map((t) => t?.name ?? t).filter((t) => typeof t === 'string');
 const regionOfGym = (gym) => gym.region || DEFAULT_REGION;
-const capOf = (gym) => gym.maxLevel || 100;
+/** Nivel máximo de los pokemon en el dominio de un gimnasio: el de su combate en el acto I (ver regions.js). */
+const capOf = (gym) => (gym.maxLevel ? actLevel(gym.maxLevel) : 100);
+/** Para el dinero, lo escrito (como en los combates de gimnasio). */
+const moneyLevelOf = (gym) => gym.maxLevel || 100;
 const minutes = (ms) => Math.max(1, Math.ceil(ms / 60000));
 
 // ---------------------------------------------------------------------------
@@ -93,12 +96,12 @@ const isAtGym = async (user, gym) => {
 
 /** Premio por cada reto defendido (antes del límite diario). */
 export const defenseReward = (gym, { stakes = 0, allType = false, staked = false } = {}) =>
-    Math.round(moneyForGym(capOf(gym)) * DOMAIN.defenseRate * (1 + DOMAIN.stakeBonus * stakes)
+    Math.round(moneyForGym(moneyLevelOf(gym)) * DOMAIN.defenseRate * (1 + DOMAIN.stakeBonus * stakes)
         * (allType ? DOMAIN.typeBonus : 1) * (staked ? DOMAIN.stakedMultiplier : 1));
 
 /** Premio del retador que gana. */
 export const winReward = (gym, { staked = false } = {}) =>
-    Math.round(moneyForGym(capOf(gym)) * DOMAIN.winRate * (staked ? DOMAIN.stakedMultiplier : 1));
+    Math.round(moneyForGym(moneyLevelOf(gym)) * DOMAIN.winRate * (staked ? DOMAIN.stakedMultiplier : 1));
 
 /** ¿Son todos del tipo del gimnasio? (la Liga no tiene tipo) */
 const allOfType = (gym, pokemons) => {

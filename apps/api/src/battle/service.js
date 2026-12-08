@@ -89,7 +89,6 @@ const getUser = async (username) => {
     return user;
 };
 
-const teamMaxLevel = (team) => Math.max(1, ...team.map((p) => p.level || 1));
 
 /**
  * Nivel de referencia del equipo: la media de sus tres pokemon de más nivel. Con el máximo, un solo
@@ -189,15 +188,31 @@ const markSeen = (user, pokemons) => {
 // ---------------------------------------------------------------------------
 
 /** Nivel de un salvaje: el rango fijo de la zona si lo tiene; si no, entre 1 y el máximo del equipo. */
-export const wildLevelFor = (zone, team) => {
+/**
+ * Nivel de un salvaje. Con rango fijo en la zona (panel), dentro de él. Si no, se adapta a tu equipo: algo
+ * por debajo de su nivel (ver teamLevel), de 7 niveles para abajo. Las zonas del principio de la historia
+ * (`story`: el nivel máximo al llegar a ella, ver zoneStoryLevel) se quedan un poco más tranquilas: un cuarto
+ * de lo que tu equipo les saque. Así, al volver, hay salvajes más fuertes, pero se nota dónde estás.
+ */
+export const wildLevelFor = (zone, team, story = null) => {
     const { min, max } = zone?.wildLevel || {};
     if (min || max) {
         const low = Math.max(1, min || 1);
         const high = Math.max(low, Math.min(100, max || low));
         return low + Math.floor(rng() * (high - low + 1));
     }
-    const teamMax = teamMaxLevel(team);
-    return Math.min(teamMax, Math.floor(rng() * teamMax) + 1);
+    const reference = teamLevel(team);
+    const calmer = story ? Math.round(Math.max(0, reference - story) / 4) : 0;
+    const high = Math.max(2, reference - 1 - calmer);
+    const low = Math.max(2, high - 7);
+    return low + Math.floor(rng() * (high - low + 1));
+};
+
+/** Nivel máximo con el que se llega a una zona en la historia (por las medallas que pide), en su acto. */
+export const zoneStoryLevel = (zone, act = 0) => {
+    if (!zone) return null;
+    const written = zone.requiredChampion ? 70 : 10 + 5 * Math.min(7, zone.requiredBadges || 0);
+    return actLevel(written, act);
 };
 
 /** Da un sobre (si la fuente tiene uno) y lo anuncia en el combate. */
@@ -221,8 +236,13 @@ const giveItems = (user, items, events) => {
     }
 };
 
-/** Niveles que suben los entrenadores de un gimnasio (o la Liga) en el acto de su región (0 en el I). */
-const gymBoost = (user, gym, region) => Math.max(0, actLevel(gym.maxLevel || 0, regionAct(user, region)) - (gym.maxLevel || 0));
+/**
+ * Niveles que suben (o bajan) los entrenadores de un gimnasio o la Liga respecto a lo escrito: hasta el nivel
+ * de la curva en el acto de su región (ver regions.js). Así, maxLevel + boost = nivel máximo del combate.
+ */
+const gymBoost = (user, gym, region) => (gym.maxLevel ? actLevel(gym.maxLevel, regionAct(user, region)) - gym.maxLevel : 0);
+/** Lo que el boost tiene de más sobre el acto I (para el dinero, que sigue lo escrito como siempre). */
+const extraBoost = (gym, boost = 0) => Math.max(0, boost - (gym.maxLevel ? actLevel(gym.maxLevel) - gym.maxLevel : 0));
 
 /** Premios propios de un gimnasio la primera vez que se gana (ver models/gym.js), según el acto de su región. */
 const giveGymRewards = async (user, gym, events) => {
@@ -237,10 +257,15 @@ const giveGymRewards = async (user, gym, events) => {
     if (rewards.pack) await awardPack(user, rewards.pack, events);
 };
 
+/** Nivel de un salvaje de la zona del jugador (el rango de la zona está escrito: se traslada a su acto). */
+const zoneWildLevel = (user, zone, team) => {
+    const act = zone ? regionAct(user, regionOfZone(zone)) : 0;
+    return wildLevelFor(zone && { wildLevel: actRange(zone.wildLevel, act) }, team, zoneStoryLevel(zone, act));
+};
+
 const generateWild = async (user, team) => {
-    const zone = await Zone.findOne({ name: user.zone }, { wildLevel: 1, region: 1, generations: 1 }).lean();
-    // El rango de la zona está escrito para el acto I: se traslada al acto de su región
-    const level = wildLevelFor(zone && { wildLevel: actRange(zone.wildLevel, regionAct(user, regionOfZone(zone))) }, team);
+    const zone = await Zone.findOne({ name: user.zone }, { wildLevel: 1, region: 1, generations: 1, requiredBadges: 1, requiredChampion: 1 }).lean();
+    const level = zoneWildLevel(user, zone, team);
     // Rastro encontrado al explorar: este encuentro sale con más rareza
     const trail = useTrail(user);
     user.$locals.trailUsed = trail;
@@ -264,8 +289,8 @@ const generateWild = async (user, team) => {
 /** Lo que ha picado al pescar: la especie que toca, al nivel de los salvajes de la zona (según la caña). */
 const generateFishing = async (user, team) => {
     const { name, levelShift } = takeHooked(user, rng);
-    const zone = await Zone.findOne({ name: user.zone }, { wildLevel: 1, region: 1, generations: 1 }).lean();
-    const base = wildLevelFor(zone && { wildLevel: actRange(zone.wildLevel, regionAct(user, regionOfZone(zone))) }, team);
+    const zone = await Zone.findOne({ name: user.zone }, { wildLevel: 1, region: 1, generations: 1, requiredBadges: 1, requiredChampion: 1 }).lean();
+    const base = zoneWildLevel(user, zone, team);
     const pokemon = await generators.fish(name, Math.max(2, Math.min(100, base + levelShift)));
     return pokemon ? [pokemon] : [];
 };
@@ -296,13 +321,29 @@ const generateTrainer = async (user, team) => {
     return { name, ai, pokemons: pokemons.filter(Boolean) };
 };
 
-/** Equipo de un entrenador de gimnasio o Liga; en las revanchas, `boost` niveles más. */
+/**
+ * Niveles de un equipo de gimnasio o Liga con nivel máximo `cap`: se mantiene el orden de lo escrito, pero el
+ * líder (y cada miembro de la Liga) va de cap − 5 a cap, con su estrella (el último) justo en cap, y los demás
+ * entrenadores, de cap − 10 a cap − 5. Sin maxLevel en el gimnasio, lo escrito + boost.
+ */
+export const gymTeamLevels = (gym, written, boost = 0, leader = false) => {
+    if (!gym.maxLevel) return written.map((l) => Math.min(100, (l || 5) + boost));
+    const cap = Math.min(100, Math.max(1, gym.maxLevel + boost));
+    const [low, high] = leader ? [cap - 5, cap] : [cap - 10, cap - 5];
+    const levels = written.map((l) => Math.max(1, Math.min(high, Math.max(low, cap + ((l || 5) - gym.maxLevel)))));
+    if (leader && levels.length) levels[levels.length - 1] = cap;
+    return levels;
+};
+
+/** Equipo de un entrenador de gimnasio o Liga (con `boost`, ver gymBoost; en las revanchas, más). */
 const generateGymTrainer = async (gym, index, boost = 0) => {
     const trainer = gym.trainers[index];
-    const pokemons = (await Promise.all((trainer?.pokemons || []).map((p) =>
-        generators.bySpecies(p.id, Math.min(100, (p.level || 5) + boost))))).filter(Boolean);
+    const leader = Boolean(gym.league) || index === gym.trainers.length - 1;
+    const written = (trainer?.pokemons || []).map((p) => p.level);
+    const levels = gymTeamLevels(gym, written, boost, leader);
+    const pokemons = (await Promise.all((trainer?.pokemons || []).map((p, i) => generators.bySpecies(p.id, levels[i])))).filter(Boolean);
     // El líder (y cada miembro de la Liga) lleva una Baya Zidra en su pokemon estrella
-    if (gym.league || index === gym.trainers.length - 1) await holdAce(pokemons, 'sitrus-berry');
+    if (leader) await holdAce(pokemons, 'sitrus-berry');
     return pokemons;
 };
 
@@ -568,7 +609,7 @@ export const startBattle = async (username, kind, { gymId, legendary = false, fi
         if (blocked) throw new HttpError(409, blocked);
         battle.gym = gym._id;
         battle.trainerName = gymTrainerName(gym.trainers[0].name, 'Entrenador');
-        // Acto II o III: sus niveles se trasladan a la franja del acto. Revancha (ya tiene la medalla):
+        // Sus niveles siguen la curva en el acto de su región (ver regions.js). Revancha (ya tiene la medalla):
         // además suben hasta el nivel máximo del jugador.
         battle.levelBoost = gymBoost(user, gym, userRegion(user));
         if (user.badges.some((b) => sameId(b.gym, gym._id))) {
@@ -944,7 +985,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             const firstWin = !user.badges.some((b) => sameId(b.gym, gym._id));
             // El nivel máximo sube por la misma curva que los niveles (en los actos II y III, trasladado a su franja)
             if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, actLevel((gym.maxLevel || 0) + levelBonus, regionAct(user, userRegion(user)))));
-            const bonus = moneyForGym(gym.maxLevel + (battle.levelBoost || 0));
+            const bonus = moneyForGym(gym.maxLevel + extraBoost(gym, battle.levelBoost));
             addMoney(user, bonus, 'gym');
             events.push({ type: 'money', amount: bonus, total: user.money, gym: true });
             if (firstWin) {
@@ -952,9 +993,11 @@ const advanceEnemy = async (battle, user, enemies, events) => {
                 events.push({ type: 'badge', gym: gym.name });
                 // La primera medalla abre el dominio de gimnasios: se cuenta una vez
                 if (user.badges.length === 1) {
-                    events.push({ type: 'story', title: 'Dominio de gimnasios', text: `Con la medalla puedes dejar hasta 3 pokemon defendiendo el ${gym.name} (de nivel ${gym.maxLevel || 100} como mucho) y retar a quien lo defienda. Búscalo en la pantalla del gimnasio, en «Dominio».` });
+                    events.push({ type: 'story', title: 'Dominio de gimnasios', text: `Con la medalla puedes dejar hasta 3 pokemon defendiendo el ${gym.name} (de nivel ${gym.maxLevel ? actLevel(gym.maxLevel) : 100} como mucho) y retar a quien lo defienda. Búscalo en la pantalla del gimnasio, en «Dominio».` });
                 }
                 if (user.maxLevel > before) events.push({ type: 'max-level', from: before, to: user.maxLevel });
+                // Las mesetas: este gimnasio no sube el máximo (se dice, para que no parezca un fallo)
+                else events.push({ type: 'max-level-kept', level: user.maxLevel });
                 await giveGymRewards(user, gym, events);
             }
             await awardPack(user, packSources().gym, events);

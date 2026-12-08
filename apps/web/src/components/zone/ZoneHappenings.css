@@ -69,28 +69,8 @@
   }
 }
 
-.happening-sheet__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
 
-  h2 {
-    margin: 0;
-  }
-}
 
-.happening-sheet__quote {
-  font-style: italic;
-  line-height: 1.5;
-}
-
-.happening-sheet__done {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--success-text);
-  font-weight: 700;
-}
 
 .happening-rewards {
   list-style: none;

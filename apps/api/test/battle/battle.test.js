@@ -381,7 +381,8 @@ describe('entrenadores y gimnasio', () => {
     });
 
     test('gimnasio: varios entrenadores seguidos y al ganar sube el nivel máximo', async () => {
-        await team({ level: 9 });
+        // (el líder lleva su estrella al nivel del combate: 20)
+        await team({ level: 30 });
         const gym = await Gym.create({
             name: 'Pradera', maxLevel: 10, trainers: [
                 { name: 'Toni', pokemons: [{ id: '19', name: 'rattata', level: 5 }] },
@@ -408,8 +409,9 @@ describe('entrenadores y gimnasio', () => {
         expect(r1.body.events).toContainEqual(expect.objectContaining({ type: 'trainer-intro', trainer: 'Cuca' }));
 
         const r2 = await act(body.battle._id, { type: 'move', moveIndex: 0 });
-        expect(r2.body.events.at(-1)).toMatchObject({ type: 'won', maxLevel: 20 });
-        expect((await User.findById(ash._id)).maxLevel).toBe(20);
+        // Sin levelBonus, el de Ajustes (10): escrito 10 + 10 = 20, que en el juego es 25 (ver la curva)
+        expect(r2.body.events.at(-1)).toMatchObject({ type: 'won', maxLevel: 25 });
+        expect((await User.findById(ash._id)).maxLevel).toBe(25);
     });
 });
 
@@ -487,11 +489,12 @@ describe('experiencia', () => {
 
     test('no se pasa del nivel máximo del entrenador', async () => {
         const [mine] = await team({ level: 10 });
+        await User.updateOne({ _id: ash._id }, { maxLevel: 10 });
         enemySpec = [{ name: 'raticate', level: 30, hp: 1, baseStat: 5 }];
         const { body } = await post('/api/battle/wild');
         await act(body.battle._id, { type: 'move', moveIndex: 0 });
         const after = await Pokemon.findById(mine._id);
-        expect(after.level).toBe(10); // maxLevel por defecto
+        expect(after.level).toBe(10);
         expect(after.xp).toBe(xpToNext(10));
     });
 
@@ -586,15 +589,16 @@ describe('objetos, dinero y medallas', () => {
         expect(user.packs).toEqual({ oro: 2 });
         expect(user.badges).toHaveLength(1);
         expect(user.badges[0]).toMatchObject({ name: 'Pradera', zone: 'Llanuras Doradas' });
-        // Revancha: los rivales suben hasta su nivel máximo (20 tras la medalla) y el premio es el de nivel 10 + 10
-        expect(user.money).toBe(1000 + (5 * 30 + 10 * 100) + (5 * 30 + 20 * 100));
+        // Revancha: los rivales suben hasta su nivel máximo (25 tras la medalla, 5 más que el combate, a 20) y el
+        // premio, el de nivel 10 + 5 (el dinero sigue lo escrito)
+        expect(user.money).toBe(1000 + (5 * 30 + 10 * 100) + (5 * 30 + 15 * 100));
     });
 
     test('premios propios del gimnasio: solo la primera vez; diálogo del líder; nivel máximo configurable', async () => {
         await team({ level: 9 });
         enemySpec = [{ hp: 1, level: 5 }];
         const gym = await Gym.create({
-            name: 'Pradera', maxLevel: 10, leader: 'Trigo', trainers: [{ name: 'Toni', pokemons: [{ id: '19', level: 5 }] }],
+            name: 'Pradera', maxLevel: 15, leader: 'Trigo', trainers: [{ name: 'Toni', pokemons: [{ id: '19', level: 5 }] }],
             dialogue: { before: '¡Bienvenido!', after: 'Te lo has ganado.' },
             rewards: { levelBonus: 5, items: [{ item: 'tm-dig', quantity: 1 }, { item: 'potion', quantity: 3 }] },
         });
@@ -606,20 +610,35 @@ describe('objetos, dinero y medallas', () => {
             const rewards = res.body.events.filter((e) => e.type === 'reward-item').map((e) => e.item);
             expect(rewards).toEqual(i === 0 ? ['tm-dig', 'potion'] : []);
             expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'leader-says', leader: 'Trigo', text: 'Te lo has ganado.' }));
-            if (i === 0) expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level', from: 10, to: 15 }));
+            // Escrito 15 + 5 = 20: en el juego, de 20 a 25
+            if (i === 0) expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level', from: 20, to: 25 }));
             await api().put('/api/user/pokemons/heal').set('Cookie', cookie);
         }
         const user = await User.findById(ash._id);
-        expect(user.maxLevel).toBe(15);
+        expect(user.maxLevel).toBe(25);
         expect(user.items.get('tm-dig')).toBe(1);
     });
 
+    test('mesetas: hay gimnasios que no suben el nivel máximo, y se dice', async () => {
+        await team({ level: 19 });
+        enemySpec = [{ hp: 1, level: 5 }];
+        const gym = await Gym.create({ name: 'Pradera', maxLevel: 10, rewards: { levelBonus: 5 }, trainers: [{ name: 'Toni', pokemons: [{ id: '19', level: 5 }] }] });
+        await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', gym: gym._id });
+        const info = await api().get('/api/gyms/zone').set('Cookie', cookie);
+        expect(info.body).toMatchObject({ level: 20, levelCap: null });
+        const { body } = await post(`/api/battle/gym/${gym._id}`);
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level-kept', level: 20 }));
+        expect(res.body.events.some((e) => e.type === 'max-level')).toBe(false);
+        expect((await User.findById(ash._id)).maxLevel).toBe(20);
+    });
+
     test('acto II: el gimnasio lucha en la franja del acto, da su nivel máximo y premios mejores', async () => {
-        await team({ level: 60 });
-        await User.updateOne({ _id: ash._id }, { maxLevel: 60, champions: ['auria'], startRegion: 'auria', region: 'brumaria' });
+        await team({ level: 50 });
+        await User.updateOne({ _id: ash._id }, { maxLevel: 50, champions: ['auria'], startRegion: 'auria', region: 'brumaria' });
         enemySpec = [{ hp: 1 }];
         const gym = await Gym.create({
-            name: 'Brisa', region: 'brumaria', maxLevel: 10, trainers: [{ name: 'Céfiro', pokemons: [{ id: '16', level: 8 }] }],
+            name: 'Brisa', region: 'brumaria', maxLevel: 15, trainers: [{ name: 'Céfiro', pokemons: [{ id: '16', level: 8 }] }],
             rewards: { levelBonus: 5, items: [{ item: 'potion', quantity: 3 }] },
         });
         await Zone.create({ name: 'Arrozales', habitat: 'grassland', region: 'brumaria', gym: gym._id });
@@ -628,11 +647,11 @@ describe('objetos, dinero y medallas', () => {
         const { body } = await post(`/api/battle/gym/${gym._id}`);
         expect(body.battle.gym.rematch).toBe(false);
         const battle = await Battle.findById(body.battle._id);
-        // Nivel 10 escrito → 62 en el acto II: sus pokemon suben 52 niveles
-        expect(battle.levelBoost).toBe(52);
-        expect((await Pokemon.findById(battle.enemyTeam[0])).level).toBe(60);
+        // Nivel 15 escrito → 50 en el acto II; el líder lleva su estrella justo a ese nivel
+        expect(battle.levelBoost).toBe(35);
+        expect((await Pokemon.findById(battle.enemyTeam[0])).level).toBe(50);
         const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
-        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level', from: 60, to: 64 }));
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level', from: 50, to: 54 }));
         expect(res.body.events.filter((e) => e.type === 'reward-item').map((e) => e.item)).toEqual(['super-potion']);
         const user = await User.findById(ash._id);
         expect(user.badges[0]).toMatchObject({ name: 'Brisa', region: 'brumaria' });
@@ -957,7 +976,8 @@ describe('leyendas', () => {
 
         await User.updateOne({ _id: ash._id }, { $set: { villain: { progress: { 'gen1-santuario': 3 } } } });
         const view = (await get('/api/battle/legends')).body;
-        expect(view.here).toMatchObject({ id: 'articuno', level: 60 });
+        // Escrita a 60, como la Liga: en el acto I, 45
+        expect(view.here).toMatchObject({ id: 'articuno', level: 45 });
         expect(view.clues.map((c) => c.zone)).toEqual(['Metrópolis Luminosa', 'Cañón Escarpado']);
     });
 
@@ -979,7 +999,7 @@ describe('leyendas', () => {
     test('Mewtwo espera en el Santuario cuando tienes las tres aves', async () => {
         await team({});
         await champion({ zone: 'Santuario Arcano', villain: { progress: { 'gen1-santuario': 3 } }, capturedPokemons: [144, 145, 146] });
-        expect((await get('/api/battle/legends')).body.here).toMatchObject({ id: 'mewtwo', level: 70 });
+        expect((await get('/api/battle/legends')).body.here).toMatchObject({ id: 'mewtwo', level: 50 });
     });
 });
 

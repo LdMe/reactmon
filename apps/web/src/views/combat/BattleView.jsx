@@ -31,7 +31,7 @@ const PERSONALITY_HINTS = {
 const END_GUARD_MS = 700;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Lo que se repasa en el resumen del final (del último turno)
-const SUMMARY_EVENTS = ["xp", "level-up", "evolve", "learn", "money", "mission", "pack", "reward-item", "reward-pokemon", "max-level", "hatch", "domain-won", "domain-stake-won"];
+const SUMMARY_EVENTS = ["xp", "level-up", "evolve", "learn", "money", "mission", "pack", "reward-item", "reward-pokemon", "max-level", "max-level-kept", "hatch", "domain-won", "domain-stake-won"];
 const endTitle = (status, enemy) => {
     const name = cap(enemy?.name) || "El pokemon";
     switch (status) {

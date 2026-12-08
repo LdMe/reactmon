@@ -35,9 +35,11 @@ const Gyms = ({ onSelect, onChallenge }) => {
     const hasBadge = user?.badges?.some((b) => String(b.gym) === String(gym._id));
     const rewards = gym.rewards || {};
     // Nivel máximo tras ganarlo: lo calcula el servidor según el acto de la región
-    const newMax = gym.levelCap ?? (rewards.levelBonus > 0 ? gym.maxLevel + rewards.levelBonus : null);
+    // (null: no lo sube; hay gimnasios así, las mesetas de la curva)
+    const newMax = "levelCap" in gym ? gym.levelCap : (rewards.levelBonus > 0 ? gym.maxLevel + rewards.levelBonus : null);
+    const raises = Boolean(newMax && newMax > (user?.maxLevel || 0));
     const prizes = [
-        ...(newMax && newMax > (user?.maxLevel || 0) ? [{ key: "level", label: `Nivel máximo ${newMax}` }] : []),
+        ...(raises ? [{ key: "level", label: `Nivel máximo ${newMax}` }] : []),
         ...(rewards.items || []).map((r) => ({ key: r.item, item: catalog[r.item], label: `${r.quantity > 1 ? `${r.quantity} × ` : ""}${catalog[r.item]?.name || r.item}` })),
         ...(rewards.pokemon?.species ? [{ key: "pokemon", label: `Un ${cap(rewards.pokemon.species)}` }] : []),
     ];
@@ -64,7 +66,9 @@ const Gyms = ({ onSelect, onChallenge }) => {
             {gym.blocked && <p className="gym-card__blocked"><Lock size={16} aria-hidden="true" /> {gym.blocked}</p>}
             {hasBadge
                 ? <p className="muted">Ya tienes esta medalla: es una <strong>revancha</strong>. Los rivales suben hasta tu nivel máximo ({user.maxLevel}) y el premio es mayor.</p>
-                : <p className="muted">Lucharás contra todos los entrenadores seguidos, sin pasar por el Centro Pokémon. Si ganas, consigues la medalla y subes tu nivel máximo.</p>}
+                : <p className="muted">Lucharás contra todos los entrenadores seguidos, sin pasar por el Centro Pokémon. {raises
+                    ? "Si ganas, consigues la medalla y subes tu nivel máximo."
+                    : <>Si ganas, consigues la medalla. <strong>Este gimnasio no sube tu nivel máximo</strong>: hay que ganarlo con lo que tienes.</>}</p>}
             <button className="btn-primary gym-card__enter" onClick={() => onSelect(gym)} disabled={Boolean(gym.blocked)}>
                 Entrar al gimnasio <ChevronRight size={20} aria-hidden="true" />
             </button>

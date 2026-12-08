@@ -8,9 +8,10 @@
  * Cada página: id, region, order (orden en el diario), title, text y `source`, cómo se consigue:
  *   { kind: 'mail', id }     al abrir esa carta (content/mail.js)
  *   { kind: 'secret', id }   al resolver ese secreto de zona (content/secrets.js)
- *   { kind: 'errand', id }   al terminar ese encargo (content/errands.js)
+ *   { kind: 'errand', id }   al terminar ese encargo (`${región}-3`: el último capítulo de la historia de la región)
  *   { kind: 'explore', zone, after: { chapter } }  explorando esa zona, tras terminar ese capítulo de Ocaso
  * `clue`: la pista que se ve en el Diario mientras no la tienes (con la carta de la primera página ya abierta).
+ *   En las de encargos, {giver} y {home}: quien te pide los encargos en esa región en esta partida y dónde.
  */
 
 export const EXPLORER = { name: 'Ariadna', title: 'Ariadna, la exploradora', sprite: 'veteranf' };
@@ -32,9 +33,9 @@ export const PAGES = [
     },
     {
         id: 'auria-cabana', region: 'auria', order: 2, title: 'La cabaña del pescador',
-        source: { kind: 'errand', id: 'tino-3' },
-        clue: 'Dicen que el tío de Tino, el pescador de Auria, guarda algo que le dejó una viajera hace muchos años.',
-        text: 'Día 31. Me resguardo de la tormenta en la cabaña de un pescador joven. Tiene un Magikarp al que todos llaman inútil; yo le he dicho que espere.\n\nHe subido a los Picos: desde la cima se ve el mar, y en días muy claros, al sur, una isla que no sale en ningún mapa. Los pescadores la llaman Meridiana, «donde se juntan las corrientes». Dicen que ningún barco llega.\n\n(Debajo, con otra letra, la de un niño: «El tío dice que esta hoja era de la señora del sombrero. Que algún día vendría alguien a buscarla».)',
+        source: { kind: 'errand', id: 'auria-3' },
+        clue: 'Dicen que {giver}, en {home}, guarda una hoja que dejó una viajera hace muchos años. Quizá te la dé si le ayudas.',
+        text: 'Día 31. Me resguardo de la tormenta en la cabaña de un pescador joven. Tiene un Magikarp al que todos llaman inútil; yo le he dicho que espere.\n\nHe subido a los Picos: desde la cima se ve el mar, y en días muy claros, al sur, una isla que no sale en ningún mapa. Los pescadores la llaman Meridiana, «donde se juntan las corrientes». Dicen que ningún barco llega.\n\n(Debajo, con otra letra: «Esta hoja era de la señora del sombrero. Algún día vendrá alguien a buscarla».)',
     },
     {
         id: 'auria-aprendiz', region: 'auria', order: 3, title: 'Mi aprendiz',
@@ -52,8 +53,8 @@ export const PAGES = [
     },
     {
         id: 'brumaria-cancion', region: 'brumaria', order: 5, title: 'La canción de las tres voces',
-        source: { kind: 'errand', id: 'saul-3' },
-        clue: 'El maestro del novicio Saúl conoce una canción que le enseñó una viajera.',
+        source: { kind: 'errand', id: 'brumaria-3' },
+        clue: 'Dicen que {giver}, en {home}, guarda la letra de una canción que le enseñó una viajera. Quizá te la dé si le ayudas.',
         text: 'Día 171. El viejo maestro del templo me ha enseñado la canción entera:\n\n«Tres alas guardan lo que fue,\ntres patas corren lo que es,\ntres puños sueñan lo que vendrá.\nY en medio del mar, la estrella duerme\nhasta que alguien la llame por su nombre.»\n\nLe he preguntado por el nombre. Ha sonreído: «Eso no se canta. Se encuentra».',
     },
     {
@@ -72,8 +73,8 @@ export const PAGES = [
     },
     {
         id: 'coralia-mapa', region: 'coralia', order: 8, title: 'El mapa',
-        source: { kind: 'errand', id: 'brisa-3' },
-        clue: 'La capitana Brisa, de Coralia, busca un cofre que esconde un mapa firmado.',
+        source: { kind: 'errand', id: 'coralia-3' },
+        clue: 'Dicen que {giver}, en {home}, encontró un cofre con un mapa firmado. Quizá te lo dé si le ayudas.',
         text: 'Día 213. He dibujado el mapa en esta hoja y la he guardado en un cofre: las tres corrientes, una de cada región, y el punto exacto donde se juntan. La Isla Meridiana.\n\nSolo se llega en barco cuando las tres corrientes están en calma, y eso pasa cuando las tres leyendas de cada región descansan. Si alguien encuentra esto, que no se lo enseñe a Ocaso.\n\nA.',
     },
     {
@@ -91,16 +92,16 @@ export const PAGE_COUNT = PAGES.length;
  * El final: la Isla Meridiana. Se abre con todas las páginas, desde el Diario. Pasos en orden:
  * combates (`battle`: entrenador, sprite, equipo [especie, nivel escrito] y lo que dice antes y al perder)
  * y al final una leyenda (`legend`). Los niveles se trasladan al acto según las Ligas ganadas, como el resto
- * del contenido (escritos de 5 a 60). `rewards` al terminar (se adaptan al acto).
+ * del contenido (escritos de 5 a 60; esto es de después de la Liga: hasta 70, el final de la franja). `rewards` al terminar (se adaptan al acto).
  */
 export const FINALE = {
     place: 'Isla Meridiana',
-    intro: 'Con el mapa de A. y las tres corrientes en calma, la capitana Brisa te lleva en su barco. Tras una noche entera de mar, la niebla se abre y aparece la isla: una playa de arena negra, rocas verdes que brillan y, en el centro, un cráter enorme.\n\nEn la playa hay un barco con una bandera que conoces. El Equipo Ocaso ha llegado antes.',
+    intro: 'Con el mapa de A. y las tres corrientes en calma, el pescador Marlo te lleva en su barco. Tras una noche entera de mar, la niebla se abre y aparece la isla: una playa de arena negra, rocas verdes que brillan y, en el centro, un cráter enorme.\n\nEn la playa hay un barco con una bandera que conoces. El Equipo Ocaso ha llegado antes.',
     steps: [
         {
             kind: 'battle', id: 'umbra', title: 'La playa', trainer: 'Umbra, jefe de Ocaso',
             text: 'Umbra te espera en la playa, delante de una máquina enorme que apunta al cráter.',
-            team: [['crobat', 56], ['houndoom', 56], ['tyranitar', 57], ['gengar', 57], ['nidoking', 58], ['absol', 59]],
+            team: [['crobat', 66], ['houndoom', 66], ['tyranitar', 67], ['gengar', 67], ['nidoking', 68], ['absol', 69]],
             before: 'Así que tú también has seguido las páginas. Yo las leí primero, ¿sabes? Hace veinte años, cuando era su aprendiz. Ella quería proteger a la estrella. Yo quiero que me obedezca.',
             after: '¿Otra vez...? Ella me dijo una vez que la estrella no se deja llamar por quien la quiere usar. No la creí.',
             outro: 'La máquina de Umbra se apaga para siempre. Umbra se sienta en la arena, sin fuerzas, y señala el cráter: «Está ahí arriba. Lleva veinte años ahí. Esperándote, supongo».',
@@ -108,13 +109,13 @@ export const FINALE = {
         {
             kind: 'battle', id: 'ariadna', title: 'El borde del cráter', trainer: 'Ariadna, la exploradora',
             text: 'En el borde del cráter, alguien con un sombrero viejo te espera sentada en una roca, con un cuaderno sin hojas en las manos.',
-            team: [['aerodactyl', 57], ['lapras', 57], ['ampharos', 58], ['metagross', 58], ['kingdra', 59], ['dragonite', 60]],
+            team: [['aerodactyl', 67], ['lapras', 67], ['ampharos', 68], ['metagross', 68], ['kingdra', 69], ['dragonite', 70]],
             before: 'Has encontrado todas mis páginas. Hace mucho que nadie me sorprendía. Soy Ariadna... o A., si lo prefieres.\n\nLa estrella solo sale si alguien demuestra que la merece. Llevo veinte años esperando a esa persona. Enséñame cómo ha sido tu viaje.',
             after: 'Las tres regiones te han hecho fuerte, igual que a mí. Ve. Te está esperando.',
             outro: 'Ariadna se aparta del cráter. «La última página no la escribí yo», te recuerda. «Escríbela tú».',
         },
         {
-            kind: 'legend', id: 'deoxys', title: 'La estrella', species: 386, speciesId: 386, level: 60,
+            kind: 'legend', id: 'deoxys', title: 'La estrella', species: 386, speciesId: 386, level: 70,
             text: 'Dentro del cráter, una roca verde late como un corazón. Al acercarte, se abre.',
             intro: 'La roca se parte en mil trozos de luz. Un pokemon que no se parece a ninguno se levanta en el centro del cráter: la estrella que cayó hace siglos y partió la tierra en tres.',
         },

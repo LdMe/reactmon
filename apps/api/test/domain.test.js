@@ -102,7 +102,8 @@ describe('defender un gimnasio', () => {
     });
 
     test('reglas: nivel máximo, tipo del gimnasio, alguien en el equipo y favoritos sin apostar', async () => {
-        const high = await createPokemon({ owner: misty, level: 25 });
+        // El gimnasio está escrito a nivel 20: en el juego, 25 (ver la curva en regions.js)
+        const high = await createPokemon({ owner: misty, level: 26 });
         const ok = await createPokemon({ owner: misty, level: 10 });
         const place = (body) => as(mistyCookie).post(`/api/domain/${gym._id}/place`, body);
         expect((await place({ pokemonIds: [high._id] })).body.error).toMatch(/nivel máximo/);
@@ -169,7 +170,7 @@ describe('retar al defensor', () => {
         await createPokemon({ owner: ash, level: 30 });
         const res = await as(ashCookie).post(`/api/battle/domain/${gym._id}`);
         expect(res.status).toBe(409);
-        expect(res.body.error).toMatch(/nivel 20/);
+        expect(res.body.error).toMatch(/nivel 25/);
     });
 
     test('gana el retador: cobra, los defensores vuelven a descansar y el gimnasio queda reservado para él', async () => {
@@ -324,7 +325,8 @@ describe('Liga', () => {
     test('solo los campeones de la región la defienden, con cualquier tipo', async () => {
         const fire = await createType('fire');
         const league = await Gym.create({ name: 'Liga Auria', league: true, region: 'auria', maxLevel: 60, types: [fire._id], trainers: [] });
-        const p = await createPokemon({ owner: misty, level: 50 });
+        // Liga escrita a 60: en el juego, 45
+        const p = await createPokemon({ owner: misty, level: 45 });
         await createPokemon({ owner: misty });
         const place = () => as(mistyCookie).post(`/api/domain/${league._id}/place`, { pokemonIds: [p._id] });
         expect((await place()).body.error).toMatch(/campeones/);
