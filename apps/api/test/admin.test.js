@@ -8,7 +8,7 @@ import Zone from '../src/models/templates/zone.js';
 import Habitat from '../src/models/templates/habitat.js';
 import PokemonTemplate from '../src/models/templates/pokemon.js';
 import { resetSettingsCache, getSettings } from '../src/settings.js';
-import { wildLevelFor, setRandom } from '../src/battle/service.js';
+import { wildLevelFor, highLevelIn, setRandom } from '../src/battle/service.js';
 
 let adminCookie, oak;
 
@@ -137,17 +137,25 @@ describe('zonas', () => {
         setRandom(() => 0.999);
         expect(wildLevelFor({ wildLevel: { min: 12, max: 18 } }, [{ level: 5 }])).toBe(18);
         expect(wildLevelFor({ wildLevel: { min: 30, max: null } }, [{ level: 5 }])).toBe(30);
-        // Sin rango: algo por debajo del equipo (de 7 niveles para abajo)
-        expect(wildLevelFor({ wildLevel: { min: null, max: null } }, [{ level: 7 }])).toBe(6);
-        expect(wildLevelFor(null, [{ level: 40 }])).toBe(39);
-        // Una zona del principio (se llega con 20) con un equipo de 40: un poco más tranquila
-        expect(wildLevelFor(null, [{ level: 40 }], 20)).toBe(34);
-        // En una zona más avanzada que tu equipo, no te pasan
-        expect(wildLevelFor(null, [{ level: 10 }], 40)).toBe(9);
+        // Sin rango: de (nivel del gimnasio de la zona − 15) a tu nivel máximo, sin pasar en 5 a tu equipo, por igual
+        expect(wildLevelFor({ wildLevel: { min: null, max: null } }, [{ level: 7 }])).toBe(12);
+        expect(wildLevelFor(null, [{ level: 40 }], { story: 20, cap: 100 })).toBe(45);
+        expect(wildLevelFor(null, [{ level: 100 }], { story: 92, cap: 100 })).toBe(100);
+        expect(wildLevelFor(null, [{ level: 40 }], { story: 20, cap: 42 })).toBe(42);
         setRandom(() => 0);
         expect(wildLevelFor({ wildLevel: { min: 12, max: 18 } }, [{ level: 5 }])).toBe(12);
-        expect(wildLevelFor(null, [{ level: 40 }])).toBe(32);
-        expect(wildLevelFor(null, [{ level: 3 }])).toBe(2);
+        expect(wildLevelFor(null, [{ level: 100 }], { story: 92, cap: 100 })).toBe(77);
+        expect(wildLevelFor(null, [{ level: 5 }], { story: 20, cap: 20 })).toBe(5);
+        // Un equipo flojo en una zona avanzada: no le pasan por encima
+        expect(wildLevelFor(null, [{ level: 10 }], { story: 40, cap: 40 })).toBe(15);
+        // Los entrenadores, cargados hacia arriba: con 0,5 y 0,9 se queda el 0,9
+        const rolls = [0.5, 0.9];
+        setRandom(() => rolls.shift());
+        expect(highLevelIn({ min: 77, max: 100 })).toBe(77 + Math.floor(0.9 * 24));
+        // Por igual: con 0,5, a mitad del rango (77 a 100)
+        setRandom(() => 0.5);
+        expect(wildLevelFor(null, [{ level: 100 }], { story: 92, cap: 100 })).toBe(77 + Math.floor(0.5 * 24));
+        setRandom(() => 0);
     });
 });
 

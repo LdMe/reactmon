@@ -6,7 +6,7 @@ import Gym from '../src/models/gym.js';
 import { regionOfZone, regionBadges, championRegions, availableRegions, regionAct, actLevel, actRange, actRewards, gymLevels } from '../src/regions.js';
 import { rivalTeam, encounterLevel } from '../src/rival.js';
 import { stepTeam } from '../src/villains.js';
-import { leagueOf, leagueRequirement, gymTeamLevels, zoneStoryLevel } from '../src/battle/service.js';
+import { leagueOf, leagueRequirement, gymTeamLevels, zoneStoryLevel, zoneLevelRange } from '../src/battle/service.js';
 import { REGION_CONTENT } from '../content/index.js';
 import { REGIONS } from '../content/regions.js';
 import { allItems } from '../src/items.js';
@@ -82,6 +82,14 @@ describe('regiones', () => {
         expect(zoneStoryLevel({ requiredBadges: 3 })).toBe(30);
         expect(zoneStoryLevel({ requiredBadges: 8, requiredChampion: true })).toBe(50);
         expect(zoneStoryLevel({ requiredBadges: 0 }, 1)).toBe(50);
+    });
+
+    test('rango de salvajes y entrenadores: del gimnasio de la zona − 15 a tu nivel máximo (sin pasar en 5 a tu equipo)', () => {
+        const team = (level) => [{ level }, { level }, { level }];
+        expect(zoneLevelRange(team(5), { story: 20, cap: 20 })).toEqual({ min: 5, max: 10 });
+        expect(zoneLevelRange(team(100), { story: 83, cap: 100 })).toEqual({ min: 68, max: 100 });
+        // Justo tras subir el máximo, con el equipo por detrás
+        expect(zoneLevelRange(team(50), { story: 50, cap: 75 })).toEqual({ min: 35, max: 55 });
     });
 
     test('premios de historia por acto: más dinero y objetos mejores', () => {

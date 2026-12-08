@@ -188,27 +188,41 @@ const markSeen = (user, pokemons) => {
 // ---------------------------------------------------------------------------
 
 /** Nivel de un salvaje: el rango fijo de la zona si lo tiene; si no, entre 1 y el máximo del equipo. */
+/** Lo que bajan los salvajes y entrenadores de una zona respecto al nivel de su gimnasio (su mínimo). */
+export const ZONE_FLOOR_MARGIN = 15;
+/** Lo que pueden pasar a la media de tus tres mejores (para que no te arrollen si vas por detrás). */
+export const TEAM_MARGIN = 5;
+
 /**
- * Nivel de un salvaje. Con rango fijo en la zona (panel), dentro de él. Si no, se adapta a tu equipo: algo
- * por debajo de su nivel (ver teamLevel), de 7 niveles para abajo. Las zonas del principio de la historia
- * (`story`: el nivel máximo al llegar a ella, ver zoneStoryLevel) se quedan un poco más tranquilas: un cuarto
- * de lo que tu equipo les saque. Así, al volver, hay salvajes más fuertes, pero se nota dónde estás.
+ * Rango de nivel de salvajes y entrenadores de una zona (sin rango fijo en el panel):
+ * - mínimo: el nivel de su gimnasio (`story`, ver zoneStoryLevel) − ZONE_FLOOR_MARGIN (al menos 2);
+ * - máximo: tu nivel máximo, pero no más de TEAM_MARGIN por encima de tu equipo (ver teamLevel).
+ * En el final del juego, con el equipo en el máximo, salen cerca de tu nivel máximo y entrenar es rápido
+ * (con el repartir experiencia, los recién capturados suben muchos niveles de golpe).
  */
-export const wildLevelFor = (zone, team, story = null) => {
-    const { min, max } = zone?.wildLevel || {};
-    if (min || max) {
-        const low = Math.max(1, min || 1);
-        const high = Math.max(low, Math.min(100, max || low));
-        return low + Math.floor(rng() * (high - low + 1));
-    }
-    const reference = teamLevel(team);
-    const calmer = story ? Math.round(Math.max(0, reference - story) / 4) : 0;
-    const high = Math.max(2, reference - 1 - calmer);
-    const low = Math.max(2, high - 7);
-    return low + Math.floor(rng() * (high - low + 1));
+export const zoneLevelRange = (team, { story = null, cap = 100 } = {}) => {
+    const max = Math.max(2, Math.min(cap || 100, teamLevel(team) + TEAM_MARGIN));
+    const floor = story ? Math.max(2, story - ZONE_FLOOR_MARGIN) : 2;
+    return { min: Math.min(floor, max), max };
 };
 
-/** Nivel máximo con el que se llega a una zona en la historia (por las medallas que pide), en su acto. */
+/** Un nivel del rango cargado hacia arriba: se tira dos veces y se queda el más alto (3 de cada 4, en la mitad alta). */
+export const highLevelIn = ({ min, max }) => min + Math.floor(Math.max(rng(), rng()) * (max - min + 1));
+
+/**
+ * Nivel de un salvaje: con rango fijo en la zona (panel), dentro de él; si no, en zoneLevelRange. Siempre por
+ * igual (los entrenadores de zona, en cambio, van cargados hacia arriba: ver generateTrainer).
+ * `levels`: { story, cap } (ver zoneLevelRange).
+ */
+export const wildLevelFor = (zone, team, levels = {}) => {
+    const { min, max } = zone?.wildLevel || {};
+    const range = min || max
+        ? { min: Math.max(1, min || 1), max: Math.max(Math.max(1, min || 1), Math.min(100, max || min)) }
+        : zoneLevelRange(team, levels);
+    return range.min + Math.floor(rng() * (range.max - range.min + 1));
+};
+
+/** Nivel del gimnasio de una zona en la historia (por las medallas que pide la zona), en su acto: el máximo con el que se llega. */
 export const zoneStoryLevel = (zone, act = 0) => {
     if (!zone) return null;
     const written = zone.requiredChampion ? 70 : 10 + 5 * Math.min(7, zone.requiredBadges || 0);
@@ -260,7 +274,7 @@ const giveGymRewards = async (user, gym, events) => {
 /** Nivel de un salvaje de la zona del jugador (el rango de la zona está escrito: se traslada a su acto). */
 const zoneWildLevel = (user, zone, team) => {
     const act = zone ? regionAct(user, regionOfZone(zone)) : 0;
-    return wildLevelFor(zone && { wildLevel: actRange(zone.wildLevel, act) }, team, zoneStoryLevel(zone, act));
+    return wildLevelFor(zone && { wildLevel: actRange(zone.wildLevel, act) }, team, { story: zoneStoryLevel(zone, act), cap: user.maxLevel });
 };
 
 const generateWild = async (user, team) => {
@@ -301,9 +315,15 @@ const generateFishing = async (user, team) => {
  */
 const generateTrainer = async (user, team) => {
     const count = Math.min(MAX_TEAM, Math.floor(rng() * team.length) + 2);
-    const zone = await Zone.findOne({ name: user.zone }, { trainers: 1, trainerLevel: 1, region: 1, generations: 1 }).lean();
-    const range = zone ? actRange(zone.trainerLevel, regionAct(user, regionOfZone(zone))) : null;
-    const { levels } = trainerLevels(team, count, { range });
+    const zone = await Zone.findOne({ name: user.zone }, { trainers: 1, trainerLevel: 1, region: 1, generations: 1, requiredBadges: 1, requiredChampion: 1 }).lean();
+    // Rango de la zona (panel; escrito, se traslada a su acto) o, si no tiene, el de zoneLevelRange
+    const act = zone ? regionAct(user, regionOfZone(zone)) : 0;
+    const fixed = zone ? actRange(zone.trainerLevel, act) : null;
+    // Con rango del panel, a la medida de tu equipo (ver trainerLevels); si no, en zoneLevelRange cargados hacia
+    // arriba: más duros que los salvajes de la misma zona
+    const levels = fixed?.min || fixed?.max
+        ? trainerLevels(team, count, { range: fixed }).levels
+        : Array.from({ length: count }, () => highLevelIn(zoneLevelRange(team, { story: zoneStoryLevel(zone, act), cap: user.maxLevel }))).sort((a, b) => a - b);
     const trainers = (zone?.trainers || []).filter((t) => t.species?.length);
     // Su personalidad sale de su título; los novatos no eligen bien ni sus movimientos
     if (trainers.length > 0) {
