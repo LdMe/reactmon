@@ -81,7 +81,7 @@ const PokeSlot = ({ pokemon = null, variant = "box", state = "", lead = false, s
                 {pokemon.favorite && <span className="poke-slot__fav">♥</span>}
                 {pokemon.listed && <span className="poke-slot__listed"><Tag size={10} /></span>}
             </span>
-            {pokemon.grade && variant === "box" && <GradeBadge grade={pokemon.grade} className="poke-slot__grade" />}
+            {pokemon.grade && <GradeBadge grade={pokemon.grade} className="poke-slot__grade" />}
             {showName && <span className="poke-slot__name">{cap(pokemon.name)}</span>}
             {showHp &&
                 <span className={`poke-slot__hp ${tone}`} aria-hidden="true"><span style={{ width: `${ratio * 100}%` }} /></span>}

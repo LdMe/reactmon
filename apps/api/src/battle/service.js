@@ -522,6 +522,8 @@ const withBattleItems = (battle, pokemons) => pokemons.map((p) => {
 
 const serialize = async (battle, user) => {
     const [ownTeam, ownEnemies] = await Promise.all([loadPokemons(user.pokemons), loadPokemons(battle.enemyTeam)]);
+    // El sexo se ve en la arena: los pokemon de antes de la cría lo reciben ya al empezar
+    await ensureGenders([...ownTeam, ...ownEnemies].filter(Boolean));
     const team = battle.status === 'active' ? withBattleItems(battle, ownTeam) : ownTeam;
     const enemies = withBattleItems(battle, ownEnemies);
     const active = team[0];

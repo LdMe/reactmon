@@ -683,6 +683,9 @@ label {
 .gender-icon.male { color: #2563eb; }
 .gender-icon.female { color: #db2777; }
 
+/* En la ficha de combate, junto al nombre */
+.pokemon-card__title h3 .gender-icon { margin-left: 4px; }
+
 
 /*
  * Barra de controles fija (pestañas, filtros, buscador): se queda arriba, bajo la cabecera, al bajar por

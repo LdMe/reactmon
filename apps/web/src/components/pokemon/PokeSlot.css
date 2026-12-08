@@ -141,6 +141,12 @@
     bottom: auto;
     left: 6px;
   }
+
+  /* La calidad, bajo el nivel (abajo van el nombre y la vida) */
+  .poke-slot__grade.grade-badge {
+    top: 22px;
+    left: 5px;
+  }
 }
 
 /* Con nombre, el sprite sube un poco para dejarle sitio */

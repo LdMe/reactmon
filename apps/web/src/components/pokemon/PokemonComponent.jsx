@@ -1,3 +1,4 @@
+import GenderIcon from "./GenderIcon";
 import { useState,useContext } from "react";
 import HealthBar from "../healthBar/HealthBar";
 import Moves from "../moves/Moves";
@@ -48,7 +49,7 @@ const Pokemon = ({ data, onClick, isFront = true, showHp = true,isCombat=false, 
             <ArenaSprite pokemon={data} back={!isFront} alt={`imagen de ${data.name}`} onLoad={() => setLoaded(true)} />
             <div className="pokemon-card__body">
                 <div className="pokemon-card__title">
-                    <h3>{data.name}</h3>
+                    <h3>{data.name}{isCombat && <GenderIcon gender={data.gender} />}</h3>
                     {showPokeball && getPokeball(data)}
                     {status && <span className={"status-badge " + data.status} title={status.label}>{status.short}</span>}
                     {data.heldItem && <span className="held-item" title={`Lleva ${heldName}`}><ItemIcon item={{ key: data.heldItem }} size={14} /></span>}
