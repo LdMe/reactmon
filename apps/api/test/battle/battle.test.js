@@ -589,9 +589,9 @@ describe('objetos, dinero y medallas', () => {
         expect(user.packs).toEqual({ oro: 2 });
         expect(user.badges).toHaveLength(1);
         expect(user.badges[0]).toMatchObject({ name: 'Pradera', zone: 'Llanuras Doradas' });
-        // Revancha: los rivales suben hasta su nivel máximo (25 tras la medalla, 5 más que el combate, a 20) y el
-        // premio, el de nivel 10 + 5 (el dinero sigue lo escrito)
-        expect(user.money).toBe(1000 + (5 * 30 + 10 * 100) + (5 * 30 + 15 * 100));
+        // Revancha: los rivales suben hasta su nivel máximo (25 tras la medalla, 10 más que el combate, a 15) y el
+        // premio, el de nivel 10 + 10 (el dinero sigue lo escrito)
+        expect(user.money).toBe(1000 + (5 * 30 + 10 * 100) + (5 * 30 + 20 * 100));
     });
 
     test('premios propios del gimnasio: solo la primera vez; diálogo del líder; nivel máximo configurable', async () => {
@@ -610,8 +610,8 @@ describe('objetos, dinero y medallas', () => {
             const rewards = res.body.events.filter((e) => e.type === 'reward-item').map((e) => e.item);
             expect(rewards).toEqual(i === 0 ? ['tm-dig', 'potion'] : []);
             expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'leader-says', leader: 'Trigo', text: 'Te lo has ganado.' }));
-            // Escrito 15 + 5 = 20: en el juego, de 20 a 25
-            if (i === 0) expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level', from: 20, to: 25 }));
+            // Escrito 15 + 5 = 20: en el juego, de 15 (el inicial) a 25
+            if (i === 0) expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level', from: 15, to: 25 }));
             await api().put('/api/user/pokemons/heal').set('Cookie', cookie);
         }
         const user = await User.findById(ash._id);
@@ -620,17 +620,19 @@ describe('objetos, dinero y medallas', () => {
     });
 
     test('mesetas: hay gimnasios que no suben el nivel máximo, y se dice', async () => {
+        // El 4.º gimnasio (escrito 25 + 5): lucha a 30 y no sube de 30
         await team({ level: 19 });
+        await User.updateOne({ _id: ash._id }, { maxLevel: 30 });
         enemySpec = [{ hp: 1, level: 5 }];
-        const gym = await Gym.create({ name: 'Pradera', maxLevel: 10, rewards: { levelBonus: 5 }, trainers: [{ name: 'Toni', pokemons: [{ id: '19', level: 5 }] }] });
+        const gym = await Gym.create({ name: 'Pradera', maxLevel: 25, rewards: { levelBonus: 5 }, trainers: [{ name: 'Toni', pokemons: [{ id: '19', level: 5 }] }] });
         await Zone.create({ name: 'Llanuras Doradas', habitat: 'grassland', gym: gym._id });
         const info = await api().get('/api/gyms/zone').set('Cookie', cookie);
-        expect(info.body).toMatchObject({ level: 20, levelCap: null });
+        expect(info.body).toMatchObject({ level: 30, levelCap: null });
         const { body } = await post(`/api/battle/gym/${gym._id}`);
         const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
-        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level-kept', level: 20 }));
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level-kept', level: 30 }));
         expect(res.body.events.some((e) => e.type === 'max-level')).toBe(false);
-        expect((await User.findById(ash._id)).maxLevel).toBe(20);
+        expect((await User.findById(ash._id)).maxLevel).toBe(30);
     });
 
     test('acto II: el gimnasio lucha en la franja del acto, da su nivel máximo y premios mejores', async () => {

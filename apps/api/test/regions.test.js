@@ -52,11 +52,11 @@ describe('regiones', () => {
         expect(regionAct({ championships: 1, champions: [] }, 'brumaria')).toBe(1);
     });
 
-    test('la curva: hasta 50, 75 y 100, con mesetas en el 1.º, 4.º y 7.º gimnasio', () => {
+    test('la curva: de 15 a 50, y hasta 75 y 100, con mesetas en el 4.º y 7.º gimnasio', () => {
         // Gimnasios escritos (nivel → nivel + levelBonus) y la Liga: nivel del combate → nivel máximo que dan
         const gyms = [[10, 5], [15, 5], [20, 5], [25, 5], [30, 5], [35, 5], [40, 5], [45, 15], [60, 10]];
         const table = (act) => gyms.map(([level, bonus]) => [actLevel(level, act), actLevel(level + bonus, act)]);
-        expect(table(0)).toEqual([[20, 20], [20, 25], [25, 30], [30, 30], [30, 35], [35, 40], [40, 40], [40, 45], [45, 50]]);
+        expect(table(0)).toEqual([[15, 20], [20, 25], [25, 30], [30, 30], [30, 35], [35, 40], [40, 40], [40, 45], [45, 50]]);
         expect(table(1)).toEqual([[50, 50], [50, 54], [54, 58], [58, 58], [58, 63], [63, 67], [67, 67], [67, 71], [71, 75]]);
         expect(table(2)).toEqual([[75, 75], [75, 79], [79, 83], [83, 83], [83, 88], [88, 92], [92, 92], [92, 96], [96, 100]]);
         // Lo de antes del primer gimnasio, tal cual en el acto I; en los demás, al principio de su franja
@@ -65,7 +65,7 @@ describe('regiones', () => {
         // Lo de después de la Liga sigue la curva, sin pasar de 100
         expect(actLevel(80, 0)).toBe(55);
         expect(actLevel(80, 2)).toBe(100);
-        expect(actRange({ min: 12, max: 18 }, 0)).toEqual({ min: 20, max: 23 });
+        expect(actRange({ min: 12, max: 18 }, 0)).toEqual({ min: 17, max: 23 });
         expect(actRange({ min: null, max: 20 }, 1)).toEqual({ min: null, max: 54 });
     });
 
@@ -80,7 +80,7 @@ describe('regiones', () => {
     });
 
     test('nivel de historia de una zona: el máximo con el que se llega, según sus medallas y el acto', () => {
-        expect(zoneStoryLevel({ requiredBadges: 0 })).toBe(20);
+        expect(zoneStoryLevel({ requiredBadges: 0 })).toBe(15);
         expect(zoneStoryLevel({ requiredBadges: 3 })).toBe(30);
         expect(zoneStoryLevel({ requiredBadges: 8, requiredChampion: true })).toBe(50);
         expect(zoneStoryLevel({ requiredBadges: 0 }, 1)).toBe(50);
@@ -107,8 +107,9 @@ describe('regiones', () => {
     test('gimnasios: nivel al que luchan y nivel máximo que dan, según el acto', () => {
         const user = { startRegion: 'auria', champions: ['auria'] };
         expect(gymLevels(user, { region: 'auria', maxLevel: 15, rewards: { levelBonus: 5 } }, 10)).toEqual({ level: 20, levelCap: 25 });
-        // Meseta: no sube
-        expect(gymLevels(user, { region: 'auria', maxLevel: 10, rewards: { levelBonus: 5 } }, 10)).toEqual({ level: 20, levelCap: null });
+        // El primero ya sube (de 15 a 20); el 4.º es meseta: no sube
+        expect(gymLevels(user, { region: 'auria', maxLevel: 10, rewards: { levelBonus: 5 } }, 10)).toEqual({ level: 15, levelCap: 20 });
+        expect(gymLevels(user, { region: 'auria', maxLevel: 25, rewards: { levelBonus: 5 } }, 10)).toEqual({ level: 30, levelCap: null });
         expect(gymLevels(user, { region: 'brumaria', maxLevel: 15 }, 10)).toEqual({ level: 50, levelCap: 58 });
         expect(gymLevels(user, { region: 'brumaria', maxLevel: 60, league: true, rewards: { levelBonus: 10 } }, 10)).toEqual({ level: 71, levelCap: 75 });
         expect(gymLevels(user, { region: 'brumaria', maxLevel: 60, league: true }, 10).levelCap).toBeNull();

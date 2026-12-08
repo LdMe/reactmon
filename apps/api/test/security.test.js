@@ -92,7 +92,7 @@ describe('reset (Iron Man)', () => {
         const after = await User.findById(user._id);
         expect(after.pokemons).toHaveLength(0);
         expect(after.savedPokemons).toHaveLength(0);
-        expect(after.maxLevel).toBe(20);
+        expect(after.maxLevel).toBe(15);
         expect(await Pokemon.countDocuments({ _id: { $in: [a._id, b._id] } })).toBe(0);
     });
 });

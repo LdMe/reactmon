@@ -51,12 +51,12 @@ export const regionBadges = (user, region = userRegion(user)) =>
  * Niveles. El contenido (gimnasios, Liga, rival, Equipo Ocaso, leyendas, rangos de las zonas) está escrito en
  * la escala de siempre, de 5 (primer gimnasio, 10) a 60 (Liga), y CURVE lo convierte a la progresión del
  * juego. Cada región es un acto según las Ligas que ya hayas ganado:
- *   acto I: hasta 50 · acto II: de 50 a 75 · acto III: de 75 a 100.
+ *   acto I: de 15 a 50 · acto II: de 50 a 75 · acto III: de 75 a 100.
  *
  * En el acto I, el nivel máximo con el que se lucha en cada gimnasio → el que da al ganarlo
  * (escrito: maxLevel → maxLevel + levelBonus):
- *   inicio 20 · G1 20→20 · G2 20→25 · G3 25→30 · G4 30→30 · G5 30→35 · G6 35→40 · G7 40→40 · G8 40→45 · Liga 45→50
- * Uno de cada tres gimnasios (1.º, 4.º y 7.º) no sube el máximo: hay que ganarlo con lo que se tiene.
+ *   inicio 15 · G1 15→20 · G2 20→25 · G3 25→30 · G4 30→30 · G5 30→35 · G6 35→40 · G7 40→40 · G8 40→45 · Liga 45→50
+ * El 4.º y el 7.º gimnasio no suben el máximo: hay que ganarlos con lo que se tiene.
  * Los actos II y III trasladan esa curva a su franja conservando la forma (el primer gimnasio sigue siendo
  * más fácil que el octavo). Da igual por qué región se empiece.
  *
@@ -64,8 +64,12 @@ export const regionBadges = (user, region = userRegion(user)) =>
  * no, las que has ganado en otras regiones (sube si ganas otra Liga antes de terminarla). Como mucho, III.
  */
 /** [escrito, acto I]: entre dos puntos, en línea recta; por encima del último, medio nivel por nivel. */
-export const CURVE = [[5, 5], [10, 20], [15, 20], [20, 25], [25, 30], [30, 30], [35, 35], [40, 40], [45, 40], [60, 45], [70, 50]];
-/** Franja de cada acto (el acto I es la curva tal cual: de 20 a 50). */
+export const CURVE = [[5, 5], [10, 15], [15, 20], [20, 25], [25, 30], [30, 30], [35, 35], [40, 40], [45, 40], [60, 45], [70, 50]];
+/**
+ * Franja de cada acto. El acto I es la curva tal cual (de 15 a 50); su franja se toma desde 20 para trasladarla
+ * a los demás: lo de antes del 2.º gimnasio sale al principio de la franja (en los actos II y III ya llegas con
+ * el máximo de la Liga, así que el 1.º gimnasio no lo sube).
+ */
 export const ACT_BANDS = [[20, 50], [50, 75], [75, 100]];
 
 /** Nivel escrito → nivel en el acto I (sin redondear). */
