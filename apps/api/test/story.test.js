@@ -164,7 +164,7 @@ describe('cartas', () => {
 
     test('llegan al Diario por la ruta de siempre', async () => {
         await admin.post('/letters', { from: { name: 'El equipo' }, subject: 'Novedades', body: 'Hola.' });
-        await createUser({ username: 'ash' });
+        await createUser({ username: 'ash', startRegion: 'auria', region: 'auria' });
         const cookie = await login('ash');
         const journal = await api().get('/api/game/journal').set('Cookie', cookie);
         expect(journal.body.mail.map((m) => m.subject)).toContain('Novedades');

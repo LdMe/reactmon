@@ -101,6 +101,14 @@ describe('correo', () => {
         expect(rival.body).toMatch(/ash/);
     });
 
+    test('recién reiniciada (sin inicial ni región) no llega ninguna carta; al elegir inicial, solo la de su región', () => {
+        const user = fresh({ startRegion: null, region: null, pokemons: [], savedPokemons: [] });
+        expect(syncMail(user)).toEqual([]);
+        user.startRegion = 'coralia';
+        user.region = 'coralia';
+        expect(syncMail(user).map((l) => l.id)).toEqual(['welcome-coralia']);
+    });
+
     test('al abrir una carta se recogen sus adjuntos una sola vez', () => {
         const user = new User({ username: 'ash', password: 'x', badges: [{ name: 'Brisa' }] });
         syncMail(user);

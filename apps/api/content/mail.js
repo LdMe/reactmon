@@ -60,7 +60,7 @@ export const MAIL = [
             '{player}:',
             '¡Lo has conseguido! Ya tienes el título de {region} y tu nombre está en el Salón de la Fama.',
             h.championCount(user) < 3
-                ? 'Pero no te duermas: dicen que lo que queda del Equipo Ocaso no ha terminado aquí, y hay otras regiones esperando. Con el título puedes viajar a cualquiera de ellas.'
+                ? 'Pero no te duermas: dicen que lo que queda del Equipo Ocaso no ha terminado aquí, y hay otras regiones esperando. Ahora que eres campeón, no tardará en aparecer quien te proponga un viaje.'
                 : 'Con este, tienes el título de las tres regiones. No conozco a nadie que lo haya hecho. Bueno... conocí a alguien, hace mucho.',
         ].join('\n\n'),
         items: () => [{ item: 'ultra-ball', quantity: 5 }],

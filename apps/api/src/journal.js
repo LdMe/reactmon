@@ -191,7 +191,13 @@ export const dueLetters = (user) => {
 };
 
 /** Entrega las cartas que ya tocan y no tenía. Devuelve las nuevas (no guarda). */
+/** ¿Ha empezado la partida? Con región de inicio, pokemon o medallas (las cuentas de antes no tienen región). */
+const hasStarted = (user) => Boolean(user.startRegion || user.pokemons?.length || user.savedPokemons?.length
+    || user.badges?.length || user.champions?.length);
+
 export const syncMail = (user, now = new Date()) => {
+    // Recién reiniciada, sin inicial ni región: aún no ha empezado (si no, le llegaría la bienvenida de Auria)
+    if (!hasStarted(user)) return [];
     const have = new Set((user.mail || []).map((m) => m.id));
     const fresh = dueLetters(user).filter((l) => !have.has(l.id))
         .map((l, i) => ({ ...l, date: new Date(now.getTime() + i), read: false, claimed: l.items.length === 0 }));
