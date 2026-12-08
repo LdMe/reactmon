@@ -3,6 +3,13 @@
  * a sus miembros en orden. Mientras el capítulo de una zona no está terminado, su gimnasio está cerrado
  * (blocksGym). Cada paso: entrenador, equipo [especie, nivel] y lo que dice al empezar y al perder.
  * `taunt`: lo que dicen si te ganan. `story`: lo que pasa en la zona (aviso del mapa); `outro`: al terminar.
+ *
+ * Se puede empezar por cualquier región, así que lo que dicen puede depender de lo que ya hayas vivido: en vez de
+ * un texto, { first, met, umbra } (ver src/villains.js):
+ *   first  la primera vez que te cruzas con el Equipo Ocaso (o si no hace falta distinguir)
+ *   met    si ya les has vencido en otra región
+ *   umbra  si ya derrotaste a Umbra en los Picos Neblinosos
+ * Si falta la que toca, vale la anterior (umbra → met → first).
  */
 
 export const VILLAIN_TEAM = { name: 'Equipo Ocaso', boss: 'Umbra' };
@@ -16,10 +23,16 @@ export const VILLAIN_CHAPTERS = [
         story: 'El Equipo Ocaso está atrapando Butterfree y Beedrill para venderlos. La líder Hiedra no acepta retos mientras el bosque esté en peligro.',
         taunt: '¡Ja! Vuelve a casa, que el bosque ahora es nuestro.',
         steps: [
-            step('Recluta de Ocaso', [['zubat', 12], ['weedle', 13]], '¿Un crío con un pokemon? Fuera de aquí, esto es asunto del Equipo Ocaso.', '¡Ay! Vale, vale, ya me voy...'),
+            step('Recluta de Ocaso', [['zubat', 12], ['weedle', 13]], {
+                first: '¿Un crío con un pokemon? Fuera de aquí, esto es asunto del Equipo Ocaso.',
+                met: '¿Tú? ¿El que nos ha estado fastidiando en otras regiones? Esto es Auria, la casa de Umbra. Aquí no vas a tener tanta suerte.',
+            }, '¡Ay! Vale, vale, ya me voy...'),
             step('Recluta de Ocaso', [['ekans', 13], ['rattata', 13]], 'No pasarás de aquí. Las órdenes son claras.', 'Esto... no estaba en las órdenes.'),
             step('Grajo, administrador de Ocaso', [['zubat', 14], ['koffing', 14], ['raticate', 15]],
-                'Así que tú eres quien molesta a mis reclutas. Soy Grajo, y el Equipo Ocaso no deja cabos sueltos.',
+                {
+                    first: 'Así que tú eres quien molesta a mis reclutas. Soy Grajo, y el Equipo Ocaso no deja cabos sueltos.',
+                    met: 'Así que tú eres quien desbarató nuestros planes fuera de Auria. Soy Grajo. Aquí, en casa, el Equipo Ocaso no deja cabos sueltos.',
+                },
                 'Nos retiramos... por ahora. Esto no ha terminado, entrenador.'),
         ],
         outro: 'El Equipo Ocaso abandona el bosque y los pokemon salen de las redes. Hiedra vuelve a aceptar retos en su gimnasio.',
@@ -79,7 +92,10 @@ export const VILLAIN_CHAPTERS = [
             step('Recluta de élite de Ocaso', [['arbok', 42], ['muk', 42], ['golbat', 43]], 'Hasta aquí has llegado. El jefe no quiere interrupciones.', 'El jefe... no me lo va a perdonar.'),
             step('Cobalto, administrador de Ocaso', [['magneton', 43], ['electrode', 43], ['weezing', 44]], 'Otra vez tú. Esta máquina atraerá a las aves, y tú no vas a apagarla como la central.', 'La máquina... ¡se ha apagado! Umbra, lo siento.'),
             step('Umbra, jefe de Ocaso', [['persian', 44], ['nidoking', 45], ['gengar', 45], ['rhydon', 46]],
-                'Así que tú eres el entrenador que ha desmontado mi organización pieza a pieza. Las aves de estas cumbres serán mías. Y tú vas a mirar.',
+                {
+                    first: 'Así que tú eres el entrenador que ha desmontado mi organización pieza a pieza. Las aves de estas cumbres serán mías. Y tú vas a mirar.',
+                    met: 'Así que tú eres el entrenador que ha desmontado mi organización pieza a pieza, y no solo en Auria. Las aves de estas cumbres serán mías. Y tú vas a mirar.',
+                },
                 'Imposible... Has ganado esta vez. Pero las aves son solo el principio. Lo que duerme en el Santuario Arcano despertará, y estaré allí cuando lo haga.'),
         ],
         outro: 'Umbra desaparece entre la niebla y el Equipo Ocaso se disuelve. Las cumbres vuelven a estar en calma. Cima te espera en su gimnasio... y más allá, la Liga.',
@@ -113,10 +129,17 @@ export const VILLAIN_CHAPTERS = [
         story: 'Unos tipos de uniforme oscuro han cortado el agua de los arrozales para buscar algo bajo el barro. Seda no abre su gimnasio mientras los pokemon de la zona sufren.',
         taunt: 'En la niebla nadie te oye perder. Vuelve a casa.',
         steps: [
-            step('Recluta de Ocaso', [['spinarak', 12], ['hoothoot', 13]], '¿Ocaso? Pensabas que nos habíamos ido, ¿eh? Ahora mandamos en Brumaria.', 'Vale, vale... Esto no se lo cuento a Cierzo.'),
+            step('Recluta de Ocaso', [['spinarak', 12], ['hoothoot', 13]], {
+                first: '¿Y tú quién eres? Somos el Equipo Ocaso, y desde hoy los arrozales son nuestros. Bueno, y Brumaria entera.',
+                met: '¿Ocaso? Pensabas que nos habíamos ido, ¿eh? Ahora mandamos en Brumaria.',
+            }, 'Vale, vale... Esto no se lo cuento a Cierzo.'),
             step('Recluta de Ocaso', [['wooper', 13], ['murkrow', 13]], 'Los arrozales están cerrados. Órdenes de arriba.', 'Me has dejado más embarrado que los arrozales...'),
             step('Cierzo, administrador de Ocaso', [['murkrow', 14], ['houndour', 14], ['gligar', 15]],
-                'Soy Cierzo. Umbra cayó, pero sus planes no. Bajo esta tierra duerme algo que nos devolverá el poder.',
+                {
+                    first: 'Soy Cierzo. Mientras Umbra mueve los hilos desde Auria, Brumaria es cosa mía. Bajo esta tierra duerme algo que nos hará invencibles.',
+                    met: 'Soy Cierzo. Ya sé lo que les hiciste a los nuestros fuera de aquí. Pero esto es Brumaria, y bajo esta tierra duerme algo que nos hará invencibles.',
+                    umbra: 'Soy Cierzo. Umbra cayó, pero sus planes no. Bajo esta tierra duerme algo que nos devolverá el poder.',
+                },
                 'Tsk. Esto solo era el principio. Nébula no será tan amable.'),
         ],
         outro: 'El agua vuelve a los arrozales y los pokemon regresan a sus terrazas. Seda vuelve a abrir su gimnasio.',
@@ -165,7 +188,10 @@ export const VILLAIN_CHAPTERS = [
             step('Recluta de Ocaso', [['numel', 22], ['poochyena', 22]], '¿Qué haces aquí? El volcán está en obras. Obras nuestras.', '¡Quema! ¡Quema! ¡Me voy!'),
             step('Recluta de Ocaso', [['carvanha', 23], ['spoink', 23]], 'Cuando el volcán despierte, todo Coralia sabrá quiénes somos.', 'No me esperaba esto... ¡Abismo! ¡Ayuda!'),
             step('Abismo, administrador de Ocaso', [['mightyena', 24], ['torkoal', 25], ['sharpedo', 25]],
-                'Soy Abismo. Mientras otros buscan leyendas en la niebla, aquí despertamos a algo mucho más grande.',
+                {
+                    first: 'Soy Abismo. Otros del Equipo buscan leyendas lejos de aquí. Nosotros vamos a despertar a algo mucho más grande.',
+                    met: 'Soy Abismo. Me han hablado de ti: el que nos persigue de región en región. Pues aquí se acaba el viaje: vamos a despertar a algo mucho más grande.',
+                },
                 'Retirada. Pero recuerda: lo que duerme bajo el mar no necesita volcanes.'),
         ],
         outro: 'La máquina se apaga y el volcán vuelve a su humo de siempre. Lava vuelve a su gimnasio, con más ganas que nunca de combatir.',

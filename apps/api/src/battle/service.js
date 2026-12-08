@@ -445,7 +445,7 @@ const linesFor = (battle, user, gymDoc = null) => {
         return withOwnLines({ intro: own.intro, win: own.victory, lose: own.defeated }, name, options);
     }
     if (battle.kind === 'villain') {
-        const chapter = chapterById(battle.villainChapter);
+        const chapter = chapterById(battle.villainChapter, user);
         const step = chapter?.steps[battle.villainStep];
         return withOwnLines({ intro: step?.before, win: chapter?.taunt, lose: step?.after }, name, options);
     }
@@ -515,7 +515,7 @@ const serialize = async (battle, user) => {
     }
     const encounter = battle.kind === 'rival' && user.rival?.key ? encounterById(battle.rivalEncounter) : null;
     const rival = encounter ? { name: battle.trainerName, intro: battle.turn === 0 ? rivalLines(user, encounter).intro : '' } : null;
-    const chapter = battle.kind === 'villain' ? chapterById(battle.villainChapter) : null;
+    const chapter = battle.kind === 'villain' ? chapterById(battle.villainChapter, user) : null;
     const villainStep = chapter?.steps[battle.villainStep];
     const legend = battle.legendary ? battleLegend(battle.legendary) : null;
     const storyStep = battle.kind === 'story' ? finaleStepById(battle.storyStep) : null;
@@ -933,7 +933,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
         }
     }
     if (battle.kind === 'villain') {
-        const chapter = chapterById(battle.villainChapter);
+        const chapter = chapterById(battle.villainChapter, user);
         const done = user.villain?.progress?.[chapter?.id] || 0;
         // Solo cuenta si es el paso que tocaba (no se gana dos veces el mismo)
         trainerSays(events, battle, 'lose');

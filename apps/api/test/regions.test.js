@@ -5,7 +5,7 @@ import Zone, { zoneLockReason } from '../src/models/templates/zone.js';
 import Gym from '../src/models/gym.js';
 import { regionOfZone, regionBadges, championRegions, availableRegions, regionAct, actLevel, actRange, actRewards, gymLevels } from '../src/regions.js';
 import { rivalTeam, encounterLevel } from '../src/rival.js';
-import { stepTeam } from '../src/villains.js';
+import { stepTeam, chapterFor } from '../src/villains.js';
 import { leagueOf, leagueRequirement, gymTeamLevels, zoneStoryLevel, zoneLevelRange, teamMargin } from '../src/battle/service.js';
 import { REGION_CONTENT } from '../content/index.js';
 import { REGIONS } from '../content/regions.js';
@@ -139,6 +139,32 @@ describe('regiones', () => {
         expect(step.team.map(([, l]) => l)).toEqual([22, 22]);
         expect(stepTeam({ startRegion: 'coralia', champions: [] }, chapter, step).map(([, l]) => l)).toEqual([27, 27]);
         expect(stepTeam({ startRegion: 'auria', champions: ['auria', 'brumaria'] }, chapter, step).map(([, l]) => l)).toEqual([81, 81]);
+    });
+
+    test('el Equipo Ocaso habla según lo que has vivido: empezar en Brumaria no es «volver a verlos»', () => {
+        const arrozales = VILLAIN_CHAPTERS.find((c) => c.id === 'gen2-arrozales');
+        const firstTime = chapterFor({ villain: null }, arrozales);
+        expect(firstTime.steps[0].before).toMatch(/Somos el Equipo Ocaso/);
+        expect(firstTime.steps[0].before).not.toMatch(/nos habíamos ido/);
+        expect(firstTime.steps[2].before).toMatch(/desde Auria/);
+        // Ya les ganaste en Coralia: te reconocen, pero Umbra sigue en pie
+        const metUser = { villain: { progress: { 'gen3-volcan': 1 } } };
+        expect(chapterFor(metUser, arrozales).steps[0].before).toMatch(/nos habíamos ido/);
+        expect(chapterFor(metUser, arrozales).steps[2].before).toMatch(/fuera de aquí/);
+        // Umbra ya cayó en los Picos
+        const umbraUser = { villain: { progress: { 'gen1-picos': 3 } } };
+        expect(chapterFor(umbraUser, arrozales).steps[2].before).toMatch(/Umbra cayó/);
+        // Lo de su propia región no cuenta como «de otra región»
+        expect(chapterFor({ villain: { progress: { 'gen2-faro': 1 } } }, arrozales).steps[0].before).toMatch(/Somos el Equipo Ocaso/);
+        // Todos los textos de todos los capítulos quedan en texto, sea cual sea lo vivido
+        for (const user of [{}, metUser, umbraUser]) {
+            for (const c of VILLAIN_CHAPTERS) {
+                const resolved = chapterFor(user, c);
+                for (const text of [resolved.story, resolved.outro, ...resolved.steps.flatMap((st) => [st.before, st.after])]) {
+                    expect([c.id, typeof text]).toEqual([c.id, 'string']);
+                }
+            }
+        }
     });
 
     test('los requisitos de las zonas son los de su región', () => {

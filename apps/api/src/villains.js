@@ -15,15 +15,52 @@ export const chapterAct = (user, chapter) => regionAct(user, regionOfZoneName(ch
 /** Equipo de un paso del capítulo para este jugador: [[especie, nivel]]. */
 export const stepTeam = (user, chapter, step) => step.team.map(([name, level]) => [name, actLevel(level, chapterAct(user, chapter))]);
 export const chapterDone = (user, chapter) => progressOf(user, chapter) >= chapter.steps.length;
-export const chapterById = (id) => VILLAIN_CHAPTERS.find((c) => c.id === id) || null;
+
+// --- Lo que dicen, según lo que ya has vivido (se puede empezar por cualquier región) --------------------
+
+/** Capítulo en el que cae Umbra. */
+const UMBRA_FALLS = 'gen1-picos';
+const regionOf = (chapter) => regionOfZoneName(chapter.zone);
+
+/** Qué sabe el Equipo Ocaso de ti en ese capítulo: { met, umbra }. */
+export const villainMemory = (user, chapter) => ({
+    // Ya les has vencido en otra región (al menos un combate)
+    met: VILLAIN_CHAPTERS.some((c) => regionOf(c) !== regionOf(chapter) && progressOf(user, c) > 0),
+    umbra: VILLAIN_CHAPTERS.some((c) => c.id === UMBRA_FALLS && chapterDone(user, c)),
+});
+
+/** Un texto del contenido: tal cual o { first, met, umbra } (umbra → met → first, la que toque y exista). */
+export const villainText = (text, memory) => {
+    if (text == null || typeof text === 'string') return text;
+    if (memory.umbra && text.umbra) return text.umbra;
+    if ((memory.met || memory.umbra) && text.met) return text.met;
+    return text.first ?? text.met ?? text.umbra ?? '';
+};
+
+/** El capítulo con sus textos ya elegidos para este jugador. */
+export const chapterFor = (user, chapter) => {
+    if (!chapter) return null;
+    const memory = villainMemory(user, chapter);
+    const say = (text) => villainText(text, memory);
+    return {
+        ...chapter, story: say(chapter.story), taunt: say(chapter.taunt), outro: say(chapter.outro),
+        steps: chapter.steps.map((s) => ({ ...s, before: say(s.before), after: say(s.after) })),
+    };
+};
+
+/** Capítulo por su id (con `user`, con sus textos para ese jugador). */
+export const chapterById = (id, user = null) => {
+    const chapter = VILLAIN_CHAPTERS.find((c) => c.id === id) || null;
+    return user ? chapterFor(user, chapter) : chapter;
+};
 
 /** Capítulo en marcha en la zona del jugador (o null si no hay o ya lo terminó). */
-export const activeChapter = (user) => VILLAIN_CHAPTERS.find((c) =>
-    c.zone === user.zone && chapterBadges(user, c) >= c.minBadges && !chapterDone(user, c)) || null;
+export const activeChapter = (user) => chapterFor(user, VILLAIN_CHAPTERS.find((c) =>
+    c.zone === user.zone && chapterBadges(user, c) >= c.minBadges && !chapterDone(user, c)) || null);
 
 /** Si Ocaso tiene cerrado el gimnasio de esta zona, el motivo; si no, null. */
 export const gymBlockedReason = (user, zoneName = user.zone) => {
-    const chapter = VILLAIN_CHAPTERS.find((c) => c.zone === zoneName && c.blocksGym && !chapterDone(user, c));
+    const chapter = chapterFor(user, VILLAIN_CHAPTERS.find((c) => c.zone === zoneName && c.blocksGym && !chapterDone(user, c)));
     if (!chapter) return null;
     if (chapterBadges(user, chapter) < chapter.minBadges) return null;
     return `El gimnasio está cerrado: ${chapter.story}`;
