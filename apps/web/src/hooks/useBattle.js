@@ -94,6 +94,7 @@ const useBattle = (kind, { gymId = null, stake = null, onEnd } = {}) => {
             setMessage(data.resumed
                 ? "Continúas el combate."
                 : kind === "legendary" || data.battle.legendary ? `¡${cap(enemy.name)} aparece ante ti!`
+                : kind === "fish" ? `¡Ha picado un ${cap(enemy.name)}${enemy.shiny ? " ¡y es shiny!" : "!"}`
                 : kind === "wild" ? `${trail}¡Un ${cap(enemy.name)} salvaje${enemy.shiny ? " ¡y es shiny!" : "!"}` : sendOut);
             setBusy(false);
         });

@@ -386,6 +386,7 @@ const getUser = async (username) => {
     delete userData.mail;
     delete userData.errands;
     delete userData.explorer;
+    delete userData.album;
     userData.pc = pcInfo(user);
     return userData;
 }
@@ -451,6 +452,8 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.errands = {};
     user.secrets = [];
     user.explorer = { pages: [], stage: 0 };
+    user.fishing = null;
+    user.album = [];
     user.daycare = null;
     user.eggs = [];
     user.pokedexRewards = [];

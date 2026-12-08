@@ -29,6 +29,8 @@ import Market from "../views/game/Market";
 import Wardrobe from "../views/game/Wardrobe";
 import MissionsView from "../views/game/MissionsView";
 import Journal from "../views/game/Journal";
+import FishingView from "../views/game/FishingView";
+import Album from "../views/game/Album";
 
 const gameStates = {
     "choose": {
@@ -120,6 +122,12 @@ const gameStates = {
     },
     "journal": {
         component: Journal
+    },
+    "fishing": {
+        component: FishingView
+    },
+    "album": {
+        component: Album
     }
 }
 

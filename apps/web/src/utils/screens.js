@@ -34,6 +34,8 @@ export const SCREENS = {
     journal: { section: "adventure", title: "Diario" },
     gym: { section: "adventure", title: "Gimnasio" },
     explore: { section: "adventure", title: "Explorar" },
+    fishing: { section: "adventure", title: "Pescar" },
+    album: { section: "adventure", title: "Álbum de fotos" },
     heal: { section: "adventure", title: "Centro Pokémon" },
     list: { section: "pokemon", title: "Equipo y PC" },
     pokedex: { section: "pokemon", title: "Pokédex" },

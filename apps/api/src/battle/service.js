@@ -13,6 +13,10 @@ import { labelEvents, abilityOf, trapsByAbility, runAway, naturalCure, hasPickup
 import { chapterAct, stepTeam, nextStep, advanceChapter, chapterById, gymBlockedReason } from '../villains.js';
 import { legendHere, legendById, legendLevel } from '../legends.js';
 import { FINALE, finaleBattle, finaleLegend, finaleLevel, advanceFinale } from '../explorer.js';
+import { takeHooked } from '../fishing.js';
+import { takePhoto } from '../photos.js';
+import { trackCommunity } from '../community.js';
+import { postCapture } from '../board.js';
 import { advanceEggs } from '../daycare.js';
 import { prepareChallenge, resolveChallenge, forfeitChallenge, DOMAIN_LINES } from '../domain.js';
 import Zone from '../models/templates/zone.js';
@@ -56,6 +60,8 @@ const defaultGenerators = {
     trainerSpecies: (name, level, { smartMoves = true } = {}) => pokemonController.getNewPokemon(name, { level, save: true, trainer: true, adjustForm: true, smartMoves }),
     // Legendario de la historia: salvaje (se puede capturar), sin shiny
     legend: (name, level) => pokemonController.getNewPokemon(name, { level, save: true, adjustForm: true }),
+    // Lo que pica al pescar: salvaje, puede ser shiny
+    fish: (name, level) => pokemonController.getNewPokemon(name, { level, save: true, adjustForm: true, canBeShiny: true }),
     // Especies al azar para la Torre (sin legendarios ni míticos)
     towerSpecies: async (count) => {
         const species = await SpeciesTemplate.aggregate([
@@ -255,6 +261,15 @@ const generateWild = async (user, team) => {
     return pokemon ? [pokemon] : [];
 };
 
+/** Lo que ha picado al pescar: la especie que toca, al nivel de los salvajes de la zona (según la caña). */
+const generateFishing = async (user, team) => {
+    const { name, levelShift } = takeHooked(user, rng);
+    const zone = await Zone.findOne({ name: user.zone }, { wildLevel: 1, region: 1, generations: 1 }).lean();
+    const base = wildLevelFor(zone && { wildLevel: actRange(zone.wildLevel, regionAct(user, regionOfZone(zone))) }, team);
+    const pokemon = await generators.fish(name, Math.max(2, Math.min(100, base + levelShift)));
+    return pokemon ? [pokemon] : [];
+};
+
 /**
  * Entrenador al azar: uno de los entrenadores propios de la zona (con especies de su lista)
  * o, si la zona no tiene, uno genérico con pokemon de la zona. Devuelve { name, pokemons }.
@@ -447,6 +462,8 @@ const serialize = async (battle, user) => {
         rival,
         villain,
         legendary,
+        // Ya ha hecho la foto de este combate (ver photos.js)
+        photo: Boolean(battle.photo),
         // Final del diario del explorador: dónde y qué paso
         story: storyStep ? { place: FINALE.place, title: storyStep.title } : null,
         status: battle.status,
@@ -493,14 +510,15 @@ const serialize = async (battle, user) => {
  * Un salvaje en curso se abandona si se pide otra cosa (equivale a huir);
  * un combate de entrenador o gimnasio no: hay que terminarlo.
  */
-export const startBattle = async (username, kind, { gymId, legendary = false, finale = false, stake = null } = {}) => {
+export const startBattle = async (username, kind, { gymId, legendary = false, finale = false, fishing = false, stake = null } = {}) => {
     await activeEvents();
     const user = await getUser(username);
     const existing = await getActiveBattle(user._id, user);
     if (existing) {
         const sameGym = !['gym', 'league', 'domain'].includes(kind) || !gymId || sameId(existing.gym, gymId);
-        // Una leyenda no retoma un salvaje normal que hubiera a medias (se abandona)
-        const sameWild = !(legendary && !existing.legendary);
+        // Una leyenda no retoma un salvaje normal que hubiera a medias (se abandona); lo que acaba de picar
+        // al pescar, tampoco (sin nada enganchado, se retoma el que hubiera: p. ej. al recargar la página)
+        const sameWild = legendary ? Boolean(existing.legendary) : fishing ? !user.fishing?.hooked : true;
         if (existing.kind === kind && sameGym && sameWild) {
             return { battle: await serialize(existing, user), events: [], resumed: true };
         }
@@ -530,6 +548,9 @@ export const startBattle = async (username, kind, { gymId, legendary = false, fi
         battle.legendary = legend.id;
         const pokemon = await generators.legend(legend.species, legendLevel(user, legend));
         enemies = pokemon ? [pokemon] : [];
+    } else if (kind === 'wild' && fishing) {
+        enemies = await generateFishing(user, team);
+        battle.fished = true;
     } else if (kind === 'wild') {
         enemies = await generateWild(user, team);
     } else if (kind === 'trainer') {
@@ -1061,6 +1082,8 @@ export const act = async (username, battleId, action = {}) => {
                 if (battle.legendary) events.push({ type: 'story', title: 'Leyenda', text: `${enemy.name.charAt(0).toUpperCase() + enemy.name.slice(1)} ha decidido acompañarte. Pocos entrenadores pueden decir lo mismo.` });
                 // La leyenda del final del diario: el final queda hecho
                 if (finaleStepById(battle.legendary)) events.push(...advanceFinale(user, battle.legendary));
+                // Si era raro aquí, se cuelga en el tablón del Centro Pokémon para los demás jugadores
+                await postCapture(user, battle, enemy, timeFor(user)).catch(() => null);
                 happenings.push({ what: 'capture', types: typesOf(enemy), kind: battle.kind, zone: user.zone });
             } else {
                 // Se escapa de la ball, pero sigue el combate: el rival aprovecha el turno
@@ -1267,6 +1290,8 @@ export const act = async (username, battleId, action = {}) => {
     }
     happenings.push(...happeningsFromEvents(events));
     for (const title of trackMissions(user, happenings)) events.push({ type: 'mission', title });
+    // Y en la meta de la comunidad de la semana (si falla, el combate sigue)
+    await trackCommunity(user, happenings).catch(() => {});
 
     battle.turn += 1;
     battle.expiresAt = new Date(Date.now() + BATTLE_TTL_MS);
@@ -1282,6 +1307,21 @@ export const act = async (username, battleId, action = {}) => {
     }
     const fresh = await User.findById(user._id);
     return { battle: await serialize(battle, fresh), events };
+};
+
+/** Foto al salvaje de un combate (no gasta turno, una por combate, ver photos.js). Devuelve { photo }. */
+export const photographBattle = async (username, battleId) => {
+    const user = await getUser(username);
+    const battle = await Battle.findOne({ _id: battleId, user: user._id }).catch(() => null);
+    if (!battle) throw new HttpError(404, 'Ese combate no existe');
+    const enemy = await Pokemon.findById(battle.enemyTeam[battle.enemyActive]);
+    if (!enemy) throw new HttpError(409, 'No hay ningún pokemon al que hacer la foto');
+    const companion = Boolean(user.companion) && sameId(user.companion, user.pokemons[0]);
+    const photo = await takePhoto(user, battle, enemy, { time: timeFor(user), companion, random: rng });
+    trackMissions(user, [{ what: 'photo' }]);
+    await trackCommunity(user, [{ what: 'photo' }]).catch(() => {});
+    await Promise.all([battle.save(), user.save()]);
+    return { photo };
 };
 
 export const getCurrent = async (username) => {

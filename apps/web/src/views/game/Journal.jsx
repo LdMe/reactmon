@@ -10,6 +10,7 @@ import EmptyState from "../../components/feedback/EmptyState";
 import ItemIcon from "./ItemIcon";
 import RumorPlace from "../../components/journal/RumorPlace";
 import ExplorerDiary from "../../components/journal/ExplorerDiary";
+import RumorBoard from "../../components/journal/RumorBoard";
 import { cap } from "../../utils/battleEvents";
 import "./Game.css";
 
@@ -164,6 +165,7 @@ const Journal = ({ onFinish }) => {
                     </>
             )}
 
+            {tab === "rumors" && <RumorBoard onNoted={(res) => setData(res)} />}
             {tab === "rumors" && (
                 data.rumors.length === 0
                     ? <EmptyState icon={Binoculars} title="Sin rumores">

@@ -44,6 +44,10 @@ const battleSchema = new Schema({
     domain: { type: Schema.Types.Mixed, default: null },
     /** Encuentro con un legendario (ver content/legendaries.js, o el del final en content/explorer.js): combate salvaje especial */
     legendary: String,
+    /** Salvaje que ha picado al pescar (ver fishing.js) */
+    fished: { type: Boolean, default: false },
+    /** Ya se le ha hecho la foto (una por combate, ver photos.js) */
+    photo: { type: Boolean, default: false },
     enemyTeam: [{ type: Schema.Types.ObjectId, ref: 'Pokemon' }],
     enemyActive: { type: Number, default: 0 },
     /**

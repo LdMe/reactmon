@@ -111,6 +111,12 @@ const userSchema = new Schema({
     secrets: { type: [String], default: [] },
     /** Diario del explorador: páginas encontradas [{ id, date, seen }] y paso del final (ver explorer.js) */
     explorer: { type: Schema.Types.Mixed, default: () => ({ pages: [], stage: 0 }) },
+    /** Álbum de fotos [{ id, species, score, notes... }] y premios ya recogidos del concurso de fotos y de las metas de la comunidad (semanas) */
+    album: { type: [Schema.Types.Mixed], default: [] },
+    contestClaims: { type: [String], default: [] },
+    communityClaims: { type: [String], default: [] },
+    /** Pesca en curso: { zone, rod, biteAt, until, hooked } (ver fishing.js) */
+    fishing: { type: Schema.Types.Mixed, default: null },
     /** Cebo activo: { zone, type, left } (ver items.js y useLure en explore.js) */
     lure: { type: Schema.Types.Mixed, default: null },
     hallOfFame: { type: [Schema.Types.Mixed], default: [] },

@@ -49,6 +49,7 @@ const usageOf = (item) => {
     if (item.kind === "held") return { chip: "Se equipa", action: "Dar", text: "Se lo das a un pokemon: lo lleva puesto y hace efecto en combate. Puedes quitárselo desde Mi equipo y vuelve a la mochila." };
     if (item.kind === "breeding") return { chip: "Se equipa", action: "Dar", text: "Se lo das a un pokemon y lo dejas en la guardería: hace efecto (y se gasta) cuando sale el huevo." };
     if (item.kind === "hm") return { chip: "No se gasta", action: "Usar" };
+    if (item.kind === "rod") return { chip: "Para pescar", text: "Se usa en los sitios de pesca, desde el mapa. No se gasta." };
     if (item.kind === "incense") return { chip: "En la zona", action: "Usar aquí" };
     if (item.kind === "lure") return { chip: "En la zona", action: "Elegir tipo" };
     return { chip: "Se gasta", action: "Usar" };

@@ -1,0 +1,101 @@
+/* Pesca */
+
+.fishing-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+  padding: var(--space-5);
+
+  p {
+    margin: 0;
+  }
+}
+
+.fishing-water {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  height: 160px;
+  border-radius: var(--radius-md, 14px);
+  background:
+    radial-gradient(ellipse at 30% 30%, rgba(255, 255, 255, 0.35), transparent 40%),
+    repeating-linear-gradient(170deg, rgba(255, 255, 255, 0.12) 0 6px, transparent 6px 22px),
+    linear-gradient(#5fb4e8, #1f6fa8);
+  overflow: hidden;
+}
+
+.fishing-bobber {
+  position: absolute;
+  left: calc(50% - 12px);
+  top: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(#e53935 50%, #fff 50%);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+  animation: bob 1.6s ease-in-out infinite;
+
+  &.bite {
+    animation: sink 0.35s ease-in-out infinite alternate;
+  }
+}
+
+.fishing-splash {
+  position: absolute;
+  left: calc(50% + 16px);
+  top: calc(50% - 40px);
+  font-size: 1.6rem;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes sink {
+  from { transform: translateY(4px) scale(0.9); }
+  to { transform: translateY(14px) scale(0.75); }
+}
+
+.fishing-alert {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--red);
+}
+
+.fishing-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1, 4px);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.fishing-pull.ready {
+  animation: pulse 0.4s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fishing-bobber,
+  .fishing-bobber.bite,
+  .fishing-pull.ready {
+    animation: none;
+  }
+
+  .fishing-bobber.bite {
+    transform: translateY(12px);
+  }
+}

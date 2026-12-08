@@ -1,0 +1,256 @@
+/* Meta de la comunidad, concurso de fotos y álbum */
+
+.community-goal,
+.contest {
+  padding: var(--space-3) var(--space-4);
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 var(--space-1, 4px);
+    font-size: 1.05rem;
+  }
+
+  p {
+    margin: var(--space-1, 4px) 0;
+  }
+}
+
+.community-week {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+
+  > .btn-primary {
+    margin-top: var(--space-2);
+  }
+}
+
+.community-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.25);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--blue);
+  }
+}
+
+.community-week.reached .community-bar span {
+  background: var(--success-text, #15803d);
+}
+
+.community-top {
+  margin: 0;
+  padding-left: 1.4em;
+  font-size: 0.9rem;
+
+  li span {
+    font-weight: 600;
+  }
+}
+
+.community-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success-text);
+  font-weight: 700;
+}
+
+/* Concurso */
+
+.contest__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.contest__mine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--success-text);
+}
+
+.contest__previous {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border, rgba(100, 116, 139, 0.25));
+
+  h3 {
+    margin: 0 0 var(--space-2);
+    font-size: 0.95rem;
+  }
+}
+
+.contest-ranking {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-sm);
+  }
+
+  li:nth-child(odd) {
+    background: var(--surface-muted);
+  }
+}
+
+.contest-ranking__rank {
+  width: 1.6em;
+  font-weight: 800;
+  text-align: center;
+}
+
+.contest-ranking__sprite {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+
+.contest-ranking__who {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Álbum */
+
+.album__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+  font-size: 1.05rem;
+}
+
+.album-grid {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-3);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.photo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  /* Foto revelada: marco blanco */
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  color: #1f2937;
+
+  &.entered {
+    outline: 3px solid var(--amber, #f59e0b);
+  }
+
+  small svg {
+    vertical-align: -2px;
+  }
+}
+
+.photo-card__frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: linear-gradient(#cfe8f7, #a7d3a1);
+  margin-bottom: 4px;
+
+  &.night {
+    background: linear-gradient(#1e2a4a, #2c4a3e);
+  }
+
+  img {
+    width: 80%;
+    height: 80%;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+}
+
+.photo-card__score {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+.photo-card__shiny {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  color: #f59e0b;
+}
+
+.photo-card__notes {
+  color: #6b7280;
+  font-size: 0.75rem;
+}
+
+.photo-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 4px;
+
+  .btn-primary {
+    flex: 1;
+    padding: 4px 8px;
+    font-size: 0.85rem;
+  }
+
+  .btn-ghost {
+    padding: 4px 8px;
+  }
+}
+
+/* Tablón del Centro Pokémon (en el Diario, Rumores) */
+
+.board-post .rumor__place {
+  display: block;
+
+  svg {
+    vertical-align: -2px;
+  }
+}
+
+.board-post__note {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 4px 10px;
+  font-size: 0.85rem;
+}

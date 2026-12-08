@@ -8,6 +8,9 @@ import fetchData from "./fetch";
 export const startBattle = (kind, gymId = null, body = undefined) =>
     fetchData(kind === "gym" || kind === "domain" ? `/api/battle/${kind}/${gymId}` : `/api/battle/${kind}`, "post", body);
 
+/** Foto al salvaje del combate (no gasta turno, una por combate): { photo: { score, notes, ... } }. */
+export const takePhoto = (battleId) => fetchData(`/api/battle/${battleId}/photo`, "post");
+
 /** action: { type: "move", moveIndex } | { type: "swap", pokemonId } | { type: "capture" } | { type: "run" } */
 export const sendAction = (battleId, action) =>
     fetchData(`/api/battle/${battleId}/action`, "post", action);

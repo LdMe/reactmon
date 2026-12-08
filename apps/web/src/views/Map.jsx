@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { Shirt, Bell, Lock, Check,
     Trees, Swords, Shield, HeartPulse, Store, BookOpen,
     Trophy, Award, Settings, LogIn, Zap, Crown, Castle, ArrowLeftRight, Moon, PackageOpen,
-    Target, ChevronRight, Sparkles, Coins, BookMarked,
+    Target, ChevronRight, Sparkles, Coins, BookMarked, Camera,
 } from "lucide-react";
 import RestartGame from "./game/RestartGame";
 import StoryCard from "./game/StoryCard";
@@ -324,7 +324,7 @@ const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
                 {!fainted && <StoryCard zone={user?.zone} onFight={onFinish} onStory={setStory} />}
 
                 {/* Encargos y secreto de la zona (sin combates) */}
-                {misPokemons.length > 0 && <ZoneHappenings refresh={`${user?.zone}|${misPokemons.map((p) => p._id).join(",")}|${user?.badges?.length}`} />}
+                {misPokemons.length > 0 && <ZoneHappenings refresh={`${user?.zone}|${misPokemons.map((p) => p._id).join(",")}|${user?.badges?.length}`} onFish={() => onFinish("fishing")} />}
 
                 <article className="panel team-panel">
                     <header className="team-panel__head">
@@ -348,6 +348,7 @@ const Map = ({ onFinish, mapTab = "adventure", onBadges }) => {
                                 : newPages > 0 ? <span className="tab-badge inline">{newPages === 1 ? "1 página nueva" : `${newPages} páginas nuevas`}</span>
                                 : journal?.pendingRumors > 0 && <small className="muted"> · {journal.pendingRumors} rumor{journal.pendingRumors === 1 ? "" : "es"} por comprobar</small>}
                         </NewsRow>
+                        <NewsRow icon={Camera} onClick={() => onFinish("album")}>Álbum y concurso de fotos</NewsRow>
                         {news.map((n) => <NewsRow key={n.key} icon={n.icon} onClick={n.to}>{n.text}</NewsRow>)}
                     </ul>
                     {news.length === 0 && <p className="muted small news-empty"><Bell size={14} aria-hidden="true" /> Sin novedades</p>}

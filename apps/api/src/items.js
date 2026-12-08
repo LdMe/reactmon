@@ -30,6 +30,7 @@ import { addMoney } from './economy.js';
  *           (más rareza y más shiny, ver explore.js). Se suma al rastro que haya en la zona.
  *   lure    Cebo: se elige un tipo y en la zona actual, durante `encounters` salvajes, salen muchos más
  *           pokemon de ese tipo (ver useLure en explore.js)
+ *   rod     caña de pescar (`tier` 1-3): no se gasta; se usa en los sitios de pesca (ver fishing.js)
  *   breeding  objeto de cría: se equipa como un `held` y hace efecto (y se gasta) al salir un huevo en la
  *           guardería (ver config/breeding.js)
  *   vitamin sube `step` el multiplicador de la stat `stat` (0 = PS ... 5 = velocidad), solo hasta 1 (la media)
@@ -129,6 +130,9 @@ export const ITEMS = {
     'ultra-ball': { name: 'Ultra Ball', price: 1200, kind: 'ball', multiplier: 2, description: 'Captura mucho mejor que una Poké Ball.' },
     'incense': { name: 'Incienso', price: 1500, kind: 'incense', encounters: 5, icon: 'sea-incense', description: 'En esta zona, los próximos 5 pokemon salvajes salen como siguiendo un rastro: más raros y con más posibilidades de ser shiny.' },
     'lure': { name: 'Cebo', price: 1000, kind: 'lure', encounters: 10, icon: 'honey', description: 'Elige un tipo: en esta zona, durante los próximos 10 encuentros salvajes saldrán muchos más pokemon de ese tipo.' },
+    'old-rod': { name: 'Caña vieja', price: 1000, kind: 'rod', tier: 1, notForSale: true, noSell: true, description: 'Para pescar en los sitios de pesca. Te la regala un pescador.' },
+    'good-rod': { name: 'Caña buena', price: 5000, kind: 'rod', tier: 2, notForSale: true, noSell: true, description: 'Pican pokemon menos comunes que con la vieja. Te la regala un pescador.' },
+    'super-rod': { name: 'Supercaña', price: 20000, kind: 'rod', tier: 3, notForSale: true, noSell: true, description: 'La mejor caña: en lo más hondo pican pokemon muy raros. Te la regala un pescador.' },
     'destiny-knot': { name: 'Lazo destino', price: 4000, kind: 'breeding', description: 'Equipado a un pokemon en la guardería: el huevo hereda tal cual sus dos mejores stats. Se gasta al salir el huevo.' },
     'everstone': { name: 'Piedra eterna', price: 3000, kind: 'breeding', description: 'Equipada a un pokemon en la guardería: el huevo no sale con stats peores por azar. Se gasta al salir el huevo.' },
     ...vitamins(),
@@ -584,6 +588,7 @@ const useFieldItem = async (user, key, item, { type }) => {
 export const useItemOutsideBattle = async (user, key, pokemonId, { move = null, forget = null, type = null } = {}) => {
     const item = getItem(key);
     if (item.kind === 'ball') throw new HttpError(400, 'Las Poké Balls se usan en combate');
+    if (item.kind === 'rod') throw new HttpError(400, 'Las cañas se usan en los sitios de pesca, desde el mapa');
     if (countOf(user, key) <= 0) throw new HttpError(409, `No te quedan ${item.name}`);
     if (FIELD_KINDS.includes(item.kind)) {
         const event = await useFieldItem(user, key, item, { type });

@@ -17,6 +17,8 @@ export const SOURCES = {
     rival: 'Rival',
     villain: 'Equipo Ocaso',
     story: 'Encargos y secretos de las zonas',
+    contest: 'Concurso de fotos',
+    community: 'Metas de la comunidad',
     tower: 'Torre de combate',
     domain: 'Dominio de gimnasios',
     payDay: 'Día de pago',

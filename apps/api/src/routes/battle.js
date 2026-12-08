@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { startBattle, act, getCurrent, leagueRequirement, leagueOf, leaveWildBattle } from '../battle/service.js';
+import { startBattle, act, getCurrent, leagueRequirement, leagueOf, leaveWildBattle, photographBattle } from '../battle/service.js';
 import { loadPokemons } from '../battle/snapshot.js';
 import { exploreStep } from '../explore.js';
 import Gym from '../models/gym.js';
@@ -56,6 +56,11 @@ router.post('/explore', async (req, res) => {
 
 router.post('/legendary', async (req, res) => {
     res.json(await startBattle(req.user.username, 'wild', { legendary: true }));
+});
+
+/** Pesca: combate con lo que ha picado (ver fishing.js). */
+router.post('/fish', async (req, res) => {
+    res.json(await startBattle(req.user.username, 'wild', { fishing: true }));
 });
 
 /** Final del diario del explorador: el combate que toca en la Isla Meridiana, o su leyenda. */
@@ -120,6 +125,11 @@ router.get('/league', async (req, res) => {
         championships: user.championships || 0,
         towerRecord: user.towerRecord || 0,
     });
+});
+
+/** Hacer una foto al salvaje del combate (no gasta turno): { photo }. */
+router.post('/:id/photo', async (req, res) => {
+    res.json(await photographBattle(req.user.username, req.params.id));
 });
 
 /** body: { type: 'move', moveIndex } | { type: 'swap', pokemonId } | { type: 'capture' } | { type: 'run' } */

@@ -1006,3 +1006,52 @@
     --sprite-scale: 3.6;
   }
 }
+
+/* Foto al salvaje: botón redondo sobre el cuadro de mensajes y aviso al hacerla */
+.battle-message-wrap {
+  position: relative;
+}
+
+.battle-photo {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+
+  &:hover:not(:disabled) {
+    transform: translateY(-50%) scale(1.05);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+  }
+}
+
+.battle-photo-toast {
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: calc(100% + 6px);
+  z-index: 7;
+  margin: 0;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-sm);
+  background: rgba(15, 23, 42, 0.88);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.battle-message-wrap:has(.battle-photo) .battle-message {
+  padding-right: 54px;
+}

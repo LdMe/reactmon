@@ -1,5 +1,6 @@
 import { useContext, useState } from "react";
-import { Backpack, ArrowLeftRight, Compass, Footprints, AlertTriangle, Map as MapIcon } from "lucide-react";
+import { Backpack, ArrowLeftRight, Compass, Footprints, AlertTriangle, Camera, Map as MapIcon } from "lucide-react";
+import { takePhoto } from "../../utils/api/battle";
 import PokemonContext from "../../context/pokemonContext";
 import loggedInContext from "../../context/loggedInContext";
 import useBattle from "../../hooks/useBattle";
@@ -56,6 +57,8 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
     const [ended, setEnded] = useState(null);
     // Los botones del final se activan tras un momento: un toque de más del último turno no cuenta
     const [endReady, setEndReady] = useState(false);
+    // Foto al salvaje (una por combate, ver photos.js en la API): la hecha o el error, para el aviso
+    const [photo, setPhoto] = useState(null);
 
     const handleEnd = async (battle, events) => {
         await sleep(800);
@@ -256,6 +259,24 @@ const BattleView = ({ kind, gymId = null, stake = null, onFinish, onContinue = n
                 onSkip={battle.skip}
             >
                 <p className="battle-message" aria-live="polite">{battle.message}</p>
+                {wildLike && state.status === "active" && (
+                    <button type="button" className="battle-photo" aria-label="Hacer una foto"
+                        disabled={waiting || state.photo || Boolean(photo?.photo)}
+                        title={state.photo || photo?.photo ? "Ya has hecho la foto de este combate" : "Hacer una foto para el álbum (no gasta el turno)"}
+                        onClick={async (e) => {
+                            e.stopPropagation();
+                            const res = await takePhoto(state._id);
+                            setPhoto(res?.error ? { error: res.error } : res);
+                            setTimeout(() => setPhoto((p) => (p?.photo ? { ...p, hidden: true } : null)), 3500);
+                        }}>
+                        <Camera size={18} aria-hidden="true" />
+                    </button>
+                )}
+                {photo && !photo.hidden && (
+                    <p className="battle-photo-toast" role="status">
+                        {photo.error || `¡Foto para el álbum! ${photo.photo.score} puntos · ${photo.photo.notes.join(", ")}`}
+                    </p>
+                )}
             </Combat>
             {battle.evolution &&
                 <EvolutionModal from={battle.evolution.from} to={battle.evolution.to} onDone={() => battle.evolution.done(true)} />}

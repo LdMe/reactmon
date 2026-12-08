@@ -11,6 +11,11 @@ import { companionView } from '../companion.js';
 import { errandsHere, acceptErrand, advanceErrand } from '../errands.js';
 import { secretView, solveSecret } from '../secrets.js';
 import { syncPages, markPagesSeen, pageNotice } from '../explorer.js';
+import { fishingView, claimRod, cast, reel } from '../fishing.js';
+import { albumView, deletePhoto, submitPhoto, claimContest } from '../photos.js';
+import { trackCommunity } from '../community.js';
+import { boardView, noteBoardPost } from '../board.js';
+import { leaveWildBattle } from '../battle/service.js';
 import { placeOf } from '../explore.js';
 import { loadPokemons } from '../battle/snapshot.js';
 import { timeFor } from '../testMode.js';
@@ -60,7 +65,7 @@ router.get('/companion', async (req, res) => {
 router.get('/here', async (req, res) => {
     const user = await getUserOr404(req.user.username);
     const team = await loadPokemons(user.pokemons);
-    res.json({ ...errandsHere(user, team), secret: secretView(user, team) });
+    res.json({ ...errandsHere(user, team), secret: secretView(user, team), fishing: fishingView(user) });
 });
 
 router.post('/errands/:id/accept', async (req, res) => {
@@ -68,7 +73,7 @@ router.post('/errands/:id/accept', async (req, res) => {
     const errand = acceptErrand(user, req.params.id);
     await user.save();
     const team = await loadPokemons(user.pokemons);
-    res.json({ accepted: errand.id, ...errandsHere(user, team), secret: secretView(user, team) });
+    res.json({ accepted: errand.id, ...errandsHere(user, team), secret: secretView(user, team), fishing: fishingView(user) });
 });
 
 router.post('/errands/:id/advance', async (req, res) => {
@@ -78,7 +83,7 @@ router.post('/errands/:id/advance', async (req, res) => {
     // Algunos encargos dan una página del diario del explorador
     result.pages = syncPages(user).map(pageNotice);
     await user.save();
-    res.json({ result, ...errandsHere(user, team), secret: secretView(user, team), money: user.money });
+    res.json({ result, ...errandsHere(user, team), secret: secretView(user, team), fishing: fishingView(user), money: user.money });
 });
 
 router.post('/secrets/:id', async (req, res) => {
@@ -87,7 +92,74 @@ router.post('/secrets/:id', async (req, res) => {
     const result = solveSecret(user, req.params.id, team);
     result.pages = syncPages(user).map(pageNotice);
     await user.save();
-    res.json({ result, ...errandsHere(user, team), secret: secretView(user, team), money: user.money });
+    res.json({ result, ...errandsHere(user, team), secret: secretView(user, team), fishing: fishingView(user), money: user.money });
+});
+
+/** Pesca: el pescador te da la caña que te toca. */
+router.post('/fishing/rod', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const result = claimRod(user);
+    await user.save();
+    res.json({ ...result, fishing: fishingView(user) });
+});
+
+/** Lanzar la caña: { wait, window } (ms hasta que pica y para tirar). Un salvaje a medias se abandona. */
+router.post('/fishing/cast', async (req, res) => {
+    await leaveWildBattle(req.user.username);
+    const user = await getUserOr404(req.user.username);
+    const result = cast(user);
+    await user.save();
+    res.json(result);
+});
+
+/** Tirar: { result: 'early' | 'late' | 'item' | 'hooked' } (con 'hooked', el combate: POST /api/battle/fish). */
+router.post('/fishing/reel', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const result = reel(user);
+    await user.save();
+    // Algo sacado del agua (pokemon u objeto) cuenta para la meta de la comunidad
+    if (['hooked', 'item'].includes(result.result)) await trackCommunity(user, [{ what: 'fish' }]).catch(() => {});
+    res.json({ ...result, bag: { money: user.money, items: Object.fromEntries(user.items || []) } });
+});
+
+/** Álbum de fotos y concurso semanal de Lía (ver photos.js). */
+router.get('/album', async (req, res) => {
+    res.json(await albumView(await getUserOr404(req.user.username)));
+});
+
+router.delete('/album/:id', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    deletePhoto(user, req.params.id);
+    await user.save();
+    res.json(await albumView(user));
+});
+
+/** Presentar una foto al concurso de esta semana. */
+router.post('/album/:id/submit', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    await submitPhoto(user, req.params.id);
+    res.json(await albumView(user));
+});
+
+/** Recoger el premio del concurso de la semana pasada: { rank, rewards, ...álbum }. */
+router.post('/contest/claim', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const result = await claimContest(user);
+    await user.save();
+    res.json({ ...result, ...(await albumView(user)), money: user.money });
+});
+
+/** Tablón del Centro Pokémon: lo raro que han capturado otros jugadores (ver board.js). */
+router.get('/board', async (req, res) => {
+    res.json(await boardView(await getUserOr404(req.user.username)));
+});
+
+/** Apuntar un aviso del tablón como rumor en el Diario. Devuelve el tablón y el Diario. */
+router.post('/board/:id/note', async (req, res) => {
+    const user = await getUserOr404(req.user.username);
+    const rumor = await noteBoardPost(user, req.params.id);
+    await user.save();
+    res.json({ rumor, board: await boardView(user), ...journalView(user) });
 });
 
 /** Diario: rumores y correo. Antes, llegan las cartas que ya tocan (ver journal.js). */

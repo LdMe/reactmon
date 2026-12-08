@@ -113,7 +113,11 @@ export const makeRumor = async (user, person, random = Math.random, { table = nu
         text: pickOne(RUMOR_LINES[time || 'any'], random).replace('{species}', cap(entry.name)),
         date: new Date(), found: null,
     };
-    // Los confirmados más viejos dejan sitio
+    return addRumor(user, rumor);
+};
+
+/** Apunta un rumor en el Diario (los confirmados más viejos dejan sitio). No guarda. */
+export const addRumor = (user, rumor) => {
     let list = [...(user.rumors || []), rumor];
     while (list.length > MAX_RUMORS) {
         const oldest = list.findIndex((r) => r.found);
