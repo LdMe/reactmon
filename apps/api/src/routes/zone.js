@@ -13,12 +13,13 @@ router.get("/", async (req, res) => {
     const user = await getUserOr404(req.user.username);
     const region = userRegion(user);
     const zones = (await zoneController.getZones()).filter((zone) => regionOfZone(zone) === region);
-    res.json(zones.map((zone) => ({
-        ...zone.toObject(),
-        pokemon_species: undefined,
-        requirements: zoneRequirements(zone),
-        lockedReason: zoneLockReason(zone, user),
-    })));
+    const bonus = getSettings().gymLevelBonus;
+    res.json(zones.map((zone) => {
+        const data = zone.toObject();
+        // Nivel del gimnasio para este jugador (el mapa lo enseña sin entrar), como en GET /:name
+        const gym = data.gym && typeof data.gym === 'object' && !data.gym.error ? { ...data.gym, ...gymLevels(user, data.gym, bonus) } : data.gym;
+        return { ...data, gym, pokemon_species: undefined, requirements: zoneRequirements(zone), lockedReason: zoneLockReason(zone, user) };
+    }));
 });
 
 router.get("/:name", async (req, res) => {

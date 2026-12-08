@@ -1035,7 +1035,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
                 else events.push({ type: 'max-level-kept', level: user.maxLevel });
                 await giveGymRewards(user, gym, events);
             }
-            await awardPack(user, packSources().gym, events);
+            await awardPack(user, firstWin ? packSources().gym : packSources().gymRematch, events);
         }
     }
     if (battle.kind === 'trainer') trainerSays(events, battle, 'lose');

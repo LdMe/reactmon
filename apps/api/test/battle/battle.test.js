@@ -623,12 +623,12 @@ describe('objetos, dinero y medallas', () => {
             const types = res.body.events.map((e) => e.type);
             expect(types).toContain('money');
             expect(types.includes('badge')).toBe(i === 0);
-            // Ganar un gimnasio (también la revancha) da el sobre dorado
-            expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'pack', pack: 'oro', name: 'Sobre dorado' }));
+            // Ganar un gimnasio da el sobre dorado; la revancha (se puede repetir), el de plata
+            expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'pack', pack: i === 0 ? 'oro' : 'plata' }));
             await api().put('/api/user/pokemons/heal').set('Cookie', cookie);
         }
         const user = await User.findById(ash._id);
-        expect(user.packs).toEqual({ oro: 2 });
+        expect(user.packs).toEqual({ oro: 1, plata: 1 });
         expect(user.badges).toHaveLength(1);
         expect(user.badges[0]).toMatchObject({ name: 'Pradera', zone: 'Llanuras Doradas' });
         // Revancha: los rivales suben hasta su nivel máximo (25 tras la medalla, 10 más que el combate, a 15) y el

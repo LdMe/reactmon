@@ -186,6 +186,15 @@ describe('regiones', () => {
         expect((await api().put('/api/user/zone').set('Cookie', cookie).send({ zone: 'Senda' })).status).toBe(403);
     });
 
+    test('el mapa (la lista de zonas) enseña el nivel del gimnasio para el jugador, no el escrito', async () => {
+        const gym = await Gym.create({ name: 'Brisa', maxLevel: 10, region: 'brumaria', rewards: { levelBonus: 5 } });
+        await Zone.create({ name: 'Senda', order: 1, region: 'brumaria', gym: gym._id });
+        const { user, cookie } = await userWithSession();
+        await User.updateOne({ _id: user._id }, { zone: 'Senda', region: 'brumaria', startRegion: 'brumaria' });
+        const [zone] = (await api().get('/api/zone').set('Cookie', cookie)).body;
+        expect(zone.gym).toMatchObject({ name: 'Brisa', maxLevel: 10, level: 15, levelCap: 20 });
+    });
+
     test('las regiones dicen si están preparadas (tienen zonas)', async () => {
         await Zone.create({ name: 'Llanuras', order: 1, region: 'auria' });
         await Zone.create({ name: 'Senda', order: 1, region: 'brumaria' });

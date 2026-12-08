@@ -18,7 +18,7 @@ import Pokemon from './models/pokemon.js';
 import PokemonTemplate from './models/templates/pokemon.js';
 import SpeciesTemplate from './models/templates/species.js';
 import Zone, { zoneGenerations } from './models/templates/zone.js';
-import { allItems, addItems, countOf, MAX_ITEM_STACK, ITEM_ICONS } from './items.js';
+import { allItems, addItems, countOf, MAX_ITEM_STACK, ITEM_ICONS, isEliteMachine } from './items.js';
 import { getSettings } from './settings.js';
 import { MAX_POKEMON, generationOf } from './config/pokemon.js';
 import { spawnTable, pickSpawn } from './spawns.js';
@@ -26,7 +26,7 @@ import pokemonController from './controllers/pokemon/pokemonController.js';
 import { MAX_TEAM, storageFull } from './storage.js';
 import { APPEARANCES } from '../content/appearances.js';
 import { appearancePrice } from './style.js';
-import { userRegion, regionOfZone } from './regions.js';
+import { userRegion, regionOfZone, championRegions, regionBadges } from './regions.js';
 import { addMoney } from './economy.js';
 
 export const PACK_TIERS = ['common', 'rare', 'epic'];
@@ -142,18 +142,24 @@ export const DEFAULT_PACKS = [
  * De dónde salen los sobres (Ajustes > packSources):
  *   missions: [{ from, pack }] — sobre según cuántas misiones se han completado hoy;
  *   typedMissions: true — las misiones de un tipo dan el sobre de ese tipo si existe (uno con solo ese tipo);
- *   gym, league: al ganar; tower: cada `every` de racha; pvp: primera victoria del día en el estadio;
+ *   gym, league: al ganar (gymRematch: la revancha de un gimnasio cuya medalla ya tienes); tower: cada `every` de racha; pvp: primera victoria del día en el estadio;
  *   pokedex: al cobrar un premio de la Pokédex. '' = no da sobre.
  */
 export const DEFAULT_PACK_SOURCES = Object.freeze({
     missions: [{ from: 0, pack: 'basico' }, { from: 6, pack: 'plata' }, { from: 18, pack: 'oro' }],
     typedMissions: true,
     gym: 'oro',
+    // Revancha de un gimnasio que ya tienes (se puede repetir: con el dorado, las MT de élite salían a montones)
+    gymRematch: 'plata',
     league: 'oro',
     tower: { every: 5, pack: 'plata' },
     pvp: 'plata',
     pokedex: 'oro',
 });
+
+/** Medallas de la región en la que está para que los sobres den MT de élite (o haber ganado alguna Liga). */
+export const ELITE_TM_BADGES = 5;
+export const eliteReady = (user) => championRegions(user).length > 0 || regionBadges(user, userRegion(user)) >= ELITE_TM_BADGES;
 
 export const packSources = () => {
     const saved = getSettings().packSources || {};
@@ -283,8 +289,10 @@ export const rollPack = async (pack, user, { random = Math.random, apply = true 
     const money = rand(random, pack.money?.min || 0, Math.max(pack.money?.min || 0, pack.money?.max || 0));
     if (money > 0) contents.push({ kind: 'money', amount: money, rarity: 'common' });
 
-    // Premios: se sortean de la tabla (si sale dos veces el mismo objeto, se juntan)
-    const valid = (pack.prizes || []).filter((p) => items[p.item] && p.weight > 0);
+    // Premios: se sortean de la tabla (si sale dos veces el mismo objeto, se juntan). Las MT de élite, solo ya
+    // avanzada la región (si no, salían en el primer gimnasio: el sobre dorado lo da cualquier gimnasio)
+    const elite = !user || eliteReady(user);
+    const valid = (pack.prizes || []).filter((p) => items[p.item] && p.weight > 0 && (elite || !isEliteMachine(p.item)));
     const draws = valid.length ? rand(random, pack.draws?.min || 0, Math.max(pack.draws?.min || 0, pack.draws?.max || 0)) : 0;
     for (let i = 0; i < draws; i++) {
         const p = weighted(valid, random);
@@ -481,6 +489,7 @@ export const normalizePackSources = async (body = {}) => {
         missions,
         typedMissions: body.typedMissions ?? current.typedMissions,
         gym: pack(body.gym ?? current.gym, 'Gimnasio'),
+        gymRematch: pack(body.gymRematch ?? current.gymRematch, 'Revancha de gimnasio'),
         league: pack(body.league ?? current.league, 'Liga'),
         tower: { every: int(body.tower?.every ?? current.tower.every, 'Torre: cada cuántos', 1, 100), pack: pack(body.tower?.pack ?? current.tower.pack, 'Torre') },
         pvp: pack(body.pvp ?? current.pvp, 'Estadio'),

@@ -71,6 +71,11 @@ const machines = () => Object.fromEntries([
     }]),
 ]);
 export const MACHINE_KINDS = ['tm', 'hm'];
+/** MT de élite: las que no se venden (Rayo, Terremoto...). En los sobres solo salen ya avanzada la región (ver packs.js). */
+export const isEliteMachine = (key) => {
+    const item = allItems()[key];
+    return Boolean(item && item.kind === 'tm' && item.notForSale);
+};
 
 /** Objetos para equipar: [clave, nombre, precio (null = no se vende), descripción]. */
 const HELD = [

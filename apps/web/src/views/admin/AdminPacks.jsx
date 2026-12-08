@@ -317,7 +317,8 @@ const SourcesForm = ({ packs, sources, onSaved }) => {
             <fieldset>
                 <legend>Combates importantes y premios</legend>
                 <div className="form-grid">
-                    <Field label="Ganar un gimnasio" hint="También las revanchas">{packSelect({ value: form.gym, onChange: set("gym"), label: "Gimnasio" })}</Field>
+                    <Field label="Ganar un gimnasio" hint="La primera vez (con la medalla)">{packSelect({ value: form.gym, onChange: set("gym"), label: "Gimnasio" })}</Field>
+                    <Field label="Revancha de gimnasio" hint="Ya tienes la medalla: se puede repetir">{packSelect({ value: form.gymRematch, onChange: set("gymRematch"), label: "Revancha de gimnasio" })}</Field>
                     <Field label="Ganar la Liga">{packSelect({ value: form.league, onChange: set("league"), label: "Liga" })}</Field>
                     <Field label="Torre: cada cuántos de racha">
                         <span className="range-field">

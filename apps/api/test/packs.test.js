@@ -83,6 +83,19 @@ describe('sobres', () => {
         expect(full.find((c) => c.kind === 'pokemon')).toMatchObject({ converted: 800 });
     });
 
+    test('las MT de élite (las que no se venden) solo salen ya avanzada la región', async () => {
+        const pack = { money: { min: 0, max: 0 }, draws: { min: 5, max: 5 },
+            prizes: [{ item: 'tm-thunderbolt', min: 1, max: 1, weight: 100 }, { item: 'tm-dig', min: 1, max: 1, weight: 1 }] };
+        const keys = async (user) => (await rollPack(pack, user, { apply: false, random: () => 0.1 })).map((c) => c.key);
+        const badges = (n, region = 'auria') => Array.from({ length: n }, () => ({ region }));
+        // Con 1 medalla: nunca Rayo (aunque pese 100 a 1)
+        expect(await keys({ region: 'auria', badges: badges(1), champions: [] })).toEqual(['tm-dig']);
+        // Con 5 medallas de la región en la que está, o con una Liga ganada, sí
+        expect(await keys({ region: 'auria', badges: badges(5), champions: [] })).toEqual(['tm-thunderbolt']);
+        expect(await keys({ region: 'brumaria', badges: badges(5, 'auria'), champions: [] })).toEqual(['tm-dig']);
+        expect(await keys({ region: 'brumaria', badges: [], champions: ['auria'] })).toEqual(['tm-thunderbolt']);
+    });
+
     test('el panel crea, edita, prueba, regala y borra sobres; y elige de dónde salen', async () => {
         const bad = await admin().post('/packs', { name: 'Malo', draws: { min: 1, max: 1 }, prizes: [{ item: 'no-existe', min: 1, max: 1, weight: 1 }] });
         expect(bad.status).toBe(400);
