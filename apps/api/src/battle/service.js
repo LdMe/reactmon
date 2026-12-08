@@ -196,12 +196,16 @@ export const TEAM_MARGIN = 5;
 /**
  * Rango de nivel de salvajes y entrenadores de una zona (sin rango fijo en el panel):
  * - mínimo: el nivel de su gimnasio (`story`, ver zoneStoryLevel) − ZONE_FLOOR_MARGIN (al menos 2);
- * - máximo: tu nivel máximo, pero no más de TEAM_MARGIN por encima de tu equipo (ver teamLevel).
+ * - máximo: tu nivel máximo, y además
+ *   · salvajes (`wild`): nunca por encima de tu pokemon de más nivel (así empezar no se hace cuesta arriba);
+ *   · entrenadores: no más de TEAM_MARGIN por encima de tu equipo (ver teamLevel): son los fuertes.
  * En el final del juego, con el equipo en el máximo, salen cerca de tu nivel máximo y entrenar es rápido
  * (con el repartir experiencia, los recién capturados suben muchos niveles de golpe).
  */
-export const zoneLevelRange = (team, { story = null, cap = 100 } = {}) => {
-    const max = Math.max(2, Math.min(cap || 100, teamLevel(team) + TEAM_MARGIN));
+const highestLevel = (team) => Math.max(1, ...team.map((p) => p.level || 1));
+export const zoneLevelRange = (team, { story = null, cap = 100, wild = false } = {}) => {
+    const top = wild ? highestLevel(team) : teamLevel(team) + TEAM_MARGIN;
+    const max = Math.max(2, Math.min(cap || 100, top));
     const floor = story ? Math.max(2, story - ZONE_FLOOR_MARGIN) : 2;
     return { min: Math.min(floor, max), max };
 };
@@ -218,7 +222,7 @@ export const wildLevelFor = (zone, team, levels = {}) => {
     const { min, max } = zone?.wildLevel || {};
     const range = min || max
         ? { min: Math.max(1, min || 1), max: Math.max(Math.max(1, min || 1), Math.min(100, max || min)) }
-        : zoneLevelRange(team, levels);
+        : zoneLevelRange(team, { ...levels, wild: true });
     return range.min + Math.floor(rng() * (range.max - range.min + 1));
 };
 

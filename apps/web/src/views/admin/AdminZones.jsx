@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Map as MapIcon, Plus, Save, Shield, Trash2, Users, Lock, Leaf, UserPlus, X, Sun, Moon, Upload } from "lucide-react";
 import Modal from "../../components/modal/Modal";
 import adminApi from "../../utils/api/admin";
-import { useAction, useAdmin, zoneImage, speciesLabel, useUnsaved, confirmDiscard } from "./adminUtils";
+import { useAction, useAdmin, zoneImage, speciesLabel, useUnsaved, confirmDiscard, playLevel } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
 import SpeciesPicker from "./SpeciesPicker";
 import Sprite from "../../components/pokemon/Sprite";
@@ -201,9 +201,9 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
                 <legend>Acceso</legend>
                 <div className="form-grid">
                     <Field label="Nivel máximo necesario"
-                        hint={zone?.gym ? `Vacío: el nivel del gimnasio (${zone.gym.maxLevel})` : "Vacío: sin requisito de nivel"}>
+                        hint={zone?.gym ? `Nivel real del jugador. Vacío: el del combate de su gimnasio (${playLevel(zone.gym.maxLevel, 0, data.levels)})` : "Nivel real del jugador. Vacío: sin requisito de nivel"}>
                         <NumberInput value={form.requiredLevel} onChange={set("requiredLevel")} min={1} max={100} allowEmpty
-                            placeholder={zone?.gym ? String(zone.gym.maxLevel) : "Sin requisito"} />
+                            placeholder={zone?.gym ? String(playLevel(zone.gym.maxLevel, 0, data.levels)) : "Sin requisito"} />
                     </Field>
                     <Field label="Región" hint="Los jugadores solo ven las zonas de la región en la que están">
                         <select value={form.region || ""} onChange={(e) => set("region")(e.target.value)}>
@@ -223,7 +223,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
                     <p className="form-note">
                         <Shield size={16} aria-hidden="true" />
                         {zone.gym
-                            ? <>Gimnasio: <strong>{zone.gym.name}</strong> (nivel {zone.gym.maxLevel}). <button type="button" className="link-button" onClick={() => goTo("gyms", zone.gym._id)}>Editar gimnasio</button></>
+                            ? <>Gimnasio: <strong>{zone.gym.name}</strong> (nivel {playLevel(zone.gym.maxLevel, 0, data.levels)}; escrito {zone.gym.maxLevel}). <button type="button" className="link-button" onClick={() => goTo("gyms", zone.gym._id)}>Editar gimnasio</button></>
                             : <>Sin gimnasio. <button type="button" className="link-button" onClick={() => goTo("gyms")}>Crear uno en Gimnasios</button></>}
                     </p>
                 )}
@@ -232,7 +232,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
             <fieldset>
                 <legend>Pokémon salvajes</legend>
                 <div className="form-grid">
-                    <Field label="Nivel mínimo" hint="Vacío: según el equipo del jugador">
+                    <Field label="Nivel mínimo" hint="Vacío (lo normal): del nivel del gimnasio de la zona − 15 al nivel máximo del jugador, sin pasar de su pokemon más alto. Con rango, escrito como los gimnasios (5–60) y se pasa a la curva de cada región">
                         <NumberInput value={form.wildLevel.min} onChange={setWild("min")} min={1} max={100} allowEmpty placeholder="Automático" />
                     </Field>
                     <Field label="Nivel máximo">
@@ -360,7 +360,7 @@ const ZoneForm = ({ zone, onSaved, onDeleted, onDraft }) => {
             <fieldset>
                 <legend>Entrenadores de la zona</legend>
                 <p className="muted small">Al buscar entrenador en esta zona sale uno de estos con pokemon de su lista. Sin ninguno, sale un entrenador cualquiera con pokemon de la zona.</p>
-                <p className="muted small">El nivel se adapta al equipo del jugador (la media de sus tres mejores pokemon, o pokemon a pokemon frente a los suyos). Con un rango, nunca sale de él: así la zona no se vuelve imposible ni demasiado fácil.</p>
+                <p className="muted small">Sin rango (lo normal), sus pokemon salen del nivel del gimnasio de la zona − 15 al nivel máximo del jugador, sin pasar en más de 5 a la media de sus tres mejores, y tirando hacia arriba: son más duros que los salvajes. Con un rango (escrito como los gimnasios, 5–60, y pasado a la curva de cada región), se adaptan al equipo del jugador sin salir de él.</p>
                 <div className="form-grid">
                     <Field label="Nivel mínimo de los entrenadores" hint="Vacío: sin mínimo">
                         <NumberInput value={form.trainerLevel?.min ?? null} onChange={setTrainerLevel("min")} min={1} max={100} allowEmpty placeholder="Sin mínimo" />

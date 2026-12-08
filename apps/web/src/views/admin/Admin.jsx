@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutDashboard, Users, Map as MapIcon, Settings, ShieldCheck, Target, Coins } from "lucide-react";
+import { LayoutDashboard, Users, Map as MapIcon, Settings, ShieldCheck, Target, Coins, BookOpen } from "lucide-react";
 import loggedInContext from "../../context/loggedInContext";
 import adminApi from "../../utils/api/admin";
 import { AdminContext } from "./adminUtils";
@@ -16,6 +16,7 @@ import AdminMarket from "./AdminMarket";
 import AdminEconomy from "./AdminEconomy";
 import AdminStyle from "./AdminStyle";
 import AdminTrainerTypes from "./AdminTrainerTypes";
+import AdminStory from "./AdminStory";
 import "./Admin.scss";
 import { useToast } from "../../components/feedback/useFeedback";
 import { ScreenInfo, useScreenBack, useScreenTitle } from "../../context/shellContext";
@@ -29,6 +30,7 @@ const SECTIONS = [
     { key: "players", label: "Jugadores", icon: Users, hint: "Cuentas, equipos y progreso", tabs: [["users", "Jugadores"]] },
     { key: "world", label: "Mundo", icon: MapIcon, hint: "Zonas, gimnasios y entrenadores", tabs: [["zones", "Zonas"], ["gyms", "Gimnasios y Liga"], ["lines", "Entrenadores"]] },
     { key: "economy", label: "Economía", icon: Coins, hint: "Resumen, tienda, mercado, estilo y precios", tabs: [["economy", "Resumen económico"], ["shop", "Tienda"], ["market", "Mercado"], ["style", "Estilo"], ["prices", "Precios"]] },
+    { key: "story", label: "Historia", icon: BookOpen, hint: "Encargos, personajes, cartas y rumores", tabs: [["errands", "Encargos"], ["people", "Personajes"], ["mail", "Cartas"], ["rumors", "Rumores"]] },
     { key: "activities", label: "Actividades", icon: Target, hint: "Misiones, sobres y eventos", tabs: [["missions", "Misiones"], ["packs", "Sobres"], ["events", "Eventos"]] },
     { key: "settings", label: "Ajustes", icon: Settings, hint: "Jugadores nuevos y progresión", tabs: [["settings", "Jugadores nuevos"], ["progression", "Progresión"]] },
 ];
@@ -46,6 +48,7 @@ const LOADERS = {
     zones: adminApi.zones,
     gyms: adminApi.gyms,
     settings: adminApi.settings,
+    levels: adminApi.levels,
 };
 
 /** Panel de administración del juego. */
@@ -178,6 +181,7 @@ const AdminView = ({ onFinish }) => {
                                 {tab === "economy" && <AdminEconomy />}
                                 {tab === "style" && <AdminStyle />}
                                 {tab === "prices" && <AdminSettings part="prices" />}
+                                {["errands", "people", "mail", "rumors"].includes(tab) && <AdminStory key={tab} part={tab} />}
                                 {tab === "missions" && <AdminMissions />}
                                 {tab === "packs" && <AdminPacks />}
                                 {tab === "events" && <AdminEvents />}

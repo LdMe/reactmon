@@ -32,6 +32,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     style: { prices: { common: 5000, rare: 25000, epic: 100000 }, featuredDiscount: 0.2, items: {} },
     // Tipos de entrenador del panel y cambios a los predefinidos (ver trainerLines.js)
     trainerTypes: {},
+    // Historia editada en el panel (ver story.js)
+    story: {},
     // Mercado (ver market.js)
     market: {
         valueScale: 5, systemOffers: 4, systemPeriodHours: 6, systemDurationHours: 24, systemMarkup: 1.5, systemMinLevel: 5, systemMaxLevel: 40,
@@ -59,6 +61,7 @@ const merge = (data = {}) => ({
     economy: { ...DEFAULT_SETTINGS.economy, ...(data.economy || {}) },
     market: { ...DEFAULT_SETTINGS.market, ...(data.market || {}) },
     trainerTypes: { ...(data.trainerTypes || {}) },
+    story: { ...(data.story || {}) },
     style: {
         ...DEFAULT_SETTINGS.style, ...(data.style || {}),
         prices: { ...DEFAULT_SETTINGS.style.prices, ...(data.style?.prices || {}) },
@@ -194,6 +197,8 @@ export const updateSettings = async (patch, { items, zoneExists }) => {
     // Ya validados por trainerLines.js (normalizeTrainerType)
     if (patch.trainerTypes !== undefined) next.trainerTypes = { ...patch.trainerTypes };
     if (patch.packSources !== undefined) next.packSources = patch.packSources;
+    // Ya validado por story.js
+    if (patch.story !== undefined) next.story = { ...patch.story };
     await SettingsModel.updateOne({ _id: 'game' }, { $set: { data: next } }, { upsert: true });
     current = next;
     return current;

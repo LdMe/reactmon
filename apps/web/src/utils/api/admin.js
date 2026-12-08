@@ -101,6 +101,14 @@ const adminApi = {
     updateTrainerType: (key, data) => put(`/trainer-types/${key}`, data),
     deleteTrainerType: (key) => del(`/trainer-types/${key}`),
     saveSettings: (data) => put("/settings", data),
+    // Historia: encargos, personajes, cartas y rumores (section: characters, npcs, arcs, mail, letters)
+    levels: () => get("/levels"),
+    story: () => get("/story"),
+    createStory: (section, data) => post(`/story/${section}`, data),
+    updateStory: (section, key, data) => put(`/story/${section}/${key}`, data),
+    deleteStory: (section, key) => del(`/story/${section}/${key}`),
+    saveRumors: (data) => put("/story/rumors", data),
+    resetRumors: () => del("/story/rumors"),
 };
 
 export default adminApi;

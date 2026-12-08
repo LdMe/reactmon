@@ -73,3 +73,39 @@ export const useUnsaved = (form, original, onDraft) => {
 
 /** Antes de cambiar de elemento con cambios sin guardar. */
 export const confirmDiscard = (draft) => !draft || window.confirm("Tienes cambios sin guardar. ¿Descartarlos?");
+
+/**
+ * Nivel escrito (gimnasios, zonas) → nivel al que se juega en un acto (0, 1 o 2), con la curva de la API
+ * (`data.levels`, ver regions.js: es la misma cuenta).
+ */
+export const playLevel = (level, act = 0, levels = null) => {
+    const curve = levels?.curve;
+    const bands = levels?.bands;
+    if (!curve?.length || !bands?.length) return level;
+    const w = Number(level) || 0;
+    let first;
+    if (w <= curve[0][0]) first = w;
+    else if (w >= curve.at(-1)[0]) first = curve.at(-1)[1] + (w - curve.at(-1)[0]) / 2;
+    else {
+        const i = curve.findIndex(([x]) => x >= w);
+        const [w0, l0] = curve[i - 1];
+        const [w1, l1] = curve[i];
+        first = l0 + (w - w0) * (l1 - l0) / (w1 - w0);
+    }
+    const clamp = (n) => Math.min(100, Math.max(1, Math.round(n)));
+    if (!act) return clamp(first);
+    const [from, to] = bands[0];
+    const [low, high] = bands[Math.min(act, bands.length - 1)];
+    return clamp(low + (Math.max(from, first) - from) * (high - low) / (to - from));
+};
+
+/** «20 → 25 en la partida (acto II: 50 → 54 · III: 75 → 79)» para un nivel escrito y lo que sube al ganarlo. */
+export const playLevelsText = (level, bonus, levels) => {
+    if (!levels?.curve) return "";
+    const pair = (act) => {
+        const fight = playLevel(level, act, levels);
+        const cap = bonus > 0 ? playLevel(Number(level) + Number(bonus), act, levels) : fight;
+        return cap > fight ? `${fight} → ${cap}` : `${fight} (no sube)`;
+    };
+    return `En la partida: ${pair(0)} · en el acto II: ${pair(1)} · en el III: ${pair(2)}`;
+};

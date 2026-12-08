@@ -83,6 +83,19 @@ export const TYPE_ITEMS = {
     steel: 'metal-coat', normal: 'silk-scarf',
 };
 
+/** Nombre de cada historia (para el panel). */
+export const ARC_NAMES = {
+    aprendiz: 'El aprendiz', mascota: 'La mascota', cartero: 'El cartero',
+    festival: 'El festival', investigacion: 'La investigación', rivalidad: 'La rivalidad',
+};
+
+/** Huecos que puede usar cada paso (ver la cabecera). */
+export const ZONE_SLOTS = ['at', 'a', 'b', 'c'];
+export const NPC_SLOTS = ['n1', 'n2', 'none'];
+export const TYPE_SLOTS = ['t', 'u', 'v'];
+/** Lo que se puede escribir entre llaves en los textos de las historias. */
+export const PLACEHOLDERS = ['player', 'pokemon', 'giver', 'o', 'n1', 'n2', 'at', 'home', 'a', 'b', 'c', 't', 'u', 'v', 'region'];
+
 export const ARCS = {
     aprendiz: [
         {

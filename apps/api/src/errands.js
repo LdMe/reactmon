@@ -16,8 +16,9 @@
  */
 import HttpError from './utils/httpError.js';
 import {
-    CHAPTER_BADGES, CHARACTERS, NPCS, TYPE_POOLS, CHAPTER_MONEY, CHAPTER_ITEMS, FINAL_EXTRA, TYPE_ITEMS, ARCS, REPORTAGE,
+    CHAPTER_BADGES, TYPE_POOLS, CHAPTER_MONEY, CHAPTER_ITEMS, FINAL_EXTRA, TYPE_ITEMS, REPORTAGE,
 } from '../content/errands.js';
+import { allCharacters, allNpcs, activeCharacters, activeNpcs, arcChapters, activeArcKeys } from './story.js';
 import { REGION_CONTENT } from '../content/index.js';
 import { REGIONS, regionBadges, regionAct, actRewards } from './regions.js';
 import { getItem, addItems, countOf, MAX_ITEM_STACK } from './items.js';
@@ -77,9 +78,13 @@ const itemsOf = (list) => list.map(([item, quantity]) => ({ item, quantity }));
 
 /** La historia de una región para un jugador. `taken`: protagonistas y secundarios ya usados en otras regiones. */
 const regionPlan = (region, arc, taken, random) => {
-    const giver = pick(CHARACTERS.filter((c) => !taken.has(c.key)), random) || pick(CHARACTERS, random);
+    // Los del panel incluidos; los quitados, no (ver story.js)
+    const people = activeCharacters();
+    const giver = pick(people.filter((c) => !taken.has(c.key)), random) || pick(people, random) || allCharacters()[0];
     taken.add(giver.key);
-    const [n1, n2] = pickSome(NPCS.filter((n) => !taken.has(n.key)), 2, random);
+    const npcs = activeNpcs().length >= 2 ? activeNpcs() : allNpcs();
+    const free = npcs.filter((n) => !taken.has(n.key));
+    const [n1, n2] = pickSome(free.length >= 2 ? free : npcs, 2, random);
     taken.add(n1.key);
     taken.add(n2.key);
     const home = pickZone(region, 1, [], random);
@@ -104,7 +109,10 @@ const regionPlan = (region, arc, taken, random) => {
 /** Un plan nuevo: una historia distinta en cada región. */
 export const generateErrandPlan = (random = Math.random) => {
     const regions = Object.keys(REGION_CONTENT);
-    const arcs = pickSome(Object.keys(ARCS), regions.length, random);
+    // Una historia distinta en cada región (si en el panel hay menos activas que regiones, alguna se repite)
+    const active = activeArcKeys();
+    const arcs = pickSome(active, regions.length, random);
+    while (arcs.length < regions.length) arcs.push(pick(active, random));
     const taken = new Set();
     return Object.fromEntries(regions.map((region, i) => [region, regionPlan(region, arcs[i], taken, random)]));
 };
@@ -112,7 +120,7 @@ export const generateErrandPlan = (random = Math.random) => {
 /** Le reparte sus historias si aún no tiene (cuentas de antes). Devuelve true si lo ha hecho. No guarda. */
 export const ensureErrandPlan = (user, random = Math.random) => {
     const plan = user.errandPlan;
-    if (plan && Object.keys(REGION_CONTENT).every((r) => plan[r]?.arc && ARCS[plan[r].arc])) return false;
+    if (plan && Object.keys(REGION_CONTENT).every((r) => plan[r]?.arc && arcChapters(plan[r].arc))) return false;
     user.errandPlan = generateErrandPlan(random);
     user.markModified?.('errandPlan');
     return true;
@@ -121,6 +129,8 @@ export const ensureErrandPlan = (user, random = Math.random) => {
 // --- De plan a encargos -----------------------------------------------------------------------------
 
 const byKey = (list, key) => list.find((x) => x.key === key) || list[0];
+const characterOf = (key) => byKey(allCharacters(), key);
+const npcOf = (key) => byKey(allNpcs(), key);
 /** «el pescador Anselmo» → «Pescador Anselmo» (para el nombre de quien habla). */
 const speakerName = (name) => cap(String(name).replace(/^(el|la) /, ''));
 /** Mayúscula al empezar una frase (los secundarios van en minúscula: «el pescador Anselmo»). */
@@ -130,9 +140,9 @@ const fillWith = (vars) => (text) => text == null ? text
     : sentences(String(text).replace(/\{(\w+)\}/g, (all, key) => (key in vars ? vars[key] : all)));
 
 const varsOf = (region, plan, chapter = null) => {
-    const giver = byKey(CHARACTERS, plan.giver);
-    const n1 = byKey(NPCS, plan.n1);
-    const n2 = byKey(NPCS, plan.n2);
+    const giver = characterOf(plan.giver);
+    const n1 = npcOf(plan.n1);
+    const n2 = npcOf(plan.n2);
     return {
         giver: giver.name, o: giver.f ? 'a' : 'o', n1: n1.name, n2: n2.name, region: REGIONS[region]?.name || cap(region),
         at: plan.zones.home, home: plan.zones.home, a: plan.zones.a, b: plan.zones.b, c: plan.zones.c,
@@ -141,9 +151,9 @@ const varsOf = (region, plan, chapter = null) => {
 };
 
 const regionErrands = (region, plan) => {
-    const giver = byKey(CHARACTERS, plan.giver);
-    const people = { n1: byKey(NPCS, plan.n1), n2: byKey(NPCS, plan.n2) };
-    const chapters = ARCS[plan.arc].map((tpl, k) => {
+    const giver = characterOf(plan.giver);
+    const people = { n1: npcOf(plan.n1), n2: npcOf(plan.n2) };
+    const chapters = arcChapters(plan.arc).map((tpl, k) => {
         const chapter = plan.chapters[k];
         const vars = varsOf(region, plan, chapter);
         const fill = fillWith(vars);
@@ -186,12 +196,14 @@ export const errandsOf = (user) => {
 export const giverOf = (user, region) => {
     ensureErrandPlan(user);
     const plan = user.errandPlan[region];
-    return plan ? byKey(CHARACTERS, plan.giver) : null;
+    return plan ? characterOf(plan.giver) : null;
 };
 
 export const errandById = (user, id) => errandsOf(user).find((e) => e.id === id) || null;
 const stateOf = (user, errand) => user.errands?.[errand.id] || null;
 const isDone = (user, id) => Boolean(user.errands?.[id]?.done);
+/** Paso en el que va (si en el panel le quitaron pasos al capítulo, el último). */
+const stepIndex = (errand, state) => Math.min(state.step, errand.steps.length - 1);
 
 const personal = (text, user, pokemon = null) => (text == null ? text : String(text)
     .replaceAll('{player}', user.username || '')
@@ -209,7 +221,7 @@ export const offersHere = (user) => errandsOf(user).filter((e) => e.zone === use
 /** Encargos en marcha cuyo paso toca hacer en esta zona. */
 export const stepsHere = (user) => errandsOf(user).filter((e) => {
     const state = stateOf(user, e);
-    return state && !state.done && e.steps[state.step]?.zone === user.zone;
+    return state && !state.done && e.steps[stepIndex(e, state)]?.zone === user.zone;
 });
 
 const offerText = (user, errand, all) => {
@@ -229,7 +241,7 @@ export const errandsHere = (user, team) => {
             lines: linesOf(e.giver, offerText(user, e, all)),
         })),
         steps: stepsHere(user).map((e) => {
-            const step = e.steps[stateOf(user, e).step];
+            const step = e.steps[stepIndex(e, stateOf(user, e))];
             const who = stepSpeaker(e, step);
             const helper = step.needs?.types ? helperFor(team, step.needs.types) : null;
             return {
@@ -259,10 +271,10 @@ export const advanceErrand = (user, id, team) => {
     const errand = stepsHere(user).find((e) => e.id === id);
     if (!errand) throw new HttpError(409, 'Ese encargo no tiene nada que hacer aquí');
     const state = stateOf(user, errand);
-    const step = errand.steps[state.step];
+    const step = errand.steps[stepIndex(errand, state)];
     const helper = step.needs?.types ? helperFor(team, step.needs.types) : null;
     if (step.needs?.types && !helper) throw new HttpError(409, `Necesitas un pokemon ${typesLabel(step.needs.types)} en el equipo`);
-    const next = state.step + 1;
+    const next = stepIndex(errand, state) + 1;
     const done = next >= errand.steps.length;
     user.errands = { ...user.errands, [id]: { ...state, step: next, done: done ? new Date() : null, ...(helper ? { helper: helper.name } : {}) } };
     user.markModified?.('errands');
@@ -288,8 +300,9 @@ export const errandsView = (user) => {
             done.push({ ...base, date: state.done });
             continue;
         }
-        const step = e.steps[state.step];
-        active.push({ ...base, zone: step.zone, hint: personal(step.hint, user), step: state.step + 1, steps: e.steps.length,
+        const index = stepIndex(e, state);
+        const step = e.steps[index];
+        active.push({ ...base, zone: step.zone, hint: personal(step.hint, user), step: index + 1, steps: e.steps.length,
             needs: step.needs?.types ? typesLabel(step.needs.types) : null, since: state.since });
     }
     done.sort((a, b) => new Date(b.date) - new Date(a.date));

@@ -2066,3 +2066,83 @@ span.admin-row__main {
 .eco-richest { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; }
 .eco-richest li span { margin-right: var(--space-2); }
 .eco-richest li strong { font-variant-numeric: tabular-nums; }
+
+/* --- Historia (AdminStory) ---------------------------------------------------------------- */
+.admin-story {
+  .story-help {
+    margin-bottom: var(--space-3);
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    ul {
+      margin: var(--space-2) 0;
+      padding-left: 1.2em;
+      display: grid;
+      gap: 4px;
+    }
+  }
+
+  .story-chapter {
+    margin: var(--space-3) 0 0;
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+
+    legend {
+      padding: 0 6px;
+      font-weight: 800;
+    }
+  }
+
+  .story-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+
+    > li {
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-sm);
+      background: var(--surface-muted);
+      display: grid;
+      gap: var(--space-2);
+    }
+  }
+
+  .story-step__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .story-person {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+  }
+
+  .chip-toggle small {
+    font-weight: 500;
+  }
+
+  .story-tag {
+    margin-left: 2px;
+    padding: 0 6px;
+    border-radius: var(--radius-pill);
+    background: rgba(20, 33, 61, 0.1);
+    font-size: 0.7rem;
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  .chip-toggle.active .story-tag {
+    background: rgba(255, 255, 255, 0.2);
+  }
+}

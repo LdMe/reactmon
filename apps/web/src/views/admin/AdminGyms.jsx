@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Crown, Plus, Save, Shield, Trash2, UserPlus, X, MapPin } from "lucide-react";
 import adminApi from "../../utils/api/admin";
 import Modal from "../../components/modal/Modal";
-import { useAction, useAdmin, speciesLabel, useUnsaved, confirmDiscard } from "./adminUtils";
+import { useAction, useAdmin, speciesLabel, useUnsaved, confirmDiscard, playLevel, playLevelsText } from "./adminUtils";
 import { ConfirmButton, EmptyDetail, Field, MasterDetail, NumberInput } from "./ui";
 import SpeciesPicker from "./SpeciesPicker";
 import Sprite from "../../components/pokemon/Sprite";
@@ -146,8 +146,8 @@ const GymForm = ({ gym, onSaved, onDeleted, onDraft }) => {
                                 {regions.map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}
                             </select>
                         </Field>}
-                    <Field label="Nivel del gimnasio" wide
-                        hint={`Hace falta este nivel máximo para entrar en su zona (si la zona no pide otro). Al ganarlo, el nivel máximo del jugador sube a ${(Number(form.maxLevel) || 0) + (form.rewards.levelBonus ?? bonus)}.`}>
+                    <Field label="Nivel del gimnasio (escrito)" wide
+                        hint={`Escrito en la escala de siempre (5 a 60, la Liga a 60); el juego lo pasa a su curva: hasta 50 en la primera región, 75 en la segunda y 100 en la tercera. ${playLevelsText(form.maxLevel, form.rewards.levelBonus ?? (form.league ? 0 : bonus), data.levels)}. Los equipos se colocan solos: el líder, de 5 por debajo al nivel del combate (su estrella, justo a ese nivel); los demás, de 10 a 5 por debajo.`}>
                         <NumberInput value={form.maxLevel} onChange={set("maxLevel")} min={1} max={100} />
                     </Field>
                 </div>
@@ -317,7 +317,7 @@ const AdminGyms = ({ focusId }) => {
                                 <span className="admin-row__text">
                                     <strong>{gym.name} {gym.league && <span className="chip">Liga</span>} {gym.unsaved && <span className="unsaved-dot" title="Cambios sin guardar" aria-label="Cambios sin guardar" />}</strong>
                                     <small>
-                                        Nivel {gym.maxLevel} · {gym.trainers.length} entrenador{gym.trainers.length === 1 ? "" : "es"}
+                                        Nivel {playLevel(gym.maxLevel, 0, data.levels)} <small className="muted">(escrito {gym.maxLevel})</small> · {gym.trainers.length} entrenador{gym.trainers.length === 1 ? "" : "es"}
                                         {" · "}<MapPin size={12} aria-hidden="true" /> {gym.zone?.name || "sin zona"}
                                     </small>
                                 </span>

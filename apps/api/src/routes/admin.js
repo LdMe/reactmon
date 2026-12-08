@@ -36,6 +36,8 @@ const trainerTypesView = async () => {
 import { APPEARANCES } from "../../content/appearances.js";
 import Zone from "../models/templates/zone.js";
 import Gym from "../models/gym.js";
+import storyRouter from "./adminStory.js";
+import { CURVE, ACT_BANDS } from "../regions.js";
 
 /** /api/admin (solo administradores: ver router.js). Los errores los recoge el manejador de app.js. */
 const router = Router();
@@ -50,6 +52,8 @@ router.get("/species", async (req, res) => res.json(await admin.getSpecies()));
 router.get("/habitats", async (req, res) => res.json(await admin.getHabitats()));
 router.get("/types", async (req, res) => res.json(await admin.getTypes()));
 router.get("/catalog", (req, res) => res.json(admin.getCatalog()));
+/** Curva de niveles (ver regions.js): para enseñar en el panel a qué nivel se juega lo escrito */
+router.get("/levels", (req, res) => res.json({ curve: CURVE, bands: ACT_BANDS }));
 router.get("/items", (req, res) => res.json(itemCatalog()));
 
 // Objetos creados en el panel (tienda)
@@ -204,6 +208,9 @@ router.post("/users/:id/packs", async (req, res) => {
     await user.save();
     res.json({ packs: user.packs });
 });
+
+// Historia: encargos, cartas y rumores (ver story.js)
+router.use("/story", storyRouter);
 
 // Ajustes del juego
 router.get("/settings", (req, res) => res.json(getSettings()));

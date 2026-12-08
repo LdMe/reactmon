@@ -90,6 +90,9 @@ describe('regiones', () => {
         expect(zoneLevelRange(team(100), { story: 83, cap: 100 })).toEqual({ min: 68, max: 100 });
         // Justo tras subir el máximo, con el equipo por detrás
         expect(zoneLevelRange(team(50), { story: 50, cap: 75 })).toEqual({ min: 35, max: 55 });
+        // Los salvajes, nunca por encima de tu pokemon más alto
+        expect(zoneLevelRange([{ level: 12 }, { level: 5 }], { story: 20, cap: 20, wild: true })).toEqual({ min: 5, max: 12 });
+        expect(zoneLevelRange(team(50), { story: 50, cap: 75, wild: true })).toEqual({ min: 35, max: 50 });
     });
 
     test('premios de historia por acto: más dinero y objetos mejores', () => {
