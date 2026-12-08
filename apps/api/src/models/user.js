@@ -86,6 +86,8 @@ const userSchema = new Schema({
     region: { type: String, default: null },
     startRegion: { type: String, default: null },
     champions: { type: [String], default: [] },
+    /** Viajes: regiones visitadas, estaciones alcanzadas, pases y ganchos (ver travel.js) */
+    travel: { type: Schema.Types.Mixed, default: null },
     /** Medallas: un gimnasio ganado por primera vez (region: la de su zona; las de antes, Auria) */
     badges: [{
         gym: { type: Schema.Types.ObjectId, ref: "Gym" },

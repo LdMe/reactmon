@@ -57,6 +57,7 @@ const addStarter = async (username, speciesId) => {
     if (!data) throw new HttpError(503, "No se ha podido crear el pokemon");
     user.region = region;
     user.startRegion = region;
+    user.travel = { visited: [region], hubs: [], passes: [], offers: [], declined: [], trips: [] };
     // Sin zonas con región (datos de antes de las regiones), la zona inicial de los Ajustes
     if (firstZone) user.zone = firstZone.name;
     // Con el inicial llega el rival: elige el que tiene ventaja sobre el tuyo
@@ -476,6 +477,7 @@ const resetUser = async (username, { ironMan } = {}) => {
     user.region = null;
     user.startRegion = null;
     user.champions = [];
+    user.travel = null;
     user.zone = null; // el hook pre-save la devuelve a la zona inicial
     await user.save();
     return user;

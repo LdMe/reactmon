@@ -2,13 +2,12 @@ import { useState, useEffect, useContext } from 'react';
 import { getZones, setZone } from '../../utils/fetchPokemons';
 import loggedInContext from '../../context/loggedInContext';
 import ZoneCard from './ZoneCard';
-import { getRegions, travelToRegion } from '../../utils/api/regions';
+import { getRegions } from '../../utils/api/regions';
+import { Ship, TrainFront } from 'lucide-react';
 import './Zone.scss';
 import { Toast } from "../feedback/Feedback";
-import { useConfirm } from "../feedback/useFeedback";
 import { ScreenInfo, useScreenTitle } from "../../context/shellContext";
 const Zones = ({ onFinish }) => {
-    const confirm = useConfirm();
     const [zones, setZones] = useState([]);
     const [notice, setNotice] = useState(null);
     const [regions, setRegions] = useState(null);
@@ -23,18 +22,8 @@ const Zones = ({ onFinish }) => {
     }, [])
     const current = regions?.regions.find((r) => r.key === regions.current);
     useScreenTitle(current ? `Zonas de ${current.name}` : null);
-    // Otras regiones a las que se puede viajar (tras ganar una Liga)
-    const others = (regions?.regions || []).filter((r) => r.key !== regions?.current && r.ready);
-    const travel = async (region) => {
-        if (!region.available) return setNotice(`Para viajar a ${region.name}, primero gana la Liga de ${current?.name || "tu región"}.`);
-        if (!(await confirm({ title: `¿Viajar a ${region.name}?`, message: "Llegarás a su primera zona.", confirmLabel: "Viajar" }))) return;
-        const data = await travelToRegion(region.key);
-        if (data?.error) return setNotice(data.error);
-        setRegions((r) => ({ ...r, ...data, regions: r.regions.map((x) => ({ ...x, ...(data.regions.find((y) => y.key === x.key) || {}) })) }));
-        setNotice(null);
-        await loadZones();
-        refreshUserData();
-    };
+    // Estaciones y puertos de la región: desde ahí se viaja a las demás (ver ZoneHappenings)
+    const stations = regions?.stations || [];
     const handleSelect = async(zone) => {
         if (zone.lockedReason) {
             setNotice(zone.lockedReason);
@@ -58,18 +47,18 @@ const Zones = ({ onFinish }) => {
                     <ZoneCard key={zone.name} zone={zone} onClick={handleSelect} />
                 ))}
             </section>
-            {others.length > 0 &&
+            {stations.length > 0 &&
                 <section className="panel regions-travel">
-                    <h2>Otras regiones</h2>
-                    <p className="muted small">{others.some((r) => r.available) ? "Ya puedes viajar a otras regiones, cada una con sus pokemon, gimnasios y Liga." : `Cuando ganes la Liga de ${current?.name || "tu región"}, podrás viajar a otras regiones.`}</p>
-                    <div className="regions-travel__list">
-                        {others.map((r) => (
-                            <button key={r.key} type="button" className={"region-card" + (r.available ? "" : " locked")} onClick={() => travel(r)}>
-                                <strong>{r.name}{r.champion && " ★"}</strong>
-                                <small className="muted">{r.description}</small>
-                            </button>
+                    <h2>Viajar a otras regiones</h2>
+                    <p className="muted small">Se viaja desde la estación o el puerto, y solo a regiones en las que ya has estado. La primera vez que vas a una región, alguien te lleva: tras ganar una Liga, te propondrán viajes.</p>
+                    <ul className="regions-travel__stations">
+                        {stations.map((s) => (
+                            <li key={`${s.zone}-${s.to}`}>
+                                {s.mode === "ferry" ? <Ship size={18} aria-hidden="true" /> : <TrainFront size={18} aria-hidden="true" />}
+                                <span><strong>{s.zone}</strong> · {s.place}: {s.mode === "ferry" ? "ferry" : "tren"} a {s.toName}</span>
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 </section>}
         </section>
     )

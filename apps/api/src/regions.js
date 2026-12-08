@@ -4,8 +4,7 @@
  * - user.region: la región en la que está; user.startRegion: en la que empezó; user.champions: regiones
  *   cuya Liga ha ganado. Cuentas de antes de las regiones: Auria, y campeones de Auria si ganaron la Liga.
  * - Medallas: cada una apunta su región (badge.region); las de antes, de Auria.
- * - Se puede viajar a otra región tras ganar la Liga de alguna (la de la región en la que se empezó, al
- *   principio). Cada región es un acto según las Ligas que ya hayas ganado, y sus niveles se trasladan a
+ * - Se viaja a otra región tras ganar la Liga de las que has visitado (ver travel.js). Cada región es un acto según las Ligas que ya hayas ganado, y sus niveles se trasladan a
  *   la franja de ese acto (ver regionAct).
  */
 import { REGIONS, DEFAULT_REGION } from '../content/regions.js';
@@ -35,8 +34,14 @@ export const championRegions = (user) => {
 };
 export const isChampionOf = (user, region) => championRegions(user).includes(region);
 
-/** Regiones a las que puede ir: la de inicio y, tras ganar una Liga, todas. */
-export const availableRegions = (user) => (championRegions(user).length > 0 ? Object.keys(REGIONS) : [startRegion(user)]);
+/**
+ * Regiones a las que puede ir: las que ya ha visitado (ver travel.js). Partidas sin viajes apuntados: la de
+ * inicio y, tras ganar una Liga, todas (como antes de los viajes).
+ */
+export const availableRegions = (user) => {
+    if (Array.isArray(user?.travel?.visited)) return user.travel.visited.filter((r) => REGIONS[r]);
+    return championRegions(user).length > 0 ? Object.keys(REGIONS) : [startRegion(user)];
+};
 
 /** Medallas de una región (las de antes de las regiones, de Auria). */
 export const regionBadges = (user, region = userRegion(user)) =>

@@ -16,12 +16,15 @@ import { fishingView, claimRod, cast, reel } from '../fishing.js';
 import { albumView, deletePhoto, submitPhoto, claimContest } from '../photos.js';
 import { trackCommunity } from '../community.js';
 import { boardView, noteBoardPost } from '../board.js';
-import { leaveWildBattle } from '../battle/service.js';
+import { leaveWildBattle, assertNoActiveBattle } from '../battle/service.js';
 import { placeOf } from '../explore.js';
 import { loadPokemons } from '../battle/snapshot.js';
 import { timeFor } from '../testMode.js';
 import Zone from '../models/templates/zone.js';
-import { regionsView, regionOfZone, regionOfZoneName, REGIONS } from '../regions.js';
+import { regionsView, regionOfZone, regionOfZoneName, REGIONS, userRegion } from '../regions.js';
+import { ensureTravel, ensureOffers, linesHere, hooksView, acceptHook, takeLine, arrive, isHub, lineArrivalLines } from '../travel.js';
+import HttpError from '../utils/httpError.js';
+import { LINES, MODES } from '../../content/travel.js';
 
 /** /api/game: configuración, fichas de movimientos, premios de la Pokédex y eventos para los jugadores */
 const router = Router();
@@ -45,8 +48,58 @@ router.get('/moves/:name', async (req, res) => {
 router.get('/regions', async (req, res) => {
     const user = await getUserOr404(req.user.username);
     const view = regionsView(user);
-    const ready = new Set((await Zone.find({}, { region: 1, generations: 1 }).lean()).map((z) => regionOfZone(z)));
-    res.json({ ...view, regions: view.regions.map((r) => ({ ...r, ready: ready.has(r.key) })) });
+    const ready = await readyRegions();
+    // Estaciones y puertos de su región: [{ zone, mode, place, to, toName }]
+    const stations = LINES.filter((l) => l.stops[view.current]).map((l) => {
+        const to = Object.keys(l.stops).find((r) => r !== view.current);
+        return { zone: l.stops[view.current], mode: l.mode, place: MODES[l.mode].place, to, toName: REGIONS[to]?.name || to };
+    });
+    res.json({ ...view, stations, regions: view.regions.map((r) => ({ ...r, ready: ready.has(r.key) })) });
+});
+
+/** Regiones que tienen zonas. */
+const readyRegions = async () => new Set((await Zone.find({}, { region: 1, generations: 1 }).lean()).map((z) => regionOfZone(z)));
+
+/** Las zonas de una región, por orden. */
+const zonesOf = async (region) => (await Zone.find({}, { name: 1, order: 1, region: 1, generations: 1 }).lean())
+    .filter((z) => regionOfZone(z) === region).sort((a, b) => (a.order || 0) - (b.order || 0));
+
+/** Viajes que se ven en la zona: las líneas de su estación o puerto y los ganchos que te ofrecen (ver travel.js). */
+const travelHere = async (user) => ({
+    travel: isHub(user.zone) ? linesHere(user, await readyRegions()) : [],
+    hooks: hooksView(user),
+});
+
+/** Aceptar un gancho: viajas a la primera zona de su región. { key, to } → { trip, ...travelHere } */
+router.post('/travel/hooks/accept', async (req, res) => {
+    await assertNoActiveBattle(req.user.username);
+    const user = await getUserOr404(req.user.username);
+    ensureOffers(user);
+    const to = String(req.body?.to || '');
+    if (!REGIONS[to]) throw new HttpError(404, 'Esa región no existe');
+    const [first] = await zonesOf(to);
+    const trip = acceptHook(user, String(req.body?.key || ''), to, first?.name);
+    await user.save();
+    res.json({ trip: { ...trip, zone: first.name }, ...await travelHere(user) });
+});
+
+/** Coger una línea desde la estación o el puerto de la zona. → { trip, money, ...travelHere } */
+router.post('/travel/lines/:key', async (req, res) => {
+    await assertNoActiveBattle(req.user.username);
+    const user = await getUserOr404(req.user.username);
+    const from = userRegion(user);
+    const { to, stop, mode } = takeLine(user, req.params.key, await readyRegions());
+    const zones = await zonesOf(to);
+    // Sin la parada entre sus zonas (o sin alcanzarla), a la primera de la región
+    const zone = zones.find((z) => z.name === stop) || zones[0];
+    if (!zone) throw new HttpError(409, 'Esa región todavía no está preparada');
+    arrive(user, to, zone.name);
+    await user.save();
+    res.json({
+        trip: { mode, from, to, fromName: REGIONS[from]?.name, toName: REGIONS[to]?.name, title: `Rumbo a ${REGIONS[to]?.name}`,
+            zone: zone.name, lines: lineArrivalLines(from, to, mode) },
+        money: user.money, ...await travelHere(user),
+    });
 });
 
 /** Zonas donde el jugador ha visto una especie (solo esas) */
@@ -66,9 +119,10 @@ router.get('/companion', async (req, res) => {
 router.get('/here', async (req, res) => {
     const user = await getUserOr404(req.user.username);
     // Cuentas de antes: se les reparten sus historias
-    if (ensureErrandPlan(user)) await user.save();
+    const changed = [ensureErrandPlan(user), ensureTravel(user), ensureOffers(user)].some(Boolean);
+    if (changed) await user.save();
     const team = await loadPokemons(user.pokemons);
-    res.json({ ...errandsHere(user, team), secret: secretView(user, team), fishing: fishingView(user) });
+    res.json({ ...errandsHere(user, team), secret: secretView(user, team), fishing: fishingView(user), ...await travelHere(user) });
 });
 
 router.post('/errands/:id/accept', async (req, res) => {

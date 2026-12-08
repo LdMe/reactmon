@@ -32,6 +32,7 @@ export const SOURCES = {
     daycare: 'Guardería',
     style: 'Estilo (títulos y aspecto)',
     storage: 'Ampliar el PC',
+    travel: 'Billetes de tren y ferry',
     start: 'Dinero inicial',
     reset: 'Reinicio de partida',
     admin: 'Administración',

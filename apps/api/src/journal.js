@@ -142,7 +142,7 @@ const legendIds = new Set(LEGENDARIES.map((l) => Number(l.speciesId)));
 /** Lo que las cartas pueden consultar del jugador. */
 const helpers = {
     // La región en la que está (user.region; sin valor, nunca ha viajado), la de inicio, o donde ya tiene medallas o la Liga
-    visited: (user, region) => region === startRegion(user) || region === user.region
+    visited: (user, region) => region === startRegion(user) || region === user.region || (user.travel?.visited || []).includes(region)
         || regionBadges(user, region) > 0 || isChampionOf(user, region),
     regionBadges,
     isChampionOf,

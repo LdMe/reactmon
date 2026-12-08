@@ -41,6 +41,7 @@ import { gymSprite, trainerSprite } from '../style.js';
 import { pickLines, withOwnLines, trainerFullName, namesForTitle } from '../trainerLines.js';
 import { ensureGenders } from '../breeding.js';
 import { DEFAULT_REGION, regionOfZone, userRegion, regionBadges, isChampionOf, championRegions, regionAct, actLevel, actRange, actRewards } from '../regions.js';
+import { choosingRegion, ensureOffers, ensureTravel } from '../travel.js';
 
 const itemNames = () => Object.fromEntries(Object.entries(allItems()).map(([key, item]) => [key, item.name]));
 
@@ -991,12 +992,19 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             const firstTitle = !isChampionOf(user, region);
             user.championships = (user.championships || 0) + 1;
             if (firstTitle) {
+                // Los viajes se apuntan antes de ser campeón (si no, una partida de antes los tendría todos abiertos)
+                ensureTravel(user);
                 user.champions = [...new Set([...championRegions(user), region])];
                 const before = user.maxLevel;
                 const levelBonus = gym.rewards?.levelBonus || 0;
                 if (levelBonus > 0) user.maxLevel = Math.min(100, Math.max(user.maxLevel, actLevel((gym.maxLevel || 0) + levelBonus, regionAct(user, region))));
                 if (user.maxLevel > before) events.push({ type: 'max-level', from: before, to: user.maxLevel });
                 await giveGymRewards(user, gym, events);
+                // Si quedan regiones por visitar, alguien te propondrá ir (ver travel.js)
+                if (choosingRegion(user).length > 0) {
+                    ensureOffers(user);
+                    events.push({ type: 'story', title: 'Nuevos horizontes', text: 'Ahora que eres campeón, la noticia corre por todas partes. Hay quien quiere proponerte un viaje a otra región: lo verás en el mapa.' });
+                }
             }
             const team = await loadPokemons(user.pokemons);
             user.hallOfFame = [...(user.hallOfFame || []), { date: new Date(), team: team.map((p) => ({ name: p.name, level: p.level, id: p.id })) }];

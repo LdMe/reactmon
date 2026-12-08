@@ -1,0 +1,236 @@
+/* --- Viaje entre regiones (ver TravelAnimation.jsx): 3,6 s, lo mismo que DURATION ------------------- */
+.travel-anim {
+  --t: 3.6s;
+  --sky-top: #8ecae6;
+  --sky-bottom: #e0f4ff;
+  --far: #6b8fa3;
+  --near: #4f7a5a;
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  overflow: hidden;
+  cursor: pointer;
+  background: #0f172a;
+  animation: travel-fade var(--t) ease-in-out forwards;
+}
+
+/* Colores de cada región: Auria dorada, Brumaria entre niebla, Coralia tropical */
+.travel-anim .travel-anim__sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--sky-top), var(--sky-bottom) 70%);
+}
+.travel-anim__sky.from { animation: travel-sky-out var(--t) ease-in-out forwards; }
+.travel-anim__sky.to { opacity: 0; animation: travel-sky-in var(--t) ease-in-out forwards; }
+
+.from-auria .travel-anim__sky.from, .to-auria .travel-anim__sky.to { --sky-top: #f6b756; --sky-bottom: #fff1c7; }
+.from-brumaria .travel-anim__sky.from, .to-brumaria .travel-anim__sky.to { --sky-top: #8c94ad; --sky-bottom: #dfe2ea; }
+.from-coralia .travel-anim__sky.from, .to-coralia .travel-anim__sky.to { --sky-top: #2fb4e0; --sky-bottom: #c4f3ff; }
+.to-auria { --far: #b88a3a; --near: #9c9a3c; }
+.to-brumaria { --far: #5f6b80; --near: #4b6152; }
+.to-coralia { --far: #2f8f6a; --near: #3f9e6f; }
+
+.travel-anim__sun {
+  position: absolute;
+  top: 12%;
+  right: 14%;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe6 40%, rgba(255, 244, 196, 0) 70%);
+  animation: travel-sun var(--t) ease-in-out forwards;
+}
+
+/* Paisajes: dos copias seguidas que se desplazan (las lejanas, más despacio) */
+.travel-anim__strip {
+  position: absolute;
+  left: 0;
+  display: flex;
+  width: 200%;
+
+  svg {
+    width: 50%;
+    height: 100%;
+  }
+
+  &.far {
+    bottom: 34%;
+    height: 34%;
+    fill: var(--far);
+    opacity: 0.75;
+    animation: travel-scroll-far var(--t) linear forwards;
+  }
+
+  &.near {
+    bottom: 22%;
+    height: 22%;
+    fill: var(--near);
+    animation: travel-scroll-near var(--t) linear forwards;
+  }
+}
+
+/* Tren: vías y traviesas que pasan rápido, el tren traqueteando */
+.travel-anim__ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: 24%;
+  background: linear-gradient(#5b4a3a, #3b2f25);
+}
+
+.travel-anim__rails {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14px;
+  background:
+    linear-gradient(#9ca3af, #9ca3af) top / 100% 3px no-repeat,
+    repeating-linear-gradient(90deg, #6b4f35 0 10px, transparent 10px 34px);
+  animation: travel-rails var(--t) linear forwards;
+}
+
+.travel-anim__vehicle {
+  position: absolute;
+  left: 50%;
+  z-index: 1;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25));
+
+  .window { fill: #e0f2fe; }
+  .stripe { fill: #facc15; }
+}
+
+.travel-anim__vehicle.train {
+  bottom: calc(100% - 4px);
+  width: min(78vw, 440px);
+  transform: translateX(-50%);
+  animation: travel-rattle 0.18s steps(2) infinite;
+
+  .body { fill: #dc2626; }
+  .wheel { fill: #1f2937; stroke: #9ca3af; stroke-width: 2; }
+}
+
+/* Ferry: olas a dos alturas y el barco cabeceando entre ellas */
+.travel-anim__sea {
+  position: absolute;
+  inset: auto 0 0;
+  height: 34%;
+  background: linear-gradient(#1d7fb8, #0b4a75);
+
+  .waves {
+    position: absolute;
+    left: 0;
+    height: 60%;
+
+    &.back {
+      top: -18%;
+      fill: #3b9bd1;
+      animation: travel-scroll-near var(--t) linear forwards;
+    }
+
+    &.front {
+      bottom: -10%;
+      fill: #0e5d91;
+      opacity: 0.9;
+      z-index: 2;
+      animation: travel-scroll-front var(--t) linear forwards;
+    }
+  }
+}
+
+.travel-anim__vehicle.ferry {
+  bottom: 58%;
+  width: min(56vw, 300px);
+  transform: translateX(-50%);
+  transform-origin: 50% 80%;
+  animation: travel-bob 1.2s ease-in-out infinite;
+
+  .hull { fill: #f8fafc; stroke: #1e3a5f; stroke-width: 2; }
+  .cabin { fill: #e2e8f0; stroke: #1e3a5f; stroke-width: 2; }
+  .chimney { fill: #dc2626; }
+  .stripe { fill: #1e3a5f; }
+  .smoke circle {
+    fill: #f1f5f9;
+    opacity: 0.8;
+    animation: travel-smoke 1.4s ease-out infinite;
+  }
+  .smoke circle:nth-child(2) { animation-delay: 0.35s; }
+  .smoke circle:nth-child(3) { animation-delay: 0.7s; }
+}
+
+/* Niebla de Brumaria: se espesa al llegar o se disipa al salir */
+.travel-anim__fog {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 30% at 20% 60%, rgba(241, 245, 249, 0.9), transparent 70%),
+    radial-gradient(ellipse 50% 25% at 75% 45%, rgba(241, 245, 249, 0.85), transparent 70%),
+    linear-gradient(rgba(226, 232, 240, 0.25), rgba(226, 232, 240, 0.6));
+
+  &.in { animation: travel-fog-in var(--t) ease-in-out forwards; }
+  &.out { animation: travel-fog-out var(--t) ease-in-out forwards; }
+}
+
+.travel-anim__caption {
+  position: absolute;
+  top: 10%;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--space-2, 8px) var(--space-4, 16px);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+
+  strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.25rem;
+  }
+
+  small {
+    opacity: 0.8;
+  }
+}
+
+@keyframes travel-fade {
+  0% { opacity: 0; }
+  10%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes travel-sky-out { 0%, 30% { opacity: 1; } 75%, 100% { opacity: 0; } }
+@keyframes travel-sky-in { 0%, 30% { opacity: 0; } 75%, 100% { opacity: 1; } }
+@keyframes travel-sun { from { transform: translateY(0); } to { transform: translateY(-16px); } }
+@keyframes travel-scroll-far { to { transform: translateX(-20%); } }
+@keyframes travel-scroll-near { to { transform: translateX(-50%); } }
+@keyframes travel-scroll-front { to { transform: translateX(-75%); } }
+@keyframes travel-rails { to { background-position: 0 0, -480px 0; } }
+@keyframes travel-rattle { to { transform: translate(-50%, -2px); } }
+@keyframes travel-bob {
+  0%, 100% { transform: translateX(-50%) rotate(-2deg); }
+  50% { transform: translateX(-50%) translateY(4px) rotate(2deg); }
+}
+@keyframes travel-smoke {
+  from { transform: translate(0, 0) scale(0.6); opacity: 0.8; }
+  to { transform: translate(14px, -16px) scale(1.4); opacity: 0; }
+}
+@keyframes travel-fog-in { 0%, 35% { opacity: 0; } 85%, 100% { opacity: 1; } }
+@keyframes travel-fog-out { 0%, 20% { opacity: 1; } 65%, 100% { opacity: 0; } }
+
+/* Sin movimiento: solo el cambio de cielo y el rótulo */
+@media (prefers-reduced-motion: reduce) {
+  .travel-anim { --t: 1.4s; }
+  .travel-anim__strip,
+  .travel-anim__rails,
+  .travel-anim__vehicle,
+  .travel-anim__vehicle .smoke circle,
+  .travel-anim__sun {
+    animation: none !important;
+  }
+}

@@ -29,6 +29,7 @@ import { getMoveData } from './controllers/pokemon/moveController.js';
 import { getMaxHp } from './controllers/pokemon/statsController.js';
 import { MAX_TEAM, storageFull } from './storage.js';
 import { setMoney } from './economy.js';
+import { ensureTravel } from './travel.js';
 
 const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
 
@@ -161,6 +162,7 @@ export const grantRegion = async (username, { champion = false } = {}) => {
         user.badges.push({ gym: gym._id, name: gym.name, zone: zone?.name, region });
     }
     if (champion && !championRegions(user).includes(region)) {
+        ensureTravel(user);
         user.champions = [...new Set([...championRegions(user), region])];
         user.championships = (user.championships || 0) + 1;
     }

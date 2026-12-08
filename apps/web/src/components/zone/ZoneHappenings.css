@@ -103,3 +103,8 @@
     margin-top: 3px;
   }
 }
+
+/* Estación o puerto: la línea cortada se ve apagada */
+.happening.line.closed .happening__icon {
+  opacity: 0.55;
+}

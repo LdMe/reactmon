@@ -31,6 +31,8 @@ describe('regiones', () => {
         expect(championRegions(user)).toEqual(['auria']);
         expect(availableRegions(user)).toEqual(Object.keys(REGIONS));
         expect(availableRegions({ startRegion: 'coralia', champions: [] })).toEqual(['coralia']);
+        // Con viajes apuntados: las visitadas
+        expect(availableRegions({ ...user, travel: { visited: ['auria', 'coralia'] } })).toEqual(['auria', 'coralia']);
     });
 
     test('cada región es un acto según las Ligas ganadas antes, empieces donde empieces', () => {
@@ -144,25 +146,15 @@ describe('regiones', () => {
         expect(zoneLockReason(zone, { ...user, badges: [{ region: 'brumaria' }], champions: ['brumaria'] })).toBeNull();
     });
 
-    test('solo se ven las zonas de tu región; para viajar a otra hay que ganar la Liga', async () => {
+    test('solo se ven las zonas de tu región; no se puede entrar en las de otra', async () => {
         await Zone.create({ name: 'Llanuras', order: 1, region: 'auria' });
         await Zone.create({ name: 'Senda', order: 1, region: 'brumaria' });
-        await Zone.create({ name: 'Arrozales', order: 2, region: 'brumaria' });
         const { user, cookie } = await userWithSession();
         await User.updateOne({ _id: user._id }, { zone: 'Llanuras' });
 
         const zones = await api().get('/api/zone').set('Cookie', cookie);
         expect(zones.body.map((z) => z.name)).toEqual(['Llanuras']);
         expect((await api().put('/api/user/zone').set('Cookie', cookie).send({ zone: 'Senda' })).status).toBe(403);
-        expect((await api().put('/api/user/region').set('Cookie', cookie).send({ region: 'brumaria' })).status).toBe(403);
-
-        await User.updateOne({ _id: user._id }, { champions: ['auria'] });
-        const travel = await api().put('/api/user/region').set('Cookie', cookie).send({ region: 'brumaria' });
-        expect(travel.status).toBe(200);
-        expect(travel.body.current).toBe('brumaria');
-        const fresh = await User.findById(user._id);
-        expect(fresh.zone).toBe('Senda');
-        expect((await api().get('/api/zone').set('Cookie', cookie)).body.map((z) => z.name)).toEqual(['Senda', 'Arrozales']);
     });
 
     test('las regiones dicen si están preparadas (tienen zonas)', async () => {
