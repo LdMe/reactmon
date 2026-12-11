@@ -13,6 +13,7 @@
     "fetch-trainers": "node scripts/fetch-trainers.js",
     "fetch-sprites": "node scripts/fetch-sprites.js",
     "check-data": "node scripts/check-data.js",
+    "fix-champions": "node scripts/fix-champions.js",
     "setup": "node scripts/setup.js"
   },
   "keywords": [],

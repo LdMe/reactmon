@@ -1015,8 +1015,9 @@ const advanceEnemy = async (battle, user, enemies, events) => {
             // Campeón de esta región por primera vez: premios y nivel máximo (y se abren las demás regiones)
             const region = gym.region || DEFAULT_REGION;
             const firstTitle = !isChampionOf(user, region);
-            user.championships = (user.championships || 0) + 1;
             if (firstTitle) {
+                // championships se suma después de apuntar la región: con champions vacío y championships > 0,
+                // championRegions lo toma por una cuenta de antes de las regiones y lo da por campeón de Auria
                 // Los viajes se apuntan antes de ser campeón (si no, una partida de antes los tendría todos abiertos)
                 ensureTravel(user);
                 user.champions = [...new Set([...championRegions(user), region])];
@@ -1031,6 +1032,7 @@ const advanceEnemy = async (battle, user, enemies, events) => {
                     events.push({ type: 'story', title: 'Nuevos horizontes', text: 'Ahora que eres campeón, la noticia corre por todas partes. Hay quien quiere proponerte un viaje a otra región: lo verás en el mapa.' });
                 }
             }
+            user.championships = (user.championships || 0) + 1;
             const team = await loadPokemons(user.pokemons);
             user.hallOfFame = [...(user.hallOfFame || []), { date: new Date(), team: team.map((p) => ({ name: p.name, level: p.level, id: p.id })) }];
             events.push({ type: 'money', amount: bonus, total: user.money, gym: true });

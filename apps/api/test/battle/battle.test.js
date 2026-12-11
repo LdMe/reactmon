@@ -9,6 +9,7 @@ import Gym from '../../src/models/gym.js';
 import Battle from '../../src/models/battle.js';
 import { createMove } from '../helpers/factories.js';
 import { xpToNext, xpReward } from '../../src/battle/experience.js';
+import { gymLevels } from '../../src/regions.js';
 
 /**
  * Rivales de prueba: sin PokeAPI. `enemySpec` decide cómo son los siguientes rivales
@@ -721,6 +722,26 @@ describe('objetos, dinero y medallas', () => {
         const user = await User.findById(ash._id);
         expect(user.championships).toBe(1);
         expect(user.hallOfFame[0].team[0]).toMatchObject({ name: 'pikachu', level: 20 });
+    });
+
+    test('primera Liga fuera de Auria: campeón solo de esa región, máximo 50, y Auria pasa a ser el acto II', async () => {
+        await team({ level: 20 });
+        enemySpec = [{ hp: 1, level: 5 }];
+        const gym = await Gym.create({ name: 'Brisa', maxLevel: 10, region: 'brumaria', trainers: [{ name: 'Céfiro', pokemons: [{ id: '16', level: 10 }] }] });
+        await Zone.create({ name: 'Senda', habitat: 'grassland', region: 'brumaria', gym: gym._id });
+        await Gym.create({ name: 'Liga Bruma', league: true, region: 'brumaria', maxLevel: 60, rewards: { levelBonus: 10 }, trainers: [{ name: 'Albor', pokemons: [{ id: '149', level: 60 }] }] });
+        await User.updateOne({ _id: ash._id }, { $set: { zone: 'Senda', region: 'brumaria', startRegion: 'brumaria', maxLevel: 45, champions: [], championships: 0,
+            badges: [{ gym: gym._id, name: 'Brisa', region: 'brumaria' }] } });
+
+        const { body } = await post('/api/battle/league');
+        const res = await act(body.battle._id, { type: 'move', moveIndex: 0 });
+        expect(res.body.events).toContainEqual(expect.objectContaining({ type: 'max-level', from: 45, to: 50 }));
+        const user = await User.findById(ash._id);
+        expect([...user.champions]).toEqual(['brumaria']);
+        expect(user.championships).toBe(1);
+        expect(user.maxLevel).toBe(50);
+        expect(user.travel.visited).toEqual(['brumaria']);
+        expect(gymLevels(user, { region: 'auria', maxLevel: 10, rewards: { levelBonus: 5 } }).level).toBe(50);
     });
 
     test('Torre: entrenadores seguidos, racha y récord; perder no reinicia a un Iron Man', async () => {
